@@ -170,6 +170,23 @@ Agent 按层打勾；不适用项写 `N/A` + 一句理由。
 
 > 踩坑：50_Cirrhosis ULN-triple 2026-11 — Methods 写 BlendedICU extract 与配方#13 自建映射冲突；Fig2 n=3547 AUROC 0.736 vs Table3 Gen 0.83；S1 “physiological” vs MOESM1 怪界；AUPRC Baseline≠Table1。
 
+## §B8 累积暴露 × k-means / HRS 发表漏检（强制；2026-11 ABSI 癌症；非本套路写 N/A）
+
+规则：`.cursor/rules/cum_kmeans_hrs_pub_p1_gate.mdc`。
+
+- [ ] **硬门控** 非 ELSA 库脚注无残留 `Wave 4`/`Wave 6`；HRS 类别均值年=2012/2016（与 Fig2/Table1 曝光行一致）
+- [ ] **硬门控** `force_k=3` 时无 `Class 1–4` 脚注；应为 `Class 1–3`
+- [ ] **硬门控** Figure S2/S3 图面标题为 `Figure S*`（非 `Fig. S*`）
+- [ ] Dyslipidemia 拼写全文统一；禁 Dyslipidaemia/Dyslipidemia 混用
+- [ ] 未调 Age 主分析：S5/S6 措辞为 attenuated/borderline，禁 abolished（若 Q4 仍边界显著）
+- [ ] RCS knots 与脚本一致（nk=3 → 默认 P10/P50/P90，禁未核写 5/50/95）
+- [ ] Methods 无 `when present`/`if exported`（实体图已导出时）
+- [ ] Smoke Never/Ever 与 dabiao Never/Current 关系已写实；Cox futime=4 入组/删失写实
+- [ ] 腰围「高缺失」分母=上游排除，非分析集内缺失
+- [ ] **硬门控** Table1/描述表小量纲暴露（如 ABSI）无 `mean (0.00)`；须自适应小数位（`ckm_stroke_mean_sd`）
+
+> 踩坑：HRS ABSI 2026-11 — 脚注 Wave4/6；Class1–4；Fig.S2；abolished vs S5 Q4 P=0.046；腰围 62% 误当分母；Table1 ABSI `0.08 (0.00)`。
+
 
 ## §C 逻辑通顺（Agent）
 

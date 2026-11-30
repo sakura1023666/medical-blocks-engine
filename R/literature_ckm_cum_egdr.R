@@ -38,6 +38,19 @@ ckm_stroke_harmonize_columns <- function(df) {
       }
     }
   }
+  # HRS / 短名实验室别名（Table1 认 Total_Cholesterol / Waist_circumference / Triglycerides）
+  if (!"Total_Cholesterol" %in% names(df) && "TC" %in% names(df)) {
+    df$Total_Cholesterol <- df$TC
+  }
+  if (!"Waist_circumference" %in% names(df) && "WC" %in% names(df)) {
+    df$Waist_circumference <- as.numeric(df$WC)
+  }
+  if (!"Triglycerides" %in% names(df) && "TG" %in% names(df)) {
+    df$Triglycerides <- df$TG
+  }
+  if (!"Drink" %in% names(df) && "Alcohol_drinking" %in% names(df)) {
+    df$Drink <- df$Alcohol_drinking
+  }
   # Gender 因子
   if ("Gender" %in% names(df)) {
     g <- df$Gender

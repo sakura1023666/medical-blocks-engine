@@ -1829,6 +1829,11 @@ pipeline_resolve_index_var <- function(cfg) {
 #'
 #' combo_loop / 双暴露时，主指标与搭档（如 Albumin_CV）都必须组间显著；
 #' 仅检查 index_var[[1]] 会漏掉搭档 NS（如 LymWBC+WBC_CV 的 WBC_CV）。
+#'
+#' 禁止并入 incidence_batch$index_vars / ml_batch$index_vars（整批候选池）：
+#' worker 已把 prediction$index_vars 收成当前指标（或 combo 对）；若再并入批池，
+#' 池内 BMI/MCH 等同时出现在 Table1 协变量行时，会用「搭档 NS」误杀其它指标
+#' （sepsis Jin sepsis333 2026-11：NLR 自身显著却因池内 BMI P=0.23 整指标失败）。
 pipeline_resolve_index_vars_for_ns_gate <- function(cfg) {
   cfg <- cfg %||% list()
   ix <- unique(c(
@@ -1836,8 +1841,6 @@ pipeline_resolve_index_vars_for_ns_gate <- function(cfg) {
     as.character((cfg$analysis_exclusion %||% list())$current_index_vars %||% character(0)),
     as.character((cfg$feature_selection %||% list())$composite_features %||% character(0)),
     as.character((cfg$nhanes %||% list())$cutoff_index_var %||% character(0)),
-    as.character((cfg$ml_batch %||% list())$index_vars %||% character(0)),
-    as.character((cfg$incidence_batch %||% list())$index_vars %||% character(0)),
     pipeline_resolve_index_var(cfg)
   ))
   ix <- ix[!is.na(ix) & nzchar(ix)]

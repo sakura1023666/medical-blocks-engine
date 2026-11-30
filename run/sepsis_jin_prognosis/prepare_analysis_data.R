@@ -51,8 +51,19 @@
   ids$stay_id <- as.character(ids$stay_id)
   base$ID <- as.character(base$ID)
 
-  surv_s <- surv[surv$stay_id %in% ids$stay_id, , drop = FALSE]
-  ## dabiao ID = subject_id；本提取一人一行 stay
+  ## 优先按 stay_id 入组（Sepsis-3 stay 级名单）；再与 subject 级 D01 对齐
+  stay_keep <- unique(ids$stay_id[nzchar(ids$stay_id)])
+  if (!length(stay_keep)) {
+    stop("mimic_icu_sepsis_ids.csv 无可用 stay_id（Sepsis-3 名单）", call. = FALSE)
+  }
+  surv_s <- surv[surv$stay_id %in% stay_keep, , drop = FALSE]
+  ## 同一 subject 多 stay：保留名单中的 stay；若仍重复 subject，留 icu_intime 最早
+  if ("icu_intime" %in% names(surv_s)) {
+    ord <- order(surv_s$subject_id, as.character(surv_s$icu_intime))
+    surv_s <- surv_s[ord, , drop = FALSE]
+  }
+  surv_s <- surv_s[!duplicated(surv_s$subject_id), , drop = FALSE]
+  ## dabiao ID = subject_id（D01 一人一行）
   m <- merge(base, surv_s, by.x = "ID", by.y = "subject_id", all = FALSE)
   m <- m[.age_ok(m$Age), , drop = FALSE]
   ## 主终点：院内死亡
@@ -71,7 +82,8 @@
   m <- m[!is.na(m$fustatus) & !is.na(m$futime) & m$futime > 0, , drop = FALSE]
   m$Disease_Group <- ifelse(m$fustatus == 1L, "Non-survivor", "Survivor")
   attr(m, "jin_prep") <- list(
-    db = "MIMIC", n = nrow(m), n_event = sum(m$fustatus == 1L, na.rm = TRUE)
+    db = "MIMIC", n = nrow(m), n_event = sum(m$fustatus == 1L, na.rm = TRUE),
+    cohort = "sepsis3_stay", n_id_file = length(stay_keep)
   )
   m
 }
@@ -106,7 +118,8 @@
   m <- m[!is.na(m$fustatus) & !is.na(m$futime) & m$futime > 0, , drop = FALSE]
   m$Disease_Group <- ifelse(m$fustatus == 1L, "Non-survivor", "Survivor")
   attr(m, "jin_prep") <- list(
-    db = "eICU", n = nrow(m), n_event = sum(m$fustatus == 1L, na.rm = TRUE)
+    db = "eICU", n = nrow(m), n_event = sum(m$fustatus == 1L, na.rm = TRUE),
+    cohort = "sepsis3_stay", n_id_file = length(unique(ids$patientunitstayid))
   )
   m
 }

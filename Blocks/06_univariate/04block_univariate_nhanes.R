@@ -102,11 +102,16 @@
     environment_resolve_label_map(cfg)
   } else NULL
   .uvn04_disp <- function(v) {
-    if (exists("environment_display_label", mode = "function")) {
-      environment_display_label(as.character(v), .uvn04_env_lmap)
+    v0 <- as.character(v)[1L]
+    out <- if (exists("environment_display_label", mode = "function")) {
+      environment_display_label(v0, .uvn04_env_lmap)
     } else {
-      gsub("_", " ", as.character(v), fixed = TRUE)
+      gsub("_", " ", v0, fixed = TRUE)
     }
+    out <- as.character(out %||% "")[1L]
+    if (!nzchar(out)) out <- v0
+    if (!nzchar(out)) out <- "Variable"
+    out
   }
 
   if (is.null(univar_df) || nrow(univar_df) == 0L) {

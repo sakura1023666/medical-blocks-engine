@@ -37,7 +37,8 @@ block_tj_lit_export <- function(ctx, ...) {
   TD <- file.path(DR, "Tables"); FD <- file.path(DR, "Figures")
   for (d in c(TD, FD, file.path(FD, "pdf"), file.path(FD, "image_information")))
     dir.create(d, showWarnings = FALSE, recursive = TRUE)
-  dfname <- function(s) gsub("[^A-Za-z0-9]+", "_", s)
+  ## 文件名 = 显示层同源：体系分隔空格，禁下划线（与 06block 一致）
+  dfname <- function(s) trimws(gsub("[^A-Za-z0-9]+", " ", as.character(s)))
   tdisp <- function(s) {
     s <- as.character(s)
     if (exists("pipeline_display_label", mode = "function")) {
@@ -105,20 +106,27 @@ block_tj_lit_export <- function(ctx, ...) {
       }
       if (length(pans)) {
         nc <- 4L
-        # patchwork 大网格：分块拼避免单次 layout 失败
-        chunk <- ceiling(length(pans) / nc)
-        pans2 <- lapply(split(seq_along(pans), rep(seq_len(chunk), each = nc,
-                                                  length.out = length(pans))),
-                        function(ii) Reduce(function(a, b) a + b, pans[ii]) +
-                          patchwork::plot_layout(ncol = min(nc, length(ii))))
-        comb <- Reduce(function(a, b) a / b, pans2) +
+        nr <- ceiling(length(pans) / nc)
+        k_rng <- tryCatch(paste0(range(as.integer(bl$k_range %||% c(2, 3))), collapse = "-"),
+                          error = function(e) "2-3")
+        # 单次 Reduce(+) 布局（分块 '/' 会把 annotation title 挤进首行面板）；
+        # 面板内 AIC/BIC 图例 28 份重复 → 统一去掉，改 subtitle 说明颜色
+        comb <- Reduce(function(a, b) a + b, pans) +
+          patchwork::plot_layout(ncol = nc)
+        comb <- comb & ggplot2::theme(legend.position = "none")
+        comb <- comb +
           patchwork::plot_annotation(
             title = "Figure 6. Model selection (AIC / BIC) across candidate K by joint system",
+            subtitle = paste0("Red = AIC, blue = BIC; dashed vertical line = selected K (candidates ",
+                              k_rng, ")"),
             theme = ggplot2::theme(
-              plot.title = ggplot2::element_text(family = fam, size = 11, face = "bold")))
+              plot.title = ggplot2::element_text(family = fam, size = 10.5, face = "bold",
+                                                 margin = ggplot2::margin(t = 6, b = 2)),
+              plot.subtitle = ggplot2::element_text(family = fam, size = 8,
+                                                    margin = ggplot2::margin(b = 6))))
         ggplot2::ggsave(file.path(FD, "pdf", "Figure 6 - model selection curves.pdf"),
                         comb, width = 10.2,
-                        height = min(10.8, 2.1 * length(pans2) + 1.2),
+                        height = min(10.95, 1.32 * nr + 1.85),
                         device = grDevices::cairo_pdf)
         n_done <- n_done + 1L
       }
@@ -183,24 +191,40 @@ block_tj_lit_export <- function(ctx, ...) {
         fr <- fr[!bad, , drop = FALSE]
         if (nrow(fr) < 2L) next
         fr$lab <- paste0(fr$class, " | ",
-                         m_disp[match(fr$model, m_lev)])
-        ord <- paste0(sort(unique(fr$class)), " | ", m_disp)
+                         m_disp[match(as.character(fr$model), as.character(m_lev))])
+        # 行序 = 类别升序 × 模型升序（禁止 paste0 循环配错长度导致 NA 行）
+        ord <- with(fr[order(as.integer(sub("^T", "", fr$class)),
+                             match(as.character(fr$model), as.character(m_lev))), ],
+                    unique(lab))
+        lab_x <- max(fr$hi, na.rm = TRUE) * 1.7
         gg <- ggplot2::ggplot(fr, ggplot2::aes(x = HR, y = factor(lab, levels = rev(ord)))) +
           ggplot2::geom_vline(xintercept = 1, linetype = 2, color = "grey40") +
           ggplot2::geom_errorbar(ggplot2::aes(xmin = lo, xmax = hi),
                                  orientation = "y", width = 0.14,
                                  color = "#2C5F8A") +
           ggplot2::geom_point(size = 2.4, color = "#C0392B") +
+          ggplot2::geom_text(x = lab_x, vjust = 0.5,
+                            ggplot2::aes(label = sprintf("%.3f (%.3f, %.3f)\nP %s", HR, lo, hi,
+                                                          ifelse(is.na(p), "-",
+                                                                 ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))))),
+                            hjust = 0, size = 2.3, family = fam, show.legend = FALSE) +
+          ggplot2::expand_limits(x = max(fr$hi, na.rm = TRUE) * 4.5) +
           ggplot2::scale_x_log10(limits = c(min(0.4, min(fr$lo, na.rm = TRUE) * 0.8),
-                                            max(2.5, max(fr$hi, na.rm = TRUE) * 1.25))) +
+                                            max(2.5, max(fr$hi, na.rm = TRUE) * 1.25) * 4.5)) +
           ggplot2::labs(title = paste0("Figure 9. ", tdisp(sys),
                                        ": ", olabel, " HR by trajectory class"),
                         subtitle = "Models: M1 age; M2 +BMI; M3 +Nulliparity; M4 +chronic hypertension",
                         x = "Hazard ratio (95% CI, log scale)", y = NULL) +
-          tj_theme(fam)
+          tj_theme(fam) +
+          ggplot2::theme(plot.title = ggplot2::element_text(family = fam, size = 10,
+                                                             face = "bold",
+                                                             margin = ggplot2::margin(t = 8)),
+                         plot.subtitle = ggplot2::element_text(family = fam, size = 8,
+                                                               margin = ggplot2::margin(b = 6)),
+                         plot.margin = ggplot2::margin(t = 10, r = 12, b = 8, l = 8))
         ggplot2::ggsave(file.path(FD, "pdf",
           paste0("Figure 9 - forest (", dfname(sys), ").pdf")),
-          gg, width = 6.6, height = 0.34 * nrow(fr) + 2.2,
+          gg, width = 7.6, height = 0.52 * nrow(fr) + 2.2,
           device = grDevices::cairo_pdf)
         n_done <- n_done + 1L
       }, error = function(e) cli::cli_alert_warning("Fig9 {sys} 跳过: {conditionMessage(e)}"))
@@ -379,7 +403,8 @@ block_tj_lit_export <- function(ctx, ...) {
     }
     im_md("Figure 5 - ridge densities", c(
       paste0("Ridge 密度图（ggridges）：每个面板一种血液学指标，纵轴自下而上为访视波次 Wave 1-",
-             length(waves), "，横轴为指标原始值；填充色沿取值渐变（mako），展示各波分布形态与漂移。面板标题 = 指标名。"),
+             length(waves), "，横轴为指标原始值；填充色沿取值渐变（mako），展示各波分布形态与漂移。面板标题 = 指标名。",
+             "每条脊线上按文献版式叠加：竖短线 = 该波 MEDIAN，圆点 = 该波 MEAN。"),
       "", "图上标注（各波样本量与分布，来自分析集实体）：", "", wd, "",
       "注：分析集各指标各波完整，故各面板每波 n 相同（= 分析集 N）。"))
   }, error = function(e) NULL)
@@ -430,10 +455,12 @@ block_tj_lit_export <- function(ctx, ...) {
   for (sys in sys_have) {
     tryCatch({
       gv <- paste0(prefix, sys)
-      d2 <- df[!is.na(df[[gv]]), , drop = FALSE]
-      d2$.ev <- as.integer(prim$event[match(rownames(d2), rownames(df))])
-      d2$.tm <- as.numeric(prim$time[match(rownames(d2), rownames(df))])
-      d2 <- d2[!is.na(d2$.tm) & d2$.tm > 0 & !is.na(d2$.ev), , drop = FALSE]
+      # 结局先并入 df 再子集（默认行名在子集后可能变 NULL，match 不可靠）
+      df$.tj_ev <- as.integer(prim$event)
+      df$.tj_tm <- as.numeric(prim$time)
+      keep <- !is.na(df[[gv]]) & !is.na(df$.tj_tm) & df$.tj_tm > 0 & !is.na(df$.tj_ev)
+      d2 <- df[keep, , drop = FALSE]
+      d2$.ev <- d2$.tj_ev; d2$.tm <- d2$.tj_tm
       km <- stats::as.formula(paste0("survival::Surv(.tm, .ev) ~ ", gv))
       lr <- survival::survdiff(km, data = d2)
       pv <- stats::pchisq(lr$chisq, df = length(lr$n) - 1L, lower.tail = FALSE)
@@ -441,8 +468,9 @@ block_tj_lit_export <- function(ctx, ...) {
       ev_by <- vapply(lv, function(cl) sum(d2$.ev[as.character(d2[[gv]]) == cl]),
                       numeric(1))
       last_ci <- vapply(lv, function(cl) {
-        s <- survival::survfit(km, data = d2[d2[[gv]] == cl, ], times = max(d2$.tm))
-        1 - as.numeric(s$surv)[1]
+        s <- survival::survfit(km, data = d2[d2[[gv]] == cl, ])
+        ss <- summary(s, times = max(d2$.tm), extend = TRUE)
+        1 - as.numeric(ss$surv)[1]
       }, numeric(1))
       im_md(paste0("Figure 8 - cumulative incidence (", dfname(sys), ")"), c(
         paste0("累积发病率曲线（1 - Kaplan–Meier 生存概率）：按 ", tdisp(sys),
@@ -466,7 +494,7 @@ block_tj_lit_export <- function(ctx, ...) {
       body <- c(
         paste0("森林图（分体系）：", tdisp(sys), " 联合轨迹类别相对参照类 T1 的发病 HR（95% CI，对数刻度），四套序贯调整模型逐行列出（M1 age；M2 +BMI；M3 +Nulliparity；M4 +chronic hypertension）。行名 = 类别 | 模型。灰虚线 = HR 1。"),
         "", "图上标注：", "",
-        sprintf("- %s: HR %.3f (%.3f-%.3f), P %s", lab, fr$HR, fr$lo, fr$hi,
+        sprintf("- %s: HR %.3f (%.3f, %.3f), P %s", lab, fr$HR, fr$lo, fr$hi,
                 vapply(fr$p, .tj_fmt_p, character(1))))
       im_md(paste0("Figure 9 - forest (", dfname(sys), ")"), body)
     }, error = function(e) NULL)

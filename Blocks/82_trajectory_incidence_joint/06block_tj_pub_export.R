@@ -38,8 +38,9 @@ block_tj_pub_export <- function(ctx, ...) {
   for (d in c(TD, FD, file.path(FD, "pdf"), file.path(FD, "image_information")))
     dir.create(d, showWarnings = FALSE, recursive = TRUE)
 
-  dfname <- function(s) gsub("[^A-Za-z0-9]+", "_", s)
-  ## 展示层：体系/pair 名禁编程下划线（pub_no_underscore_display）；文件名仍用 dfname
+  ## 文件名 = 显示层同源（A1=文件名、image md 标题=文件名 stem）：
+  ## 体系分隔一律空格，禁下划线（pub_no_underscore_display）
+  dfname <- function(s) trimws(gsub("[^A-Za-z0-9]+", " ", as.character(s)))
   tdisp <- function(s) {
     s <- as.character(s)
     if (exists("pipeline_display_label", mode = "function")) {

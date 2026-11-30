@@ -31,10 +31,22 @@ tj_panel_ridge <- function(df, ind, wave_cols, id_col = "id", fam = "serif",
   if (!nrow(rows)) return(NULL)
   if (!requireNamespace("ggridges", quietly = TRUE)) return(NULL)
   rows$wave <- factor(rows$wave, levels = paste0("Wave ", sort(unique(rows$ord))))
+  ## 对标文献 Fig2 版式：每波脊线叠 MEDIAN 竖线 + MEAN 实心圆
+  wdf <- do.call(rbind, lapply(levels(rows$wave), function(w) {
+    x <- rows$value[rows$wave == w]
+    if (!length(x)) return(NULL)
+    data.frame(wave = w, med = stats::median(x), mean = mean(x),
+               ypos = as.numeric(w), stringsAsFactors = FALSE)
+  }))
   ggplot2::ggplot(rows, ggplot2::aes(x = value, y = wave,
                                      fill = ggplot2::after_stat(x))) +
     ggridges::geom_density_ridges_gradient(scale = 0.9, rel_min_height = 0.01,
                                            color = NA, alpha = 0.85) +
+    ggplot2::geom_segment(data = wdf, ggplot2::aes(x = med, xend = med,
+      y = ypos + 0.06, yend = ypos + 0.36),
+      color = "grey20", linewidth = 0.55, lineend = "butt") +
+    ggplot2::geom_point(data = wdf, ggplot2::aes(x = mean, y = ypos + 0.36),
+      shape = 16, size = 1.5, color = "grey10") +
     ggplot2::scale_fill_viridis_c(name = NULL, option = "mako") +
     ggplot2::labs(title = lab, x = NULL, y = NULL) +
     tj_theme(fam) +
@@ -157,6 +169,11 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
     lo = 1 - as.numeric(sfit$upper), hi = 1 - as.numeric(sfit$lower),
     class = rep(sub("^[^=]*=", "", snames), as.integer(sfit$strata)))
   curve <- curve[curve$class %in% g_lab, ]
+  # survfit 时间轴从首个事件/删失时刻起（如 16 周）→ 曲线悬空、像"从 15 才画"。
+  # 补 t=0 基线行（累积发病率 = 0），step 线自 0 起步。
+  base0 <- do.call(rbind, lapply(g_lab, function(gl)
+    data.frame(t = 0, ci = 0, lo = 0, hi = 0, class = gl, stringsAsFactors = FALSE)))
+  curve <- rbind(base0, curve)
   # t=0 基线行 log-log CI 为 NA → ribbon 删行警告；NA 处令 CI 塌缩到点值
   bad <- is.na(curve$lo) | is.na(curve$hi)
   curve$lo[bad] <- curve$ci[bad]

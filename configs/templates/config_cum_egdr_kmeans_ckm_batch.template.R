@@ -106,7 +106,13 @@ config <- list(
                "eGFR", "Dyslipidemia", "Diabetes"),
     # 中期封面客户名；分析日期填「无」→ 封面不写日期
     midterm_client = "故墙",
-    midterm_no_date = TRUE
+    midterm_no_date = TRUE,
+    # Age 校正敏感性 → Blocks/76/10block（Table S5/S6）；默认关
+    age_adjustment_sensitivity = list(
+      enable = FALSE,
+      write_to_summary = TRUE,
+      sidecar_subdir = "sensitivity_age"
+    )
   ),
 
   analysis_exclusion = list(
@@ -210,6 +216,8 @@ pipeline_unit <- list(
     "rcs_ckm_strata_panels",
     "table3_class_subgroup_forests",
     "sensitivity_cox_mice_bundle",
+    # Age 校正敏感性（S5/S6）：默认关；HRS ABSI 等课题开 enable=TRUE
+    "age_adjustment_sensitivity",
     "ckm_pub_finalize"
   ),
   checkpoint = list(enable = TRUE)

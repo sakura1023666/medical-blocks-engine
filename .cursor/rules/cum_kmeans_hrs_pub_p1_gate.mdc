@@ -1,0 +1,68 @@
+# 累积暴露 × k-means · HRS 发表 P1 防再犯（ABSI 癌症 2026-11）
+
+凡 **cum_egdr_kmeans / HRS（或非 ELSA）** 发表收口、rebuild、质控，必须过本清单。踩坑：`58_cancer/cum_egdr_kmeans_hrs_cancer` ABSI。
+
+## 铁律
+
+1. **日历年 vs ELSA Wave 标签**  
+   HRS 暴露波次脚注 / 类别均值必须写 **2012 / 2016**（或课题真实日历年）。  
+   **禁止**把 ELSA 默认 `Wave 4 / Wave 6` 留在 HRS 表脚注、software versions、image_information。  
+   引擎：`ckm_stroke_class_display_labels(..., t1_wave_lab="2012", t2_wave_lab="2016")`（HRS rebuild 已挂）。
+
+2. **类别数与脚注**  
+   `force_k=3` 时 Table 1 脚注必须 `Class 1–3`，**禁止**残留 `Class 1–4`。
+
+3. **图前缀**  
+   森林图面标题必须 `Figure S2` / `Figure S3`，**禁止** `Fig. S2` / `Fig. S3`。  
+   rebuild 入口统一 `sprintf("Figure S2 …")`。
+
+4. **拼写**  
+   全文统一 **Dyslipidemia**（美式）；禁止脚注英式 Dyslipidaemia 与表内美式混用。
+
+5. **年龄敏感性措辞**  
+   主文未调 Age 时：S5/S6 必须如实写 **attenuated / borderline**；**禁止** `abolished` / 「消失」若四分位仍边界显著。
+
+6. **RCS 结点写实**  
+   `nknots=3` → Methods 写 **10th / 50th / 90th percentiles**（rms/Hmisc 对 3 结点默认）。  
+   **禁止**未核脚本就写 5/50/95。
+
+7. **禁对冲语**  
+   实体图已导出时，Methods **禁止** `when present` / `if exported` 修饰 Figure S1 / S2 / S3。
+
+8. **吸烟标签**  
+   若 dabiao 为 Never/Current、表印 Never/Ever：Methods 一句写实 Ever≡Current（本源无 Former）。
+
+9. **Cox futime=4**  
+   Methods 写清固定 4 年区间、事件=2020 癌症指示、入组需 2020 状态可得。
+
+10. **腰围缺失口径**  
+    分析集已剔暴露不全 → **分析集内腰围缺失=0**。上游未入选比例不得写成「分析集缺失 62%」。
+
+11. **小量纲 mean (SD) 禁印 0.00**  
+    Krakauer ABSI 单波约 0.08、层内 SD 约 0.003–0.006；固定两位会印成 `0.08 (0.00)`。  
+    必须走 `ckm_stroke_mean_sd` / `ckm_stroke_desc_digits`（自适应至多 4 位，真 SD>0 时格式化 SD 不得为 0.00）。  
+    Table 1 暴露行、同类描述表同检；图面若有文字 mean±SD 同规。
+
+## Agent 检查清单
+
+```
+[ ] HRS 脚注无 Wave 4/6；类别均值年=2012/2016
+[ ] k=3 无 Class 1–4 脚注
+[ ] Fig S2/S3 图面 Figure 前缀（非 Fig.）
+[ ] Dyslipidemia 拼写统一
+[ ] 无 abolished（改 attenuated/borderline）
+[ ] RCS knots = 脚本真实分位
+[ ] Methods 无 when present/if exported
+[ ] Smoke Never/Ever 与源水平关系已写实
+[ ] Cox futime=4 删失/入组写实
+[ ] 腰围缺失分母=上游排除，非分析集
+[ ] Table1/描述表无 mean (0.00) 且真 SD>0（ABSI 等）
+```
+
+## 反例（禁止）
+
+- HRS Table 2 脚注仍写 Wave 4 mean 0.0839
+- 方法写 three knots @ 5/50/95 而代码 nk=3 实为 10/50/90
+- 图面 `Fig. S2` 交付
+- Limitations 写 abolished 而 S5 Q4 P=0.046
+- Table1 ABSI `0.08 (0.00)`（应用 0.0839 (0.0031) 量级）

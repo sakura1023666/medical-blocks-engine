@@ -1254,8 +1254,15 @@ block_glm_environment_quartile <- function(ctx, ...) {
   lasso_vocs <- lasso_vocs[nzchar(lasso_vocs)]
 
   if (require_lasso && (lasso_skipped || !length(lasso_vocs))) {
+    why <- if (lasso_skipped) {
+      "lasso_environment_voc 已跳过"
+    } else if (!("select_vocs_lasso" %in% names(ctx$results))) {
+      "流水线未跑 lasso_environment_voc（无 select_vocs_lasso）"
+    } else {
+      "lasso_environment_voc 未选出任何 VOC"
+    }
     cli::cli_alert_warning(
-      "glm_environment_quartile: LASSO 未产出有效 VOC（skipped={lasso_skipped}），跳过 GLM。"
+      "glm_environment_quartile: 需要 LASSO 结果但不可用（{why}；skipped={lasso_skipped}），跳过 GLM。可将 match_lasso_vocs/require_lasso_passed=FALSE 改用 process 暴露池。"
     )
     ctx$results$glm_environment_table <- NULL
     ctx$results$select_vocs_glm       <- character(0)
@@ -1268,7 +1275,12 @@ block_glm_environment_quartile <- function(ctx, ...) {
   select_vocs <- if (match_lasso) {
     lasso_vocs
   } else {
-    as.character(bl_cfg$select_vocs %||% ctx$results$select_vocs %||% character(0))
+    as.character(
+      bl_cfg$select_vocs %||%
+        ctx$results$select_vocs %||%
+        ctx$results$environment_voc_cols %||%
+        character(0)
+    )
   }
   select_vocs <- as.character(select_vocs)
   if (exists("environment_intersect_voc_only", mode = "function")) {

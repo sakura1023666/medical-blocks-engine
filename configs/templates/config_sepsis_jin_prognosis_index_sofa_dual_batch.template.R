@@ -27,7 +27,8 @@
     "NLR", "PLR", "SII", "NLPR", "ANLR", "PHR", "HALP", "GLR", "WPR",
     "CRI_II", "GPR", "De_Ritis", "FIB4", "APRI", "ALBI", "AGR", "BAR",
     "LAR", "log2LAR", "CAR", "UA_CR", "BUN_Cr", "RAR", "HRR", "PNI",
-    "EASIX", "SOSM", "BMI", "MCH", "MCV", "MCHC", "RDW_CV", "HHR",
+    ## BMI 不作暴露：常驻 Table1 协变量，勿入 index 池
+    "EASIX", "SOSM", "MCH", "MCV", "MCHC", "RDW_CV", "HHR",
     "LHR", "UHR", "ALI", "ACAG", "AFR", "ALT_HDL_C", "HSI", "NFS"
   ),
 

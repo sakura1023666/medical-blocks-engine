@@ -1,7 +1,7 @@
 ###############################################################################
 #  急性心衰(AHF) 血钠/eGFR 轨迹预后（对齐 COPD Prognosis_Trajectory_v2_42558177 / fcimb 方法）
 #  决策树: Decisiontree/decision_tree_trajectory_prognosis_ahf_jlcm.md
-#  暴露仅 Sodium + eGFR；结局=30 天院内死亡
+#  暴露仅 Sodium + eGFR；结局=28 天院内死亡（对齐 COPD survival_28d）
 #  发现 MIMIC → 外验 eICU（固定参数 predictClass）+ PAMM（P5/P95 锁定）
 ###############################################################################
 
@@ -19,8 +19,16 @@ source("configs/indices/composite_index_vars.R")
   else if (dir.exists("G:/02block_result")) "G:/02block_result"
   else "G:/02block_result"
 }
-.batch_project_root <- file.path(.block_result_root, "67_AHF/Prognosis_Trajectory_v2_42558177")
+# AHF_TRAJ_COHORT=intersect_ge3 → 两边都≥3 天第二套（独立产出根，不覆盖主分析）
+.ahf_cohort_mode <- tolower(trimws(Sys.getenv("AHF_TRAJ_COHORT", "per_index")))
+.ahf_study_name <- if (.ahf_cohort_mode %in% c("intersect_ge3", "intersect", "both_ge3")) {
+  "Prognosis_Trajectory_v2_42558177_intersect_ge3"
+} else {
+  "Prognosis_Trajectory_v2_42558177"
+}
+.batch_project_root <- file.path(.block_result_root, "67_AHF", .ahf_study_name)
 .batch_data_root    <- file.path(.batch_project_root, "data")
+message("[AHF config] cohort=", .ahf_cohort_mode, " root=", .batch_project_root)
 
 .leak_admin_vars <- c(
   "hospitaldischargestatus", "hospitaldischargestatus_28d", "Mortality_28d",
@@ -30,7 +38,13 @@ source("configs/indices/composite_index_vars.R")
   "death_within_hosp_28days", "death_within_icu_28days",
   "died_30d_hosp", "died_in_icu", "died_in_unit", "hospital_expire_flag",
   "hosp_survival_day", "icu_survival_day", "is_dead", "is_hosp_dead", "is_icu_dead",
-  "day_of_death", "obs_days_na", "obs_days_egfr", "dx_codes_hit", "dx_icd9_hit"
+  "day_of_death", "obs_days_na", "obs_days_egfr", "dx_codes_hit", "dx_icd9_hit",
+  # AHF 组装泄漏：小写 age、ID、时间戳、日级旁路（prepare 已 scrub，再进黑名单兜底）
+  "age", "gender", "age_raw", "stay_id", "hadm_id", "ID",
+  "admittime", "dischtime", "intime", "outtime",
+  "sodium_d1", "egfr_d1",
+  "icu_seq_of_subject_all", "unitvisitnumber",
+  "is_first_eligible_stay_of_subject", "is_first_eligible_stay_of_hosp"
 )
 
 .vital_sign_vars <- c(
@@ -55,15 +69,15 @@ config <- list(
   ),
 
   data = list(
-    rawdata_path = file.path(.batch_data_root, "mimic/D02_AHF_MIMIC_surv30.RData"),
+    rawdata_path = file.path(.batch_data_root, "mimic/D02_AHF_MIMIC_surv28.RData"),
     rawdata_obj = "data_imp",
     id_column = "subject_id",
-    outcome_column = "survival_30d"
+    outcome_column = "survival_28d"
   ),
 
   survival = list(
-    time_var = "survival_time_30d",
-    event_var = "survival_30d",
+    time_var = "survival_time_28d",
+    event_var = "survival_28d",
     index_var = "Sodium"
   ),
 
@@ -71,7 +85,10 @@ config <- list(
   column_mapping = list(enable = FALSE),
 
   analysis_exclusion = list(
-    disease_vars = c("AHF", "dx_codes_hit", "dx_icd9_hit"),
+    disease_vars = c(
+      "AHF", "dx_codes_hit", "dx_icd9_hit",
+      "Heart_Failure", "CHF", "Acute_Heart_Failure"
+    ),
     component_scope = "current_transitive",
     allow_no_index = TRUE,
     exclude_other_composite_indices = FALSE,
@@ -93,7 +110,7 @@ config <- list(
     force_continuous_vars = .vital_sign_vars,
     median_iqr_vars = .vital_sign_vars,
     exclude_vars = .leak_admin_vars,
-    always_include_vars = c("survival_time_30d", "survival_30d")
+    always_include_vars = c("survival_time_28d", "survival_28d")
   ),
 
   univariate_prognosis = list(sig_cutoff = 0.1, pause_enable = FALSE, excluded_predictors = .leak_admin_vars),
@@ -107,7 +124,7 @@ config <- list(
   multicollinearity = list(
     vif_threshold_strict = 4, vif_threshold_loose = 10, min_vars_threshold = 0,
     pause_on_empty_final = FALSE,
-    exclude_vars = c("subject_id", "survival_time_30d", "survival_30d", .leak_admin_vars),
+    exclude_vars = c("subject_id", "survival_time_28d", "survival_28d", .leak_admin_vars),
     screen = list(csv_name = "VIF_check_screen.csv"),
     final = list(csv_name = "VIF_check_final.csv")
   ),
@@ -127,18 +144,22 @@ config <- list(
     rawdata_obj = "index_df",
     id_column = "subject_id",
     non_na_col = "non_na_count",
-    time_col_start = 2L, time_col_end = 31L, time_col_sep = "_",  # id + Sodium_1..30
+    time_col_start = 2L, time_col_end = 29L, time_col_sep = "_",  # id + Sodium_1..28
     outlier_quantiles = c(0.01, 0.99),
     value_transform = "none",
-    survival_time_var = "survival_time_30d",
-    survival_event_var = "survival_30d",
-    max_followup = 30,
-    # 协变量：发现集 UV→VIF 自动锁定后套外验；禁止外验另筛。
-    covariate_vars = NULL,  # 由 worker 按 MIMIC UV→VIF 锁定后套 eICU
+    survival_time_var = "survival_time_28d",
+    survival_event_var = "survival_28d",
+    max_followup = 28,
+    # 协变量：发现集 UV→VIF 后取连续≤4；Age/age 双列已在 prepare 消除。
+    # 外验套同一套；禁止再混入 stay_id / 小写 age。
+    covariate_vars = NULL,
     covariate_vars_from_vif = TRUE,
     dual_db_harmonize_survival_covariates = TRUE,
     survival_covariate_max = 4L,
     survival_covariate_continuous_only = TRUE,
+    # ng=2 未收敛时继续试更高类（大样本 AHF 常见）；ng=1 仍硬失败
+    stop_on_ng1_fail = TRUE,
+    stop_on_ng2_fail = FALSE,
     spline_df = 2L,
     hazard = "Weibull", hazardtype = "Specific",
     gridsearch_rep = 50L, gridsearch_maxiter = 10L,
@@ -149,7 +170,7 @@ config <- list(
     prefer_final_ng = NULL, assign_class_ng = NULL,
     auto_select_class_ng = TRUE,
     min_class_proportion_pct = 5, min_entropy_for_selection = 0.3,
-    stop_on_ng1_fail = TRUE, stop_on_ng2_fail = TRUE, stop_on_no_output = TRUE,
+    stop_on_no_output = TRUE,
     pause_enable = FALSE
   ),
 
@@ -160,17 +181,17 @@ config <- list(
     require_predictClass = TRUE
   ),
 
-  trajectory_plot_jlcm = list(index_vars = NULL, use_optimal_class_ng = TRUE, cycle = 30L, pause_enable = FALSE),
+  trajectory_plot_jlcm = list(index_vars = NULL, use_optimal_class_ng = TRUE, cycle = 28L, pause_enable = FALSE),
   trajectory_km_class = list(index_vars = NULL),
   # 对齐 fcimb Fig3/4：landmark 2/5/7/12；副轴 Predicted mortality risk；ng=3
   trajectory_dynpred = list(
-    index_vars = NULL, cycle = 30L,
+    index_vars = NULL, cycle = 28L,
     pred_scale = "mortality",
     # day2 在 time_day=1..28 + ns(df=2) 下不可估（仅 1–2 两日）；最早稳定 landmark=3
     jlcm = list(prefer_ng = 3L, assessment_times = c(3, 5, 7, 12), ndraws = 200L)
   ),
   trajectory_dynpred_individual = list(index_vars = NULL, jlcm_ng = NULL),
-  trajectory_piecewise_cox = list(index_vars = NULL, max_followup = 30L),
+  trajectory_piecewise_cox = list(index_vars = NULL, max_followup = 28L),
   # 对齐文献 S2：Days 1–14；ns(df=2) 早 landmark 由引擎 pad_early_landmark_history 解锁 dynpred
   trajectory_weibull_compare = list(
     index_vars = NULL, landmarks = 1:14, jlcm_ng = NULL,
@@ -186,7 +207,7 @@ config <- list(
   trajectory_baseline_by_class = list(index_vars = NULL, vars_from = "table1"),
   trajectory_chisq = list(
     index_vars = NULL, use_optimal_class_ng = TRUE,
-    outcome_vars = c("survival_30d"), p_threshold = 1.0,
+    outcome_vars = c("survival_28d"), p_threshold = 1.0,
     pause_on_no_results = FALSE,
     pause_on_all_ns = FALSE
   ),
@@ -197,7 +218,7 @@ config <- list(
     threshold_probs = c(0.05, 0.95),
     threshold_fallback_probs = c(0.10, 0.90),
     min_abnormal_person_days = 50L,
-    max_followup = 30L,
+    max_followup = 28L,
     lock_thresholds_from_discovery = TRUE,
     validation_apply_locked = TRUE,
     export_figures = TRUE,
@@ -266,7 +287,7 @@ config$dual_db <- list(
   # 保持引擎约定：primary=eicu, secondary=mimic；发现/外验由 discovery_validate + worker 控制
   primary = list(
     name = "eICU", db_type = "eicu",
-    rawdata_path = file.path(.batch_data_root, "eicu/D02_AHF_EICU_surv30.RData"),
+    rawdata_path = file.path(.batch_data_root, "eicu/D02_AHF_EICU_surv28.RData"),
     rawdata_obj = "data_imp", id_column = "subject_id",
     lab_id_column = "subject_id",
     output_subdir = file.path(.batch_data_root, "eicu"),
@@ -274,7 +295,7 @@ config$dual_db <- list(
   ),
   secondary = list(
     name = "MIMIC", db_type = "mimic",
-    rawdata_path = file.path(.batch_data_root, "mimic/D02_AHF_MIMIC_surv30.RData"),
+    rawdata_path = file.path(.batch_data_root, "mimic/D02_AHF_MIMIC_surv28.RData"),
     rawdata_obj = "data_imp", id_column = "subject_id",
     lab_id_column = "subject_id",
     output_subdir = file.path(.batch_data_root, "mimic"),
@@ -284,7 +305,7 @@ config$dual_db <- list(
 
 config$trajectory_calc_28d_index <- list(
   index_vars = c("Sodium", "eGFR"),
-  days = 1:30, min_non_na_days = 3L, restrict_to_baseline_ids = TRUE
+  days = 1:28, min_non_na_days = 3L, restrict_to_baseline_ids = TRUE
 )
 
 config$trajectory_batch <- list(

@@ -33,9 +33,11 @@ alwaysApply: true
 - 批跑：`run/cum_egdr_kmeans_ckm/run_cum_egdr_kmeans_ckm_batch.R`
 - CHARLS 发表：`rebuild_publication.R`
 - ELSA 多指标发表：`rebuild_publication_elsa_osteoporosis.R`
+- HRS 癌症发表：`rebuild_publication_hrs_cancer.R`；Age SA：`rebuild_sa_age_hrs_cancer.R`→`Blocks/76/10block_ckm_age_adjustment_sensitivity.R`
 - 只重画 Fig3/S1–S3：`redraw_elsa_fig3_s123_all_success.R`
 - 说明：`run/cum_egdr_kmeans_ckm/README.md`
 - 模板：`configs/templates/config_cum_egdr_kmeans_ckm_batch.template.R`
+- **禁止**复活 `_archive/rebuild_hrs_absi_table1_only.R` / `redraw_hrs_absi_fig_s23.R`
 
 ## 铁律
 
@@ -44,6 +46,7 @@ alwaysApply: true
    - **类别名跟轨迹走**：`ckm_stroke_class_display_labels()`。|均值变化| < 类间 Wave4 极差的 25% 时，禁止写成 Rapid decrease。内部因子水平可以仍叫 `Rapid_decrease`，脚注和图例必须用展示名。
    - **连续亚组森林默认每 1 单位**：`ckm_stroke_forest_free_stats` 的 `scale` 默认 `unit`。`scale="sd"` 必须显式 `allow_per_sd=TRUE`。标题写 1-SD 而估计是每 1 单位时直接停止。`expo_lab` 默认跟 `index_lab`，写了 eGDR 而指标不是 eGDR 时停止。Model 3 有缺失协变量且未传 `mice_keep` 时自动插补，Overall n 用分析集。分层变量本身不插补。
    - **ABSI 例外（Krakauer 米制）**：`ckm_stroke_cont_unit_delta("ABSI")=0.01`；Table2/S1/S3/S4 连续行与 Fig S2/S3 一律 **per 0.01**（单波 ~0.08、cum SD~0.02）。WC/Height 须 `/100` 再入公式；禁止 cm 直代入（会约偏大 10×）。其它指标仍 per 1。
+   - **小量纲 Table1 禁 `0.00` SD**：`ckm_stroke_mean_sd` / `ckm_stroke_desc_digits` 自适应位数（至多 4）；禁止固定 `%.2f` 把 ABSI 层内 SD≈0.003 印成 `(0.00)`。
    - **无序类别不做 P for trend**。三分位趋势留在 Table 2。参照类 0 事件的整层删掉。NE 的 P 经 `ckm_stroke_p_for_estimate_cell` 写成破折号。
    - **OR/HR 三位小数**。两位会把不同模型收成同一字符串。未舍入的连续项系数写 `_internal/*_continuous_full_precision.csv`。
    - **图 1 不印参与者 ID**；人数千分位用逗号，不用空格。

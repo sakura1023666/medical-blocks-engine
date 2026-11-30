@@ -840,6 +840,13 @@ survival_batch_align_cox_covariates_dual <- function(root, config_ix, ix, db_seq
       # 对齐后允许 Model2 非同时显著也不中断（协变量优先一致）
       cfg_db[[blk]]$require_both_models_sig <- FALSE
     }
+    # 目标若是 tertile/binary：路过的更细档 Crude NS 不得硬停（应降级或跳过）
+    if (!identical(want_blk, "cox_quartile")) {
+      cfg_db$cox_quartile$stop_if_crude_highest_ns <- FALSE
+    }
+    if (identical(want_blk, "cox_binary")) {
+      cfg_db$cox_tertile$stop_if_crude_highest_ns <- FALSE
+    }
     pipe <- incidence_batch_set_pipeline_ck(pipeline, per_ck)
     pipe$checkpoint$enable <- TRUE
     cli::cli_alert_info(

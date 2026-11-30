@@ -3,20 +3,20 @@
   "generated_at": "2026-08-20T08:17:43Z",
   "environment": {
     "pipeline_shared": [
+      "hashimoto_env_assemble",
       "data_clean",
       "column_mapping",
+      "analysis_exclusion",
       "imputation",
       "obj",
       "baseline_nhanes",
       "univariate_nhanes",
       "multicollinearity_nhanes_screen",
-      "multivariate_nhanes",
-      "multicollinearity_nhanes_final",
+      "dag_minimal_adjust",
       "process_environment_data",
+      "environment_parent_sum",
       "remove_outliers",
-      "lasso_environment_voc",
       "glm_environment_quartile",
-      "wqs_environment",
       "bkmr_fit",
       "bkmr_analysis",
       "environment_characteristics",
@@ -27,7 +27,6 @@
     ],
     "pipeline_tail": [
       "qgcomp_environment",
-      "mediation_ers_environment",
       "subgroup_environment_or",
       "attrition_flowchart"
     ]

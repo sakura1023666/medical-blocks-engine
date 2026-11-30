@@ -531,22 +531,59 @@ cox_gate_extend_branches <- function() {
 }
 
 #' 本 block 是否应直接跳过（四分位已成功扩展时不再跑三分位/二分 Cox）
+#'
+#' 双库统一分位锁定时：effective_branch 会被改写为 extend_<统一方案>，
+#' 但 Gate C 对齐重跑时可能尚停在更细档（如 cox_quartile + degrade_tertile）。
+#' 此时不得因「四分位 Model2 曾显著」或 effective=extend_tertile 而跳过目标
+#' cox_tertile，否则末检查点仍是 cox_quartile → COX_UNIFIED_MISMATCH。
 cox_gate_block_is_redundant <- function(block_name, ctx) {
   branch <- if (exists("cox_gate_effective_branch", mode = "function")) {
     cox_gate_effective_branch(ctx)
   } else {
     as.character(ctx$results$cox_branch %||% "")[1L]
   }
+  actual <- as.character(ctx$results$cox_branch %||% "")[1L]
+  grouping_m <- as.character(
+    (ctx$results$cox_grouping %||% list())$method %||% ""
+  )[1L]
+  uni_locked <- isTRUE(ctx$results$dual_db_cox_unified_locked %||% FALSE)
+  uni_sch <- if (uni_locked) {
+    as.character(ctx$results$dual_db_cox_unified_scheme %||% "")[1L]
+  } else {
+    ""
+  }
+
+  # 统一方案对应的 cox_* 尚未真正落盘（grouping 未对齐）→ 绝不可判冗余
+  if (nzchar(uni_sch)) {
+    target_blk <- paste0("cox_", uni_sch)
+    if (identical(block_name, target_blk) && !identical(grouping_m, uni_sch)) {
+      return(FALSE)
+    }
+  }
+
   if (branch %in% c("extend_quartile", "extend_binary") &&
       block_name == "cox_tertile") {
     return(TRUE)
   }
   if (branch %in% c("extend_quartile", "extend_tertile") &&
       block_name == "cox_binary") {
+    # 统一锁定为 binary 且尚未跑完二分 → 不冗余
+    if (identical(uni_sch, "binary") && !identical(grouping_m, "binary")) {
+      return(FALSE)
+    }
     return(TRUE)
   }
   qg <- ctx$results$cox_quartile_gate %||% NULL
   if (block_name == "cox_tertile" && is.list(qg) && isTRUE(qg$model2_sig)) {
+    # 自然路径：四分位已过闸 → 跳过三分位
+    # 统一为 tertile/binary：四分位只是 degrade 路过，必须继续
+    if (nzchar(uni_sch) && !identical(uni_sch, "quartile")) {
+      return(FALSE)
+    }
+    # degrade_tertile 等显式降级分支：必须跑三分位
+    if (grepl("^degrade_", actual)) {
+      return(FALSE)
+    }
     return(TRUE)
   }
   FALSE
@@ -604,7 +641,56 @@ cox_gate_apply_after_grouped <- function(ctx, bl_cfg, grouped_fits, group_levels
   model2_sig <- cox_gate_check_sig(model2_fit, top_level, p_thresh)
   model1_p <- cox_gate_target_group_p(grouped_fits$model1 %||% NULL, top_level)
 
+  extend_branch <- as.character(bl_cfg$extend_branch %||% "")[1L]
+  degrade_branch <- as.character(bl_cfg$degrade_branch %||% "")[1L]
+  block_scheme <- cox_gate_scheme_from_branch(extend_branch %||% degrade_branch)
+
+  # Crude 最高组 NS：有降级分支则四→三→二继续，不得整指标失败。
+  # 仅当已无 degrade_branch（通常 cox_binary）才 stop_if_crude 终止。
+  # Gate C+ 锁定协变量重跑时亦同：统一 tertile 路过 cox_quartile 时 Q4 Crude NS
+  # 必须 degrade_tertile，禁止 PLR 类 COX 硬停（2026-11 sepsis333）。
   if (!crude_sig && isTRUE(bl_cfg$stop_if_crude_highest_ns %||% TRUE)) {
+    uni_d <- if (nzchar(unified_scheme) &&
+                 exists("logistic_gate_scheme_depth", mode = "function")) {
+      logistic_gate_scheme_depth(unified_scheme)
+    } else {
+      NA_integer_
+    }
+    blk_d <- if (exists("logistic_gate_scheme_depth", mode = "function")) {
+      logistic_gate_scheme_depth(block_scheme)
+    } else {
+      NA_integer_
+    }
+    uni_needs_coarser <- is.finite(uni_d) && is.finite(blk_d) && blk_d < uni_d
+    can_cascade <- nzchar(degrade_branch) || uni_needs_coarser
+    if (can_cascade) {
+      br <- if (nzchar(degrade_branch)) {
+        degrade_branch
+      } else {
+        paste0("degrade_", unified_scheme)
+      }
+      ctx$results$cox_branch <- br
+      cli::cli_alert_warning(
+        paste0(
+          "cox_gate: Crude 最高组 ", top_level, " P=",
+          if (is.na(crude_p)) "NA" else format(round(crude_p, 4), scientific = FALSE),
+          " >= ", p_thresh, " → ", br, "（级联降级，不终止）"
+        )
+      )
+      ctx$results$cox_gate_detail <- list(
+        top_level = top_level,
+        p_threshold = p_thresh,
+        crude_p = crude_p,
+        model1_p = model1_p,
+        model2_p = model2_p,
+        crude_sig = FALSE,
+        model1_sig = model1_sig,
+        model2_sig = model2_sig,
+        branch = br,
+        action = "degrade_crude_ns"
+      )
+      return(ctx)
+    }
     stop(
       "cox_gate: Crude 最高组 ", top_level, " P=",
       if (is.na(crude_p)) "NA" else format(round(crude_p, 4), scientific = FALSE),
@@ -612,10 +698,6 @@ cox_gate_apply_after_grouped <- function(ctx, bl_cfg, grouped_fits, group_levels
       call. = FALSE
     )
   }
-
-  extend_branch <- as.character(bl_cfg$extend_branch %||% "")[1L]
-  degrade_branch <- as.character(bl_cfg$degrade_branch %||% "")[1L]
-  block_scheme <- cox_gate_scheme_from_branch(extend_branch %||% degrade_branch)
 
   gate_out <- cox_gate_unified_blocks_extend(
     ctx, block_scheme, model2_sig, extend_branch, degrade_branch
@@ -682,8 +764,11 @@ pipeline_cox_gate_should_skip <- function(block_name, ctx, pipeline) {
       "cox_binary",
       "km_binary", "segmented_cox_binary", "subgroup_prognosis"
     ),
+    # 注意：不得把 cox_tertile 列入 extend_tertile。
+    # Gate C 统一锁定后 effective_branch=extend_tertile，若跳过 cox_tertile，
+    # 对齐重跑会停在 cox_quartile → COX_UNIFIED_MISMATCH（PLR sepsis333 2026-11）。
     extend_tertile = c(
-      "cox_tertile", "cox_binary", "km_binary"
+      "cox_binary", "km_binary"
     ),
     degrade_binary = c(
       "rcs_prognosis", "km_strata",
@@ -695,7 +780,20 @@ pipeline_cox_gate_should_skip <- function(block_name, ctx, pipeline) {
   )
 
   skip_list <- skip_by_branch[[branch]] %||% character(0)
-  isTRUE(block_name %in% skip_list)
+  if (!isTRUE(block_name %in% skip_list)) return(FALSE)
+
+  # 双保险：统一方案目标块在 grouping 未对齐前永不跳过
+  if (nzchar(as.character(ctx$results$dual_db_cox_unified_scheme %||% "")[1L])) {
+    uni_sch2 <- as.character(ctx$results$dual_db_cox_unified_scheme)[1L]
+    grouping_m2 <- as.character(
+      (ctx$results$cox_grouping %||% list())$method %||% ""
+    )[1L]
+    if (identical(block_name, paste0("cox_", uni_sch2)) &&
+        !identical(grouping_m2, uni_sch2)) {
+      return(FALSE)
+    }
+  }
+  TRUE
 }
 
 # ── Gate C 后双库联合剪枝：共用 Model2 子集，使两库最高档 M2+M3 均显著 ──

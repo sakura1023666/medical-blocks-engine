@@ -379,7 +379,8 @@ ckm_stroke_index_formula_expr <- function(index_name) {
     sdLDL_C = "LDL \u2212 lbLDL; lbLDL = 1.43\u00d7LDL \u2212 0.14\u00d7ln(TG)\u00d7LDL \u2212 8.99",
     METS_VF = "4.466 + 0.011\u00d7[ln(METSIR)]\u00b3 + 3.239\u00d7[ln(WC/Height)]\u00b3 + 0.319\u00d7Gender + 0.594\u00d7ln(Age)",
     ePWV = "Greve CVD-risk ePWV from Age and mean blood pressure",
-    ABSI = "WC / (BMI^(2/3) \u00d7 Height^(1/2))",
+    # Krakauer 米制：库内 cm 须 /100；与 prepare_hrs 一致
+    ABSI = "(WC/100) / (BMI^(2/3) \u00d7 (Height/100)^(1/2))",
     WWI = "WC / \u221aWeight",
     BRI = "364.2 \u2212 365.5 \u00d7 \u221a(1 \u2212 (WC/(2\u03c0))^2 / (0.5\u00d7Height)^2)",
     # Woolcott 2016 Sci Rep：男 64\u221220\u00d7(H/WC)，女 76\u221220\u00d7(H/WC)；H 与 WC 同单位
@@ -389,6 +390,27 @@ ckm_stroke_index_formula_expr <- function(index_name) {
   )
   if (!nzchar(idx) || !(idx %in% names(.known))) return(NA_character_)
   unname(.known[[idx]])
+}
+
+#' HRS 癌症 cum×k-means：波次角色说明（Methods / 项目信息 / Data README）
+#'
+#' 禁止写成「仅使用 2012/2016/2020 三个波次」。源目录可有 8 个癌症 CSV，
+#' 入模角色见返回字符向量。
+ckm_stroke_hrs_cancer_wave_methods_lines <- function(lang = c("en", "zh")) {
+  lang <- match.arg(lang)
+  if (identical(lang, "zh")) {
+    c(
+      "HRS：人体测量暴露仅用 2012、2016 两波计算指标（累计暴露与 k-means）。",
+      "癌症状态源文件覆盖 2006–2020 共 8 个两年一波提取：2006–2014 合并判定 2016 前癌史；2016 为风险起点（须无癌）；2020 为新发结局；2018 读入但主分析未用于暴露/排除/结局。",
+      "勿写「仅使用 2012/2016/2020 三个波次」。"
+    )
+  } else {
+    c(
+      "Cancer status files from HRS waves 2006, 2008, 2010, 2012, 2014, 2016, 2018, and 2020 (eight biennial extracts) were available in the source folder.",
+      "Wave use was role-specific and is not limited to three calendar years: (i) anthropometric exposure used only the 2012 and 2016 dabiao baselines; (ii) risk-origin cancer-free status required 2016 cancer status = 0 and no prior positive cancer report in 2006–2014 (ever-before-2016); (iii) the primary outcome was 2020 cancer status = 1.",
+      "The 2018 cancer extract was read with the other years but was not used for exposure, ever-before exclusion, or the primary endpoint."
+    )
+  }
 }
 
 #' 从森林行 CSV/DF 写 Figure S2/S3 image_information（禁止「未收获」交差）
@@ -516,10 +538,39 @@ ckm_stroke_fmt_or_tilde <- function(est, lo, hi, digits = 3L) {
     est, lo, hi
   )
 }
-ckm_stroke_mean_sd <- function(x) {
+#' Adaptive mean (SD) digits so small-scale exposures (e.g. Krakauer ABSI ~0.08)
+#' never print SD as 0.00 when the true SD is > 0.
+ckm_stroke_desc_digits <- function(x, default = 2L, max_dig = 4L) {
+  x <- as.numeric(x)
+  x <- x[is.finite(x)]
+  dig0 <- as.integer(default %||% 2L)[1L]
+  if (!is.finite(dig0) || dig0 < 0L) dig0 <- 2L
+  max_dig <- as.integer(max_dig %||% 4L)[1L]
+  if (!length(x)) return(dig0)
+  m <- abs(mean(x))
+  s <- stats::sd(x)
+  if (!is.finite(s)) s <- 0
+  # magnitude gate (same spirit as class-footnote adaptive digits)
+  dig <- if (m >= 1 || s >= 1) dig0 else if (m >= 0.1 || s >= 0.1) max(dig0, 3L) else max(dig0, 4L)
+  dig <- min(as.integer(dig), max_dig)
+  # bump until formatted SD is non-zero when true SD > 0
+  if (is.finite(s) && s > 0) {
+    while (dig < max_dig) {
+      s_txt <- sprintf(paste0("%.", dig, "f"), s)
+      if (!identical(s_txt, sprintf(paste0("%.", dig, "f"), 0))) break
+      dig <- dig + 1L
+    }
+  }
+  as.integer(dig)
+}
+ckm_stroke_mean_sd <- function(x, digits = NULL) {
   x <- as.numeric(x); x <- x[is.finite(x)]
   if (!length(x)) return("")
-  dig <- as.integer(ckm_stroke_pub_digits()$desc %||% 2L)[1L]
+  dig <- if (!is.null(digits) && is.finite(as.numeric(digits)[1L])) {
+    as.integer(digits)[1L]
+  } else {
+    ckm_stroke_desc_digits(x, default = as.integer(ckm_stroke_pub_digits()$desc %||% 2L)[1L])
+  }
   sprintf(paste0("%.", dig, "f (%.", dig, "f)"), mean(x), stats::sd(x))
 }
 ckm_stroke_n_pct <- function(n, den) {
@@ -748,6 +799,16 @@ ckm_stroke_build_table1_by_class <- function(
   if ("Marital" %in% names(data)) parts[[length(parts) + 1L]] <- .cat_block("Marital status, n (%)", data$Marital)
 
   parts[[length(parts) + 1L]] <- .empty_row("Vital signs and laboratory tests")
+  # HRS 等库常存 TC / WC；正式 rebuild 会别名，此处兜底避免漏行
+  if (!"Total_Cholesterol" %in% names(data) && "TC" %in% names(data)) {
+    data$Total_Cholesterol <- data$TC
+  }
+  if (!"Waist_circumference" %in% names(data) && "WC" %in% names(data)) {
+    data$Waist_circumference <- as.numeric(data$WC)
+  }
+  if (!"Triglycerides" %in% names(data) && "TG" %in% names(data)) {
+    data$Triglycerides <- data$TG
+  }
   for (v in c("SBP", "DBP", "Waist_circumference", "Glucose", "Total_Cholesterol",
               "Triglycerides", "HDL", "LDL", "HbA1c", "UA", "eGFR")) {
     if (!v %in% names(data)) next

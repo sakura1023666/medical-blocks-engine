@@ -286,42 +286,53 @@ environment_batch_run_tail_layer <- function(root, config, pipeline_tail) {
   shared_ctx <- environment_batch_load_checkpoint_ctx(ck_dir, "bkmr_analysis")
   cfg <- environment_batch_sync_config_from_ctx(cfg, shared_ctx)
 
-  cli::cli_h2("尾段 Step08–09: qgcomp → mediation")
-  run_pipeline(
-    root, config = cfg, pipeline = pl,
-    run_opts = list(
-      initial_ctx = shared_ctx,
-      only = c("qgcomp_environment", "mediation_ers_environment")
-    )
+  tail_blocks <- as.character(pl$blocks %||% character(0))
+  # 亚组由下方 strata 循环单独跑；其余尾段块（qgcomp / mediation / attrition 等）一次 only
+  main_tail <- setdiff(
+    tail_blocks,
+    c("subgroup_environment_or", "environment_target_enrichment")
   )
-
-  strata <- bc$subgroup_strata %||% list()
-  if (!length(strata)) {
-    cli::cli_alert_info("未配置 subgroup_strata，跳过 Step10 亚组")
-    return(invisible(NULL))
-  }
-
-  for (i in seq_along(strata)) {
-    sg <- strata[[i]]
-    sg_col <- as.character(sg$stratify_col %||% "")[1L]
-    if (!nzchar(sg_col)) next
-    cli::cli_h2("尾段 Step10 亚组 [{sg_col}]")
-    cfg_i <- cfg
-    cfg_i$subgroup_environment_or <- utils::modifyList(
-      cfg$subgroup_environment_or %||% list(),
-      sg
-    )
+  if (length(main_tail)) {
+    cli::cli_h2("尾段主块: {paste(main_tail, collapse = ' → ')}")
     run_pipeline(
-      root, config = cfg_i, pipeline = pl,
+      root, config = cfg, pipeline = pl,
       run_opts = list(
         initial_ctx = shared_ctx,
-        only = "subgroup_environment_or"
+        only = main_tail
       )
     )
+  } else {
+    cli::cli_alert_info("尾段无主块（仅亚组/富集或空 pipeline_tail）")
   }
 
-  if ("environment_target_enrichment" %in% pl$blocks) {
-    cli::cli_h2("尾段 Step12: environment_target_enrichment")
+  strata <- bc$subgroup_strata %||% list()
+  if (!length(strata) || !("subgroup_environment_or" %in% tail_blocks)) {
+    if (!length(strata)) {
+      cli::cli_alert_info("未配置 subgroup_strata，跳过亚组")
+    }
+  } else {
+    for (i in seq_along(strata)) {
+      sg <- strata[[i]]
+      sg_col <- as.character(sg$stratify_col %||% "")[1L]
+      if (!nzchar(sg_col)) next
+      cli::cli_h2("尾段亚组 [{sg_col}]")
+      cfg_i <- cfg
+      cfg_i$subgroup_environment_or <- utils::modifyList(
+        cfg$subgroup_environment_or %||% list(),
+        sg
+      )
+      run_pipeline(
+        root, config = cfg_i, pipeline = pl,
+        run_opts = list(
+          initial_ctx = shared_ctx,
+          only = "subgroup_environment_or"
+        )
+      )
+    }
+  }
+
+  if ("environment_target_enrichment" %in% tail_blocks) {
+    cli::cli_h2("尾段: environment_target_enrichment")
     run_pipeline(
       root, config = cfg, pipeline = pl,
       run_opts = list(

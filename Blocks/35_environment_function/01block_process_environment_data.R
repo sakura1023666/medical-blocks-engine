@@ -254,6 +254,10 @@ block_process_environment_data <- function(ctx, ...) {
   ctx$data$imputed <- data
   ctx$results$environment_process_stats <- stats
   ctx$results$environment_voc_cols <- voc_present
+  # 供下游 GLM（match_lasso=FALSE）/ 混合物块直接使用；勿与 LASSO 入选池混淆
+  if (!length(as.character(ctx$results$select_vocs %||% character(0)))) {
+    ctx$results$select_vocs <- voc_present
+  }
   ctx$results$environment_prelog_vocs <- prelog_vocs
   if (exists("environment_build_env_label_df", mode = "function")) {
     ctx$results$env_label_df <- environment_build_env_label_df(voc_present, cfg, root)

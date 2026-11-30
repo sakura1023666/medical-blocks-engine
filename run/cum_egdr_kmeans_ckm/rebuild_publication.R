@@ -254,14 +254,14 @@ message("Drawing Figure S2 / S3 forests...")
 s2_rows <- ckm_stroke_forest_free_stats(
   data, "cum_eGDR", TRUE,
   file.path(fig_dir, "Figure S2. Cumulative eGDR subgroup HR.pdf"),
-  title = "Fig. S2  Subgroup analysis (Cox, per 1-unit cum-eGDR)",
+  title = "Figure S2  Subgroup analysis (Cox, per 1-unit cum-eGDR)",
   index_lab = "eGDR",
   scale = "unit"
 )
 s3_rows <- ckm_stroke_forest_free_stats(
   data, "cum_eGDR", FALSE,
   file.path(fig_dir, "Figure S3. Cumulative eGDR subgroup OR.pdf"),
-  title = "Fig. S3  Subgroup analysis (Logistic, per 1-unit cum-eGDR)",
+  title = "Figure S3  Subgroup analysis (Logistic, per 1-unit cum-eGDR)",
   index_lab = "eGDR",
   scale = "unit"
 )

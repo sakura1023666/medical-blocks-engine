@@ -226,6 +226,22 @@ Fix:
 | Methods 只写 “Boruta/SHAP screening” 无 confirmed 清单规则、SHAP 实现/包、ntree/seed、Model3 交集规则 | P0 | 补可复述方法句 + 最终协变量名单（Stroke ANLR 14d 2026-11） |
 | Methods 未声明 RCS 结点数与位置（如 3 knots @ P10/P50/P90 或 ns 内结点百分位） | P0 | 按代码写实 knots（Stroke ANLR 14d 2026-11） |
 
+## Medical Blocks 累积暴露 × k-means / HRS 交付漏检（强制；2026-11 ABSI 癌症）
+
+凡审 **cum_egdr_kmeans / HRS 单库轨迹** 发表根，另过本表。规则文件：`.cursor/rules/cum_kmeans_hrs_pub_p1_gate.mdc`。
+
+| 信号 | 级别 | 必做 |
+|------|------|------|
+| HRS 表脚注残留 ELSA `Wave 4`/`Wave 6`，而 Fig/曝光行用 2012/2016 | P1 | 脚注改日历年；`ckm_stroke_class_display_labels(t1_wave_lab="2012", t2_wave_lab="2016")` |
+| `force_k=3` 仍写 across Class 1–4 | P1 | 改为 Class 1–3 |
+| 森林图面标题 `Fig. S2`/`Fig. S3` | P1 | 重导为 `Figure S2`/`Figure S3` |
+| Dyslipidaemia 与 Dyslipidemia 混用 | P1 | 全文 Dyslipidemia |
+| 主文未调 Age，却写 age adjustment abolished，而 S5 Q4 仍边界显著 | P0/P1 | 改为 attenuated/borderline；升格讨论 S5/S6 |
+| Methods 写 RCS 5/50/95 但 nk=3 实为 10/50/90 | P1 | 按 Hmisc/rms 默认写实 |
+| 实体图已在却 Methods 留 when present/if exported | P1 | 删对冲语 |
+| 把上游腰围未测比例写成分析集缺失 62% | P0/P1 | 分析集已剔暴露不全；写选择入样偏倚 |
+| Table1 ABSI 等小量纲 `0.08 (0.00)`（真 SD>0 被两位收成 0） | P1 | `ckm_stroke_mean_sd` 自适应位数；重导 Table1；禁固定 %.2f |
+
 ## Medical Blocks 交叉滞后 / FI 暴露交付漏检（强制；2026-11 depression×HTN×FI）
 
 凡审 **cross-lagged / frailty index / 抑郁人群×共病结局** 发表根，在通用交付漏检之外另过本表。踩坑课题：`22_depression/cross-laged_40595747`。

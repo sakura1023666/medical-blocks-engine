@@ -185,11 +185,30 @@
 
   ## 直方图（Frequency %）— 与原文红柱风格接近；仅计入作图横轴窗口内
   ## fit$data 列顺序 = need；第一列是 index（见 .rsh06_fit_panel）
+  ## breaks 必须严格递增：否则 hist→cut 报 subscript out of bounds（SII Low SOFA 已踩）
   xv <- suppressWarnings(as.numeric(fit$data[[1L]]))
-  xv <- xv[is.finite(xv) & xv >= xl[1L] & xv <= xl[2L]]
-  br <- seq(xl[1L], xl[2L], length.out = 31L)
-  h <- graphics::hist(xv, breaks = br, plot = FALSE)
-  freq_pct <- 100 * h$counts / max(1, sum(h$counts))
+  if (!length(xv) || !ncol(fit$data)) {
+    xv <- numeric(0)
+  } else {
+    xv <- xv[is.finite(xv) & xv >= xl[1L] & xv <= xl[2L]]
+  }
+  br <- pretty(xl, n = 30L)
+  br <- sort(unique(as.numeric(br)))
+  br <- br[is.finite(br)]
+  if (length(br) < 2L || diff(range(br)) <= 0) {
+    br <- c(xl[1L], xl[2L])
+  }
+  if (br[1L] > xl[1L]) br <- c(xl[1L], br)
+  if (br[length(br)] < xl[2L]) br <- c(br, xl[2L])
+  br <- sort(unique(br))
+  if (length(br) < 2L) br <- c(xl[1L], xl[1L] + max(abs(xl[1L]) * 1e-6, 1e-6))
+  h <- tryCatch(
+    graphics::hist(xv, breaks = br, plot = FALSE),
+    error = function(e) {
+      list(counts = 0, breaks = br)
+    }
+  )
+  freq_pct <- 100 * as.numeric(h$counts %||% 0) / max(1, sum(as.numeric(h$counts %||% 0)))
   freq_max <- max(freq_pct, na.rm = TRUE)
   if (!is.finite(freq_max) || freq_max <= 0) freq_max <- 1
 
@@ -203,11 +222,14 @@
   ## 直方图映射到 HR 轴上半高度的约 35%
   hist_top <- yl[1L] + (yl[2L] - yl[1L]) * 0.38
   y_hist <- yl[1L] + freq_pct / freq_max * (hist_top - yl[1L])
-  graphics::rect(
-    h$breaks[-length(h$breaks)], yl[1L],
-    h$breaks[-1L], y_hist,
-    col = hist_col, border = NA
-  )
+  hb <- as.numeric(h$breaks %||% br)
+  if (length(hb) >= 2L && length(y_hist) == (length(hb) - 1L)) {
+    graphics::rect(
+      hb[-length(hb)], yl[1L],
+      hb[-1L], y_hist,
+      col = hist_col, border = NA
+    )
+  }
   ## CI 带
   ok <- is.finite(x) & is.finite(hr) & is.finite(lo_hr) & is.finite(hi_hr)
   if (any(ok)) {
@@ -347,42 +369,56 @@ block_rcs_sofa_horizon <- function(ctx, ...) {
   for (ri in seq_along(row_levels)) {
     for (hi in seq_along(want)) {
       k <- k + 1L
-      sp <- hspecs[[want[[hi]]]]
-      sub <- data[data[[sofa_bin]] == row_levels[[ri]], , drop = FALSE]
-      x_min_i <- NULL
-      x_max_i <- NULL
-      if (use_fixed_xlim) {
-        x_min_i <- as.numeric(xlim_cfg[1L])
-        x_max_i <- as.numeric(xlim_cfg[2L])
-      } else if (length(pq) >= 2L && index_var %in% names(sub)) {
-        qs <- as.numeric(stats::quantile(
-          suppressWarnings(as.numeric(sub[[index_var]])),
-          probs = pq[1:2], na.rm = TRUE, names = FALSE
-        ))
-        if (all(is.finite(qs)) && qs[2L] > qs[1L]) {
-          x_min_i <- qs[1L]
-          x_max_i <- qs[2L]
+      # 整格 tryCatch：拟合/分位/cli 任一 subscript OOB 不得炸整指标（SII 2026-11）
+      panel_res <- tryCatch({
+        sp <- hspecs[[want[[hi]]]]
+        sub <- data[data[[sofa_bin]] == row_levels[[ri]], , drop = FALSE]
+        x_min_i <- NULL
+        x_max_i <- NULL
+        if (use_fixed_xlim) {
+          x_min_i <- as.numeric(xlim_cfg[1L])
+          x_max_i <- as.numeric(xlim_cfg[2L])
+        } else if (length(pq) >= 2L && index_var %in% names(sub)) {
+          qs <- as.numeric(stats::quantile(
+            suppressWarnings(as.numeric(sub[[index_var]])),
+            probs = pq[1:2], na.rm = TRUE, names = FALSE
+          ))
+          if (length(qs) >= 2L && all(is.finite(qs)) && qs[2L] > qs[1L]) {
+            x_min_i <- qs[1L]
+            x_max_i <- qs[2L]
+          }
         }
-      }
-      fits[[k]] <- tryCatch(
-        .rsh06_fit_panel(
+        fit_k <- .rsh06_fit_panel(
           sub, index_var, sp$time, sp$event, nk, covs,
           x_min = x_min_i, x_max = x_max_i
-        ),
-        error = function(e) {
-          cli::cli_alert_warning(
-            "rcs_sofa_horizon: {row_labs[[ri]]} × {sp$label} 拟合失败: {conditionMessage(e)}"
-          )
-          NULL
-        }
-      )
-      if (is.null(fits[[k]])) {
+        )
+        list(ok = TRUE, fit = fit_k, sp = sp, err = NULL)
+      }, error = function(e) {
+        list(ok = FALSE, fit = NULL, sp = hspecs[[want[[hi]]]] %||% list(label = want[[hi]]),
+             err = conditionMessage(e))
+      })
+      fits[[k]] <- panel_res$fit
+      sp_lab <- as.character((panel_res$sp %||% list())$label %||% want[[hi]])[1L]
+      if (!isTRUE(panel_res$ok)) {
         cli::cli_alert_warning(
-          "rcs_sofa_horizon: 跳过 {row_labs[[ri]]} × {sp$label}（不可估）"
+          paste0("rcs_sofa_horizon: ", row_labs[[ri]], " × ", sp_lab,
+                 " 拟合失败: ", panel_res$err %||% "unknown")
+        )
+      } else if (is.null(fits[[k]])) {
+        cli::cli_alert_warning(
+          paste0("rcs_sofa_horizon: 跳过 ", row_labs[[ri]], " × ", sp_lab, "（不可估）")
         )
       } else {
+        xl1 <- suppressWarnings(as.numeric(fits[[k]]$x_lim[1L]))
+        xl2 <- suppressWarnings(as.numeric(fits[[k]]$x_lim[2L]))
         cli::cli_alert_info(
-          "{row_labs[[ri]]} × {want[[hi]]}: n={fits[[k]]$n}, events={fits[[k]]$events}, P-nl={(.rsh06_fmt_p(fits[[k]]$p_nonlinear))}, x=[{round(fits[[k]]$x_lim[1], 3)}, {round(fits[[k]]$x_lim[2], 3)}]"
+          paste0(
+            row_labs[[ri]], " × ", want[[hi]],
+            ": n=", fits[[k]]$n %||% NA,
+            ", events=", fits[[k]]$events %||% NA,
+            ", P-nl=", .rsh06_fmt_p(fits[[k]]$p_nonlinear),
+            ", x=[", round(xl1, 3), ", ", round(xl2, 3), "]"
+          )
         )
       }
     }

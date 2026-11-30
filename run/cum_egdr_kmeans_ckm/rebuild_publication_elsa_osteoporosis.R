@@ -780,7 +780,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   s2_rows <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", TRUE,
     file.path(fig_dir, sprintf("Figure S2. Cumulative %s subgroup HR.pdf", ix_lab)),
-    title = sprintf("Fig. S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, ix_lab),
+    title = sprintf("Figure S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, ix_lab),
     outcome = outcome,
     expo_lab = paste("cumulative", ix_lab),
     index_lab = ix_lab,
@@ -793,7 +793,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   s3_rows <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", FALSE,
     file.path(fig_dir, sprintf("Figure S3. Cumulative %s subgroup OR.pdf", ix_lab)),
-    title = sprintf("Fig. S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, ix_lab),
+    title = sprintf("Figure S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, ix_lab),
     outcome = outcome,
     expo_lab = paste("cumulative", ix_lab),
     index_lab = ix_lab,

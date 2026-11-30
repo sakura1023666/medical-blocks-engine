@@ -4,6 +4,20 @@
 
 subgroup_pretty_label <- function(x) {
   x <- as.character(x %||% "")
+  ov <- getOption("blocks_var_display_labels", default = NULL)
+  if (is.list(ov) && length(ov)) {
+    for (i in seq_along(x)) {
+      raw <- x[[i]]
+      if (!nzchar(raw) || grepl("^\\s", raw)) next
+      if (!is.null(ov[[raw]]) && nzchar(as.character(ov[[raw]])[1L])) {
+        x[[i]] <- as.character(ov[[raw]])[1L]
+        next
+      }
+      spaced <- gsub("_", " ", raw, fixed = TRUE)
+      hit <- names(ov)[tolower(gsub("_", " ", names(ov), fixed = TRUE)) == tolower(spaced)]
+      if (length(hit)) x[[i]] <- as.character(ov[[hit[[1L]]]])[1L]
+    }
+  }
   x <- gsub("_", " ", x, fixed = TRUE)
   x <- gsub("\\s+", " ", x)
   x <- gsub("([0-9]{2})\\s+([0-9]{2})", "\\1-\\2", x, perl = TRUE)
@@ -670,6 +684,7 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
   fx <- sub_cfg$forest_xlim %||% c(0.2, 4)
   fx <- suppressWarnings(as.numeric(fx))
   if (length(fx) != 2L || any(!is.finite(fx)) || fx[2] <= fx[1]) fx <- c(0.2, 4)
+  xlim_fixed <- isTRUE(sub_cfg$forest_xlim_fixed)
   # 上限：config$subgroup$forest_xlim_max；默认 80（旧默认 10 会把 OR>10 的点全部裁出画布）
   max_xlim <- suppressWarnings(as.numeric(sub_cfg$forest_xlim_max %||% 80)[1L])
   if (!is.finite(max_xlim) || max_xlim < 2) max_xlim <- 80
@@ -680,7 +695,7 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
   finite_lower <- plot_df$Lower[
     is.finite(plot_df$Lower) & plot_df$Lower > 0
   ]
-  if (length(finite_est) || length(finite_upper)) {
+  if (!xlim_fixed && (length(finite_est) || length(finite_upper))) {
     # 优先盖住 ≥90% 的点估计与上界，避免“表有 OR、图上空”
     p90_est <- if (length(finite_est))
       as.numeric(stats::quantile(finite_est, 0.90, na.rm = TRUE)) else 0
@@ -694,7 +709,7 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
     }
   }
   # 下界：保护性 OR（如 0.04）时 CI 常低于 config 默认 0.2，导致“图空白/CI 全在 xlim 外”
-  if (length(finite_lower) || length(finite_est)) {
+  if (!xlim_fixed && (length(finite_lower) || length(finite_est))) {
     min_pos_cfg <- suppressWarnings(as.numeric(sub_cfg$forest_xlim_log_min %||% 0.01)[1L])
     if (!is.finite(min_pos_cfg) || min_pos_cfg <= 0) min_pos_cfg <- 0.01
     min_raw <- min(c(finite_lower, finite_est[finite_est > 0]), na.rm = TRUE)
@@ -708,9 +723,9 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
       }
     }
   }
-  if (fx[2] > max_xlim) fx[2] <- max_xlim
+  if (!xlim_fixed && fx[2] > max_xlim) fx[2] <- max_xlim
   # 若仍有大量点估计落在 xlim 外，再尽量抬到 max_xlim（仍保留箭头提示超界 CI）
-  if (length(finite_est)) {
+  if (!xlim_fixed && length(finite_est)) {
     n_out <- sum(finite_est > fx[2], na.rm = TRUE)
     if (n_out > 0L && fx[2] < max_xlim) {
       fx[2] <- min(max_xlim, max(fx[2], ceiling(max(finite_est[finite_est <= max_xlim], na.rm = TRUE) * 1.05)))
@@ -746,9 +761,12 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
   }
   if (!length(ft)) ft <- seq(fx[1], fx[2], length.out = 3L)
   # 轴端留白：首尾刻度不要贴死 xlim，否则 0.2 的「0」和右侧末刻度会被 clip
+  # forest_xlim_fixed=TRUE 时不扩边，让配置的 ticks 占满整轴
   tick_pad <- suppressWarnings(as.numeric(sub_cfg$forest_tick_pad_mult %||% 2.2)[1L])
-  if (!is.finite(tick_pad) || tick_pad < 1.05) tick_pad <- 2.2
-  if (x_trans %in% c("log", "log2", "log10")) {
+  if (!is.finite(tick_pad) || tick_pad < 1) tick_pad <- 2.2
+  if (isTRUE(xlim_fixed)) {
+    cli::cli_alert_info("Subgroup forest: xlim fixed at c({fx[1]}, {fx[2]})（无 tick pad）")
+  } else if (x_trans %in% c("log", "log2", "log10")) {
     fx[1] <- max(fx[1] / tick_pad, .Machine$double.eps * 10)
     fx[2] <- fx[2] * tick_pad
   } else {
@@ -830,20 +848,6 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
     .col_or_blank("P value"),
     .col_or_blank("P for interaction")
   ))
-  ## 强制 P / P-int 为三位小数字符串（禁止图面 0.5 / 0.06 这种去尾随 0）
-  for (pc in c("P value", "P for interaction")) {
-    if (!pc %in% names(disp)) next
-    disp[[pc]] <- vapply(seq_len(nrow(disp)), function(i) {
-      raw <- disp[[pc]][[i]]
-      if (is.null(raw) || length(raw) < 1L) return(" ")
-      s <- trimws(as.character(raw)[1L])
-      if (!nzchar(s) || toupper(s) %in% c("NA", "NE", "NAN", "-")) return(if (toupper(s) == "NE") "NE" else " ")
-      if (grepl("^[<>]", s)) return(s)
-      xv <- suppressWarnings(as.numeric(gsub("[^0-9.eE+-]", "", s)))
-      if (!is.finite(xv)) return(s)
-      subgroup_format_p(xv)
-    }, character(1L))
-  }
   ci_col_idx <- which(forest_col_names == " ")[[1L]]
 
   if (x_trans %in% c("log", "log2", "log10")) {
@@ -860,7 +864,10 @@ subgroup_build_one_forest <- function(plot_df, final_subgroup_vars, sub_cfg,
     upper = list(plot_df$Upper),
     ci_column = c(ci_col_idx),
     sizes = 0.55,
-    ref_line = 1,
+    ref_line = {
+      rl <- suppressWarnings(as.numeric(sub_cfg$forest_ref_line %||% NA_real_)[1L])
+      if (is.finite(rl)) rl else 1
+    },
     arrow_lab = arrow_lab,
     xlim = fx,
     ticks_at = ft,

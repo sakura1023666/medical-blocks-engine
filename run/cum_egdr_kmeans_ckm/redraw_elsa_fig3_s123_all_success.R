@@ -140,7 +140,7 @@ suppressPackageStartupMessages({
   s2 <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", TRUE,
     file.path(.fig, sprintf("Figure S2. Cumulative %s subgroup HR.pdf", index)),
-    title = sprintf("Fig. S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, index),
+    title = sprintf("Figure S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, index),
     index_lab = index,
     scale = "unit",
     unit_delta = .ud,
@@ -149,7 +149,7 @@ suppressPackageStartupMessages({
   s3 <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", FALSE,
     file.path(.fig, sprintf("Figure S3. Cumulative %s subgroup OR.pdf", index)),
-    title = sprintf("Fig. S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, index),
+    title = sprintf("Figure S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, index),
     index_lab = index,
     scale = "unit",
     unit_delta = .ud,

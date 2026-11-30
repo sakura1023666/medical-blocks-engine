@@ -333,11 +333,17 @@
     environment_resolve_label_map(cfg)
   } else NULL
   .mcnw_disp <- function(v) {
-    if (exists("environment_display_label", mode = "function")) {
-      environment_display_label(as.character(v), env_label_map)
-    } else {
-      gsub("_", " ", as.character(v), fixed = TRUE)
-    }
+    v <- as.character(v)
+    out <- vapply(v, function(one) {
+      lab <- if (exists("environment_display_label", mode = "function")) {
+        as.character(environment_display_label(one, env_label_map))[1L]
+      } else {
+        gsub("_", " ", one, fixed = TRUE)
+      }
+      if (!nzchar(lab %||% "")) lab <- one
+      lab
+    }, character(1L), USE.NAMES = FALSE)
+    out
   }
   exposure <- if (exists("pipeline_index_exposure_var", mode = "function")) {
     pipeline_index_exposure_var(cfg)
@@ -389,13 +395,21 @@
   }
 
   vif_export$Variable_display <- .mcnw_disp(vif_export$Variable)
+  vif_export$VIF <- suppressWarnings(as.numeric(unlist(vif_export$VIF)))
   write.csv(
-    vif_export[, c("Variable_display", "VIF"), drop = FALSE],
+    data.frame(
+      Variable_display = as.character(vif_export$Variable_display),
+      VIF = vif_export$VIF,
+      stringsAsFactors = FALSE
+    ),
     file.path(ctx$output_dir, csv_name), row.names = FALSE
   )
   cli::cli_alert_success("Saved: {csv_name}（仅 VIF < {thr}；暴露指标始终保留）")
-  tbl_pub <- vif_export[, c("Variable", "VIF"), drop = FALSE]
-  tbl_pub$Variable <- .mcnw_disp(tbl_pub$Variable)
+  tbl_pub <- data.frame(
+    Variable = .mcnw_disp(vif_export$Variable),
+    VIF = vif_export$VIF,
+    stringsAsFactors = FALSE
+  )
   tbl_pub$VIF <- format_vif_pub_column(tbl_pub$VIF)
   cap_vif <- table_caption %||% paste0("Weighted Multicollinearity Analysis (VIF, NHANES) — ", phase_label)
   cap_vif <- sub("^Table S\\d+[a-z]?\\.\\s*", "", cap_vif)

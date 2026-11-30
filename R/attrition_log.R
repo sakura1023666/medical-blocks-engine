@@ -11,9 +11,12 @@ attrition_n_current <- function(ctx) {
 
 attrition_ensure_log <- function(ctx) {
   if (is.null(ctx$results) || !is.list(ctx$results)) ctx$results <- list()
-  if (is.null(ctx$results$attrition) || !is.list(ctx$results$attrition)) {
+  # data.frame 也是 list；若误写入纳排表，必须重建为 list(log=…)
+  att <- ctx$results$attrition
+  if (is.null(att) || is.data.frame(att) || !is.list(att) ||
+      (!is.null(att$log) && is.data.frame(att$log))) {
     ctx$results$attrition <- list(log = list())
-  } else if (is.null(ctx$results$attrition$log) || !is.list(ctx$results$attrition$log)) {
+  } else if (is.null(att$log) || !is.list(att$log) || is.data.frame(att$log)) {
     ctx$results$attrition$log <- list()
   }
   ctx

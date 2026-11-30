@@ -301,8 +301,10 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     paste(models$Model2, collapse = "+"),
     paste(models$Model3, collapse = "+")
   ))
+  # HRS calendar years (not ELSA Wave 4/6 labels)
   class_disp <- ckm_stroke_class_display_labels(
-    data, t1_col = "eGDR_t1", t2_col = "eGDR_t2", cmap = cmap
+    data, t1_col = "eGDR_t1", t2_col = "eGDR_t2", cmap = cmap,
+    t1_wave_lab = "2012", t2_wave_lab = "2016"
   )
   ref_disp <- class_disp$summary$display[class_disp$summary$class == cmap$ref_class][1L]
   n_q <- nlevels(factor(data$eGDR_tertile))
@@ -781,7 +783,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   s2_rows <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", TRUE,
     file.path(fig_dir, sprintf("Figure S2. Cumulative %s subgroup HR.pdf", ix_lab)),
-    title = sprintf("Fig. S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, ix_lab),
+    title = sprintf("Figure S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, ix_lab),
     outcome = outcome,
     expo_lab = paste("cumulative", ix_lab),
     index_lab = ix_lab,
@@ -794,7 +796,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   s3_rows <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", FALSE,
     file.path(fig_dir, sprintf("Figure S3. Cumulative %s subgroup OR.pdf", ix_lab)),
-    title = sprintf("Fig. S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, ix_lab),
+    title = sprintf("Figure S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, ix_lab),
     outcome = outcome,
     expo_lab = paste("cumulative", ix_lab),
     index_lab = ix_lab,
