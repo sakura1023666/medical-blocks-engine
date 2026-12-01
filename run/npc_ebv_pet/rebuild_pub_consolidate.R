@@ -216,6 +216,23 @@ write_md(stem1, "A LOD人数；B 相对化剂量曲线（虚线=达阈 log10(2)�
 # heatmap from S17 (partial) + simple traj counts if available
 s17$rho <- as.numeric(s17$rho); s17$q <- as.numeric(s17$q)
 s17$lab <- sprintf("%.2f", s17$rho)
+# 展示层禁下划线：轴标签走 display（t0_score → T0 score 等）
+.disp_axis <- function(x) {
+  x <- as.character(x)
+  if (exists("pipeline_display_label", mode = "function")) {
+    x <- vapply(x, function(z) pipeline_display_label(z), character(1L), USE.NAMES = FALSE)
+  }
+  x <- gsub("_", " ", x, fixed = TRUE)
+  map <- c(
+    "t0 score" = "T0 score", "t0 pos" = "T0+", "t2 score" = "T2 score",
+    "t2 pos" = "T2+", "m score" = "M score", "mtvl" = "MTV", "mtv" = "MTV",
+    "tlg" = "TLG", "ntr" = "NTR", "lnode" = "Lnode", "lmtv" = "MTV", "ltlg" = "TLG"
+  )
+  key <- tolower(trimws(x))
+  ifelse(key %in% names(map), unname(map[key]), x)
+}
+if ("X" %in% names(s17)) s17$X <- .disp_axis(s17$X)
+if ("Y" %in% names(s17)) s17$Y <- .disp_axis(s17$Y)
 p2a <- ggplot(s17, aes(X, Y, fill = rho)) +
   geom_tile(color = "white", linewidth = 0.4) +
   geom_text(aes(label = lab), size = 2.6, family = font) +

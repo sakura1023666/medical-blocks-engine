@@ -259,6 +259,19 @@
 }
 
 block_rcs_sofa_horizon <- function(ctx, ...) {
+  # 外层 fail-soft：任一下标/绘图错误不得炸死整指标（sepsis333 13 指标 OOB）
+  tryCatch(
+    .block_rcs_sofa_horizon_impl(ctx, ...),
+    error = function(e) {
+      cli::cli_alert_warning(
+        paste0("rcs_sofa_horizon: 块失败已吞掉，继续流水线: ", conditionMessage(e))
+      )
+      ctx
+    }
+  )
+}
+
+.block_rcs_sofa_horizon_impl <- function(ctx, ...) {
   suppressPackageStartupMessages({
     library(survival)
     library(smoothHR)
@@ -446,49 +459,62 @@ block_rcs_sofa_horizon <- function(ctx, ...) {
   }
 
   ## 面板已各自带 x_lim（分位窗口）；此处不再用全局 xlim 覆盖，除非显式固定
+  ## 整段绘制 fail-soft：ANLR/RDW_CV 等曾在拟合成功后、出图阶段 subscript OOB 炸整指标
   ylim <- bl$ylim
   xlim_draw <- if (use_fixed_xlim) as.numeric(xlim_cfg[1:2]) else NULL
   ff <- if (isTRUE(capabilities("cairo"))) "Times New Roman" else "serif"
-  if (isTRUE(capabilities("cairo"))) {
-    grDevices::cairo_pdf(outfile, width = 12, height = 8, family = ff)
-  } else {
-    grDevices::pdf(outfile, width = 12, height = 8, family = "serif")
-  }
-  on.exit(try(grDevices::dev.off(), silent = TRUE), add = TRUE)
-  graphics::par(mfrow = c(2, 3), oma = c(0.5, 0.5, 1.5, 0.5))
-  k <- 0L
-  for (ri in 1:2) {
-    for (hi in seq_along(want)) {
-      k <- k + 1L
-      sp <- hspecs[[want[[hi]]]]
-      tryCatch(
-        .rsh06_draw_panel(
-          fits[[k]], index_lab = index_lab,
-          panel_letter = letters_mat[ri, min(hi, ncol(letters_mat))],
-          title_main = paste0(row_labs[[ri]], " — ", sp$label),
-          xlim = xlim_draw, ylim = ylim, plot_ff = ff
-        ),
-        error = function(e) {
-          plot.new()
-          title(
-            main = paste0(letters_mat[ri, min(hi, ncol(letters_mat))], "  ",
-                          row_labs[[ri]], " — ", sp$label),
-            adj = 0, cex.main = 1
-          )
-          text(0.5, 0.5, "Not estimable", cex = 1.1)
-          cli::cli_alert_warning(
-            "rcs_sofa_horizon: 面板绘制失败 {row_labs[[ri]]} × {sp$label}: {conditionMessage(e)}"
-          )
-        }
-      )
+  draw_ok <- tryCatch({
+    if (isTRUE(capabilities("cairo"))) {
+      grDevices::cairo_pdf(outfile, width = 12, height = 8, family = ff)
+    } else {
+      grDevices::pdf(outfile, width = 12, height = 8, family = "serif")
     }
-  }
-  graphics::mtext(
-    paste0("Association of ", index_lab, " with mortality, stratified by SOFA"),
-    outer = TRUE, cex = 1.05, font = 2
-  )
-  try(grDevices::dev.off(), silent = TRUE)
-  on.exit(NULL)
+    graphics::par(mfrow = c(2, 3), oma = c(0.5, 0.5, 1.5, 0.5))
+    k <- 0L
+    for (ri in 1:2) {
+      for (hi in seq_along(want)) {
+        k <- k + 1L
+        sp <- hspecs[[want[[hi]]]]
+        letter <- letters_mat[ri, min(hi, ncol(letters_mat))]
+        ttl <- paste0(row_labs[[ri]], " — ", sp$label %||% want[[hi]])
+        tryCatch(
+          .rsh06_draw_panel(
+            fits[[k]], index_lab = index_lab,
+            panel_letter = letter,
+            title_main = ttl,
+            xlim = xlim_draw, ylim = ylim, plot_ff = ff
+          ),
+          error = function(e) {
+            try(plot.new(), silent = TRUE)
+            try(title(main = paste0(letter, "  ", ttl), adj = 0, cex.main = 1), silent = TRUE)
+            try(text(0.5, 0.5, "Not estimable", cex = 1.1), silent = TRUE)
+            cli::cli_alert_warning(
+              paste0("rcs_sofa_horizon: 面板绘制失败 ", ttl, ": ", conditionMessage(e))
+            )
+          }
+        )
+      }
+    }
+    graphics::mtext(
+      paste0("Association of ", index_lab, " with mortality, stratified by SOFA"),
+      outer = TRUE, cex = 1.05, font = 2
+    )
+    try(grDevices::dev.off(), silent = TRUE)
+    TRUE
+  }, error = function(e) {
+    try(grDevices::dev.off(), silent = TRUE)
+    cli::cli_alert_warning(
+      paste0("rcs_sofa_horizon: 出图失败（已降级占位）: ", conditionMessage(e))
+    )
+    try({
+      grDevices::pdf(outfile, width = 12, height = 8)
+      plot.new()
+      title(main = "RCS by SOFA × horizon (not estimable)", adj = 0)
+      text(0.5, 0.5, paste0("Plot failed:\n", conditionMessage(e)), cex = 0.9)
+      grDevices::dev.off()
+    }, silent = TRUE)
+    FALSE
+  })
 
   ctx$results$rcs_sofa_horizon_figure <- outfile
   ctx$results$rcs_sofa_horizon_panel_stats <- lapply(seq_along(fits), function(i) {
@@ -499,7 +525,11 @@ block_rcs_sofa_horizon <- function(ctx, ...) {
   if (exists("pub_mirror_saved", mode = "function")) {
     try(pub_mirror_saved(ctx, outfile), silent = TRUE)
   }
-  cli::cli_alert_success("rcs_sofa_horizon: 已写出 {basename(outfile)}")
+  if (isTRUE(draw_ok)) {
+    cli::cli_alert_success("rcs_sofa_horizon: 已写出 {basename(outfile)}")
+  } else {
+    cli::cli_alert_warning("rcs_sofa_horizon: 已写出占位图 {basename(outfile)}（不中断流水线）")
+  }
   ctx
 }
 

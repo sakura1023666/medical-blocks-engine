@@ -326,18 +326,30 @@ block_qgcomp_environment <- function(ctx, ...) {
   # ── 拟合模型 ─────────────────────────────────────────────────────────────
   q    <- as.integer(bl_cfg$q    %||% 4L)
   seed <- as.integer(bl_cfg$seed %||% 2023L)
+  bayes <- isTRUE(bl_cfg$bayes %||% FALSE)
   set.seed(seed)
 
-  cli::cli_h2("qgcomp_environment: qgcomp.noboot (q={q})")
+  cli::cli_h2("qgcomp_environment: qgcomp.noboot (q={q}, bayes={bayes})")
   qgc_fit <- tryCatch(
     qgcomp::qgcomp.noboot(
       f      = fml,
       expnms = select_vocs,
       data   = data_qgc,
       family = stats::binomial(),
-      q      = q
+      q      = q,
+      bayes  = bayes
     ),
     error = function(e) {
+      # 分位后近共线时自动回退 bayes（Feiler 多代谢物常见）
+      if (!bayes && grepl("aliasing|correlated", conditionMessage(e), ignore.case = TRUE)) {
+        cli::cli_alert_warning(
+          "qgcomp_environment: 分位暴露别名共线，自动重试 bayes=TRUE"
+        )
+        return(qgcomp::qgcomp.noboot(
+          f = fml, expnms = select_vocs, data = data_qgc,
+          family = stats::binomial(), q = q, bayes = TRUE
+        ))
+      }
       stop("qgcomp_environment: qgcomp.noboot \u5931\u8d25: ", e$message, call. = FALSE)
     }
   )

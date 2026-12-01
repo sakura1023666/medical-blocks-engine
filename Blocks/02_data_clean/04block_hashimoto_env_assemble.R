@@ -25,7 +25,7 @@
 #    outcome_column      = "DN",
 #    analysis_group      = "Hashimoto",
 #    reference_group     = "No Hashimoto",
-#    weight_primary      = "WTSVOC2Y",
+#    weight_primary      = "WTSA2YR",  # 2011–12 尿 VOC/PAH/砷/金属 subsample A；勿用血 VOC 的 WTSVOC2Y
 #    weight_fallback     = "WTSC2YR",
 #    creat_col           = "UrineCreatinine",
 #    creat_alias         = "URXUCR",
@@ -122,8 +122,8 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
   id_col      <- as.character(bl$id_column %||% "SEQN")[1L]
   base_id_col <- as.character(bl$baseline_id_column %||% "ID")[1L]
   out_col     <- as.character(bl$outcome_column %||% "DN")[1L]
-  wt_primary  <- as.character(bl$weight_primary %||% "WTSVOC2Y")[1L]
-  wt_fallback <- as.character(bl$weight_fallback %||% "WTSC2YR")[1L]
+  wt_primary  <- as.character(bl$weight_primary %||% "WTSA2YR")[1L]
+  wt_fallback <- as.character(bl$weight_fallback %||% "WTSVOC2Y")[1L]
   creat_col   <- as.character(bl$creat_col %||% "UrineCreatinine")[1L]
   creat_alias <- as.character(bl$creat_alias %||% "URXUCR")[1L]
   analysis_grp  <- as.character(bl$analysis_group %||% cfg$project$analysis_group %||% "Hashimoto")[1L]

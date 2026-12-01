@@ -234,7 +234,8 @@ tj_theme <- function(fam = "serif", base = 11) {
 
 #' 轨迹类别 × 结局 KM 曲线（survminer ggsurvplot 兼容旧版参数 + log-rank P）
 tj_km_pdf <- function(df, gv, ev, tm, out_pdf, title, fam, time_unit_lab = "Follow-up (months)",
-                      breaks = NULL) {
+                      breaks = NULL, time_scale = c("raw", "wave"), n_waves = 3L) {
+  time_scale <- match.arg(time_scale)
   suppressMessages(library(survival))
   d <- df[!is.na(df[[gv]]), , drop = FALSE]
   d$.ev <- as.integer(ev[match(rownames(d), rownames(df))])
@@ -242,6 +243,19 @@ tj_km_pdf <- function(df, gv, ev, tm, out_pdf, title, fam, time_unit_lab = "Foll
   d <- d[!is.na(d$.tm) & d$.tm > 0, , drop = FALSE]
   d[[gv]] <- factor(d[[gv]])
   if (nlevels(d[[gv]]) < 2) return(invisible(FALSE))
+  # 波次横轴：将随访时间线性映射到 Examination wave 1..n_waves（保留事件先后次序）
+  if (identical(time_scale, "wave")) {
+    n_waves <- as.integer(n_waves)[1L]
+    if (!is.finite(n_waves) || n_waves < 2L) n_waves <- 3L
+    tmin <- min(d$.tm, na.rm = TRUE); tmax <- max(d$.tm, na.rm = TRUE)
+    if (is.finite(tmin) && is.finite(tmax) && tmax > tmin) {
+      d$.tm <- 1 + (n_waves - 1) * (d$.tm - tmin) / (tmax - tmin)
+    } else {
+      d$.tm <- rep(as.numeric(n_waves), nrow(d))
+    }
+    time_unit_lab <- "Examination wave"
+    breaks <- seq_len(n_waves)
+  }
   # 预构造 formula 对象并用 bquote 内联进调用（勿直接 survfit(km_fml)）：
   # survfit 会在 sfit$call 保存未求值表达式；若 call 里只是变量名（symbol），
   # ggsurvplot 内部对 call$formula 再取 [[2]] 会报
@@ -251,6 +265,23 @@ tj_km_pdf <- function(df, gv, ev, tm, out_pdf, title, fam, time_unit_lab = "Foll
   sfit <- eval(bquote(survival::survfit(.(km_fml), data = d)))
   lr <- survival::survdiff(km_fml, data = d)
   pval <- stats::pchisq(lr$chisq, df = length(lr$n) - 1, lower.tail = FALSE)
+  .fmt_lr_p <- function(p) {
+    if (!is.finite(p)) return("NA")
+    if (p < 0.001) "< 0.001" else sprintf("= %.3f", p)
+  }
+  # 三类及以上：图注同时报 overall + 最低 vs 最高（T1 vs Tk）两两 log-rank
+  sub_lr <- sprintf("Overall log-rank P %s", .fmt_lr_p(pval))
+  lv_g <- levels(d[[gv]])
+  if (length(lv_g) >= 3L) {
+    lo_hi <- c(lv_g[1L], lv_g[length(lv_g)])
+    d_pw <- d[as.character(d[[gv]]) %in% lo_hi, , drop = FALSE]
+    d_pw[[gv]] <- factor(as.character(d_pw[[gv]]), levels = lo_hi)
+    lr_pw <- tryCatch(survival::survdiff(km_fml, data = d_pw), error = function(e) NULL)
+    if (!is.null(lr_pw)) {
+      p_pw <- stats::pchisq(lr_pw$chisq, df = 1L, lower.tail = FALSE)
+      sub_lr <- paste0(sub_lr, sprintf("; %s vs %s P %s", lo_hi[1], lo_hi[2], .fmt_lr_p(p_pw)))
+    }
+  }
   cols <- scales::hue_pal()(nlevels(d[[gv]]))
   # 展示名：图例与风险表行名去掉 "grp_NLR=" 编程前缀（禁下划线、禁列名上图）
   .sfit_strata_lab <- function(sf) {
@@ -266,23 +297,36 @@ tj_km_pdf <- function(df, gv, ev, tm, out_pdf, title, fam, time_unit_lab = "Foll
   if (!is.null(sl) && length(sl) == length(sfit$strata)) {
     names(sfit$strata) <- sl
   }
+  # 发病终点：KM 的 S(t) = 尚未发生结局的概率，禁写 Survival（易被读成死亡幸存）
+  ylab_km <- "Event-free probability"
   if (requireNamespace("survminer", quietly = TRUE)) {
-    p <- tryCatch(survminer::ggsurvplot(
-      sfit, data = d, risk.table = TRUE, palette = cols,
-      xlab = time_unit_lab, ylab = "Survival probability",
-      legend.title = "", ggtheme = tj_theme(fam)),
+    gs_args <- list(
+      fit = sfit, data = d, risk.table = TRUE, palette = cols,
+      xlab = time_unit_lab, ylab = ylab_km,
+      legend.title = "", ggtheme = tj_theme(fam),
+      risk.table.height = 0.28, fontsize = 3.6)
+    if (!is.null(breaks) && length(breaks)) {
+      gs_args$break.time.by <- if (length(breaks) >= 2L) diff(range(breaks)) / (length(breaks) - 1L) else 1
+      gs_args$xlim <- range(breaks)
+      gs_args$risk.table.xlab <- time_unit_lab
+    }
+    p <- tryCatch(do.call(survminer::ggsurvplot, gs_args),
       error = function(e) {message("tj_km_pdf survminer ERR: ", conditionMessage(e)); NULL})
     if (!is.null(p)) {
       if (exists("pipeline_pdf_device", mode = "function")) {
-        pipeline_pdf_device(out_pdf, 6.4, 5.4, family = fam)
+        pipeline_pdf_device(out_pdf, 6.4, 5.0, family = fam)
       } else {
-        grDevices::cairo_pdf(out_pdf, width = 6.4, height = 5.4, family = fam)
+        grDevices::cairo_pdf(out_pdf, width = 6.4, height = 5.0, family = fam)
       }
       on.exit(grDevices::dev.off(), add = TRUE)
       p$plot <- p$plot + ggplot2::labs(
         title = title,
-        subtitle = sprintf("Log-rank P %s",
-          if (is.finite(pval) && pval < 0.001) "< 0.001" else sprintf("= %.3f", pval)))
+        subtitle = sub_lr,
+        x = time_unit_lab,
+        y = ylab_km)
+      if (!is.null(breaks) && length(breaks)) {
+        p$plot <- p$plot + ggplot2::scale_x_continuous(breaks = breaks, limits = range(breaks))
+      }
       print(p, newpage = FALSE)
       return(invisible(TRUE))
     }
@@ -298,13 +342,15 @@ tj_km_pdf <- function(df, gv, ev, tm, out_pdf, title, fam, time_unit_lab = "Foll
   curve$class <- factor(curve$class, levels = levels(d[[gv]]))
   gg <- ggplot2::ggplot(curve, ggplot2::aes(x = t, y = s, color = class)) +
     ggplot2::geom_step(direction = "vh", linewidth = 0.9) +
-    ggplot2::scale_color_manual(values = cols, name = "") +
+    ggplot2::scale_color_manual(values = cols, name = "Trajectory class") +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     ggplot2::labs(title = title,
-      subtitle = sprintf("Log-rank P %s",
-        if (is.finite(pval) && pval < 0.001) "< 0.001" else sprintf("= %.3f", pval)),
-      x = time_unit_lab, y = "Survival probability") +
+      subtitle = sub_lr,
+      x = time_unit_lab, y = ylab_km) +
     tj_theme(fam) + ggplot2::theme(legend.position = "top")
+  if (!is.null(breaks) && length(breaks)) {
+    gg <- gg + ggplot2::scale_x_continuous(breaks = breaks, limits = range(breaks))
+  }
   ggplot2::ggsave(out_pdf, gg, width = 6.2, height = 4.6, device = grDevices::cairo_pdf)
   invisible(TRUE)
 }
@@ -380,15 +426,171 @@ tj_traj_panel <- function(fitobj, ind, out_pdf, fam, panel_title) {
   agg$cls <- factor(paste0("T", agg$class), levels = sort(unique(paste0("T", agg$class))))
   gg <- ggplot2::ggplot(agg, ggplot2::aes(x = t, y = z, group = cls, color = cls)) +
     ggplot2::geom_line(linewidth = 1) + ggplot2::geom_point(size = 2.4) +
-    ggplot2::scale_y_continuous(name = NULL) +
-    ggplot2::labs(title = panel_title, x = "Examination wave", y = "Standardized value (z)") +
-    ggplot2::scale_color_brewer(palette = "Dark2", name = "") +
-    tj_theme(fam)
+    ggplot2::scale_x_continuous(breaks = sort(unique(agg$t)), name = "Examination wave") +
+    ggplot2::scale_y_continuous(name = "Standardized value (z)") +
+    ggplot2::labs(title = panel_title,
+                  subtitle = "Class-specific mean trajectories on the z-score scale") +
+    ggplot2::scale_color_brewer(palette = "Dark2", name = "Trajectory class") +
+    tj_theme(fam) +
+    ggplot2::theme(legend.position = "top")
   ggplot2::ggsave(out_pdf, gg, width = 4.3, height = 3.6, device = grDevices::cairo_pdf)
   invisible(TRUE)
 }
 
 #' 基线按轨迹类别 Table1（连续 mean(SD)/中位 IQR + 分类 n(%) + P）
+#' 文献 Table 1 口径：按发病/未发病分层 + Overall + P + SMD
+#' （连续：median [IQR]；二分类/多分类：n (%)；排除纵向波次列由调用方保证）
+tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
+                                 case_lab = "Event", ctrl_lab = "Non-event",
+                                 var_labels = NULL) {
+  ev <- as.integer(event)
+  if (length(ev) != nrow(df)) stop("tj_table1_by_outcome: event length mismatch")
+  ok <- !is.na(ev)
+  df <- df[ok, , drop = FALSE]; ev <- ev[ok]
+  n0 <- sum(ev == 0L); n1 <- sum(ev == 1L); nA <- length(ev)
+  .vlab <- function(v) {
+    if (!is.null(var_labels) && v %in% names(var_labels)) return(var_labels[[v]])
+    if (exists("pipeline_display_label", mode = "function"))
+      return(tryCatch(pipeline_display_label(v), error = function(e) gsub("[_.]", " ", v)))
+    gsub("[_.]", " ", v)
+  }
+  .fmt_cont <- function(x) {
+    x <- suppressWarnings(as.numeric(x)); x <- x[is.finite(x)]
+    if (!length(x)) return("")
+    qs <- stats::quantile(x, c(0.25, 0.5, 0.75), na.rm = TRUE, names = FALSE)
+    sprintf("%.2f [%.2f, %.2f]", qs[2], qs[1], qs[3])
+  }
+  .fmt_cat_level <- function(x, lev) {
+    n <- sum(as.character(x) == lev, na.rm = TRUE)
+    d <- sum(!is.na(x))
+    if (!d) return("")
+    sprintf("%d (%.1f)", n, 100 * n / d)
+  }
+  .smd_cont <- function(x0, x1) {
+    x0 <- suppressWarnings(as.numeric(x0)); x1 <- suppressWarnings(as.numeric(x1))
+    x0 <- x0[is.finite(x0)]; x1 <- x1[is.finite(x1)]
+    if (length(x0) < 2L || length(x1) < 2L) return(NA_real_)
+    m0 <- mean(x0); m1 <- mean(x1)
+    s0 <- stats::sd(x0); s1 <- stats::sd(x1)
+    sp <- sqrt((s0^2 + s1^2) / 2)
+    if (!is.finite(sp) || sp == 0) return(NA_real_)
+    (m1 - m0) / sp
+  }
+  .smd_bin <- function(x0, x1, lev) {
+    p0 <- mean(as.character(x0) == lev, na.rm = TRUE)
+    p1 <- mean(as.character(x1) == lev, na.rm = TRUE)
+    if (!is.finite(p0) || !is.finite(p1)) return(NA_real_)
+    den <- sqrt((p0 * (1 - p0) + p1 * (1 - p1)) / 2)
+    if (!is.finite(den) || den == 0) return(NA_real_)
+    (p1 - p0) / den
+  }
+  .p_cont <- function(x, g) {
+    suppressWarnings(tryCatch(stats::wilcox.test(x ~ g)$p.value, error = function(e) NA_real_))
+  }
+  .p_cat <- function(x, g) {
+    suppressWarnings(tryCatch({
+      tb <- table(factor(x), factor(g))
+      if (any(dim(tb) < 2L)) return(NA_real_)
+      if (any(tb < 5)) stats::fisher.test(tb, simulate.p.value = TRUE)$p.value
+      else stats::chisq.test(tb)$p.value
+    }, error = function(e) NA_real_))
+  }
+  .fmt_p <- function(p) {
+    if (!is.finite(p)) return("-")
+    if (p < 0.001) "<0.001" else sprintf("%.3f", p)
+  }
+  .fmt_smd <- function(s) if (!is.finite(s)) "-" else sprintf("%.3f", abs(s))
+  rows <- list()
+  gfac <- factor(ev, levels = c(0L, 1L))
+  for (v in cont_vars) {
+    if (!v %in% names(df)) next
+    x <- suppressWarnings(as.numeric(df[[v]]))
+    if (all(is.na(x))) next
+    rows[[length(rows) + 1L]] <- data.frame(
+      Variable = .vlab(v), Category = "",
+      Overall = .fmt_cont(x),
+      Ctrl = .fmt_cont(x[ev == 0L]),
+      Case = .fmt_cont(x[ev == 1L]),
+      P = .fmt_p(.p_cont(x, gfac)),
+      SMD = .fmt_smd(.smd_cont(x[ev == 0L], x[ev == 1L])),
+      stringsAsFactors = FALSE, check.names = FALSE)
+  }
+  for (v in cat_vars) {
+    if (!v %in% names(df)) next
+    x <- df[[v]]
+    if (all(is.na(x))) next
+    # 二值 0/1 优先按 Yes 行展示；否则逐水平
+    ux <- unique(as.character(stats::na.omit(x)))
+    is01 <- all(ux %in% c("0", "1", "TRUE", "FALSE", "Yes", "No", "yes", "no"))
+    p_v <- .fmt_p(.p_cat(x, gfac))
+    if (is01) {
+      lev_yes <- if (any(ux %in% c("1", "TRUE", "Yes", "yes"))) {
+        intersect(c("1", "TRUE", "Yes", "yes"), ux)[1]
+      } else ux[length(ux)]
+      # 展示层：0/1 → Yes（文献 Table1 二值行；禁止把编码 "1" 当 Category）
+      cat_disp <- if (lev_yes %in% c("1", "TRUE", "true")) "Yes" else
+        if (lev_yes %in% c("0", "FALSE", "false")) "No" else as.character(lev_yes)
+      rows[[length(rows) + 1L]] <- data.frame(
+        Variable = .vlab(v), Category = cat_disp,
+        Overall = .fmt_cat_level(x, lev_yes),
+        Ctrl = .fmt_cat_level(x[ev == 0L], lev_yes),
+        Case = .fmt_cat_level(x[ev == 1L], lev_yes),
+        P = p_v, SMD = .fmt_smd(.smd_bin(x[ev == 0L], x[ev == 1L], lev_yes)),
+        stringsAsFactors = FALSE, check.names = FALSE)
+    } else {
+      levs <- sort(unique(as.character(stats::na.omit(x))))
+      for (j in seq_along(levs)) {
+        lev <- levs[j]
+        rows[[length(rows) + 1L]] <- data.frame(
+          Variable = if (j == 1L) .vlab(v) else "", Category = lev,
+          Overall = .fmt_cat_level(x, lev),
+          Ctrl = .fmt_cat_level(x[ev == 0L], lev),
+          Case = .fmt_cat_level(x[ev == 1L], lev),
+          P = if (j == 1L) p_v else "",
+          SMD = if (j == 1L) .fmt_smd(.smd_bin(x[ev == 0L], x[ev == 1L], lev)) else "",
+          stringsAsFactors = FALSE, check.names = FALSE)
+      }
+    }
+  }
+  out <- do.call(rbind, rows)
+  names(out) <- c("Variable", "Category",
+                  sprintf("Overall (n = %s)", format(nA, big.mark = ",")),
+                  sprintf("%s (n = %s)", ctrl_lab, format(n0, big.mark = ",")),
+                  sprintf("%s (n = %s)", case_lab, format(n1, big.mark = ",")),
+                  "P value", "SMD")
+  out
+}
+
+#' 从宽表自动挑 Table1 变量：去掉纵向波次、ID/结局/轨迹类列
+tj_table1_auto_vars <- function(df, waves = 1:3, wave_inds = character(0),
+                                extra_exclude = character(0)) {
+  nm <- names(df)
+  wave_pat <- paste0("_(", paste(as.integer(waves), collapse = "|"), ")$")
+  is_wave <- grepl(wave_pat, nm) & (
+    !length(wave_inds) | grepl(paste0("^(", paste(wave_inds, collapse = "|"), ")_"), nm))
+  # 无 inds 名单时：凡 *_1/_2/_3 都当波次
+  if (!length(wave_inds)) is_wave <- grepl(wave_pat, nm)
+  drop <- unique(c(
+    nm[is_wave],
+    extra_exclude,
+    grep("^(id|ID|\\.tj_row_id|pe_event|pe_time|grp_)", nm, value = TRUE),
+    intersect(c("Diagnosis", "Group", "fustatus", "futime"), nm)
+  ))
+  keep <- setdiff(nm, drop)
+  # 拆连续 / 分类
+  cont <- character(0); cat <- character(0)
+  for (v in keep) {
+    x <- df[[v]]
+    if (is.numeric(x) || is.integer(x)) {
+      ux <- unique(stats::na.omit(x))
+      if (length(ux) <= 5L && all(ux %in% c(0, 1))) cat <- c(cat, v) else cont <- c(cont, v)
+    } else if (is.factor(x) || is.character(x) || is.logical(x)) {
+      cat <- c(cat, v)
+    }
+  }
+  list(cont = cont, cat = cat, dropped = drop)
+}
+
 tj_table1_by_class <- function(df, gv, cont_vars, cat_vars, class_order = NULL,
                                var_labels = NULL) {
   lv <- class_order %||% sort(unique(as.character(df[[gv]])))

@@ -53,8 +53,8 @@ config <- list(
     outcome_column      = "DN",
     analysis_group      = "Hashimoto",
     reference_group     = "No Hashimoto",
-    weight_primary      = "WTSVOC2Y",
-    weight_fallback     = "WTSC2YR",
+    weight_primary      = "WTSA2YR",
+    weight_fallback     = "WTSVOC2Y",
     creat_col           = "UrineCreatinine",
     creat_alias         = "URXUCR",
     adjust_urine_creat  = TRUE,
@@ -223,10 +223,36 @@ config <- list(
   ),
   process_environment_data = list(),
 
+  environment_voc_clinical_gate = list(
+    enable                              = TRUE,
+    voc_gate_mode                       = "univariate_vif",
+    voc_univariate_source               = "voc_survey",
+    voc_univariate_p_cutoff             = 0.05,
+    voc_univariate_exclude_or_below_one = FALSE,
+    refresh_design                      = TRUE,
+    require_pass_for_lasso              = TRUE,
+    propagate_to_select_vocs            = TRUE,
+    voc_vif_enable                      = TRUE,
+    voc_vif_threshold                   = 4,
+    voc_vif_min_keep                    = 2L,
+    voc_cor_enable                      = TRUE,
+    voc_cor_threshold                   = 0.70,
+    voc_cor_method                      = "spearman",
+    voc_cor_mode                        = "iterative",
+    voc_cor_min_keep                    = 2L,
+    require_table1                      = FALSE,
+    require_univariate                  = TRUE,
+    min_pass_vocs                       = 2L
+  ),
+
+  # Feiler §2.1: after clinical_gate, IQR only on gate-passed exposures
   remove_outliers = list(
+    enable      = TRUE,
+    mode        = "feiler",
+    cols_source = "clinical_gate",
     target_cols = NULL,
-    low_prob    = 0.10,
-    high_prob   = 0.90,
+    low_prob    = 0.25,
+    high_prob   = 0.75,
     iqr_factor  = 3.0
   ),
 
@@ -237,7 +263,8 @@ config <- list(
   ),
 
   voc_correlation = list(
-    method       = "pearson",
+    method       = "spearman",
+    cor_method   = "spearman",
     sig_cutoff   = 0.05,
     fig_filename = "Figure_S2_VOC_Correlation.pdf"
   ),
@@ -291,7 +318,7 @@ config <- list(
       list(label = "Linked baseline and outcome (DN available)"),
       list(label = "Complete DN outcome"),
       list(label = "Linked environment exposure table"),
-      list(label = "Positive survey weight (WTSVOC2Y)"),
+      list(label = "Positive survey weight (WTSA2YR)"),
       list(label = "Positive urine creatinine (UrineCreatinine)"),
       list(label = "Toxin row-missing <= 33%"),
       list(label = "Analytic cohort")
@@ -338,7 +365,7 @@ config <- list(
 
   methods = list(
     kind = "environment_feiler_hashimoto",
-    survey_weight_formula = "new_Weight = WTSVOC2Y / C; C = number of 2-year cycles in analytic sample",
+    survey_weight_formula = "new_Weight = WTSA2YR / C; C = number of 2-year cycles in analytic sample (2011-2012 urine env subsample A)",
     creatinine_adjust = "urine URX* / UrineCreatinine * 100 before LOD/log; serum LBX* not creatinine-adjusted",
     covariate_path = "univariate (p<0.1) -> VIF screen -> DAG minimal set with forced Age+Gender"
   )
@@ -359,6 +386,7 @@ pipeline_shared <- list(
     "dag_minimal_adjust",
     "process_environment_data",
     "environment_parent_sum",
+    "environment_voc_clinical_gate",
     "remove_outliers",
     "glm_environment_quartile",
     "bkmr_fit",
@@ -373,6 +401,7 @@ pipeline_shared <- list(
     "multicollinearity_nhanes_screen",
     "dag_minimal_adjust",
     "environment_parent_sum",
+    "environment_voc_clinical_gate",
     "glm_environment_quartile",
     "bkmr_analysis",
     "environment_characteristics"

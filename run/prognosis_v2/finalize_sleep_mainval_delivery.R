@@ -121,6 +121,8 @@ message("Fig4 rewritten: ", fig4)
 
 message("==== [2/6] Table S15 proportional hazards (cox.zph) ====")
 source(file.path(engine, "R/pv2_pub_names.R"), local = FALSE)
+if (!exists("register_block", mode = "function")) register_block <- function(...) invisible(NULL)
+source(file.path(engine, "Blocks/10_cox/18block_cox_ph_schoenfeld.R"), local = FALSE)
 m3 <- c("Age", "Gender", "SBP", "Education", "Diabetes", "Hypertension", "Alcohol", "Smoke", "BMI")
 note <- file.path(ckpt, "Covariate_selection_note.txt")
 if (file.exists(note)) {
@@ -145,19 +147,12 @@ for (nm in names(dbs)) {
     d[[v]] <- factor(d[[v]])
   }
   rhs <- paste(c("Sleep_Group", m3), collapse = " + ")
-  fit <- tryCatch(
-    survival::coxph(stats::as.formula(paste("Surv(futime_years, fustatus) ~", rhs)), data = d),
-    error = function(e) NULL
-  )
-  if (is.null(fit)) next
-  z <- tryCatch(survival::cox.zph(fit), error = function(e) NULL)
-  if (is.null(z)) next
-  tab <- as.data.frame(z$table)
-  tab$term <- rownames(z$table)
+  tab <- cox_ph_schoenfeld_fit(d, rhs, "futime_years", "fustatus")
+  if (is.null(tab)) next
   for (i in seq_len(nrow(tab))) {
     ph_rows[[length(ph_rows) + 1L]] <- data.frame(
       database = nm,
-      Term = tab$term[i],
+      Term = tab$Term[i],
       chisq = round(tab$chisq[i], 3),
       df = tab$df[i],
       P = fmt_p(tab$p[i]),

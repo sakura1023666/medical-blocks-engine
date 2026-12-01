@@ -9,6 +9,8 @@ source(file.path(engine, "R/utils.R"), local = FALSE)
 source(file.path(engine, "run/prognosis_v2/pv2_paths.R"), local = FALSE)
 source(file.path(engine, "run/prognosis_v2/pv2_mi_cox.R"), local = FALSE)
 source(file.path(engine, "Blocks/15_rcs/05block_rcs_cox_models_panel.R"), local = FALSE)
+if (!exists("register_block", mode = "function")) register_block <- function(...) invisible(NULL)
+source(file.path(engine, "Blocks/10_cox/17block_cox_extreme_category_contrast.R"), local = FALSE)
 pv2_ensure_dirs()
 suppressPackageStartupMessages({
   library(data.table)
@@ -119,20 +121,18 @@ row_models <- function(d, db, expo_term, key, label) {
   do.call(rbind, out)
 }
 
-# ---------- S9: <5 / <6 vs 7-<9（内部码仍为 7-8） ----------
+# ---------- S9: <5 / <6 vs 7-<9（子集算法见 17block_cox_extreme_category_contrast） ----------
 s9 <- list()
 for (nm in names(dbs)) {
   d <- as.data.frame(dbs[[nm]])
   d$Sleep_Group <- pv2_sleep_group5(d$Sleep_hours, ref_first = TRUE)
-  # 只保留参照 [7,9) 与极端短睡
   for (cut in c(5, 6)) {
     lab <- sprintf("<%d h vs 7-<9 h", cut)
-    dd <- d
-    dd$sleep_ext <- NA_character_
-    dd$sleep_ext[dd$Sleep_hours >= 7 & dd$Sleep_hours < 9] <- "7-8"
-    dd$sleep_ext[dd$Sleep_hours < cut] <- sprintf("<%d", cut)
-    dd$sleep_ext <- factor(dd$sleep_ext, levels = c("7-8", sprintf("<%d", cut)))
-    dd <- dd[!is.na(dd$sleep_ext), ]
+    dd <- cox_extreme_category_subset(
+      d, "Sleep_hours", cut, ref_lo = 7, ref_hi = 9,
+      out_col = "sleep_ext", ref_level = "7-8",
+      low_level = sprintf("<%d", cut)
+    )
     s9[[length(s9) + 1L]] <- row_models(dd, nm, "sleep_ext", paste0("sleep_ext<", cut), lab)
   }
 }

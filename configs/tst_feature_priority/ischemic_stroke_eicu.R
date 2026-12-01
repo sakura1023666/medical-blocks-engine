@@ -55,6 +55,11 @@ tst_feature_priority_ischemic_stroke_eicu <- function() {
     vent_rate = c("Vent Rate"),
     exhaled_mv = c("Exhaled MV"),
     alt = c("ALT (SGPT)"),
-    ast = c("AST (SGOT)")
+    ast = c("AST (SGOT)"),
+    # cardiac4（与 MIMIC 白名单同 canonical；eICU 列名 CPK / troponin - T）
+    tnt = c("troponin - T", "Troponin T", "troponin_t"),
+    ck = c("CPK", "Creatine Kinase (CK)", "CK"),
+    ck_mb = c("CPK-MB", "Creatine Kinase, MB Isoenzyme", "CK-MB"),
+    ldh = c("LDH", "Lactate Dehydrogenase (LD)")
   )
 }

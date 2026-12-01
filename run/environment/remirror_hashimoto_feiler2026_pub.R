@@ -380,7 +380,7 @@ for (f in list.files(fig_dir, pattern = "\\.pdf$")) {
   write_md(
     stem,
     paste0("交付图：", stem, "。角色对齐 Feiler Environ Res 2026 → 桥本 DN 键对照。"),
-    "暴露：尿液校正环境毒物；结局：桥本 DN；分析集 n=1757；数据库：NHANES；权重 new Weight=WTSVOC2Y/C。"
+    "暴露：尿液校正环境毒物；结局：桥本 DN；数据库：NHANES；权重 new Weight=WTSA2YR/C（2011-2012 尿 VOC/PAH/砷/金属 subsample A）。"
   )
 }
 

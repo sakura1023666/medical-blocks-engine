@@ -277,6 +277,7 @@
   key <- tolower(as.character(dataset_key)[1L])
   tags <- names(ctx$results$ml_models %||% list())
   if (!length(tags)) return(list(events = NA_integer_, total = NA_integer_))
+  ana <- trimws(as.character(ana_group)[1L])
   for (tg in tags) {
     models_dir <- .pm_resolve_models_dir_for_tag(ctx, tg)
     L <- .pm_load_evalresult(models_dir, tg)
@@ -301,10 +302,32 @@
     }
     if (is.null(L)) next
     pr <- if (identical(key, "train")) L$predtrain else L$predtest
-    if (is.null(pr) || !nrow(pr) || !"Group" %in% names(pr)) next
-    grp <- trimws(as.character(pr$Group))
-    ev <- sum(grp == trimws(as.character(ana_group)[1L]), na.rm = TRUE)
-    return(list(events = as.integer(ev), total = as.integer(nrow(pr))))
+    if (is.null(pr) || !nrow(pr)) next
+    tot <- as.integer(nrow(pr))
+    ## 1) Group == analysis_group（发病 Case / 预后 Death|PFS 等）
+    if ("Group" %in% names(pr) && nzchar(ana)) {
+      grp <- trimws(as.character(pr$Group))
+      ev <- sum(grp == ana, na.rm = TRUE)
+      if (is.finite(ev) && ev > 0L) {
+        return(list(events = as.integer(ev), total = tot))
+      }
+      ## Group 水平与 ana 不完全一致时：取非 reference 的水平
+      ref <- trimws(as.character(ref_group)[1L])
+      if (nzchar(ref)) {
+        ev2 <- sum(grp != ref & !is.na(grp) & nzchar(grp), na.rm = TRUE)
+        if (is.finite(ev2) && ev2 > 0L) {
+          return(list(events = as.integer(ev2), total = tot))
+        }
+      }
+    }
+    ## 2) 预后 raw 预测表 .event（0/1）
+    ev_col <- intersect(c(".event", "event", "Is_PFS", "fustatus"), names(pr))
+    if (length(ev_col)) {
+      y <- suppressWarnings(as.numeric(pr[[ev_col[[1L]]]]))
+      if (any(is.finite(y))) {
+        return(list(events = as.integer(sum(y == 1, na.rm = TRUE)), total = tot))
+      }
+    }
   }
   list(events = NA_integer_, total = NA_integer_)
 }

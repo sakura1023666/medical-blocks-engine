@@ -12,17 +12,23 @@
 | 能力 | 引擎位置 | 课题如何调用 |
 |------|----------|--------------|
 | 分位级联 quartile→tertile→binary | `R/quantile_scheme_cascade.R` | config 开 `quantile_scheme_cascade`；Table2/Cox/KM/亚组共用 |
+| 睡眠五分类（7–&lt;9 h 参照） | `Blocks/02_data_clean/06block_sleep_group5.R` | `pv2_paths.R` → `pv2_sleep_group5` |
+| 行政截尾 / 剔除早期死亡敏感性 | `Blocks/36_sensitivity/03*` / `04*` | `pv2_table_s3_s5_mainval.R` |
+| 极端类别 vs 参照子集 Cox | `Blocks/10_cox/17block_cox_extreme_category_contrast.R` | `pv2_mainval_extension.R` → S9 |
+| Schoenfeld PH（cox.zph） | `Blocks/10_cox/18block_cox_ph_schoenfeld.R` | `finalize_sleep_mainval_delivery.R` → S15 |
+| CHARLS 去世年月→随访年 | `R/charls_followup.R` | `run/.../charls_followup.R` 薄转 source |
 | 文献宽表 Cox M1–M3 + 改终点敏感性 | `R/pv2_literature_pub_tables.R` | `pv2_cox_wide_m123_body` / `pv2_censor_at_days` / `pv2_write_cox_wide_xlsx` |
 | S6 插补前后 / S7 关联 / S8 中介（与 Table3 同协变量） | `R/pv2_literature_pub_tables.R` | `pv2_s6_*` / `pv2_s7_*` / `pv2_s8_*` |
 | 预后方法学 md + 软件版本 + 交付白名单 | `R/pub_prognosis_v2_methods.R` + `run/pub/finalize_delivery_root.R --study-type prognosis_v2` | remirror 收尾调用；中期后再 `--prune-only` |
 | 睡眠×血脂异常 mainval 全收口 | `run/prognosis_v2/finalize_sleep_mainval_delivery.R` | Fig4 P-linear、S15 PH、Methods、QC、中期、prune；`PV2_PROFILE=sleep_dyslipidemia`；**每次本课题定稿必跑** |
-| Rubin Cox（m=5） | `run/prognosis_v2/pv2_mi_cox.R` + `R/mi_rubin_pool.R` | 推断表必须 Rubin；图可用 complete#1 |
+| Rubin Cox（m=5） | `R/pv2_mi_cox.R` + `R/mi_rubin_pool.R` | `run/.../pv2_mi_cox.R` 薄转 source；推断表必须 Rubin |
 | 预后纳排图版式 + 底账 CSV | `R/attrition_log.R` | `attrition_draw_outcome_*` |
 | 多库相关 + 未加权 Cox 中介 | `Blocks/20_mediation/13block_mediation_multi_db_cox.R` | 多库课题用；单库可走 `pv2_s7/s8_*` |
 | 图四目录 / DPI≥600 | `R/pub_figure_export.R` | `pub_figure_ensure_formats` |
 | Nature 结构 QC | `run/pub/run_pub_qc_after_project.R` | Agent 再填 nature-statistics / nature-figure |
 | 预后 P0 机器门控（Hip 教训） | `R/pv2_pub_p0_gate.R` | remirror 收尾 `pv2_pub_p0_gate()`；规则 `prognosis_v2_pub_p0_gate.mdc` |
 | Table S4 / Fig5 单指标 ROC（禁 Cox LP） | `R/pv2_index_roc.R` | `pv2_index_roc_fit` / `pv2_index_roc_curve_by_db`；门控扫 Cox LP 文案 |
+| 睡眠专题流水线块 | `Blocks/79_sleep_dyslipid_prognosis_full/` | `blocks_shell/` 为符号链接 |
 
 说明见 `run/pub/README.md`、`docs/reuse/2026-10-23-prognosis-v2-hip-aki-pub-reuse-map.md`。
 
@@ -38,6 +44,7 @@
 | `_refresh_image_info_hip_aki.R` | 本题图注文案（数字来自产物） |
 | `pv2_mi_cox.R` / `pv2_s6_s7_s8.R` 等 | 血脂等多库课题既有入口 |
 | `_archive_oneoff_20261023/` | 已废一次性脚本，勿再跑 |
+| `_archive_oneoff_20261201_sleep_dialog/` | 本对话 sleep 定稿 `_fix/_rerun`，勿再跑；复用图见 `docs/reuse/2026-12-01-sleep-dyslipid-methods-blocks-reuse-map.md` |
 
 ## 规则（避免再乱）
 

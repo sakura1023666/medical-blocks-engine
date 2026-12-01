@@ -16,6 +16,36 @@ stopifnot(identical(pub_format_prob_metric(0), "0.000"))
 stopifnot(identical(pub_format_prob_metric(0.0004), "<0.001"))
 stopifnot(identical(pub_format_prob_metric(0.7901), "0.790"))
 stopifnot(identical(pub_format_prob_metric(NaN), "NE"))
+## Events (Case/Total) 写在 AUC 列的 n/N：禁止格式化成 NE（PFS 宽表踩坑）
+stopifnot(identical(pub_format_prob_metric("22/99"), "22/99"))
+stopifnot(identical(pub_format_prob_metric("63/292"), "63/292"))
+.stopifnot_events_norm <- local({
+  df <- data.frame(
+    Model = c("Events (Case/Total)", "Ridge-Cox"),
+    AUC = c("22/99", "0.728"),
+    stringsAsFactors = FALSE
+  )
+  out <- pub_normalize_pub_df(df)
+  stopifnot(identical(out$AUC[[1L]], "22/99"))
+  stopifnot(identical(out$AUC[[2L]], "0.728"))
+  TRUE
+})
+
+## Events (Case/Total) 写在 AUC 列的 n/N：禁止格式化成 NE（PFS 宽表踩坑）
+stopifnot(identical(pub_format_prob_metric("22/99"), "22/99"))
+stopifnot(identical(pub_format_prob_metric("63/292"), "63/292"))
+.stopifnot_events_norm <- local({
+  df <- data.frame(
+    Model = c("Events (Case/Total)", "Ridge-Cox"),
+    AUC = c("22/99", "0.728"),
+    stringsAsFactors = FALSE
+  )
+  out <- pub_normalize_pub_df(df)
+  stopifnot(identical(out$AUC[[1L]], "22/99"))
+  stopifnot(identical(out$AUC[[2L]], "0.728"))
+  TRUE
+})
+
 stopifnot(identical(pub_format_est(1.01), "1.010"))
 
 ## DeLong 矩阵规范化

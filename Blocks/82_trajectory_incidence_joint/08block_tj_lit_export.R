@@ -82,8 +82,12 @@ block_tj_lit_export <- function(ctx, ...) {
         patchwork::plot_annotation(
           title = paste0("Figure 5. Distribution of ", length(pans),
                          " haematological indices across ", length(waves), " waves"),
+          subtitle = paste0(
+            "X-axis = index value (original units); Y-axis = examination wave. ",
+            "Vertical tick = wave median; black point = wave mean."),
           theme = ggplot2::theme(
             plot.title = ggplot2::element_text(family = fam, size = 11, face = "bold"),
+            plot.subtitle = ggplot2::element_text(family = fam, size = 8),
             plot.tag = ggplot2::element_text(family = fam)))
       nr <- ceiling(length(pans) / nc)
       ggplot2::ggsave(file.path(FD, "pdf", "Figure 5 - ridge densities.pdf"),
@@ -107,28 +111,45 @@ block_tj_lit_export <- function(ctx, ...) {
       if (length(pans)) {
         nc <- 4L
         nr <- ceiling(length(pans) / nc)
-        k_rng <- tryCatch(paste0(range(as.integer(bl$k_range %||% c(2, 3))), collapse = "-"),
-                          error = function(e) "2-3")
-        # 单次 Reduce(+) 布局（分块 '/' 会把 annotation title 挤进首行面板）；
-        # 面板内 AIC/BIC 图例 28 份重复 → 统一去掉，改 subtitle 说明颜色
-        comb <- Reduce(function(a, b) a + b, pans) +
-          patchwork::plot_layout(ncol = nc)
-        comb <- comb & ggplot2::theme(legend.position = "none")
-        comb <- comb +
-          patchwork::plot_annotation(
-            title = "Figure 6. Model selection (AIC / BIC) across candidate K by joint system",
-            subtitle = paste0("Red = AIC, blue = BIC; dashed vertical line = selected K (candidates ",
-                              k_rng, ")"),
-            theme = ggplot2::theme(
-              plot.title = ggplot2::element_text(family = fam, size = 10.5, face = "bold",
-                                                 margin = ggplot2::margin(t = 6, b = 2)),
-              plot.subtitle = ggplot2::element_text(family = fam, size = 8,
-                                                    margin = ggplot2::margin(b = 6))))
-        ggplot2::ggsave(file.path(FD, "pdf", "Figure 6 - model selection curves.pdf"),
-                        comb, width = 10.2,
-                        height = min(10.95, 1.32 * nr + 1.85),
-                        device = grDevices::cairo_pdf)
-        n_done <- n_done + 1L
+        k_rng <- tryCatch(paste0(range(as.integer(bl$k_range %||% c(2, 6))), collapse = "-"),
+                          error = function(e) "2-6")
+        # 28 面板单页过密 → 拆成 Fig6a / Fig6b 各 14 面板（4×4 内），避免字叠字
+        if (!requireNamespace("patchwork", quietly = TRUE))
+          stop("Fig6 需要 patchwork", call. = FALSE)
+        .save_fig6_page <- function(sub_pans, page_lab, out_bn) {
+          if (!length(sub_pans)) return(invisible(FALSE))
+          n_sub <- length(sub_pans)
+          nr_p <- ceiling(n_sub / nc)
+          comb <- patchwork::wrap_plots(sub_pans, ncol = nc) +
+            patchwork::plot_annotation(
+              title = paste0("Figure 6", page_lab,
+                             ". Model selection (AIC / BIC) across candidate K"),
+              subtitle = paste0(
+                "X = K (number of trajectory groups); Y = information criterion. ",
+                "Red = AIC, blue = BIC; dashed line = selected K (candidates ",
+                k_rng, ")."),
+              theme = ggplot2::theme(
+                plot.title = ggplot2::element_text(family = fam, size = 11, face = "bold",
+                                                   margin = ggplot2::margin(t = 4, b = 2)),
+                plot.subtitle = ggplot2::element_text(family = fam, size = 8,
+                                                      margin = ggplot2::margin(b = 4))))
+          W <- 10.8
+          H <- min(9.8, max(5.8, 1.45 * nr_p + 1.05))
+          ggplot2::ggsave(file.path(FD, "pdf", out_bn), comb, width = W, height = H,
+                          device = grDevices::cairo_pdf)
+          invisible(TRUE)
+        }
+        mid <- ceiling(length(pans) / 2)
+        # 28 面板不再挤一张：正式交付 Figure 6a / 6b；删旧挤密单页 Figure 6
+        old6 <- file.path(FD, "pdf", "Figure 6 - model selection curves.pdf")
+        if (file.exists(old6)) unlink(old6)
+        old6md <- file.path(FD, "image_information", "Figure 6 - model selection curves.md")
+        if (file.exists(old6md)) unlink(old6md)
+        .save_fig6_page(pans[seq_len(mid)], "a",
+                        "Figure 6a - model selection curves (part 1).pdf")
+        .save_fig6_page(pans[seq(mid + 1L, length(pans))], "b",
+                        "Figure 6b - model selection curves (part 2).pdf")
+        n_done <- n_done + 2L
       }
     }
   }, error = function(e) cli::cli_alert_warning("Fig6 选型曲线跳过: {conditionMessage(e)}"))
@@ -152,17 +173,23 @@ block_tj_lit_export <- function(ctx, ...) {
   }
 
   # ── Figure 8 cumulative incidence（每体系，1-S(t)+Number at risk）──────
+  # 横轴与 Fig2 同源：pub$km_time_scale（默认 wave）→ Examination wave 1..n
+  km_scale <- tolower(as.character(pub$km_time_scale %||% "wave")[1L])
+  if (!km_scale %in% c("raw", "wave")) km_scale <- "wave"
+  n_waves_km <- as.integer(length(waves))
+  if (!is.finite(n_waves_km) || n_waves_km < 2L) n_waves_km <- 3L
   for (sys in sys_have) {
     tryCatch({
       gv <- paste0(prefix, sys)
       g <- tj_panel_cuminc(df, gv, prim$event, prim$time, NULL, fam = fam,
                            lab = paste0("Figure 8. ", tdisp(sys),
                                         ": cumulative ", olabel),
-                           time_unit_lab = tu_lab)
+                           time_unit_lab = tu_lab,
+                           time_scale = km_scale, n_waves = n_waves_km)
       if (is.null(g)) next
       ggplot2::ggsave(file.path(FD, "pdf",
         paste0("Figure 8 - cumulative incidence (", dfname(sys), ").pdf")),
-        g, width = 6.3, height = 5.5, device = grDevices::cairo_pdf)
+        g, width = 6.2, height = 4.4, device = grDevices::cairo_pdf)
       n_done <- n_done + 1L
     }, error = function(e) cli::cli_alert_warning("Fig8 {sys} 跳过: {conditionMessage(e)}"))
   }
@@ -255,7 +282,8 @@ block_tj_lit_export <- function(ctx, ...) {
                        " longitudinal indices by wave"),
         table_footnotes = c(
           "Wave = scheduled visit order (1-3); exact gestational window of each draw was not recorded.",
-          "Original (non-standardised) units as recorded in the source dataset."))
+          "Columns: N, mean, SD, median, Q1, Q3 in original (non-standardised) units.",
+          "Aligned with Figure 5 ridge densities (same waves and indices)."))
     }
   }, error = function(e) cli::cli_alert_warning("Table S4 跳过: {conditionMessage(e)}"))
 
@@ -360,11 +388,12 @@ block_tj_lit_export <- function(ctx, ...) {
       export_sci_table(ts7, file.path(TD, "Table S7 - model fit indices across systems.xlsx"),
         title = "Table S7. Model fit indices for group-based multi-trajectory modeling across candidate K, all joint systems",
         table_footnotes = c(
-          "K = number of joint trajectory classes; selection primary = BIC / AIC.",
+          "K = number of joint trajectory classes; selection primary = BIC / AIC (see Figure 6).",
           sprintf("Soft gates: minimum average posterior probability >= %.2f, smallest class >= %.0f%%; entropy >= 0.80 preferred.",
                   as.numeric(bl$avepp_min %||% 0.70), 100 * as.numeric(bl$min_prop_floor %||% 0.05)),
           "OCC = odds of correct classification (per class; minimum reported).",
-          "Selected = K retained for that system after AIC/BIC ranking with soft-gate review."))
+          "Selected = K retained for that system after AIC/BIC ranking with soft-gate review (may be locked by force_K).",
+          "Aligned with Figure 6 model-selection curves (same K candidates and selected K)."))
     }
   }, error = function(e) cli::cli_alert_warning("Table S7 跳过: {conditionMessage(e)}"))
 
@@ -417,10 +446,18 @@ block_tj_lit_export <- function(ctx, ...) {
               paste(tb$K, collapse = ","),
               paste(sprintf("%.1f", tb$BIC), collapse = ", "), as.integer(ko))
     }, character(1))
-    im_md("Figure 6 - model selection curves", c(
-      "GBMTM 选型曲线网格（每面板一个联合体系，4 列排布）：横轴为候选类别数 K，纵轴为 AIC（红）/ BIC（蓝），虚竖线 = 该体系最终选定的 K。",
-      "", "图上标注（逐体系候选 K 与 BIC，选定值）：", "", cells, "",
-      "本课题候选 K = 2-3（样本量与事件数限制；Methods 注明）。"))
+    mid_i <- ceiling(length(cells) / 2)
+    k_note <- sprintf("本课题候选 K = %s（虚线 = 分析锁定 K，可经 force K 指定）。",
+                      tryCatch(paste0(range(as.integer(bl$k_range %||% 2:6)), collapse = "-"),
+                               error = function(e) "2-6"))
+    axis_note <- paste0(
+      "GBMTM 选型曲线：横轴 = K（轨迹类别数）；纵轴 = information criterion；",
+      "红 = AIC，蓝 = BIC；虚竖线 = 选定 K。28 体系拆为 Figure 6a / 6b 以免单页过密。")
+    im_md("Figure 6a - model selection curves (part 1)", c(
+      axis_note, "", "图上标注（本页体系）：", "", cells[seq_len(mid_i)], "", k_note))
+    im_md("Figure 6b - model selection curves (part 2)", c(
+      axis_note, "", "图上标注（本页体系）：", "",
+      cells[seq(mid_i + 1L, length(cells))], "", k_note))
   }, error = function(e) NULL)
   # Figure 7 joint trajectories（每体系）
   for (sys in names(ctx$results$tj_gbmtm %||% list())) {
@@ -443,15 +480,16 @@ block_tj_lit_export <- function(ctx, ...) {
       im_md(paste0("Figure 7 - joint trajectories (", dfname(sys), ")"), c(
         paste0("双指标联合轨迹面板：左/右子面板分别为 ",
                paste(tdisp(pair_inds), collapse = " 与 "),
-               "，横轴为 Examination wave 1-", length(waves),
-               "，纵轴为各自原始尺度（面板内自动归一，无刻度数字）；每条彩线为一个联合潜类别的组内均值，灰色带 = ±95% CI（均值 ±1.96 SE）。类别图例 T1-T",
+               "，横轴 = Examination wave 1-", length(waves),
+               "，纵轴 = Mean index value (original units)（各面板独立纵轴刻度，原始量纲）；",
+               "彩线 = 联合潜类别组内均值，灰色带 = 均值 ±1.96 SE。类别图例 T1-T",
                length(lv), "。"),
         "", "图上标注：", "",
-        paste0("- 各类别 n: ", paste(lv, " = ", nn, collapse = "; ")),
+        paste0("- 各类别 n: ", paste(lv, "=", nn, collapse = "; ")),
         cells, ""))
     }, error = function(e) NULL)
   }
-  # Figure 8 cumulative incidence（每体系）
+  # Figure 8 cumulative incidence（每体系；横轴/log-rank 与图面同源）
   for (sys in sys_have) {
     tryCatch({
       gv <- paste0(prefix, sys)
@@ -461,10 +499,31 @@ block_tj_lit_export <- function(ctx, ...) {
       keep <- !is.na(df[[gv]]) & !is.na(df$.tj_tm) & df$.tj_tm > 0 & !is.na(df$.tj_ev)
       d2 <- df[keep, , drop = FALSE]
       d2$.ev <- d2$.tj_ev; d2$.tm <- d2$.tj_tm
+      x_lab <- tu_lab
+      if (identical(km_scale, "wave")) {
+        tmin <- min(d2$.tm, na.rm = TRUE); tmax <- max(d2$.tm, na.rm = TRUE)
+        if (is.finite(tmin) && is.finite(tmax) && tmax > tmin) {
+          d2$.tm <- 1 + (n_waves_km - 1) * (d2$.tm - tmin) / (tmax - tmin)
+        } else {
+          d2$.tm <- rep(as.numeric(n_waves_km), nrow(d2))
+        }
+        x_lab <- "Examination wave"
+      }
       km <- stats::as.formula(paste0("survival::Surv(.tm, .ev) ~ ", gv))
       lr <- survival::survdiff(km, data = d2)
       pv <- stats::pchisq(lr$chisq, df = length(lr$n) - 1L, lower.tail = FALSE)
       lv <- sort(unique(as.character(d2[[gv]])))
+      pw_line <- NULL
+      if (length(lv) >= 3L) {
+        lo_hi <- c(lv[1L], lv[length(lv)])
+        d_pw <- d2[as.character(d2[[gv]]) %in% lo_hi, , drop = FALSE]
+        d_pw[[gv]] <- factor(as.character(d_pw[[gv]]), levels = lo_hi)
+        lr_pw <- tryCatch(survival::survdiff(km, data = d_pw), error = function(e) NULL)
+        if (!is.null(lr_pw)) {
+          p_pw <- stats::pchisq(lr_pw$chisq, df = 1L, lower.tail = FALSE)
+          pw_line <- sprintf("- %s vs %s log-rank P = %s", lo_hi[1], lo_hi[2], .tj_fmt_p(p_pw))
+        }
+      }
       ev_by <- vapply(lv, function(cl) sum(d2$.ev[as.character(d2[[gv]]) == cl]),
                       numeric(1))
       last_ci <- vapply(lv, function(cl) {
@@ -475,10 +534,12 @@ block_tj_lit_export <- function(ctx, ...) {
       im_md(paste0("Figure 8 - cumulative incidence (", dfname(sys), ")"), c(
         paste0("累积发病率曲线（1 - Kaplan–Meier 生存概率）：按 ", tdisp(sys),
                " 联合轨迹类别比较自入组起至首次 ", olabel,
-               " 的累积发生概率；横轴 = ", tu_lab,
-               "，阴影带 = 95% CI，图下方 Number at risk 表按类别逐时间点列出仍随访人数。"),
+               " 的累积发生概率；横轴 = ", x_lab,
+               "（与 Figure 2 同口径），纵轴 = Cumulative incidence of event；",
+               "阴影带 = 95% CI；图下方 Number at risk 按类别列出仍随访人数。"),
         "", "图上标注：", "",
-        sprintf("- Log-rank P = %s", .tj_fmt_p(pv)),
+        sprintf("- Overall log-rank P = %s", .tj_fmt_p(pv)),
+        pw_line,
         paste0("- ", lv, ": n = ", .tj_int(lr$n),
                "，事件 ", .tj_int(ev_by),
                sprintf("，末次随访累积发病率 %.1f%%", 100 * last_ci), collapse = "\n"), ""))

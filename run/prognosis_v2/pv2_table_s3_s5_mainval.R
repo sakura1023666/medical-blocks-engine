@@ -1,3 +1,4 @@
+# 薄封装：S3 行政截尾 / S5 剔除早期死亡 —— 算法在 Blocks/36_sensitivity/
 engine <- if (dir.exists("E:/01block/01Block-new-Final")) {
   "E:/01block/01Block-new-Final"
 } else {
@@ -6,6 +7,9 @@ engine <- if (dir.exists("E:/01block/01Block-new-Final")) {
 source(file.path(engine, "R/utils.R"))
 source(file.path(engine, "run/prognosis_v2/pv2_paths.R"))
 source(file.path(engine, "run/prognosis_v2/pv2_mi_cox.R"))
+if (!exists("register_block", mode = "function")) register_block <- function(...) invisible(NULL)
+source(file.path(engine, "Blocks/36_sensitivity/03block_sensitivity_admin_horizon_cox.R"), local = FALSE)
+source(file.path(engine, "Blocks/36_sensitivity/04block_sensitivity_exclude_early_death_cox.R"), local = FALSE)
 pv2_ensure_dirs()
 suppressPackageStartupMessages({ library(data.table); library(survival); library(survey) })
 options(survey.lonely.psu = "adjust")
@@ -20,7 +24,7 @@ for (nm in names(dbs)) {
   d <- as.data.frame(dbs[[nm]])
   d$database <- nm
   d$Sleep_Group <- pv2_sleep_group5(d$Sleep_hours, ref_first = TRUE)
-  d5 <- d[!(d$fustatus == 1 & d$futime_years <= 1), ]
+  d5 <- sens_exclude_early_death(d, "futime_years", "fustatus", landmark_years = 1)
   need <- c("futime_years", "fustatus", "Sleep_Group", m3)
   d5 <- d5[stats::complete.cases(d5[, need]) & d5$futime_years > 0, ]
   rhs <- paste(c("Sleep_Group", m3), collapse = " + ")
@@ -50,19 +54,19 @@ for (nm in names(dbs)) {
       sprintf("Analytic N=%d, deaths=%d after excluding deaths in year 1.", nrow(d5), sum(d5$fustatus == 1)),
       paste0("Model 3 adjusted by: ", paste(m3, collapse = ", "), "."),
       "Sleep groups: <5 h, 5-6 h, 6-7 h, 7-<9 h (reference; [7, 9) hours) and >=9 h.",
-      sprintf("Cohort role: %s.", pv2_role_label(nm))
+      sprintf("Cohort role: %s.", pv2_role_label(nm)),
+      "Helper: Blocks/36_sensitivity/04block_sensitivity_exclude_early_death_cox.R"
     )
   )
   message("S5 ", nm)
 }
 
-# Rebuild 5-year horizon Cox with 5-level sleep, then write S3 xlsx
 horizon_rows <- list()
 for (nm in names(dbs)) {
   d <- as.data.frame(dbs[[nm]])
   d$database <- nm
   d$Sleep_Group <- pv2_sleep_group5(d$Sleep_hours, ref_first = TRUE)
-  d$futime_years <- pmin(d$futime_years, 5)
+  d <- sens_admin_horizon_prepare(d, "futime_years", "fustatus", horizon_years = 5)
   need <- c("futime_years", "fustatus", "Sleep_Group", m3)
   d <- d[stats::complete.cases(d[, need]) & d$futime_years > 0, ]
   rhs <- paste(c("Sleep_Group", m3), collapse = " + ")
@@ -89,9 +93,10 @@ for (nm in names(dbs)) {
     title = "Table S3. Cox models with administrative 5-year follow-up horizon",
     df_body = body,
     footnotes = c(
-      "Events after 5 years are censored at 5 years.",
+      "Events after 5 years are administratively censored at 5 years (time=5, event=0).",
       paste0("Model 3 covariates: ", paste(m3, collapse = ", "), "."),
-      "Sleep groups: <5 h, 5-6 h, 6-7 h, 7-<9 h (reference; [7, 9) hours) and >=9 h."
+      "Sleep groups: <5 h, 5-6 h, 6-7 h, 7-<9 h (reference; [7, 9) hours) and >=9 h.",
+      "Helper: Blocks/36_sensitivity/03block_sensitivity_admin_horizon_cox.R"
     )
   )
   message("S3 ", nm)

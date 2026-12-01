@@ -5,9 +5,10 @@
 # 样本：DN_first n≈3228 → 动态维数目标 50±10。
 # 硬排除（不入本 list）：NIHSS/ASPECTS/梗死体积等疾病评分；SAPSII/APSIII/SOFA/OASIS/
 #   APACHE 等综合严重度（对照评分由 config$tst_stroke$comparator_score 单独挂，默认 SAPSII）；
-#   诊断码；st1–3；库内近空 troponin；重复 SpO2/HCO3/床旁糖。
+#   诊断码；st1–3；近空 Troponin I（52642）；重复 SpO2/HCO3/床旁糖。
+# 2026-12-01 cardiac4：纳入 TnT(51003)+CK(50910)+CK-MB(50911)+LDH(50954)；不用 TnI。
 # 静态 Age/Gender/Ht/Wt/GCS/vent/intubated/dialysis 由 config 静态广播，不在此 list。
-# 别名 = 检测表 / 序列矩阵_72特征 列名（可直接子集）。
+# 别名 = 检测表 / 序列矩阵 / hourly long item 列名（可直接子集）。
 
 tst_feature_priority_ischemic_stroke_mimic <- function() {
   list(
@@ -66,6 +67,13 @@ tst_feature_priority_ischemic_stroke_mimic <- function() {
     exhaled_mv = c("Exhaled MV"),
     # --- 肝酶 ---
     alt = c("ALT (SGPT)"),
-    ast = c("AST (SGOT)")
+    ast = c("AST (SGOT)"),
+    # --- 心肌 / 肌酶（cardiac4；TnT 非 TnI）---
+    tnt = c("Troponin T", "troponin - T", "troponin_t"),
+    ck = c("Creatine Kinase (CK)", "CK", "CPK", "creatine kinase"),
+    ck_mb = c(
+      "Creatine Kinase, MB Isoenzyme", "CK-MB", "CPK-MB", "ck_mb", "CKMb"
+    ),
+    ldh = c("Lactate Dehydrogenase (LD)", "LDH", "ldh")
   )
 }

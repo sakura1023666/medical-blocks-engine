@@ -87,15 +87,14 @@ flowchart TD
 ## 对抗阅读采纳的边界（chosen）
 
 - 效应量：原文 `%` → **OR (95% CI)**（log2 暴露倍增或每 IQR，config 锁一种）。  
-- 协变量：**单因素 → VIF → DAG 收口**（用户改）；**强制 Age+Gender**；终末集统一用于主分析；ATG/TPO 与暴露列不进协变量。  
+- 协变量：**单因素 → VIF → DAG/Model2 收口**；**强制 Age+Gender**；**全文统一用这一终末集**（Fig1 / qgcomp / BKMR；**不用** Feiler 仅 age/sex/race/PIR）；ATG/TPO 与暴露列不进协变量。  
 - **尿肌酐校正（用户锁定，对齐原文）**：凡 **尿液** 暴露（`URX*` 等）在 log 变换前做 **浓度 ÷ 尿肌酐**（本库 `UrineCreatinine` / 等价列）；血清暴露（`LBX*`）**不做**尿肌酐相除。肌酐作稀释校正，**默认不作为回归调整协变量**（除非 DAG 收口另有充分理由）。  
-- **调查权重（用户 2026-11-30 按引擎建议锁定）**  
+- **调查权重（2026-12-01 按 CDC 2011–12 文件校正）**  
   - 原文 Methods 未写清权重名，仅 Discussion 提及 applied。  
-  - 本库有 `WTSVOC2Y` / `WTSC2YR` / `WTMEC2YR` + `SDMVSTRA`/`SDMVPSU`。  
-  - **主分析默认**：入模暴露以尿 **VOC 代谢物**为主 → 权重 **`WTSVOC2Y`**；多周期缩放  
-    `new_Weight = WTSVOC2Y / C`（C = 合并的 2 年周期数；Methods 写死 C 与周期列表）。  
-  - 若 LOD 后最终入模池转为金属/综合环境子样本为主 → 主权重改为 **`WTSC2YR / C`**（同一套缩放规则）。  
-  - **敏感性**：`WTMEC2YR / C`（及必要时 `WTSC2YR`↔`WTSVOC2Y` 对换）。  
+  - **主分析（本课题单周期 2011–12 尿液 VOC/PAH/砷/金属）**：官方 subsample A 权重 **`WTSA2YR`**  
+    （UVOC_G / PAH_G / UAS_G / UHM_G 均为 `WTSA2YR`）；`new_Weight = WTSA2YR / C`。  
+  - **`WTSVOC2Y` 为血 VOC 子样本权重，不作尿代谢物主纳排**（可作敏感性/回退）。  
+  - **敏感性**：`WTMEC2YR / C`。  
   - survey design：`ids = SDMVPSU`，`strata = SDMVSTRA`，`weights = new_Weight`。  
   - 权重缺失或 ≤0 → 剔除；Fig1/attrition 记账（即使 n=0 也写框）。  
   - 缺设计列则不假装加权，Limitations 写明。

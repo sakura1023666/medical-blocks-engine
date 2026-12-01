@@ -188,13 +188,53 @@ gbmtm_select <- function(d, k_range = 2:6, deg = 2, n_start = 10, seed = 42L,
        locked = !is.null(k_lock) && k_lock %in% tab$K)
 }
 
-#' 升序风险命名：按基线（t_grid 首点）两指标 z 均值之和排序
-gbmtm_label <- function(fit) {
+#' 升序风险命名（Cox 参照 = T1）
+#'
+#' 默认（推荐，对标文献 lowest-risk reference）：若提供 `event`（与
+#' `names(fit$class_map)` 对齐的 0/1），按**类内粗事件率升序**命名，
+#' 最低事件率 = T1（参照）。无事件信息时回退为基线 z 和升序（旧行为）。
+#'
+#' @param event 可选，命名或与 class_map 同序的 0/1 事件向量
+#' @param tie_break 事件率并列时的次级排序：`"base_z"`（默认）或 `"class"`
+gbmtm_label <- function(fit, event = NULL, tie_break = c("base_z", "class")) {
+  tie_break <- match.arg(tie_break)
   k <- fit$K
   base0 <- vapply(seq_len(k), function(ks) sum(fit$pred[ks, , 1]), numeric(1))
-  # 类 i 的升序风险标签 = T(rank of base0[i])：最低 base_z → T1（参照组）
-  mapping <- paste0("T", rank(base0, ties.method = "first"))
-  tab <- tabulate(unname(fit$class_map), k)
+  cm <- unname(as.integer(fit$class_map))
+  ids <- names(fit$class_map)
+  rate <- rep(NA_real_, k)
+  if (!is.null(event)) {
+    ev <- if (!is.null(names(event)) && !is.null(ids)) {
+      as.numeric(event[as.character(ids)])
+    } else {
+      as.numeric(event)
+    }
+    if (length(ev) != length(cm)) {
+      warning("gbmtm_label: event length != class_map; fall back to base_z ranking",
+              call. = FALSE)
+      ev <- NULL
+    }
+    if (!is.null(ev)) {
+      for (ks in seq_len(k)) {
+        ii <- which(cm == ks)
+        rate[ks] <- if (length(ii)) mean(ev[ii], na.rm = TRUE) else NA_real_
+      }
+    }
+  }
+  if (all(is.finite(rate))) {
+    # 最低事件率 → T1；并列时用 base_z / 类号打破，保证稳定
+    key2 <- if (identical(tie_break, "base_z")) base0 else seq_len(k)
+    ord <- order(rate, key2, method = "radix")
+    mapping <- character(k)
+    mapping[ord] <- paste0("T", seq_len(k))
+    rule <- "event_rate"
+  } else {
+    mapping <- paste0("T", rank(base0, ties.method = "first"))
+    rule <- "base_z"
+  }
+  tab <- tabulate(cm, k)
   data.frame(class = seq_len(k), n = as.integer(tab), prop = round(tab / sum(tab), 4),
-             base_z = round(base0, 3), label = mapping, stringsAsFactors = FALSE)
+             base_z = round(base0, 3),
+             event_rate = round(rate, 4),
+             label = mapping, rule = rule, stringsAsFactors = FALSE)
 }

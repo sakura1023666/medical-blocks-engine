@@ -60,6 +60,27 @@
   factor(g, levels = c("7-8", "<7", ">=9"))
 }
 
+# 五分类（主分析口径）：实现在 Blocks/02_data_clean/06block_sleep_group5.R
+.sd_ensure_sleep_group5 <- function() {
+  if (exists("sleep_group5", mode = "function")) return(invisible(TRUE))
+  cands <- c(
+    file.path(getwd(), "Blocks/02_data_clean/06block_sleep_group5.R"),
+    "/mnt/e/01block/01Block-new-Final/Blocks/02_data_clean/06block_sleep_group5.R",
+    "E:/01block/01Block-new-Final/Blocks/02_data_clean/06block_sleep_group5.R"
+  )
+  hit <- cands[file.exists(cands)][1]
+  if (!length(hit) || is.na(hit)) {
+    stop("找不到 06block_sleep_group5.R", call. = FALSE)
+  }
+  source(hit, local = FALSE)
+  invisible(TRUE)
+}
+
+.sd_sleep_group5 <- function(hours, ref_first = TRUE) {
+  .sd_ensure_sleep_group5()
+  sleep_group5(hours, ref_first = ref_first)
+}
+
 .sd_quartiles <- function(x) {
   x <- .sd_num(x)
   ok <- !is.na(x)

@@ -67,22 +67,64 @@ block_tj_pub_export <- function(ctx, ...) {
     }
   }
 
-  # ── Table 1 baseline by class（每体系）──────────────────────────────
-  cont_vars <- pub$table1_cont %||% intersect(c("age","BMI_w2","TyG_w2","whtr_w2","sbp","dbp"), names(df))
-  cat_vars  <- pub$table1_cat  %||% intersect(c("sex","race_white","edu","smoke","drink","hbp_d","dm_d","chol_d"), names(df))
+  # ── Table 1：按发病/未发病分层（对标文献 Table 1；排除纵向波次）────
+  # 旧「按轨迹类」基线表改挂 S-class，避免与文献 Table 1 抢号。
+  inds_all <- unique(unlist(lapply(bl$index_pairs, as.character)))
+  auto_v <- tj_table1_auto_vars(
+    df, waves = as.integer(bl$waves %||% 1:3), wave_inds = inds_all,
+    extra_exclude = c(pub$table1_exclude %||% character(0),
+                      grep(paste0("^", prefix), names(df), value = TRUE),
+                      # 分娩后/结局时点变量不进基线表
+                      intersect(c("Mode.of.delivery", "Blood.loss",
+                                  "Gestational.age.at.delivery"), names(df))))
+  cont_vars <- pub$table1_cont %||% auto_v$cont
+  cat_vars  <- pub$table1_cat  %||% auto_v$cat
+  # 去重：同义小写列优先保留 Title Case（Age 优于 age）
+  .dedup_ci <- function(vs) {
+    keep <- character(0); seen <- character(0)
+    for (v in vs) {
+      key <- tolower(gsub("[^A-Za-z0-9]", "", v))
+      if (key %in% seen) next
+      seen <- c(seen, key); keep <- c(keep, v)
+    }
+    keep
+  }
+  cont_vars <- .dedup_ci(cont_vars); cat_vars <- .dedup_ci(cat_vars)
+  if (!is.null(prim) && length(prim$event) == nrow(df)) {
+    t1_out <- tj_table1_by_outcome(
+      df, prim$event, cont_vars, cat_vars,
+      case_lab = olabel, ctrl_lab = paste0("No ", olabel),
+      var_labels = pub$table1_labels)
+    export_sci_table(
+      t1_out,
+      file.path(TD, "Table 1 - baseline characteristics by preeclampsia status.xlsx"),
+      title = paste0("Table 1. Baseline characteristics of the study population stratified by ",
+                     olabel, " status"),
+      table_footnotes = c(
+        "Continuous variables: median [IQR]; categorical: n (%). P from Wilcoxon / chi-square (or Fisher).",
+        "SMD = absolute standardized mean difference (event vs non-event).",
+        "Longitudinal haematological indices at waves 1-3 are excluded (shown in trajectory figures / Table S4).",
+        "Aligned with the reference-paper Table 1 layout (overall / non-event / event / P / SMD)."))
+  } else {
+    cli::cli_alert_warning("Table 1 by outcome 跳过：结局向量与主表行数不一致")
+  }
+  # 按轨迹类基线（文献 Table 2/3 角色）→ 文件名不再占 Table 1
   t1_list <- list()
   for (sys in names(bl$index_pairs)) {
     gv <- paste0(prefix, sys); if (!gv %in% names(df)) next
     lv <- sort(unique(as.character(df[[gv]])))
-    t1 <- tj_table1_by_class(df, gv, cont_vars, cat_vars, class_order = lv,
+    # 类表仍用精简临床列（若 config 未指定则取 auto 子集的前若干）
+    cont_c <- intersect(cont_vars, names(df))
+    cat_c <- intersect(cat_vars, names(df))
+    t1 <- tj_table1_by_class(df, gv, cont_c, cat_c, class_order = lv,
                              var_labels = pub$table1_labels)
-    # 文件名/标题避免括号（export_sci_table 会剥括号导致同名覆盖）；体系名用连字符后缀
-    t1_path <- file.path(TD, paste0("Table 1 - baseline by trajectory class - ", dfname(sys), ".xlsx"))
+    t1_path <- file.path(TD, paste0("Table S-class - baseline by trajectory class - ",
+                                    dfname(sys), ".xlsx"))
     export_sci_table(t1, t1_path,
-      title = paste0("Table 1. Baseline characteristics by trajectory class - ", tdisp(sys)),
+      title = paste0("Baseline characteristics by trajectory class - ", tdisp(sys)),
       table_footnotes = c("Mean (SD) for continuous, n (%) for binary; Kruskal-Wallis / chi-square P.",
-                          "Reference class T1 = class with the lowest baseline level of the index.",
-                          "Units as recorded in the source dataset; not re-scaled here."))
+                          "Reference class T1 = class with the lowest crude event rate (auto-selected).",
+                          "Primary baseline table by outcome status is Table 1."))
     t1_list[[sys]] <- t1
   }
 
@@ -139,7 +181,7 @@ block_tj_pub_export <- function(ctx, ...) {
       lab <- paste(vapply(cvs, .vlab1, character(1)), collapse = " + ")
       chain_fn <- c(chain_fn, paste0(m_disp[[mn]], " = ", lab))
     }
-    fn2 <- c("Reference class T1 = class with the lowest baseline level of the index, within each system.",
+    fn2 <- c("Reference class T1 = class with the lowest crude event rate within each system (auto-selected; ties broken by baseline z).",
              if (length(chain_fn)) paste0(chain_fn, collapse = "; "),
              "Cell format: HR (95% CI) P.",
              sprintf("Time scale = %s; see Methods.", pub$time_unit_lab %||% "months"))
@@ -178,11 +220,15 @@ block_tj_pub_export <- function(ctx, ...) {
                            error = function(e) FALSE)
     export_sci_table(t3, file.path(TD, "Table 3 - subgroup hazard ratios and interaction P.xlsx"),
       title = "Table 3. Subgroup-specific hazard ratios by trajectory class with P for interaction",
-      table_footnotes = c("Not estimable = quasi-complete separation (no events in stratum for the class contrast); no CI or P reported.",
-                          if (.rubin_int)
-                            "P for interaction from Rubin-pooled likelihood-ratio test (class x subgroup)."
-                          else
-                            "P for interaction from likelihood-ratio test (class x subgroup); single fit (no imputation needed)."))
+      table_footnotes = c(
+        "Model = fully adjusted Model 4 (Age + BMI + Nulliparity + chronic hypertension), unless a stratum collides with an adjustment covariate (then that covariate is dropped within the stratum).",
+        "Reference class T1 = lowest crude event-rate class within each joint system; HR contrasts non-reference classes versus T1.",
+        "Time scale = gestational weeks from enrolment.",
+        "Not estimable = quasi-complete separation (no events in stratum for the class contrast); no CI or P reported.",
+        if (.rubin_int)
+          "P for interaction from Rubin-pooled likelihood-ratio test (class x subgroup)."
+        else
+          "P for interaction from likelihood-ratio test (class x subgroup); single fit (no imputation needed)."))
   }
 
   # ── Sensitivity S1 ────────────────────────────────────────────────
@@ -263,15 +309,19 @@ block_tj_pub_export <- function(ctx, ...) {
                        file.path(FD, "pdf", "Figure 1 - flowchart.pdf"), font_family = fam)
   }, error = function(e) cli::cli_alert_warning("Fig1 跳过: {conditionMessage(e)}"))
 
-  # ── Figure 2 KM by class（每体系）─────────────────────────────────
+  # ── Figure 2 KM by class（每体系；默认波次横轴 1-2-3）────────────
   tu_lab <- pub$time_unit_lab %||% "Follow-up (months)"
+  km_scale <- tolower(as.character(pub$km_time_scale %||% "wave")[1L])
+  if (!km_scale %in% c("raw", "wave")) km_scale <- "wave"
+  n_waves_km <- as.integer(pub$n_waves %||% length(bl$waves %||% 1:3))[1L]
+  if (identical(km_scale, "wave")) tu_lab <- "Examination wave"
   # olabel 已在函数前段定义（attrition$fork_case_label 优先）
   if (!is.null(prim)) for (sys in names(bl$index_pairs)) {
     gv <- paste0(prefix, sys); if (!gv %in% names(df)) next
     tryCatch(tj_km_pdf(df, gv, prim$event, prim$time,
       file.path(FD, "pdf", paste0("Figure 2 - KM by class (", dfname(sys), ").pdf")),
       paste0("Figure 2. ", tdisp(sys), " trajectory classes: incident ", olabel), fam,
-      time_unit_lab = tu_lab),
+      time_unit_lab = tu_lab, time_scale = km_scale, n_waves = n_waves_km),
       error = function(e) cli::cli_alert_warning("Fig2 {sys} 跳过: {conditionMessage(e)}"))
   }
 
@@ -349,7 +399,7 @@ block_tj_pub_export <- function(ctx, ...) {
     sprintf("GBMTM polynomial degree %d; candidate K = %s. Selection by AIC/BIC with AvePP >= %.2f and smallest class >= %.0f%%.",
             as.integer(bl$poly_degree %||% 2), paste(as.integer(bl$k_range %||% 2:6), collapse = ","),
             as.numeric(bl$avepp_min %||% 0.70), 100 * as.numeric(bl$min_prop_floor %||% 0.05)),
-    "Classes ordered by ascending trajectory risk; lowest-risk class (T1) = reference.",
+    "Classes ordered by ascending crude event rate within each system; lowest-risk class (T1) = Cox reference (auto-selected).",
     "",
     "## Statistical analysis",
     sprintf("Cox proportional hazards, sequential models: %s.", paste(m_lev, collapse = " -> ")),
@@ -401,8 +451,34 @@ block_tj_pub_export <- function(ctx, ...) {
     if (nlevels(d2$.g) < 2) return(NULL)
     lr <- survival::survdiff(stats::as.formula("survival::Surv(.tm, .ev) ~ .g"), data = d2)
     pv <- stats::pchisq(lr$chisq, df = length(lr$n) - 1L, lower.tail = FALSE)
-    data.frame(class = levels(d2$.g), n = as.integer(lr$n),
-               events = as.integer(tapply(d2$.ev, d2$.g, sum)), p = pv)
+    out <- data.frame(class = levels(d2$.g), n = as.integer(lr$n),
+                      events = as.integer(tapply(d2$.ev, d2$.g, sum)), p = pv,
+                      stringsAsFactors = FALSE)
+    # 与 Fig2 图面一致：≥3 类时附最低 vs 最高类两两 log-rank
+    lv0 <- levels(d2$.g)
+    if (length(lv0) >= 3L) {
+      lo_hi <- c(lv0[1L], lv0[length(lv0)])
+      d_pw <- d2[as.character(d2$.g) %in% lo_hi, , drop = FALSE]
+      d_pw$.g <- factor(as.character(d_pw$.g), levels = lo_hi)
+      lr_pw <- tryCatch(
+        survival::survdiff(stats::as.formula("survival::Surv(.tm, .ev) ~ .g"), data = d_pw),
+        error = function(e) NULL)
+      if (!is.null(lr_pw)) {
+        attr(out, "p_pairwise") <- stats::pchisq(lr_pw$chisq, df = 1L, lower.tail = FALSE)
+        attr(out, "pairwise_lab") <- paste0(lo_hi[1], " vs ", lo_hi[2])
+      }
+    }
+    out
+  }
+  # 文件名里体系为 "LY NE"，index_pairs 键为 "LY_NE" → 双向对齐
+  .sys_from_bn <- function(disp) {
+    disp <- trimws(as.character(disp))
+    keys <- names(bl$index_pairs)
+    hit <- keys[dfname(keys) == disp]
+    if (length(hit)) return(hit[[1L]])
+    hit2 <- keys[gsub("_", " ", keys, fixed = TRUE) == disp]
+    if (length(hit2)) return(hit2[[1L]])
+    gsub(" +", "_", disp)
   }
   .pair_len0 <- max(1L, as.integer(vapply(bl$index_pairs, length, integer(1))))
   .word_sys  <- if (.pair_len0 <= 1L) "单指标" else "多指标联合"
@@ -414,7 +490,7 @@ block_tj_pub_export <- function(ctx, ...) {
     "；结局 = ", olabel,
     "，事件 ", .tj_int(sum(as.integer(prim$event %||% 0), na.rm = TRUE)),
     sprintf("；时间尺度 = %s；访视波次 = %d", tu_lab, .n_waves),
-    sprintf("；暴露 = %s GBMTM 潜轨迹类别（参照类 = 每组 T1；T1 按指标取值定为基线低/中/持续低水平组，非统一「最低风险」）；", .word_sys),
+    sprintf("；暴露 = %s GBMTM 潜轨迹类别（参照类 = 每组 T1；T1 = 该类体系内粗事件率最低的一类，自动选定）；", .word_sys),
     "体系 = ", paste(vapply(names(bl$index_pairs), tdisp, character(1)), collapse = ", "))
   pdfs <- list.files(file.path(FD, "pdf"), pattern = "\\.pdf$", full.names = TRUE)
   for (p in pdfs) {
@@ -456,33 +532,41 @@ block_tj_pub_export <- function(ctx, ...) {
     }
     ## Fig2/3/4：按铁律写「多段图面说明 + 图上标注数字（只从实体收获）+ 分析上下文」
     body_i <- NULL
-    sys_i <- sub("^.* \\(([^)]+)\\)$", "\\1", bn)
+    sys_disp <- sub("^.* \\(([^)]+)\\)$", "\\1", bn)
+    sys_i <- if (nzchar(sys_disp) && !identical(sys_disp, bn)) .sys_from_bn(sys_disp) else NA_character_
     if (grepl("KM by class|trajectories", bn, ignore.case = TRUE) &&
-        nzchar(sys_i) && !identical(sys_i, bn) && sys_i %in% names(bl$index_pairs)) {
+        !is.na(sys_i) && sys_i %in% names(bl$index_pairs)) {
       gvi <- paste0(prefix, sys_i)
       k_lv <- if (gvi %in% names(df)) sort(unique(as.character(df[[gvi]]))) else character(0)
       k_n <- if (length(k_lv)) as.integer(table(factor(df[[gvi]], levels = k_lv))) else integer(0)
       if (grepl("KM by class", bn, ignore.case = TRUE)) {
         kh <- .km_harvest(sys_i)
+        pw_lab <- attr(kh, "pairwise_lab")
+        pw_p <- attr(kh, "p_pairwise")
         body_i <- c(
           sprintf(paste0("Kaplan–Meier 曲线：按 %s 潜轨迹类别比较自入组起至首次 ", olabel,
-                         " 的发生概率；横轴为随访时间（", tu_lab,
-                         "），纵轴为无事件生存概率；图例与 Number at risk 行名即类别标签（T1 起），",
-                         "风险表首列为入组时点全体风险人数。"), tdisp(sys_i)),
+                         " 的发生概率；横轴为 ", tu_lab,
+                         if (identical(km_scale, "wave"))
+                           "（随访时间线性映射到波次 1–3，刻度为三个访视节点）"
+                         else "",
+                         "，纵轴为尚未发生结局的概率（Event-free probability；非死亡幸存）；图例与 Number at risk 行名即类别标签（T1 = 最低事件率参照），",
+                         "风险表在波次刻度节点报告仍在随访人数。"), tdisp(sys_i)),
           "",
           "图上标注：",
           "",
           if (!is.null(kh)) c(
-            sprintf("- Log-rank P = %s", .tj_fmt_p(kh$p[1])),
+            sprintf("- Overall log-rank P = %s", .tj_fmt_p(kh$p[1])),
+            if (!is.null(pw_p) && is.finite(pw_p))
+              sprintf("- %s log-rank P = %s", pw_lab, .tj_fmt_p(pw_p)) else NULL,
             sprintf("- %s: n = %s，事件 %s", kh$class,
                     .tj_int(kh$n), .tj_int(kh$events))) else "- Log-rank P / 各层 n：未收获",
           "")
       } else {
-        fobj_i <- ctx$results$tj_gbmtm[[sys_i]]
         body_i <- c(
           sprintf(paste0("潜类别均值轨迹图：%s 在 %d 个访视波次（横轴 Examination wave 1-%d）上的组内均值轨迹；",
-                         "纵轴为标准化指标水平（z 尺度）；每条彩色线为一个 GBMTM 潜类别均值，",
-                         "类别数由 IC/AIC-BIC 选型锁定。"), tdisp(sys_i), .n_waves, .n_waves),
+                         "纵轴为标准化指标水平 Standardized value (z)；每条彩色线为一个 GBMTM 潜类别均值，",
+                         "类别数由 AIC/BIC 选型或 force_K 锁定（与 Table S7 / Figure 6 同源）。"),
+                  tdisp(sys_i), .n_waves, .n_waves),
           "",
           "图上标注：",
           "",
@@ -501,7 +585,9 @@ block_tj_pub_export <- function(ctx, ...) {
       }
       mn_disp <- sub("^model", "Model ", tolower(as.character(mn_last)), ignore.case = TRUE)
       body_i <- c(
-        sprintf("森林图：%s（最完整调整模型）下，各指标体系轨迹类别相对参照类（T1）的发病 HR（95%% CI，对数刻度）；灰色虚线为无效线 HR = 1，红点为点估计。行名 = 体系 + 类别。",
+        sprintf(paste0("森林图：%s（最完整调整模型）下，各指标体系轨迹类别相对参照类（T1）的发病 HR；",
+                       "横轴 = Hazard ratio (95%% CI, log scale)，灰色虚线为无效线 HR = 1，红点为点估计；",
+                       "纵轴为体系 + 类别行名。"),
                 mn_disp),
         "",
         "图上标注：",

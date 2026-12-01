@@ -3317,7 +3317,26 @@ incidence_batch_curate_ml_pub_figures_dir <- function(figures_dir, cfg = list())
   }
   if (!length(files)) return(invisible(n_purge))
 
-  ## 同 role+库 多份时保留体积最大（完整亚组森林优先于旧截断版）
+  ## 同 role+库 多份：优先 Times 系字体（禁 Arial/Helvetica），再比体积（完整亚组优先）
+  .ml_pub_pdf_times_score <- function(path) {
+    path <- as.character(path)[1L]
+    if (!nzchar(path) || !file.exists(path)) return(0L)
+    ## 勿 stderr=FALSE：R 会走 shell 重定向，路径含 () 会 Syntax error，分数全变 0
+    fonts <- tryCatch({
+      out <- system2("pdffonts", path, stdout = TRUE, stderr = TRUE)
+      paste(out, collapse = "\n")
+    }, error = function(e) "")
+    if (!nzchar(fonts)) return(0L)
+    bad <- grepl("Arial|Helvetica|Calibri|NimbusSans|ComicSans|sans", fonts, ignore.case = TRUE)
+    good <- grepl(
+      "Times|LiberationSerif|Liberation Serif|NimbusRoman|Nimbus Roman|DejaVuSerif|DejaVu Serif",
+      fonts, ignore.case = TRUE
+    )
+    if (isTRUE(bad) && !isTRUE(good)) return(-1L)
+    if (isTRUE(good)) return(2L)
+    if (isTRUE(bad)) return(0L)
+    1L
+  }
   targets <- vapply(seq_along(files), function(i) {
     incidence_batch_ml_pub_figure_target_bn(roles[[i]], basename(files[[i]]), cfg)
   }, character(1L))
@@ -3325,14 +3344,17 @@ incidence_batch_curate_ml_pub_figures_dir <- function(figures_dir, cfg = list())
   for (tg in unique(targets)) {
     ii <- which(targets == tg)
     if (length(ii) <= 1L) next
+    sc <- vapply(files[ii], .ml_pub_pdf_times_score, integer(1L))
     sz <- file.info(files[ii])$size
     sz[!is.finite(sz)] <- 0
-    win <- ii[which.max(sz)]
+    ## 先比 Times 分，同分再比体积
+    ord <- order(sc, sz, decreasing = TRUE)
+    win <- ii[ord[[1L]]]
     drop_i <- setdiff(ii, win)
     keep_one[drop_i] <- FALSE
     unlink(files[drop_i])
     cli::cli_alert_info(
-      "ML 图定稿: 同目标 {tg} 保留最大文件（{basename(files[win])}），丢弃 {length(drop_i)} 份"
+      "ML 图定稿: 同目标 {tg} 保留 Times 优先文件（{basename(files[win])}；score={sc[ord[[1L]]]})，丢弃 {length(drop_i)} 份"
     )
   }
   files <- files[keep_one]

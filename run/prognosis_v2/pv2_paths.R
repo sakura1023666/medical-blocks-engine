@@ -76,37 +76,32 @@ pv2_artifact_save <- function(obj, name) {
   invisible(path)
 }
 
-# 睡眠五分组（互斥）：含 <5 h 与 5-6 h（合起来即 <6 h 信息）
-# 内部水平码仍用 "7-8"（Cox 项名 Sleep_Group7-8 保持稳定）；
-# 展示标签为 "7-<9 h"，因切点是 [7, 9) 小时。
-pv2_sleep_levels_cox <- c("7-8", "<5", "5-6", "6-7", ">=9")
-pv2_sleep_levels_display <- c("<5", "5-6", "6-7", "7-8", ">=9")
-pv2_sleep_labels <- c(
-  "<5" = "<5 h", "5-6" = "5-6 h", "6-7" = "6-7 h", "7-8" = "7-<9 h", ">=9" = ">=9 h"
-)
-pv2_sleep_ref_label <- unname(pv2_sleep_labels[["7-8"]])
-
-pv2_sleep_group5 <- function(hours, ref_first = TRUE) {
-  h <- suppressWarnings(as.numeric(hours))
-  g <- ifelse(!is.finite(h), NA_character_,
-              ifelse(h < 5, "<5",
-                     ifelse(h < 6, "5-6",
-                            ifelse(h < 7, "6-7",
-                                   ifelse(h < 9, "7-8", ">=9")))))
-  lev <- if (isTRUE(ref_first)) pv2_sleep_levels_cox else pv2_sleep_levels_display
-  factor(g, levels = lev)
-}
-
-pv2_sleep_ord <- function(g) {
-  match(as.character(g), pv2_sleep_levels_display)
-}
-
-pv2_apply_sleep_group5 <- function(dbs) {
-  out <- dbs
-  for (nm in names(out)) {
-    d <- as.data.frame(out[[nm]])
-    d$Sleep_Group <- pv2_sleep_group5(d$Sleep_hours, ref_first = TRUE)
-    out[[nm]] <- d
+# 睡眠五分组：实现在 Blocks/02_data_clean/06block_sleep_group5.R（勿在课题脚本重复算法）
+.pv2_source_sleep_group5 <- function() {
+  if (exists("sleep_group5", mode = "function")) return(invisible(TRUE))
+  engine <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+  cands <- unique(c(
+    file.path(engine, "Blocks/02_data_clean/06block_sleep_group5.R"),
+    "/mnt/e/01block/01Block-new-Final/Blocks/02_data_clean/06block_sleep_group5.R",
+    "E:/01block/01Block-new-Final/Blocks/02_data_clean/06block_sleep_group5.R"
+  ))
+  cands <- cands[nzchar(as.character(cands))]
+  hit <- cands[file.exists(cands)][1]
+  if (!length(hit) || is.na(hit)) stop("pv2_paths: 找不到 06block_sleep_group5.R", call. = FALSE)
+  # register_block 可能未定义；仅加载函数
+  if (!exists("register_block", mode = "function")) {
+    register_block <- function(...) invisible(NULL)
   }
-  out
+  source(hit, local = FALSE)
+  invisible(TRUE)
+}
+.pv2_source_sleep_group5()
+pv2_sleep_levels_cox <- sleep_group5_levels_cox
+pv2_sleep_levels_display <- sleep_group5_levels_display
+pv2_sleep_labels <- sleep_group5_labels()
+pv2_sleep_ref_label <- unname(pv2_sleep_labels[["7-8"]])
+pv2_sleep_group5 <- function(hours, ref_first = TRUE) sleep_group5(hours, ref_first = ref_first)
+pv2_sleep_ord <- function(g) match(as.character(g), pv2_sleep_levels_display)
+pv2_apply_sleep_group5 <- function(dbs) {
+  sleep_group5_apply_dbs(dbs, hours_col = "Sleep_hours", out_col = "Sleep_Group", ref_first = TRUE)
 }

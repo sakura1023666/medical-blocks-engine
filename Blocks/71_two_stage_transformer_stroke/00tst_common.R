@@ -208,8 +208,11 @@
 .tst71_flush_eligible_csv <- function(out_path, ids) {
   dir.create(dirname(out_path), recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(data.frame(patient = unique(ids), stringsAsFactors = FALSE), out_path, row.names = FALSE)
-  # WSL(/mnt/g) → Windows(G:) Python：写完后 sync，避免 system2 立刻读到「文件不存在」
-  try(system2("sync", stdout = FALSE, stderr = FALSE), silent = TRUE)
+  # WSL(/mnt/g) → Windows(G:) Python：写完后尽量 sync；全局 sync 在 G: 上易挂死，故 timeout + 可跳过
+  skip_sync <- identical(Sys.getenv("MEDICAL_BLOCKS_SKIP_FS_SYNC", ""), "1")
+  if (!skip_sync) {
+    try(system2("timeout", c("8", "sync"), stdout = FALSE, stderr = FALSE), silent = TRUE)
+  }
   Sys.sleep(1)
   if (!file.exists(out_path)) {
     stop("eligible IDs 写出后文件不存在: ", out_path, call. = FALSE)

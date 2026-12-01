@@ -327,9 +327,14 @@ block_bkmr_analysis <- function(ctx, ...) {
   if (!is.null(risks_overall)) {
     ctx$results$risks_overall <- risks_overall
     fig_fn  <- as.character(bl_cfg$fig_overall_filename %||% "Figure_BKMR_Overall.pdf")
+    # Times 系：勿用裸 pdf()→Helvetica（pub_times_new_roman）
     fig_path <- file.path(output_dir_figures, fig_fn)
     tryCatch({
-      grDevices::pdf(fig_path, height = 4, width = 6)
+      if (exists("pipeline_pdf_device", mode = "function")) {
+        pipeline_pdf_device(fig_path, width = 6, height = 4)
+      } else {
+        grDevices::pdf(fig_path, height = 4, width = 6)
+      }
       .bkmr38_plot_overall(risks_overall, disease_name)
       grDevices::dev.off()
       cli::cli_alert_success("{fig_fn} \u5df2\u4fdd\u5b58")

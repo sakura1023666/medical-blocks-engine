@@ -1410,18 +1410,14 @@
 
 .shap_apply_font <- function(p, font_family) {
   if (is.null(p)) return(p)
-  ## 发表铁律：强制 Times 系；Linux 上 "Times New Roman" 部分 geom 会掉到 NimbusSans
+  ## 发表铁律：强制 Times 系。主题族必须与 resolve/cairo 设备一致；
+  ## 禁止再压成裸 "Times"（Windows cairo → Arial；与 resolve 铁律冲突）。
   ff <- if (exists("resolve_plot_font_family", mode = "function")) {
     resolve_plot_font_family(font_family %||% "Times New Roman")
   } else {
-    as.character(font_family %||% "Times")[1L]
+    as.character(font_family %||% "Liberation Serif")[1L]
   }
-  ## ggplot 主题层优先用设备可识别的短名 Times，避免混入 sans
-  ff_theme <- if (identical(ff, "Times New Roman") || grepl("TimesNewRoman|Liberation Serif|Nimbus Roman", ff, ignore.case = TRUE)) {
-    "Times"
-  } else {
-    ff
-  }
+  ff_theme <- ff
   p <- p + ggplot2::theme(
     text          = ggplot2::element_text(family = ff_theme),
     axis.text     = ggplot2::element_text(family = ff_theme),
@@ -1673,11 +1669,7 @@ if (file.exists(.shap_display_common_file)) {
   ff_lab <- if (exists("resolve_plot_font_family", mode = "function")) {
     resolve_plot_font_family(font_family %||% "Times New Roman")
   } else {
-    as.character(font_family %||% "Times")[1L]
-  }
-  if (identical(ff_lab, "Times New Roman") ||
-      grepl("TimesNewRoman|Liberation Serif|Nimbus Roman", ff_lab, ignore.case = TRUE)) {
-    ff_lab <- "Times"
+    as.character(font_family %||% "Liberation Serif")[1L]
   }
 
   .one_label <- function(p, lab) {

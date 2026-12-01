@@ -606,10 +606,21 @@
 # 敏感性锁协变量：命中 VOC → 直接用主分析 Model1/Model2（不搜协变量）
 # locked_covariates = list(URX2MH = list(model1 = c("Percentage_of_neutrophils"), model2 = c("Percentage_of_neutrophils","SBP")), ...)
 .env36_locked_covs_for_voc <- function(i, bl_cfg, data) {
+  # 1) 显式 locked_covariates（可按 VOC 或 "*"）
   lk <- bl_cfg$locked_covariates
-  if (is.null(lk) || !is.list(lk)) return(NULL)
-  ent <- lk[[i]]
-  if (is.null(ent)) ent <- lk[["*"]]
+  ent <- NULL
+  if (!is.null(lk) && is.list(lk)) {
+    ent <- lk[[i]]
+    if (is.null(ent)) ent <- lk[["*"]]
+  }
+  # 2) 关闭 covariate_search 且写了 model1/model2_factors → 全文锁定
+  if (is.null(ent) && !isTRUE(bl_cfg$covariate_search %||% TRUE)) {
+    m2_cfg <- as.character(bl_cfg$model2_factors %||% character(0))
+    m1_cfg <- as.character(bl_cfg$model1_factors %||% character(0))
+    if (length(m2_cfg) || length(m1_cfg)) {
+      ent <- list(model1 = m1_cfg, model2 = if (length(m2_cfg)) m2_cfg else m1_cfg)
+    }
+  }
   if (is.null(ent)) return(NULL)
   m1 <- unique(intersect(as.character(ent$model1 %||% character(0)), names(data)))
   m2 <- unique(intersect(as.character(ent$model2 %||% character(0)), names(data)))
@@ -1291,11 +1302,35 @@ block_glm_environment_quartile <- function(ctx, ...) {
   }
   select_vocs <- intersect(select_vocs, names(data))
 
-  if (length(select_vocs) == 0L) {
-    stop("glm_environment_quartile: select_vocs 为空，请先运行 lasso_environment_voc block。")
+  gate_bl <- cfg$environment_voc_clinical_gate %||% list()
+  if (isTRUE(gate_bl$require_pass_for_lasso %||% FALSE) ||
+      isTRUE(gate_bl$restrict_downstream %||% FALSE)) {
+    cg <- unique(as.character(ctx$results$select_vocs_clinical_gate %||% character(0)))
+    cg <- cg[nzchar(cg)]
+    if (length(cg)) {
+      n0 <- length(select_vocs)
+      select_vocs <- intersect(cg, names(data))
+      cli::cli_alert_info(
+        "glm_environment_quartile: 限制为 clinical_gate 通过 VOC {length(select_vocs)}/{n0}"
+      )
+    } else if (isTRUE(gate_bl$require_pass_for_lasso %||% FALSE) &&
+               isTRUE(gate_bl$enable %||% TRUE)) {
+      cli::cli_alert_warning(
+        "glm_environment_quartile: clinical_gate 要求通过但 select_vocs_clinical_gate 为空，跳过 GLM。"
+      )
+      ctx$results$glm_environment_table <- NULL
+      ctx$results$select_vocs_glm       <- character(0)
+      ctx$results$select_vocs_final     <- character(0)
+      ctx$results$select_vocs           <- character(0)
+      ctx$results$glm_environment_zero_voc <- TRUE
+      return(ctx)
+    }
   }
 
-  gate_bl <- cfg$environment_voc_clinical_gate %||% list()
+  if (length(select_vocs) == 0L) {
+    stop("glm_environment_quartile: select_vocs 为空，请先运行 lasso_environment_voc / environment_voc_clinical_gate。")
+  }
+
   if (isTRUE(gate_bl$crude_rcs_prefilter_enable %||% FALSE)) {
     rcs_filt <- environment_voc_filter_by_crude_rcs(ctx, select_vocs, cfg, gate_bl)
     if (length(rcs_filt$removed)) {

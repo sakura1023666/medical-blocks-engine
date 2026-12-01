@@ -103,6 +103,38 @@ block_environment_voc_clinical_gate <- function(ctx, ...) {
     stop("environment_voc_clinical_gate: 无可用数据。", call. = FALSE)
   }
 
+  # 肌酐校正/去极值后：用当前分析表重建 svydesign，保证 VOC 加权单因素用校正后数值
+  uni_src <- tolower(as.character(bl$voc_univariate_source %||% "voc_survey")[1L])
+  if (uni_src %in% c("voc_survey", "survey") && isTRUE(bl$refresh_design %||% TRUE)) {
+    if (requireNamespace("survey", quietly = TRUE)) {
+      nh <- cfg$nhanes %||% list()
+      wt_col  <- as.character(nh$survey_weight  %||% "new_Weight")[1L]
+      psu_col <- as.character(nh$survey_cluster %||% "SDMVPSU")[1L]
+      str_col <- as.character(nh$survey_strata  %||% "SDMVSTRA")[1L]
+      need <- c(psu_col, str_col, wt_col)
+      if (all(need %in% names(data))) {
+        options(survey.lonely.psu = "adjust")
+        w <- suppressWarnings(as.numeric(data[[wt_col]]))
+        ok <- is.finite(w) & w > 0
+        df_des <- if (all(ok)) data else data[ok, , drop = FALSE]
+        ctx$results$nhanes_design <- survey::svydesign(
+          id      = stats::as.formula(paste0("~", psu_col)),
+          strata  = stats::as.formula(paste0("~", str_col)),
+          weights = stats::as.formula(paste0("~", wt_col)),
+          data    = df_des,
+          nest    = TRUE
+        )
+        cli::cli_alert_info(
+          "environment_voc_clinical_gate: 已按当前分析表重建 nhanes_design（n={nrow(df_des)}）"
+        )
+      } else {
+        cli::cli_alert_warning(
+          "environment_voc_clinical_gate: 缺抽样列 {paste(setdiff(need, names(data)), collapse=', ')}，跳过 design 重建"
+        )
+      }
+    }
+  }
+
   voc_pool <- if (exists("environment_voc_allowlist", mode = "function")) {
     environment_voc_allowlist(data, cfg)
   } else if (exists("environment_resolve_voc_columns", mode = "function")) {
@@ -302,6 +334,22 @@ block_environment_voc_clinical_gate <- function(ctx, ...) {
   ctx$results$environment_voc_cor_removed_pairs <- cor_pairs_log
   ctx$results$environment_voc_vif_removed_log <- vif_removed_log
   ctx$results$select_vocs_clinical_gate <- passed
+  if (isTRUE(bl$propagate_to_select_vocs %||% isTRUE(bl$require_pass_for_lasso %||% FALSE))) {
+    ctx$results$select_vocs <- passed
+    cli::cli_alert_info(
+      "environment_voc_clinical_gate: 已写入 select_vocs（{length(passed)}），下游 GLM/混合物只吃门禁通过集"
+    )
+  } else {
+    # Feiler 对齐：门禁只出表；下游用 LOD 通过全集，并清掉可能残留的旧 select_vocs
+    pool <- unique(as.character(
+      ctx$results$environment_voc_cols %||% voc_pool %||% character(0)
+    ))
+    pool <- pool[nzchar(pool)]
+    ctx$results$select_vocs <- pool
+    cli::cli_alert_info(
+      "environment_voc_clinical_gate: 不传播门禁通过集；select_vocs 置为暴露池 {length(pool)}（表内通过={length(passed)}）"
+    )
+  }
 
   cli::cli_h2(
     "environment_voc_clinical_gate ({gate_mode}): {length(passed)}/{length(voc_pool)} 个 VOC 通过"

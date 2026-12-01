@@ -138,6 +138,7 @@ config <- list(
 
   trajectory_jlcm = list(
     index_vars = c("Sodium", "eGFR"),
+    # 交集队列用户要求试 1–6 类（ng=1 基线 + class_range 2:6）；自适应上限同步放开到 6
     class_range = 2:6,
     rawdata_path_template = file.path(.batch_data_root, "{db}/12_{Index}.RData"),
     output_dir_template = file.path(.batch_data_root, "{db}"),
@@ -146,7 +147,9 @@ config <- list(
     non_na_col = "non_na_count",
     time_col_start = 2L, time_col_end = 29L, time_col_sep = "_",  # id + Sodium_1..28
     outlier_quantiles = c(0.01, 0.99),
+    # 血钠原值；eGFR 右偏单独 log1p（分指标覆盖，不改 Sodium）
     value_transform = "none",
+    value_transform_by_index = list(eGFR = "log1p"),
     survival_time_var = "survival_time_28d",
     survival_event_var = "survival_28d",
     max_followup = 28,
@@ -163,9 +166,11 @@ config <- list(
     spline_df = 2L,
     hazard = "Weibull", hazardtype = "Specific",
     gridsearch_rep = 50L, gridsearch_maxiter = 10L,
+    # 双侧并行 + 大样本时 health guard rep=100 易拖死/被杀；先关自动重跑，用已拟合 ng 选类
+    gridsearch_refit_on_health_fail = FALSE,
     adaptive_class_cap = TRUE,
     adaptive_class_cap_n_threshold = 1000L,
-    adaptive_class_cap_ng_low = 4L, adaptive_class_cap_ng_high = 6L,
+    adaptive_class_cap_ng_low = 6L, adaptive_class_cap_ng_high = 6L,
     # 全指标默认 auto；WPR 现版 fcimb 五类由 rerun_wpr_force_ng5_fcimb.R 收口强制
     prefer_final_ng = NULL, assign_class_ng = NULL,
     auto_select_class_ng = TRUE,

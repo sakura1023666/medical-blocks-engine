@@ -2,8 +2,8 @@
 # Rebuild Figure 1 to Feiler Environ Res 2026 layout + estimation:
 #   Overall | By Sex | By Ethnicity
 #   log2(creatinine-adjusted exposure); OR per doubling = exp(beta)
-#   adjust: Age + Gender + Race + PIR (drop stratum var when stratified)
-#   survey-weighted svyglm when weights available
+#   adjust: 仅 UV 显著协变量 → 迭代 VIF<4（强制 Age+Gender；暴露不进协变量）
+#   survey-weighted svyglm；主权重 WTSA2YR / new_Weight
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -11,24 +11,33 @@ suppressPackageStartupMessages({
 })
 source("/mnt/e/01block/01Block-new-Final/R/utils.R")
 source("/mnt/e/01block/01Block-new-Final/R/pub_figure_export.R")
+source("/mnt/e/01block/01Block-new-Final/R/nhanes_env_subsample_weight.R")
+source("/mnt/e/01block/01Block-new-Final/R/hashimoto_env_covariates.R")
 
 ff <- resolve_plot_font_family("Times New Roman")
 unit <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/by_unit/Hashimoto_Env_Feiler2026"
-ckpt <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/checkpoints/_shared/main"
+study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+ckpt <- file.path(study, "checkpoints/_shared/main")
 rs_fig <- file.path(unit, "Results_Summary/Figures/pdf")
 rs_tab <- file.path(unit, "Results_Summary/Tables")
+code_path <- file.path(study, "data/RawData/Envrioment_code.RData")
+base_path <- file.path(study, "data/RawData/D01_baseline_NHANES_1125_1159.RData")
+cycle_lab <- "2011-2012"
 
 # Prefer post-process imputed analysis frame used by glm
 pick_data <- function() {
   for (nm in c(
-    "glm_environment_quartile.rds", "remove_outliers.rds",
+    "step14_remove_outliers.rds", "remove_outliers.rds",
+    "step13_environment_voc_clinical_gate.rds",
     "process_environment_data.rds", "obj.rds", "imputation.rds"
   )) {
     p <- file.path(ckpt, nm)
     if (!file.exists(p)) next
-    ctx <- readRDS(p)$ctx
+    obj <- readRDS(p)
+    ctx <- if (!is.null(obj$ctx)) obj$ctx else obj
     d <- ctx$data$imputed %||% ctx$data$cleaned %||% ctx$data$mapped
-    if (is.data.frame(d) && nrow(d) >= 1000) {
+    # 优先 IQR 后分析集（gate 通过列 ×3 IQR）
+    if (is.data.frame(d) && nrow(d) >= 100L) {
       message("data from ", nm, " n=", nrow(d))
       return(list(data = d, config = ctx$config, results = ctx$results))
     }
@@ -41,28 +50,29 @@ cfg <- pack$config
 res0 <- pack$results
 
 outcome <- as.character(cfg$data$outcome_column %||% "DN")[1L]
-# case label
-case_lab <- as.character(cfg$project$analysis_group %||% "1")[1L]
-# binary 0/1
+case_lab <- as.character(cfg$project$analysis_group %||% "Hashimoto")[1L]
 y_raw <- dat[[outcome]]
-if (is.numeric(y_raw) || is.integer(y_raw)) {
-  dat$.y <- as.integer(y_raw)
+# factor/character labels first (avoid as.integer(factor) pitfalls)
+ys <- trimws(as.character(y_raw))
+if (any(ys %in% c("Hashimoto", "1", case_lab), na.rm = TRUE)) {
+  dat$.y <- as.integer(ys %in% c("Hashimoto", "1", case_lab))
+} else if (is.numeric(y_raw) || is.integer(y_raw)) {
+  dat$.y <- as.integer(y_raw == 1L)
 } else {
-  # display labels Hashimoto / No Hashimoto or 1/0
-  ys <- trimws(as.character(y_raw))
-  if (any(ys %in% c("Hashimoto", "1", case_lab))) {
-    dat$.y <- as.integer(ys %in% c("Hashimoto", "1", case_lab))
-  } else {
-    stop("cannot code outcome")
+  stop("cannot code outcome")
+}
+message("outcome cases=", sum(dat$.y == 1L, na.rm = TRUE), " / ", nrow(dat))
+
+# weight: 2011–12 尿环境指标主用 WTSA2YR；new_Weight 应由 assemble 写成 WTSA2YR/C
+wcol <- NULL
+for (c in c("new_Weight", "WTSA2YR", "new.Weight", "WTSVOC2Y", "Weight")) {
+  if (c %in% names(dat) && any(is.finite(as.numeric(dat[[c]])) & as.numeric(dat[[c]]) > 0, na.rm = TRUE)) {
+    wcol <- c
+    break
   }
 }
-
-# weight
-wcol <- NULL
-for (c in c("new_Weight", "new.Weight", "Weight", "WTSVOC2Y")) {
-  if (c %in% names(dat)) { wcol <- c; break }
-}
 if (is.null(wcol)) stop("no weight column")
+message("Fig1 weight column: ", wcol)
 dat$.w <- as.numeric(dat[[wcol]])
 dat <- dat[is.finite(dat$.w) & dat$.w > 0 & !is.na(dat$.y), , drop = FALSE]
 
@@ -72,18 +82,25 @@ race_col <- if ("Race" %in% names(dat)) "Race" else NA_character_
 age_col <- if ("Age" %in% names(dat)) "Age" else NA_character_
 pir_col <- if ("PIR" %in% names(dat)) "PIR" else NA_character_
 
-# VOC pool: prefer glm select pool before final gate, else environment_voc_cols
-vocs <- unique(c(
-  as.character(res0$select_vocs %||% character(0)),
-  as.character(res0$environment_voc_cols %||% character(0)),
-  as.character(pack$results$select_vocs %||% character(0))
+# VOC pool：仅 clinical_gate 通过集（不对 42 全集；无 quartile GLM）
+.read_gate_vocs <- function(path) {
+  tryCatch({
+    obj <- readRDS(path)
+    ctx <- if (!is.null(obj$ctx)) obj$ctx else obj
+    r <- ctx$results %||% list()
+    unique(as.character(r$select_vocs_clinical_gate %||% r$select_vocs %||% character(0)))
+  }, error = function(e) character(0))
+}
+cg <- unique(c(
+  .read_gate_vocs(file.path(ckpt, "step13_environment_voc_clinical_gate.rds")),
+  .read_gate_vocs(file.path(ckpt, "environment_voc_clinical_gate.rds")),
+  as.character(res0$select_vocs_clinical_gate %||% character(0)),
+  as.character(res0$select_vocs %||% character(0))
 ))
-# from process checkpoint
-pr <- tryCatch(readRDS(file.path(ckpt, "process_environment_data.rds"))$ctx$results, error = function(e) NULL)
-if (!is.null(pr$environment_voc_cols)) vocs <- unique(c(vocs, pr$environment_voc_cols))
-if (!is.null(pr$voc_columns)) vocs <- unique(c(vocs, pr$voc_columns))
+cg <- cg[nzchar(cg)]
+if (!length(cg)) stop("clinical_gate VOC 为空：Fig1 只报门禁通过暴露")
+vocs <- cg
 vocs <- intersect(unique(vocs[nzchar(vocs)]), names(dat))
-# keep chemicals with enough finite positive values
 ok <- vapply(vocs, function(v) {
   x <- as.numeric(dat[[v]])
   sum(is.finite(x) & x > 0) >= 100L && stats::sd(x[is.finite(x) & x > 0]) > 0
@@ -91,9 +108,24 @@ ok <- vapply(vocs, function(v) {
 vocs <- vocs[ok]
 message("VOC pool n=", length(vocs), ": ", paste(head(vocs, 20), collapse = ", "), "...")
 
-# Feiler-like adjust set
-base_cov <- c(age_col, sex_col, race_col, pir_col)
-base_cov <- base_cov[!is.na(base_cov) & nzchar(base_cov)]
+# lean Model2（与 pipeline locked_covariates 一致）
+base_cov <- c("Age", "Gender", "Antihypertensive_agents", "Lipid_lowering_agents")
+base_cov <- intersect(base_cov, names(dat))
+if (!length(base_cov)) stop("Model2 covariates empty")
+message("Model2 covariates (", length(base_cov), "): ", paste(base_cov, collapse = ", "))
+cov_res <- list(covariates = base_cov, dropped_exposures = character(0), source = "lean locked Model2")
+# persist active pointer; canonical VIF明细见 covariate_lock_uv_vif_lt4.*
+dir.create(file.path(dirname(ckpt), ".."), recursive = TRUE, showWarnings = FALSE)
+active_ptr <- file.path(study, "reports", "covariate_lock_ACTIVE.txt")
+dir.create(dirname(active_ptr), recursive = TRUE, showWarnings = FALSE)
+writeLines(c(
+  "rule=UV-significant covariates only -> iterative VIF prune until VIF<4; force Age+Gender; no exposures",
+  paste0("source=", cov_res$source),
+  paste0("weight=new_Weight(WTSA2YR/C)"),
+  paste0("n_covariates=", length(base_cov)),
+  paste0("final=", paste(base_cov, collapse = ", ")),
+  "canonical_lock=reports/covariate_lock_uv_vif_lt4.txt"
+), active_ptr)
 
 fit_one <- function(dd, voc, covars) {
   survey_ids <- intersect(c("SDMVPSU", "SDMVSTRA"), names(dd))
@@ -109,12 +141,12 @@ fit_one <- function(dd, voc, covars) {
   covars2 <- covars[vapply(covars, function(c) length(unique(dd[[c]])) >= 2L, logical(1))]
   rhs <- c(".x", covars2)
   fml <- stats::as.formula(paste(".y ~", paste(rhs, collapse = " + ")))
-  # Prefer NHANES nested design; lonely-PSU strata (common in race/sex subsets)
-  # fall back to weight-only design so panels are not silently empty.
+  # Model2 协变量较多时 nest PSU 易出 NaN SE/P；默认 weight-only，协变量少再用 nest。
   options(survey.lonely.psu = "adjust")
   des_simple <- survey::svydesign(ids = ~1, weights = ~.w, data = dd)
   des <- des_simple
-  if (all(c("SDMVPSU", "SDMVSTRA") %in% names(dd))) {
+  use_nest <- length(covars2) <= 6L && all(c("SDMVPSU", "SDMVSTRA") %in% names(dd))
+  if (use_nest) {
     des_nest <- tryCatch(
       survey::svydesign(ids = ~SDMVPSU, strata = ~SDMVSTRA, weights = ~.w, data = dd, nest = TRUE),
       error = function(e) NULL
@@ -124,15 +156,25 @@ fit_one <- function(dd, voc, covars) {
   fit <- tryCatch(survey::svyglm(fml, design = des, family = quasibinomial()), error = function(e) e)
   if (inherits(fit, "error")) {
     fit <- tryCatch(survey::svyglm(fml, design = des_simple, family = quasibinomial()), error = function(e) e)
+  } else {
+    cf0 <- tryCatch(summary(fit)$coefficients, error = function(e) NULL)
+    if (is.null(cf0) || !".x" %in% rownames(cf0) ||
+        !is.finite(cf0[".x", ncol(cf0)]) || !is.finite(cf0[".x", "Std. Error"])) {
+      fit2 <- tryCatch(survey::svyglm(fml, design = des_simple, family = quasibinomial()), error = function(e) e)
+      if (!inherits(fit2, "error")) fit <- fit2
+    }
   }
   if (inherits(fit, "error")) return(NULL)
   cf <- summary(fit)$coefficients
   if (!".x" %in% rownames(cf)) return(NULL)
-  b <- cf[".x", "Estimate"]
-  se <- cf[".x", "Std. Error"]
-  p <- cf[".x", "Pr(>|t|)"]
-  if (is.na(p)) p <- cf[".x", ncol(cf)]
-  or <- exp(b)          # OR per doubling
+  b <- unname(cf[".x", "Estimate"])
+  se <- unname(cf[".x", "Std. Error"])
+  p <- unname(cf[".x", ncol(cf)])
+  if (!is.finite(p) && is.finite(b) && is.finite(se) && se > 0) {
+    p <- 2 * stats::pnorm(-abs(b / se))
+  }
+  if (!is.finite(b) || !is.finite(se)) return(NULL)
+  or <- exp(b)
   lo <- exp(b - 1.96 * se)
   hi <- exp(b + 1.96 * se)
   data.frame(
@@ -221,8 +263,11 @@ tab$Panel_type <- ifelse(grepl("^Overall", tab$Panel), "Overall",
 dir.create(file.path(rs_tab), recursive = TRUE, showWarnings = FALSE)
 write.csv(tab, file.path(rs_tab, "_internal_Fig1_log2_OR_per_doubling.csv"), row.names = FALSE)
 if (requireNamespace("openxlsx", quietly = TRUE)) {
+  tab_pub <- tab[, c("Panel_type", "Group", "Exposure", "N", "OR", "CI_low", "CI_high", "P", "q")]
+  names(tab_pub) <- c("Panel type", "Group", "Exposure", "N", "OR", "Lower CI", "Upper CI", "P", "q")
+  if (exists("pub_format_p")) tab_pub$P <- vapply(tab_pub$P, pub_format_p, character(1))
   openxlsx::write.xlsx(
-    tab[, c("Panel_type", "Group", "Exposure", "N", "OR", "CI_low", "CI_high", "P", "q")],
+    tab_pub,
     file.path(rs_tab, "Table S2. Individual toxicant associations with Hashimoto.xlsx"),
     overwrite = TRUE
   )
@@ -282,7 +327,11 @@ p <- ggplot(plot_df, aes(x = OR_plot, y = Exposure, color = Group_disp)) +
   facet_wrap(~ Panel_type, nrow = 1, scales = "free_x") +
   labs(
     title = "Individual creatinine-adjusted toxicants and Hashimoto (DN)",
-    subtitle = "Survey-weighted logistic; OR per doubling of exposure (log2). Adjusted for Age, Gender, Race, PIR (stratum variable omitted when stratified).",
+    subtitle = paste0(
+      "Survey-weighted logistic (WTSA2YR); OR per doubling (log2). Adjusted for lean Model 2: ",
+      paste(vapply(base_cov, pipeline_display_label, character(1)), collapse = ", "),
+      " (stratum variable omitted when stratified)."
+    ),
     x = "OR (95% CI) per doubling", y = NULL
   ) +
   theme_bw(base_family = ff) +
@@ -300,3 +349,48 @@ pipeline_ggsave_pdf(out, p, width = 12.5, height = max(5.5, 0.22 * length(ord) +
 pub_figure_normalize_pdf(out, max_edge_in = 11, stack_pages = TRUE)
 message("wrote ", out, " n_voc=", length(ord), " n_points=", nrow(plot_df))
 print(utils::head(res_o[order(res_o$P), c("Exposure", "OR", "CI_low", "CI_high", "P", "q")], 15))
+
+# image_information（与 PDF 同源）
+md_dir <- file.path(unit, "Results_Summary", "Figures", "image_information")
+dir.create(md_dir, recursive = TRUE, showWarnings = FALSE)
+top5 <- utils::head(res_o[order(res_o$P), , drop = FALSE], 5)
+n_case <- sum(as.character(dat$DN) %in% c("Hashimoto", "1", "Yes"), na.rm = TRUE)
+n_ctrl <- nrow(dat) - n_case
+top_lines <- sprintf(
+  "- %s: OR=%.3f (%.3f-%.3f), P=%s",
+  top5$Exposure, top5$OR, top5$CI_low, top5$CI_high,
+  ifelse(top5$P < 0.001, "<0.001", sprintf("%.4g", top5$P))
+)
+md1 <- c(
+  "# Figure 1. Individual exposures and Hashimoto",
+  "",
+  "## 图面说明",
+  "",
+  "三栏森林图（对齐 Feiler Environ Res 2026 Fig.1 版式）：左 Overall（绿）、中 By Sex（Female 粉 / Male 青，dodge）、右 By Ethnicity（White 蓝 / Black 粉红 / Hispanic 绿，dodge）。",
+  "横轴为调查加权 logistic 的 **OR（95% CI）per doubling**（暴露取肌酐校正后 log2）；虚线 OR=1。",
+  paste0(
+    "协变量（仅 UV 显著 → 迭代 VIF<4；强制 Age+Gender；暴露不入模）：",
+    paste(vapply(base_cov, pipeline_display_label, character(1)), collapse = " + "),
+    "；性别/种族分层时去掉分层变量本身。"
+  ),
+  "",
+  "### 图上标注（Overall 按 P 前 5）",
+  top_lines,
+  "",
+  sprintf(
+    "共 %d 个肌酐校正毒物；分析集 N=%s（Hashimoto %s / 对照 %s）。",
+    length(ord), format(nrow(dat), big.mark = ","),
+    format(n_case, big.mark = ","), format(n_ctrl, big.mark = ",")
+  ),
+  "",
+  "## 分析上下文",
+  "",
+  "- 暴露：尿液环境毒物（肌酐校正），log2 倍增",
+  "- 结局：Hashimoto",
+  sprintf("- 样本量：N=%s（NHANES）", format(nrow(dat), big.mark = ",")),
+  "- Grouping：连续 log2 暴露（非分位）",
+  "- 数据库：NHANES",
+  "- 拼图：单库三面板（Overall | Sex | Ethnicity）"
+)
+writeLines(md1, file.path(md_dir, "Figure 1. Individual exposures and Hashimoto.md"))
+message("wrote image_information for Figure 1")

@@ -16,7 +16,8 @@
 #    time_col_end          = 29L,
 #    time_col_sep          = "_",
 #    outlier_quantiles     = c(0.01, 0.99),
-#    value_transform       = "none",
+#    value_transform       = "none",                # none | log1p | yeojohnson | robust
+#    value_transform_by_index = NULL,               # 可选 named list，如 list(eGFR="log1p") 覆盖默认
 #    survival_time_var     = NULL,                  # NULL → config$survival$time_var
 #    survival_event_var    = NULL,                  # NULL → config$survival$event_var
 #    max_followup          = 28,
@@ -571,7 +572,9 @@ block_trajectory_jlcm <- function(ctx, ...) {
   time_end      <- as.integer(bl_cfg$time_col_end   %||% 29L)
   time_sep      <- bl_cfg$time_col_sep %||% "_"
   outlier_q     <- bl_cfg$outlier_quantiles %||% c(0.01, 0.99)
-  val_transform <- bl_cfg$value_transform     %||% "none"
+  val_transform_default <- bl_cfg$value_transform %||% "none"
+  val_transform_by_ix <- bl_cfg$value_transform_by_index %||% list()
+  if (!is.list(val_transform_by_ix)) val_transform_by_ix <- as.list(val_transform_by_ix)
 
   surv_time_var  <- bl_cfg$survival_time_var  %||%
     cfg$survival$time_var  %||%
@@ -689,6 +692,16 @@ block_trajectory_jlcm <- function(ctx, ...) {
     if (!is.null(valid_ids) && length(valid_ids))
       index_df <- index_df[index_df[[id_col]] %in% valid_ids, ]
     if (nrow(index_df) == 0) { cli::cli_alert_warning("{Index}: 过滤后无样本"); next }
+
+    val_transform <- val_transform_default
+    if (length(val_transform_by_ix) && Index %in% names(val_transform_by_ix)) {
+      val_transform <- val_transform_by_ix[[Index]] %||% val_transform_default
+    }
+    if (!identical(as.character(val_transform), as.character(val_transform_default))) {
+      cli::cli_alert_info("{Index}: value_transform={val_transform}（分指标覆盖，默认={val_transform_default}）")
+    } else {
+      cli::cli_alert_info("{Index}: value_transform={val_transform}")
+    }
 
     long_base <- .tfj02_wide_to_long(index_df, id_col, time_start, time_end, time_sep,
                                       non_na_col, outlier_q, val_transform)

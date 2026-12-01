@@ -667,8 +667,29 @@ def _to_win_path(path: Path) -> str:
 def _build_score_map_csv(proj: Path, score_name: str) -> Path:
     """写出 stay_id,<score> 映射，供 Fig3 / Table2 对照。"""
     map_csv = proj / f"_tmp_{score_name.lower()}_by_stay.csv"
-    if map_csv.exists() and map_csv.stat().st_size > 20:
-        return map_csv
+    # WSL→Windows：符号链接在 Win Python 上常 WinError 1920，先解析/物化
+    try:
+        if map_csv.is_symlink():
+            target = map_csv.resolve(strict=False)
+            if target.is_file() and target.stat().st_size > 20:
+                data = target.read_bytes()
+                map_csv.unlink(missing_ok=True)
+                map_csv.write_bytes(data)
+            else:
+                map_csv.unlink(missing_ok=True)
+    except OSError:
+        try:
+            map_csv.unlink(missing_ok=True)
+        except OSError:
+            pass
+    try:
+        if map_csv.exists() and map_csv.stat().st_size > 20:
+            return map_csv
+    except OSError:
+        try:
+            map_csv.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     # 1) shared cohort checkpoint（已含 APSIII/SOFA/OASIS 等）
     ck = proj / "checkpoints/_shared/main/tst_split.rds"

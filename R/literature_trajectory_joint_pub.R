@@ -32,23 +32,28 @@ tj_panel_ridge <- function(df, ind, wave_cols, id_col = "id", fam = "serif",
   if (!requireNamespace("ggridges", quietly = TRUE)) return(NULL)
   rows$wave <- factor(rows$wave, levels = paste0("Wave ", sort(unique(rows$ord))))
   ## 对标文献 Fig2 版式：每波脊线叠 MEDIAN 竖线 + MEAN 实心圆
-  wdf <- do.call(rbind, lapply(levels(rows$wave), function(w) {
+  ## ypos 必须用因子水平序号；as.numeric("Wave 1") = NA 会静默丢层
+  wlv <- levels(rows$wave)
+  wdf <- do.call(rbind, lapply(seq_along(wlv), function(i) {
+    w <- wlv[i]
     x <- rows$value[rows$wave == w]
     if (!length(x)) return(NULL)
-    data.frame(wave = w, med = stats::median(x), mean = mean(x),
-               ypos = as.numeric(w), stringsAsFactors = FALSE)
+    data.frame(wave = factor(w, levels = wlv), med = stats::median(x),
+               mean = mean(x), ypos = as.numeric(i), stringsAsFactors = FALSE)
   }))
   ggplot2::ggplot(rows, ggplot2::aes(x = value, y = wave,
                                      fill = ggplot2::after_stat(x))) +
     ggridges::geom_density_ridges_gradient(scale = 0.9, rel_min_height = 0.01,
                                            color = NA, alpha = 0.85) +
-    ggplot2::geom_segment(data = wdf, ggplot2::aes(x = med, xend = med,
-      y = ypos + 0.06, yend = ypos + 0.36),
-      color = "grey20", linewidth = 0.55, lineend = "butt") +
-    ggplot2::geom_point(data = wdf, ggplot2::aes(x = mean, y = ypos + 0.36),
-      shape = 16, size = 1.5, color = "grey10") +
+    ggplot2::geom_segment(data = wdf, inherit.aes = FALSE,
+      ggplot2::aes(x = med, xend = med, y = ypos + 0.06, yend = ypos + 0.55),
+      color = "grey15", linewidth = 0.6, lineend = "butt") +
+    ggplot2::geom_point(data = wdf, inherit.aes = FALSE,
+      ggplot2::aes(x = mean, y = ypos + 0.55),
+      shape = 16, size = 1.8, color = "black") +
     ggplot2::scale_fill_viridis_c(name = NULL, option = "mako") +
-    ggplot2::labs(title = lab, x = NULL, y = NULL) +
+    ggplot2::labs(title = lab, x = paste0(lab, " (original units)"),
+                  y = "Examination wave") +
     tj_theme(fam) +
     ggplot2::theme(legend.position = "none",
                    axis.text.y = ggplot2::element_text(size = 8))
@@ -72,17 +77,25 @@ tj_panel_select <- function(tab, k_opt = NULL, fam = "serif", lab = NULL,
                                    color = "grey45", linewidth = 0.5)
   }
   gg <- gg +
-    ggplot2::scale_x_continuous(breaks = d$K, name = "Number of trajectory groups (K)") +
-    ggplot2::scale_color_manual(values = c(BIC = "#2C5F8A", AIC = "#C0392B"), name = NULL) +
-    ggplot2::labs(title = lab, y = "Value") +
+    ggplot2::scale_x_continuous(breaks = d$K, name = NULL) +
+    ggplot2::scale_color_manual(values = c(BIC = "#2C5F8A", AIC = "#C0392B"),
+                                name = "Criterion") +
+    # 轴标题留给拼图总题（避免 28 面板各写一遍 → 列间重叠）
+    ggplot2::labs(title = lab, x = NULL, y = NULL) +
     tj_theme(fam) +
-    ggplot2::theme(legend.position = c(0.2, 0.85), legend.background = ggplot2::element_blank())
+    ggplot2::theme(legend.position = "none",
+                   plot.title = ggplot2::element_text(size = 8, face = "bold",
+                                                      margin = ggplot2::margin(b = 1)),
+                   axis.text = ggplot2::element_text(size = 6),
+                   plot.margin = ggplot2::margin(2, 4, 2, 4))
   if (show_entropy && any(is.finite(d$ENT))) {
     ent <- ggplot2::ggplot(d, ggplot2::aes(x = K, y = ENT)) +
       ggplot2::geom_line(color = "#4E7A3A", linetype = 2, linewidth = 0.7) +
       ggplot2::geom_point(color = "#4E7A3A", size = 2) +
       ggplot2::ylim(0, 1) +
-      ggplot2::labs(title = NULL, x = "K", y = "Entropy") +
+      ggplot2::labs(title = NULL,
+                    x = "Number of trajectory groups (K)",
+                    y = "Entropy") +
       tj_theme(fam)
     attr(gg, "entropy_panel") <- ent
   }
@@ -126,27 +139,32 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
   dd <- do.call(rbind, rows)
   if (is.null(dd) || !nrow(dd)) return(NULL)
   dd$class <- factor(dd$class, levels = names(cls_lab))
-  # 每指标面板内自动量纲归一（双指标尺度不同：PLT~200 vs MPV~10），轴标各自真实均值
-  dd$.scale_fac <- ave(dd$mean, dd$ind, FUN = function(x) max(x, na.rm = TRUE) * 1.22 + 1e-9)
-  dd$ym <- dd$mean / dd$.scale_fac
-  dd$ylo <- (dd$mean - 1.96 * dd$se) / dd$.scale_fac
-  dd$yhi <- (dd$mean + 1.96 * dd$se) / dd$.scale_fac
-  ggplot2::ggplot(dd, ggplot2::aes(x = wave, y = ym, color = class, group = interaction(ind, class))) +
+  # 原始量纲 + free_y：双指标尺度不同时各自显示真实均值与 95% CI 带
+  dd$ylo <- dd$mean - 1.96 * dd$se
+  dd$yhi <- dd$mean + 1.96 * dd$se
+  if (exists("pipeline_display_label", mode = "function")) {
+    dd$ind <- tryCatch(pipeline_display_label(dd$ind), error = function(e) dd$ind)
+  }
+  ggplot2::ggplot(dd, ggplot2::aes(x = wave, y = mean, color = class,
+                                   group = interaction(ind, class))) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = ylo, ymax = yhi), fill = "grey70",
                          alpha = 0.25, color = NA, show.legend = FALSE) +
     ggplot2::geom_line(linewidth = 0.9) + ggplot2::geom_point(size = 2) +
     ggplot2::facet_wrap(~ind, scales = "free_y", ncol = length(inds)) +
     ggplot2::scale_x_continuous(breaks = waves, name = "Examination wave") +
-    ggplot2::scale_y_continuous(name = NULL, breaks = NULL, labels = NULL) +
-    ggplot2::scale_color_brewer(palette = "Dark2", name = "") +
-    ggplot2::labs(title = lab, subtitle = NULL) +
+    ggplot2::scale_y_continuous(name = "Mean index value (original units)") +
+    ggplot2::scale_color_brewer(palette = "Dark2", name = "Trajectory class") +
+    ggplot2::labs(title = lab,
+                  subtitle = "Points/lines = class-specific means; bands = mean +/- 1.96 SE") +
     tj_theme(fam) +
     ggplot2::theme(legend.position = "top")
 }
 
 ## ── 面板：累积发病率 1-S(t) + Number at risk ───────────────────────────────
 tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
-                            time_unit_lab = "Follow-up (months)", breaks = NULL) {
+                            time_unit_lab = "Follow-up (months)", breaks = NULL,
+                            time_scale = c("raw", "wave"), n_waves = 3L) {
+  time_scale <- match.arg(time_scale)
   suppressMessages(requireNamespace("survival", quietly = TRUE))
   d <- df[!is.na(df[[gv]]), , drop = FALSE]
   d$.ev <- as.integer(ev[match(rownames(d), rownames(df))])
@@ -154,34 +172,63 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
   d <- d[!is.na(d$.tm) & d$.tm > 0 & !is.na(d$.ev), , drop = FALSE]
   d[[gv]] <- factor(d[[gv]])
   if (nlevels(d[[gv]]) < 2) return(NULL)
+  # 波次横轴：随访时间线性映射到 Examination wave 1..n_waves（与 Fig2 KM 同口径）
+  t0 <- 0
+  if (identical(time_scale, "wave")) {
+    n_waves <- as.integer(n_waves)[1L]
+    if (!is.finite(n_waves) || n_waves < 2L) n_waves <- 3L
+    tmin <- min(d$.tm, na.rm = TRUE); tmax <- max(d$.tm, na.rm = TRUE)
+    if (is.finite(tmin) && is.finite(tmax) && tmax > tmin) {
+      d$.tm <- 1 + (n_waves - 1) * (d$.tm - tmin) / (tmax - tmin)
+    } else {
+      d$.tm <- rep(as.numeric(n_waves), nrow(d))
+    }
+    time_unit_lab <- "Examination wave"
+    breaks <- seq_len(n_waves)
+    t0 <- 1
+  }
   km_fml <- stats::as.formula(paste0("survival::Surv(.tm, .ev) ~ ", gv))
   sfit <- eval(bquote(survival::survfit(.(km_fml), data = d)))
   lr <- survival::survdiff(km_fml, data = d)
   pval <- stats::pchisq(lr$chisq, df = length(lr$n) - 1L, lower.tail = FALSE)
+  .fmt_lr_p <- function(p) {
+    if (!is.finite(p)) return("NA")
+    if (p < 0.001) "< 0.001" else sprintf("= %.3f", p)
+  }
+  lab_p <- sprintf("Overall log-rank P%s", .fmt_lr_p(pval))
+  lv0 <- levels(d[[gv]])
+  if (length(lv0) >= 3L) {
+    lo_hi <- c(lv0[1L], lv0[length(lv0)])
+    d_pw <- d[as.character(d[[gv]]) %in% lo_hi, , drop = FALSE]
+    d_pw[[gv]] <- factor(as.character(d_pw[[gv]]), levels = lo_hi)
+    lr_pw <- tryCatch(survival::survdiff(km_fml, data = d_pw), error = function(e) NULL)
+    if (!is.null(lr_pw)) {
+      p_pw <- stats::pchisq(lr_pw$chisq, df = 1L, lower.tail = FALSE)
+      lab_p <- paste0(lab_p, sprintf("; %s vs %s P%s", lo_hi[1], lo_hi[2], .fmt_lr_p(p_pw)))
+    }
+  }
   # strata 标签取 names()（as.character(strata) 在 integer 向量上是计数而非标签）
   snames <- names(sfit$strata)
   if (is.null(snames)) snames <- as.character(sfit$strata)
   g_lab <- unique(sub("^[^=]*=", "", snames))
   g_lab <- g_lab[order(as.integer(sub("^T", "", g_lab)))]
-  ord <- match(g_lab, sub("^[^=]*=", "", snames))
   curve <- data.frame(
     t = as.numeric(sfit$time), ci = 1 - as.numeric(sfit$surv),
     lo = 1 - as.numeric(sfit$upper), hi = 1 - as.numeric(sfit$lower),
     class = rep(sub("^[^=]*=", "", snames), as.integer(sfit$strata)))
   curve <- curve[curve$class %in% g_lab, ]
-  # survfit 时间轴从首个事件/删失时刻起（如 16 周）→ 曲线悬空、像"从 15 才画"。
-  # 补 t=0 基线行（累积发病率 = 0），step 线自 0 起步。
+  # 补起点基线行（累积发病率 = 0）：raw 用 t=0，wave 用 wave 1
   base0 <- do.call(rbind, lapply(g_lab, function(gl)
-    data.frame(t = 0, ci = 0, lo = 0, hi = 0, class = gl, stringsAsFactors = FALSE)))
+    data.frame(t = t0, ci = 0, lo = 0, hi = 0, class = gl, stringsAsFactors = FALSE)))
   curve <- rbind(base0, curve)
-  # t=0 基线行 log-log CI 为 NA → ribbon 删行警告；NA 处令 CI 塌缩到点值
+  # 基线行 log-log CI 为 NA → ribbon 删行警告；NA 处令 CI 塌缩到点值
   bad <- is.na(curve$lo) | is.na(curve$hi)
   curve$lo[bad] <- curve$ci[bad]
   curve$hi[bad] <- curve$ci[bad]
   curve$class <- factor(curve$class, levels = g_lab)
   cols <- scales::hue_pal()(length(g_lab))
-  if (is.null(breaks)) breaks <- pretty(range(c(0, d$.tm)), n = 5)
-  breaks <- breaks[breaks >= 0 & breaks <= max(d$.tm) * 1.02]
+  if (is.null(breaks)) breaks <- pretty(range(c(t0, d$.tm)), n = 5)
+  breaks <- breaks[breaks >= t0 & breaks <= max(d$.tm) * 1.02]
   nar <- list()
   for (i in seq_along(breaks)) {
     tt <- breaks[i]
@@ -197,7 +244,18 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
   ntab <- do.call(rbind, nar)
   ntab$class <- factor(ntab$class, levels = g_lab)
   xmax <- max(d$.tm)
-  lab_p <- if (is.finite(pval) && pval < 0.001) "< 0.001" else sprintf("= %.3f", pval)
+  xmin <- t0
+  ymax <- min(1, max(curve$ci, na.rm = TRUE) * 1.10)
+  if (!is.finite(ymax) || ymax <= 0) ymax <- 1
+  n_cls <- length(g_lab)
+  # 风险表嵌进同一坐标系负半轴：避免 patchwork 上下两图留白 / 纵题错位
+  row_h <- 0.055 * ymax
+  y_hdr <- -0.035 * ymax
+  ntab$y <- y_hdr - row_h * as.integer(factor(as.character(ntab$class),
+                                              levels = g_lab))
+  y_lab <- y_hdr - row_h * seq_len(n_cls)
+  names(y_lab) <- g_lab
+  y_bottom <- min(ntab$y, na.rm = TRUE) - 0.8 * row_h
   gg <- ggplot2::ggplot() +
     ggplot2::geom_ribbon(data = curve,
                          ggplot2::aes(x = t, ymin = lo, ymax = hi, group = class, fill = class),
@@ -205,36 +263,31 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
     ggplot2::geom_step(data = curve,
                        ggplot2::aes(x = t, y = ci, color = class, group = class),
                        direction = "vh", linewidth = 0.9) +
-    ggplot2::scale_color_manual(values = cols, name = "", breaks = g_lab) +
+    ggplot2::geom_hline(yintercept = 0, color = "grey55", linewidth = 0.3) +
+    ggplot2::geom_text(data = ntab, ggplot2::aes(x = t, y = y, label = n),
+                       size = 2.6, family = fam, color = "grey15") +
+    ggplot2::annotate("text", x = xmin, y = y_hdr + 0.35 * row_h,
+                      label = "Number at risk", hjust = 0, vjust = 0,
+                      size = 2.6, fontface = "bold", family = fam, color = "grey20") +
+    ggplot2::annotate("text", x = xmin - 0.02 * (xmax - xmin), y = y_lab,
+                      label = names(y_lab), hjust = 1, vjust = 0.5,
+                      size = 2.5, fontface = "bold", family = fam, color = "grey25") +
+    ggplot2::scale_color_manual(values = cols, name = NULL, breaks = g_lab) +
     ggplot2::scale_fill_manual(values = cols, guide = "none") +
-    ggplot2::coord_cartesian(xlim = c(0, xmax), ylim = c(0, min(1, max(curve$ci, na.rm = TRUE) * 1.15))) +
-    ggplot2::scale_x_continuous(breaks = breaks, name = time_unit_lab) +
-    ggplot2::labs(title = lab,
-                  subtitle = sprintf("Log-rank P%s", lab_p),
-                  y = "Cumulative incidence") +
+    ggplot2::coord_cartesian(xlim = c(xmin, xmax), ylim = c(y_bottom, ymax),
+                             clip = "off") +
+    ggplot2::scale_x_continuous(breaks = breaks, name = time_unit_lab,
+                                expand = ggplot2::expansion(mult = c(0.03, 0.02))) +
+    ggplot2::scale_y_continuous(
+      name = "Cumulative incidence",
+      breaks = pretty(c(0, ymax), n = 4),
+      labels = function(x) ifelse(x < 0, "", sprintf("%.2f", x))) +
+    ggplot2::labs(title = lab, subtitle = lab_p) +
     tj_theme(fam) +
-    ggplot2::theme(legend.position = "top")
-  # 风险表（与曲线同 x 轴；行名 T1..TK）
-  tbl <- ggplot2::ggplot(ntab, ggplot2::aes(x = t, y = factor(class), label = n)) +
-    ggplot2::geom_text(size = 2.6, family = fam) +
-    ggplot2::scale_x_continuous(breaks = breaks, limits = c(0, xmax), name = NULL,
-                                labels = NULL) +
-    ggplot2::scale_y_discrete(name = "", breaks = g_lab, labels = g_lab) +
-    ggplot2::theme_minimal(base_family = fam) +
-    ggplot2::theme(panel.grid = ggplot2::element_blank(),
-                   axis.ticks = ggplot2::element_blank(),
-                   plot.margin = ggplot2::margin(0, 6, 2, 2))
-  # 标题行 "Number at risk"
-  hdr <- ggplot2::ggplot() +
-    ggplot2::annotate("text", x = 0, y = 1, label = "Number at risk",
-                      hjust = 0, size = 3, family = fam, fontface = "bold") +
-    ggplot2::xlim(0, xmax) + ggplot2::ylim(0, 1) +
-    ggplot2::theme_void(base_family = fam) +
-    ggplot2::theme(plot.margin = ggplot2::margin(0, 6, 0, 2))
-  if (requireNamespace("patchwork", quietly = TRUE)) {
-    comb <- gg + tbl / hdr + patchwork::plot_layout(heights = c(4, 0.55, 0.12))
-    return(comb)
-  }
+    ggplot2::theme(legend.position = "top",
+                   legend.margin = ggplot2::margin(0, 0, 0, 0),
+                   legend.box.margin = ggplot2::margin(0, 0, -2, 0),
+                   plot.margin = ggplot2::margin(6, 10, 6, 18))
   gg
 }
 
@@ -328,8 +381,14 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
                                  top_n = NULL, time_lab = "gestational weeks") {
   requireNamespace("survival", quietly = TRUE)
   d <- df
-  d$.ev <- as.integer(ev[match(rownames(d), rownames(df))])
-  d$.tm <- as.numeric(tm[match(rownames(d), rownames(df))])
+  # 结局与时间优先按行对齐（与 cleaned 同行）；rownames match 仅作兜底
+  if (length(ev) == nrow(df) && length(tm) == nrow(df)) {
+    d$.ev <- as.integer(ev)
+    d$.tm <- as.numeric(tm)
+  } else {
+    d$.ev <- as.integer(ev[match(rownames(d), rownames(df))])
+    d$.tm <- as.numeric(tm[match(rownames(d), rownames(df))])
+  }
   d <- d[!is.na(d$.tm) & d$.tm > 0 & !is.na(d$.ev), , drop = FALSE]
   bc <- intersect(as.character(base_covs), names(d))
   base_f <- stats::as.formula(paste0(
@@ -395,6 +454,7 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
     }
   }
   # 配对 bootstrap：同一重抽样内 ΔC（system − base）→ 经验双侧 P
+  # 结局向量改为与 d 同行（禁止再按 rownames match：清洗后行名常丢失 → 全 NA → n_boot 假 0）
   if (n_boot > 0L && length(lp_map)) {
     set.seed(42L)
     tm_v <- d$.tm; ev_v <- d$.ev
@@ -419,13 +479,13 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
       if (length(ri))
         out$P[ri[1]] <- if (pv < 0.001) "<0.001" else sprintf("%.3f", pv)
     }
-    attr(out, "n_boot") <- n_boot
   }
   out <- out[, setdiff(names(out), "delta"), drop = FALSE]
   out$System <- if (exists("pipeline_display_label", mode = "function"))
     vapply(out$System, function(s) tryCatch(pipeline_display_label(s),
       error = function(e) gsub("_", " ", s)), character(1)) else gsub("_", " ", out$System)
   attr(out, "n_analytic") <- nrow(d)
+  attr(out, "n_boot") <- as.integer(n_boot)
   attr(out, "base_covs") <- paste(gsub("[_.]", " ", bc), collapse = " + ")
   attr(out, "time_lab") <- time_lab
   out

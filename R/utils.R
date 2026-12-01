@@ -262,6 +262,11 @@ pub_format_prob_metric <- function(x, digits = NULL, allow_exact_zero = TRUE,
   if (!nzchar(s) || s %in% c("Ref", "ref", "NE", "-", "—", "–", "NA", "NaN")) {
     return(if (s %in% c("NA", "NaN", "")) "NE" else s)
   }
+  ## 宽表 Events (Case/Total) 行把 n/N 写在 AUC 列：禁止 as.numeric("22/99")→NE
+  if (grepl("^[0-9]{1,3}(?:,[0-9]{3})*/[0-9]{1,3}(?:,[0-9]{3})*$", s) ||
+      grepl("^[0-9]+/[0-9]+$", s)) {
+    return(s)
+  }
   if (grepl("^\\s*<\\s*0\\.001", s) || grepl("^\u2212<0\\.001", s) || grepl("^-<0\\.001", s)) {
     return(if (grepl("^-|\u2212", s)) "\u2212<0.001" else "<0.001")
   }
@@ -448,6 +453,11 @@ pub_normalize_pub_df <- function(df, filepath = "", title = "") {
         return(pub_format_p_cell(s0))
       }
       if (identical(kind, "nri_idi")) return(pub_format_nri_idi_cell(s0))
+      ## Events (Case/Total) 行：n/N 可能落在 AUC/prob 列，原样保留
+      if (grepl("^[0-9]{1,3}(?:,[0-9]{3})*/[0-9]{1,3}(?:,[0-9]{3})*$", s0) ||
+          grepl("^[0-9]+/[0-9]+$", s0)) {
+        return(s0)
+      }
       if (identical(kind, "prob")) return(pub_format_prob_metric(s0))
       if (identical(kind, "est")) {
         xn <- suppressWarnings(as.numeric(s0))

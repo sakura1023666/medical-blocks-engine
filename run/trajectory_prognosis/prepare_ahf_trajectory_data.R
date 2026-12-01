@@ -45,6 +45,13 @@ dir.create(file.path(.data, "eicu"), recursive = TRUE, showWarnings = FALSE)
 .review <- file.path(.study, "Data/_column_review.md")
 .message <- function(...) cat(paste0(...), "\n")
 .message("[cohort] mode=", .cohort_mode, " study=", .study)
+# 产出根 extensions.json：交集新目录须从主分析拷贝，否则 pipeline 扩展守卫拒跑
+.ext_src <- file.path(.study_src, "extensions.json")
+.ext_dst <- file.path(.study, "extensions.json")
+if (file.exists(.ext_src) && !file.exists(.ext_dst)) {
+  ok <- file.copy(.ext_src, .ext_dst, overwrite = FALSE)
+  .message("[extensions] copy -> ", .ext_dst, " ok=", ok)
+}
 
 # 合并后清洗：去 Age/age、Gender/gender 双列；踢 ID/时间戳/日级旁路列，防进 Cox/JLCM
 .scrub_ahf_analysis_cols <- function(dt) {

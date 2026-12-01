@@ -14,7 +14,10 @@
 
 if (!exists(".sd_load_common", mode = "function")) {
   .sd_load_common <- function() {
-    p <- file.path(getwd(), "run/prognosis_v2/blocks_shell/00_sleep_dyslipid_common.R")
+    p <- file.path(getwd(), "Blocks/79_sleep_dyslipid_prognosis_full/00_sleep_dyslipid_common.R")
+    if (!file.exists(p)) {
+      p <- file.path(getwd(), "run/prognosis_v2/blocks_shell/00_sleep_dyslipid_common.R")
+    }
     if (!file.exists(p)) stop("找不到 00_sleep_dyslipid_common.R", call. = FALSE)
     source(p, local = FALSE)
   }

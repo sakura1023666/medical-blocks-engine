@@ -128,6 +128,10 @@ EICU_ALIASES: dict[str, list[str]] = {
     "albumin": ["albumin"],
     "alt": ["ALT (SGPT)", "alt", "ALT"],
     "ast": ["AST (SGOT)", "ast", "AST"],
+    "tnt": ["troponin - T", "Troponin T", "troponin_t", "tnt"],
+    "ck": ["CPK", "Creatine Kinase (CK)", "CK", "ck"],
+    "ck_mb": ["CPK-MB", "Creatine Kinase, MB Isoenzyme", "CK-MB", "ck_mb"],
+    "ldh": ["LDH", "Lactate Dehydrogenase (LD)", "ldh"],
     "lymphs": ["-lymphs", "lymphs", "lymphocytes"],
     "polys": ["-polys", "polys", "neutrophils"],
     "total_rr": ["Total RR", "total_rr", "RR (patient)"],
@@ -197,6 +201,14 @@ SEQ_COL_TO_FEAT: dict[str, str] = {
     "Exhaled MV": "exhaled_mv",
     "ALT (SGPT)": "alt",
     "AST (SGOT)": "ast",
+    "troponin - T": "tnt",
+    "Troponin T": "tnt",
+    "CPK": "ck",
+    "Creatine Kinase (CK)": "ck",
+    "CPK-MB": "ck_mb",
+    "Creatine Kinase, MB Isoenzyme": "ck_mb",
+    "LDH": "ldh",
+    "Lactate Dehydrogenase (LD)": "ldh",
 }
 
 
@@ -515,10 +527,30 @@ def _ensure_static_features(eicu_root: Path) -> Path:
     return out
 
 
+def _materialize_win_symlink(path: Path) -> Path:
+    """WSL 符号链接在 Windows Python 上常 WinError 1920；可读则物化为普通文件。"""
+    try:
+        if path.is_symlink():
+            target = path.resolve(strict=False)
+            if target.is_file():
+                data = target.read_bytes()
+                path.unlink(missing_ok=True)
+                path.write_bytes(data)
+    except OSError:
+        pass
+    return path
+
+
 def _ensure_dabiao(eicu_root: Path, hourly: Path | None = None) -> Path:
-    dabiao = eicu_root / "dabiao.csv"
-    if dabiao.is_file():
-        return dabiao
+    dabiao = _materialize_win_symlink(eicu_root / "dabiao.csv")
+    try:
+        if dabiao.is_file():
+            return dabiao
+    except OSError:
+        try:
+            dabiao.unlink(missing_ok=True)
+        except OSError:
+            pass
     # 卒中 DN1 优先（首次 ICU 主口径）
     for name in ("卒中队列_DN1_1642.csv",):
         src = eicu_root / name

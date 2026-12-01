@@ -172,12 +172,19 @@ block_process_environment_data <- function(ctx, ...) {
     if (!is.null(pat) && nzchar(pat)) {
       voc_cols <- names(data)[grepl(pat, names(data), ignore.case = TRUE)]
     }
-    fixed_excl <- if (exists("environment_voc_exclude_fixed", mode = "function")) {
-      environment_voc_exclude_fixed(cfg)
-    } else {
-      character(0)
+  }
+  # 无论 VOC 列从何处解析，一律应用固定剔除（含用户锁定的粗模型保护毒物）
+  if (length(voc_cols) && exists("environment_voc_exclude_fixed", mode = "function")) {
+    fixed_excl <- environment_voc_exclude_fixed(cfg)
+    if (length(fixed_excl)) {
+      n0 <- length(voc_cols)
+      voc_cols <- setdiff(voc_cols, fixed_excl)
+      if (length(voc_cols) < n0) {
+        cli::cli_alert_info(
+          "process_environment_data: voc_exclude_fixed 剔除 {n0 - length(voc_cols)} 列"
+        )
+      }
     }
-    voc_cols <- setdiff(voc_cols, fixed_excl)
   }
   if (!length(voc_cols)) {
     voc_cols <- names(data)

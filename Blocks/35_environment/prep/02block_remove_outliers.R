@@ -86,8 +86,32 @@ block_remove_outliers <- function(ctx, ...) {
     stop("remove_outliers: \u672a\u627e\u5230\u6570\u636e\uff0c\u8bf7\u5148\u8fd0\u884c\u4e0a\u6e38\u6570\u636e\u51c6\u5907 block\u3002")
   }
 
-  cols <- ol_cfg$cols
-  if (is.null(cols)) {
+  # 必须用 [["cols"]]：`$cols` 会部分匹配到 `cols_source`（Feiler 配置踩坑）
+  cols <- ol_cfg[["cols"]]
+  if (is.null(cols)) cols <- ol_cfg[["target_cols"]]
+  if (is.null(cols)) cols <- character(0)
+  cols <- as.character(cols)
+  cols <- cols[nzchar(cols)]
+  cols_source <- tolower(as.character(ol_cfg[["cols_source"]] %||% "")[1L])
+  # Feiler 对齐：cols_source 优先于空的 cols/target_cols
+  if (!length(cols) && cols_source %in% c(
+    "clinical_gate", "select_vocs_clinical_gate", "gate", "analysis", "select_vocs"
+  )) {
+    if (identical(cols_source, "select_vocs")) {
+      cols <- as.character(ctx$results$select_vocs %||% character(0))
+    } else {
+      cols <- as.character(
+        ctx$results$select_vocs_clinical_gate %||%
+          ctx$results$select_vocs %||%
+          character(0)
+      )
+    }
+    cols <- cols[nzchar(cols)]
+    cli::cli_alert_info(
+      "remove_outliers: cols_source={cols_source}，用分析暴露 {length(cols)} 列: {paste(cols, collapse = ', ')}"
+    )
+  }
+  if (!length(cols)) {
     env_cfg <- cfg$environment %||% list()
     pat <- as.character(env_cfg$voc_col_pattern %||% "^URX")[1L]
     cols <- names(df)[grepl(pat, names(df), ignore.case = TRUE)]
@@ -113,23 +137,54 @@ block_remove_outliers <- function(ctx, ...) {
   low_prob   <- as.numeric(ol_cfg$low_prob   %||% 0.1)
   high_prob  <- as.numeric(ol_cfg$high_prob  %||% 0.9)
   iqr_factor <- as.numeric(ol_cfg$iqr_factor %||% 1.5)
+  # Feiler Environ Res 2026 §2.1: Q1/Q3 ± 3×IQR，在同一批样本上对 any variable 取并集后一次性剔人
+  mode <- tolower(as.character(ol_cfg$mode %||% "sequential")[1L])
 
   n_before <- nrow(df)
 
-  for (col in cols) {
-    n_before_col <- nrow(df)
-    df           <- remove_outliers_col(df, col, low_prob, high_prob, iqr_factor)
-    n_removed    <- n_before_col - nrow(df)
-    if (n_removed > 0L) {
-      cli::cli_alert_info("  [{col}] \u79fb\u9664 {n_removed} \u884c\u5f02\u5e38\u503c")
+  if (mode %in% c("one_pass", "feiler", "union")) {
+    keep <- rep(TRUE, nrow(df))
+    per_col <- integer(0)
+    names(per_col) <- character(0)
+    for (col in cols) {
+      x <- df[[col]]
+      if (!is.numeric(x) && !is.integer(x)) next
+      qnt <- stats::quantile(x, probs = c(low_prob, high_prob), na.rm = TRUE, names = FALSE)
+      H <- iqr_factor * stats::IQR(x, na.rm = TRUE)
+      lo <- qnt[1L] - H
+      hi <- qnt[2L] + H
+      # NA 保留；越界记 outlier
+      bad <- is.finite(x) & (x <= lo | x >= hi)
+      n_bad <- sum(bad, na.rm = TRUE)
+      if (n_bad > 0L) {
+        per_col[[col]] <- as.integer(n_bad)
+        cli::cli_alert_info("  [{col}] 标记 {n_bad} 行越界 (Q{low_prob*100}-Q{high_prob*100} ± {iqr_factor}×IQR, one-pass)")
+      }
+      keep <- keep & !bad
     }
+    df <- df[keep, , drop = FALSE]
+    ctx$results$remove_outliers_mode <- mode
+    ctx$results$remove_outliers_per_col <- per_col
+  } else {
+    for (col in cols) {
+      n_before_col <- nrow(df)
+      df           <- remove_outliers_col(df, col, low_prob, high_prob, iqr_factor)
+      n_removed    <- n_before_col - nrow(df)
+      if (n_removed > 0L) {
+        cli::cli_alert_info("  [{col}] \u79fb\u9664 {n_removed} \u884c\u5f02\u5e38\u503c")
+      }
+    }
+    ctx$results$remove_outliers_mode <- "sequential"
   }
 
   n_total_removed <- n_before - nrow(df)
   ctx$data[[data_slot]] <- df
+  ctx$results$remove_outliers_n_before <- as.integer(n_before)
+  ctx$results$remove_outliers_n_after <- as.integer(nrow(df))
+  ctx$results$remove_outliers_n_removed <- as.integer(n_total_removed)
 
   cli::cli_alert_success(
-    "remove_outliers: \u5904\u7406 {length(cols)} \u5217\uff0c\u5171\u79fb\u9664 {n_total_removed} \u884c \u2192 \u5269\u4f59 {nrow(df)} \u884c"
+    "remove_outliers ({mode}): \u5904\u7406 {length(cols)} \u5217\uff0c\u5171\u79fb\u9664 {n_total_removed} \u884c \u2192 \u5269\u4f59 {nrow(df)} \u884c"
   )
 
   ctx

@@ -71,7 +71,20 @@ block_tj_gbmtm_fit <- function(ctx, ...) {
                         min_prop_floor = as.numeric(bl$min_prop_floor %||% 0.05))
     K_opt <- if (!is.null(fk_force) && fk_force %in% sel$table$K) as.integer(fk_force)[1L] else sel$K_opt
     fk <- sel$fits[[which(sel$table$K == K_opt)]]
-    lab <- gbmtm_label(fk)
+    # 参照类 T1 = 类内粗事件率最低（对标文献 lowest-risk reference）；
+    # 无主结局列；无结局时 gbmtm_label 回退 base_z。
+    ev_col <- (bl$outcome %||% list())$primary$event_col %||% NULL
+    ev_for_lab <- NULL
+    if (!is.null(ev_col) && ev_col %in% names(df)) {
+      ev_for_lab <- stats::setNames(as.numeric(df[[ev_col]]), as.character(df[[id_col]]))
+    }
+    lab <- gbmtm_label(fk, event = ev_for_lab)
+    if (identical(lab$rule[1], "event_rate")) {
+      cli::cli_alert_info(
+        "GBMTM {sys}: T1=最低事件率参照（rates={paste(sprintf('%.3f', lab$event_rate), collapse=', ')}）")
+    } else {
+      cli::cli_alert_warning("GBMTM {sys}: 无结局列，T1 回退为基线 z 升序")
+    }
 
     # 类别标签挂回主表（操作层固定列，推断阶段随 mi_complete_aligned extra 带回）
     # class_map = 命名整数向量（names=id, value=类号 1..K）；label 表按类号取展示名
@@ -87,7 +100,9 @@ block_tj_gbmtm_fit <- function(ctx, ...) {
             file.path(traj_dir, paste0("gbmtm_", sys, ".rds")))
     cls <- data.frame(id = names(fk$class_map), class_map = unname(fk$class_map))
     cls <- merge(cls, lab, by.x = "class_map", by.y = "class", all.x = TRUE)
-    utils::write.csv(cls[, c("id", "class_map", "label", "n", "prop")],
+    keep_cls <- intersect(c("id", "class_map", "label", "n", "prop", "event_rate", "base_z", "rule"),
+                          names(cls))
+    utils::write.csv(cls[, keep_cls, drop = FALSE],
                      file.path(traj_dir, paste0("classes_", sys, ".csv")), row.names = FALSE)
     pp <- as.data.frame(fk$posterior); names(pp) <- paste0("pp_", sys, "_", seq_len(ncol(fk$posterior)))
     pp$id <- names(fk$class_map)
