@@ -30,8 +30,13 @@
 #    creat_col           = "UrineCreatinine",
 #    creat_alias         = "URXUCR",
 #    adjust_urine_creat  = TRUE,   # URX* ÷ 尿肌酐 × 100
-#    # 按人删：毒物候选列行缺失率 > 该阈值则剔除（默认 1/3；NULL/NA 关闭）
-#    toxin_row_missing_threshold = 1/3,
+#    # 分析周期（在算列缺失前锁定）。VOC 全池须含测 VOC 的周期，否则列缺失>40%会整列剔 VOC。
+#    cycles_keep = NULL,  # e.g. c("2011-2012")
+#    # 默认：列缺失率 > 40% → 整列剔除（不删人）。比「全家桶行缺失删人」合理。
+#    toxin_col_missing_threshold = 0.40,
+#    # 可选按人删（默认关）：仅当显式写 toxin_row_missing_vars 本轨列时使用
+#    toxin_row_missing_threshold = NULL,
+#    toxin_row_missing_vars = NULL,
 #    save_merged         = TRUE,
 #    merged_obj          = "EnvResult",
 #    merged_filename     = "D03_EnvResult_Hashimoto_Env.RData"
@@ -130,13 +135,28 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
   reference_grp <- as.character(bl$reference_group %||% cfg$project$reference_group %||% "No Hashimoto")[1L]
 
   baseline_path <- .hea04_find_one(raw_dir, bl$baseline_pattern %||% "^D01_baseline_NHANES.*\\.RData$", "baseline RData")
-  sav_path      <- file.path(raw_dir, bl$exposure_sav %||% "enviroment-factors.sav")
-  code_path     <- file.path(raw_dir, bl$exposure_code_rdata %||% "Envrioment_code.RData")
+  .hea04_resolve_path <- function(p, root) {
+    p <- as.character(p %||% "")[1L]
+    if (!nzchar(p)) return(p)
+    if (grepl("^(~|/|[A-Za-z]:)", p)) return(path.expand(p))
+    file.path(root, p)
+  }
+  sav_path  <- .hea04_resolve_path(bl$exposure_sav %||% "enviroment-factors.sav", raw_dir)
+  code_path <- .hea04_resolve_path(bl$exposure_code_rdata %||% "Envrioment_code.RData", raw_dir)
   if (!file.exists(sav_path)) stop("缺少暴露 sav: ", sav_path, call. = FALSE)
   if (!file.exists(code_path)) stop("缺少暴露编码表: ", code_path, call. = FALSE)
-  outcome_path  <- .hea04_find_outcome_csv(
-    raw_dir, bl$outcome_csv_pattern %||% "\\.csv$", out_col
-  )
+  outcome_path <- {
+    oc <- as.character(bl$outcome_csv %||% "")[1L]
+    if (nzchar(oc)) {
+      p <- .hea04_resolve_path(oc, raw_dir)
+      if (!file.exists(p)) stop("hashimoto_env_assemble: outcome_csv 不存在: ", p, call. = FALSE)
+      p
+    } else {
+      .hea04_find_outcome_csv(
+        raw_dir, bl$outcome_csv_pattern %||% "\\.csv$", out_col
+      )
+    }
+  }
 
   cli::cli_h2("hashimoto_env_assemble")
   cli::cli_alert_info("baseline: {.file {basename(baseline_path)}}")
@@ -240,8 +260,35 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
   d <- d[keep_cr, , drop = FALSE]
   cli::cli_alert_info("排除缺/非正尿肌酐: 保留 {n4} / {n3}")
 
-  # Step5: 毒物候选列行缺失 > 阈值（默认 1/3）→ 删人
-  # 先锁定暴露池（校正前），再按行缺失筛，避免「列缺失高」把未测周期人混进分析集
+  # Step4b: 锁定分析周期（须在列缺失计算之前，否则跨周期 VOC 会被整列剔掉）
+  if (!"cycle" %in% names(d) && "Source_File" %in% names(d)) {
+    d$cycle <- as.character(d$Source_File)
+  }
+  if ("cycle" %in% names(d)) {
+    d$cycle <- as.character(d$cycle)
+    d$Source_File <- d$cycle
+  }
+  cycles_keep <- bl$cycles_keep %||% NULL
+  if (!is.null(cycles_keep) && length(cycles_keep)) {
+    cycles_keep <- unique(as.character(cycles_keep))
+    if (!"cycle" %in% names(d)) {
+      stop("hashimoto_env_assemble: 配置了 cycles_keep 但数据无 cycle 列", call. = FALSE)
+    }
+    n_before_cy <- nrow(d)
+    d <- d[d$cycle %in% cycles_keep, , drop = FALSE]
+    n4 <- nrow(d)
+    attr_rows[[length(attr_rows) + 1L]] <- .hea04_attrition_row(
+      paste0("Cycles kept (", paste(cycles_keep, collapse = ", "), ")"),
+      n_before_cy, n4,
+      paste0("Outside cycles: ", paste(cycles_keep, collapse = "/"))
+    )
+    cli::cli_alert_info(
+      "cycles_keep={paste(cycles_keep, collapse=',')}: 保留 {n4} / {n_before_cy}"
+    )
+  }
+
+  # Step5: 毒物列缺失 > 阈值（默认 40%）→ 整列剔除（不删人）
+  # 可选 Step5b: 仅当显式配置 toxin_row_missing_vars 时才按人删
   d[[creat_alias]] <- d[[creat_col]]
   voc_in_data <- intersect(exposure_labels, names(d))
   serum_keep <- voc_in_data[grepl("^(LBX|LBD)", voc_in_data)]
@@ -254,31 +301,151 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
     c("LBXATG", "LBXTPO", "DN", "Group", creat_alias, creat_col, "URXUCR")
   )
 
-  row_miss_thr <- suppressWarnings(as.numeric(bl$toxin_row_missing_threshold %||% (1 / 3))[1L])
-  n5 <- n4
-  if (is.finite(row_miss_thr) && row_miss_thr >= 0 && row_miss_thr < 1 && length(voc_columns) >= 2L) {
-    miss_mat <- vapply(
+  col_thr_raw <- bl$toxin_col_missing_threshold
+  col_miss_thr <- if (is.null(col_thr_raw) || isFALSE(col_thr_raw) ||
+                       (length(col_thr_raw) == 1L && (is.na(col_thr_raw) ||
+                         identical(as.character(col_thr_raw)[1L], "")))) {
+    NA_real_
+  } else {
+    suppressWarnings(as.numeric(col_thr_raw)[1L])
+  }
+  # 未写时默认 0.40（用户口径：缺失>40% 整列剔）
+  if (!length(bl) || is.null(col_thr_raw)) {
+    if (!("toxin_col_missing_threshold" %in% names(bl))) {
+      col_miss_thr <- 0.40
+    }
+  }
+
+  dropped_cols <- character(0)
+  if (is.finite(col_miss_thr) && col_miss_thr >= 0 && col_miss_thr < 1 && length(voc_columns)) {
+    col_miss <- vapply(
       voc_columns,
+      function(nm) {
+        x <- suppressWarnings(as.numeric(as.character(d[[nm]])))
+        mean(!is.finite(x))
+      },
+      numeric(1)
+    )
+    keep_cols <- names(col_miss)[is.finite(col_miss) & col_miss <= col_miss_thr]
+    dropped_cols <- setdiff(voc_columns, keep_cols)
+    voc_columns <- keep_cols
+    urine_keep <- intersect(urine_keep, voc_columns)
+    serum_keep <- intersect(serum_keep, voc_columns)
+    if (length(dropped_cols)) {
+      drop_lab <- paste(utils::head(dropped_cols, 12L), collapse = ",")
+      if (length(dropped_cols) > 12L) drop_lab <- paste0(drop_lab, ",...")
+      cli::cli_alert_info(
+        "毒物列缺失 > {round(100 * col_miss_thr, 1)}%: 剔除 {length(dropped_cols)} 列，保留 {length(voc_columns)} 列（例: {drop_lab}）"
+      )
+    } else {
+      cli::cli_alert_info(
+        "毒物列缺失 > {round(100 * col_miss_thr, 1)}%: 无列被剔，保留 {length(voc_columns)} 列"
+      )
+    }
+    # 人数不变；Fig1 用 exclude_label 记被剔列数
+    attr_rows[[length(attr_rows) + 1L]] <- .hea04_attrition_row(
+      sprintf(
+        "Toxin columns kept (missing <= %.0f%%; %d cols)",
+        100 * col_miss_thr, length(voc_columns)
+      ),
+      n4, n4,
+      if (length(dropped_cols)) {
+        sprintf("Dropped %d toxin columns with missing > %.0f%%", length(dropped_cols), 100 * col_miss_thr)
+      } else {
+        ""
+      }
+    )
+  } else {
+    cli::cli_alert_info("toxin_col_missing_threshold 未启用，跳过按列缺失剔除")
+  }
+
+  # 可选：按人删。threshold 有限且未点名列时 → 默认用「列缺失筛后」的全部 voc_columns（Dong/Feiler 1/3 口径）
+  thr_raw <- bl$toxin_row_missing_threshold
+  row_miss_thr <- if (is.null(thr_raw) || isFALSE(thr_raw) ||
+                       (length(thr_raw) == 1L && (is.na(thr_raw) ||
+                         identical(as.character(thr_raw)[1L], "")))) {
+    NA_real_
+  } else {
+    suppressWarnings(as.numeric(thr_raw)[1L])
+  }
+  miss_vars_cfg <- bl$toxin_row_missing_vars %||% bl$exposure_pool %||% NULL
+  miss_vars <- if (is.null(miss_vars_cfg) || !length(miss_vars_cfg)) {
+    if (is.finite(row_miss_thr)) {
+      voc_columns
+    } else {
+      character(0)
+    }
+  } else {
+    intersect(unique(as.character(miss_vars_cfg)), voc_columns)
+  }
+  n5 <- n4
+  if (is.finite(row_miss_thr) && row_miss_thr >= 0 && row_miss_thr < 1 && length(miss_vars) >= 2L) {
+    miss_mat <- vapply(
+      miss_vars,
       function(nm) !is.finite(suppressWarnings(as.numeric(as.character(d[[nm]])))),
       logical(nrow(d))
     )
     if (is.null(dim(miss_mat))) {
-      miss_mat <- matrix(miss_mat, nrow = nrow(d), ncol = length(voc_columns))
+      miss_mat <- matrix(miss_mat, nrow = nrow(d), ncol = length(miss_vars))
     }
     row_miss <- rowMeans(miss_mat)
     keep_tox <- is.finite(row_miss) & row_miss <= row_miss_thr
     n5 <- sum(keep_tox)
     attr_rows[[length(attr_rows) + 1L]] <- .hea04_attrition_row(
-      sprintf("Toxin row-missing <= %.0f%% (%d candidates)", 100 * row_miss_thr, length(voc_columns)),
+      sprintf(
+        "Toxin row-missing <= %.0f%% (%d pool cols)",
+        100 * row_miss_thr, length(miss_vars)
+      ),
       n4, n5,
       sprintf("Toxin missing > %.0f%%", 100 * row_miss_thr)
     )
     d <- d[keep_tox, , drop = FALSE]
     cli::cli_alert_info(
-      "毒物行缺失 <= {round(100 * row_miss_thr, 1)}%: 保留 {n5} / {n4}（候选列 {length(voc_columns)}）"
+      "毒物行缺失 <= {round(100 * row_miss_thr, 1)}%: 保留 {n5} / {n4}（池列 {length(miss_vars)}）"
     )
-  } else {
-    cli::cli_alert_info("toxin_row_missing_threshold 未启用或候选列不足，跳过按人毒物缺失筛")
+  }
+
+  # TEST_ONLY（非发表）：按白名单保留 ID；默认只删对照、病例全留。
+  # 用于人为探测「Age+Sex 后危险方向」流水线行为，禁止当正式纳排。
+  keep_ids_file <- bl$test_only_keep_ids_file %||% NULL
+  if (!is.null(keep_ids_file) && nzchar(as.character(keep_ids_file)[1L])) {
+    keep_path <- as.character(keep_ids_file)[1L]
+    if (!file.exists(keep_path)) {
+      stop("test_only_keep_ids_file 不存在: ", keep_path, call. = FALSE)
+    }
+    keep_ids <- unique(trimws(readLines(keep_path, warn = FALSE)))
+    keep_ids <- keep_ids[nzchar(keep_ids)]
+    id_col <- if ("ID" %in% names(d)) {
+      "ID"
+    } else if ("SEQN" %in% names(d)) {
+      "SEQN"
+    } else {
+      stop("TEST_ONLY keep-ids 需要 ID 或 SEQN 列", call. = FALSE)
+    }
+    drop_controls_only <- isTRUE(bl$test_only_drop_controls_only %||% TRUE)
+    n_before_test <- nrow(d)
+    id_chr <- as.character(d[[id_col]])
+    in_keep <- id_chr %in% keep_ids
+    if (drop_controls_only) {
+      is_case <- suppressWarnings(as.integer(d[[out_col]])) == 1L
+      # 病例一律保留；对照仅保留白名单
+      keep_row <- is_case | in_keep
+    } else {
+      keep_row <- in_keep
+    }
+    d <- d[keep_row, , drop = FALSE]
+    n_after_test <- nrow(d)
+    n_case_t <- sum(suppressWarnings(as.integer(d[[out_col]])) == 1L, na.rm = TRUE)
+    n_ctrl_t <- n_after_test - n_case_t
+    attr_rows[[length(attr_rows) + 1L]] <- .hea04_attrition_row(
+      "TEST_ONLY control subsample (not for publication)",
+      n_before_test, n_after_test,
+      sprintf("Dropped controls not in keep-list (file=%s)", basename(keep_path))
+    )
+    cli::cli_alert_warning(
+      "TEST_ONLY 对照子样（不发表）: {n_before_test} -> {n_after_test} (cases={n_case_t}, ctrl={n_ctrl_t}); file={basename(keep_path)}"
+    )
+    n5 <- n_after_test
   }
 
   # 周期与权重缩放 new_Weight = wt / C
@@ -359,6 +526,8 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
     out_path      = out_path,
     n             = nrow(d),
     n_voc         = length(voc_columns),
+    dropped_toxin_cols = dropped_cols,
+    toxin_col_missing_threshold = col_miss_thr,
     weight_col    = wt_col_use,
     weight_cycles = cycles,
     weight_C      = C,

@@ -181,16 +181,21 @@ block_tj_lit_export <- function(ctx, ...) {
   for (sys in sys_have) {
     tryCatch({
       gv <- paste0(prefix, sys)
-      g <- tj_panel_cuminc(df, gv, prim$event, prim$time, NULL, fam = fam,
-                           lab = paste0("Figure 8. ", tdisp(sys),
-                                        ": cumulative ", olabel),
-                           time_unit_lab = tu_lab,
-                           time_scale = km_scale, n_waves = n_waves_km)
-      if (is.null(g)) next
-      ggplot2::ggsave(file.path(FD, "pdf",
-        paste0("Figure 8 - cumulative incidence (", dfname(sys), ").pdf")),
-        g, width = 6.2, height = 4.4, device = grDevices::cairo_pdf)
-      n_done <- n_done + 1L
+      # out=PDF → tj_panel_cuminc 内部 print(ggsurvplot)，风险表版式对齐 Fig2
+      out8 <- file.path(FD, "pdf",
+        paste0("Figure 8 - cumulative incidence (", dfname(sys), ").pdf"))
+      ok8 <- tj_panel_cuminc(df, gv, prim$event, prim$time, out8, fam = fam,
+                             lab = paste0("Figure 8. ", tdisp(sys),
+                                          ": cumulative ", olabel),
+                             time_unit_lab = tu_lab,
+                             time_scale = km_scale, n_waves = n_waves_km)
+      if (isTRUE(ok8) || (inherits(ok8, "ggplot") && !is.null(ok8))) {
+        if (inherits(ok8, "ggplot") || inherits(ok8, "patchwork")) {
+          ggplot2::ggsave(out8, ok8, width = 6.4, height = 5.0,
+                          device = grDevices::cairo_pdf)
+        }
+        n_done <- n_done + 1L
+      }
     }, error = function(e) cli::cli_alert_warning("Fig8 {sys} 跳过: {conditionMessage(e)}"))
   }
 

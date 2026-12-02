@@ -691,40 +691,76 @@ survival_batch_align_cox_covariates_dual <- function(root, config_ix, ix, db_seq
     return(invisible(NULL))
   }
 
-  m1_common <- packs[[1L]]$m1
-  m2_common <- packs[[1L]]$m2
-  for (i in seq_along(packs)[-1L]) {
-    m1_common <- intersect(m1_common, packs[[i]]$m1)
-    m2_common <- intersect(m2_common, packs[[i]]$m2)
-  }
-  # Model2 须为 Model1 真超集
-  if (!length(m1_common)) m1_common <- "Age"
-  if (!length(setdiff(m2_common, m1_common))) {
-    # 回退：取两库并集再与 Gate B Model2 交集
-    m2_union <- character(0)
-    for (p in packs) m2_union <- unique(c(m2_union, p$m2))
-    gate_b <- dual_db_load_gate_b(root, config_ix)
-    gb2 <- if (!is.null(gate_b)) {
-      unique(c(
-        as.character(gate_b$harmonized_model2_nhanes %||% character(0)),
-        as.character(gate_b$harmonized_model2_mimic %||% character(0))
-      ))
-    } else character(0)
-    m2_common <- if (length(gb2)) intersect(m2_union, gb2) else m2_union
-    m2_common <- unique(c(m1_common, setdiff(m2_common, m1_common)))
+  lock_pri <- FALSE
+  if (exists("dual_db_harmonization_lock_from_primary", mode = "function")) {
+    lock_pri <- isTRUE(dual_db_harmonization_lock_from_primary(config_ix))
   } else {
-    m2_common <- unique(c(m1_common, setdiff(m2_common, m1_common)))
+    harm0 <- (config_ix$dual_db %||% list())$harmonization %||% list()
+    lock_pri <- isTRUE(harm0$lock_from_primary %||% FALSE)
   }
-  if (!length(setdiff(m2_common, m1_common))) {
-    cli::cli_alert_warning(
-      "[{ix}] Cox 协变量对齐：交集后 Model2=Model1（{paste(m1_common, collapse=', ')}），改用各自并集 ∩ Gate B"
-    )
-    return(invisible(NULL))
+  pri_slot <- if (exists("dual_db_slot_primary", mode = "function")) {
+    dual_db_slot_primary()
+  } else {
+    "nhanes"
+  }
+
+  if (isTRUE(lock_pri) && !is.null(packs[[pri_slot]])) {
+    m1_common <- packs[[pri_slot]]$m1
+    m2_common <- packs[[pri_slot]]$m2
+    for (db in names(packs)) {
+      if (identical(db, pri_slot)) next
+      dnames <- names(
+        packs[[db]]$ctx$data$imputed %||%
+          packs[[db]]$ctx$data$cleaned %||%
+          data.frame()
+      )
+      if (length(dnames)) {
+        m1_common <- intersect(m1_common, dnames)
+        m2_common <- intersect(m2_common, dnames)
+      }
+    }
+    if (!length(m1_common)) m1_common <- "Age"
+    m2_common <- unique(c(m1_common, setdiff(m2_common, m1_common)))
+    cli::cli_h2("[{ix}] Gate C+ — Cox 协变量对齐（主库锁定）")
+  } else {
+    m1_common <- packs[[1L]]$m1
+    m2_common <- packs[[1L]]$m2
+    for (i in seq_along(packs)[-1L]) {
+      m1_common <- intersect(m1_common, packs[[i]]$m1)
+      m2_common <- intersect(m2_common, packs[[i]]$m2)
+    }
+    # Model2 须为 Model1 真超集
+    if (!length(m1_common)) m1_common <- "Age"
+    if (!length(setdiff(m2_common, m1_common))) {
+      # 回退：取两库并集再与 Gate B Model2 交集
+      m2_union <- character(0)
+      for (p in packs) m2_union <- unique(c(m2_union, p$m2))
+      gate_b <- dual_db_load_gate_b(root, config_ix)
+      gb2 <- if (!is.null(gate_b)) {
+        unique(c(
+          as.character(gate_b$harmonized_model2_nhanes %||% character(0)),
+          as.character(gate_b$harmonized_model2_mimic %||% character(0))
+        ))
+      } else character(0)
+      m2_common <- if (length(gb2)) intersect(m2_union, gb2) else m2_union
+      m2_common <- unique(c(m1_common, setdiff(m2_common, m1_common)))
+    } else {
+      m2_common <- unique(c(m1_common, setdiff(m2_common, m1_common)))
+    }
+    if (!length(setdiff(m2_common, m1_common))) {
+      cli::cli_alert_warning(
+        "[{ix}] Cox 协变量对齐：交集后 Model2=Model1（{paste(m1_common, collapse=', ')}），改用各自并集 ∩ Gate B"
+      )
+      return(invisible(NULL))
+    }
+    cli::cli_h2("[{ix}] Gate C+ — Cox 协变量对齐（两库交集）")
   }
 
   prune_on <- isTRUE(
     ((config_ix$dual_db %||% list())$harmonization %||% list())$prune_highest_group_dual %||% TRUE
   )
+  ## 主库锁定外验时禁止再按双库联合显著性剪掉最高档（否则等于又筛一次）
+  if (isTRUE(lock_pri)) prune_on <- FALSE
   if (prune_on && exists("cox_prune_dual_highest_group", mode = "function")) {
     prepared <- lapply(as.character(db_seq), function(db) {
       cox_prepare_grouped_data_for_scheme(packs[[db]]$ctx, config_ix, ix, scheme)
@@ -739,7 +775,6 @@ survival_batch_align_cox_covariates_dual <- function(root, config_ix, ix, db_seq
     }
   }
 
-  cli::cli_h2("[{ix}] Gate C+ — Cox 协变量对齐（两库交集）")
   cli::cli_alert_info("Model1: {paste(m1_common, collapse = ', ')}")
   cli::cli_alert_info("Model2: {paste(m2_common, collapse = ', ')}")
 

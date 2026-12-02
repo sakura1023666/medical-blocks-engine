@@ -470,11 +470,16 @@ figure img { max-width: 100%; max-height: 14.5cm; object-fit: contain; }
 .toc-page h2 { font-family: "Liberation Sans", "SimHei", "Microsoft YaHei", sans-serif; font-size: 16pt; text-align: center; border: none; padding: 0; margin: 6pt 0 22pt; }
 .toc-page table { width: 100%; border-collapse: collapse; }
 .toc-page td { padding: 4pt 0; font-size: 12pt; vertical-align: bottom; }
-.toc-page td.td-num { width: 58pt; }  /* 2026-09-17: 44pt 在两位数小节(9.10+)时编号溢出错位 */
+/* 编号列须容纳「2.12」类两位数小节；nowrap 防换行；右留空隙避免粘标题 */
+.toc-page td.td-num {
+  width: 78pt; min-width: 78pt; max-width: 78pt;
+  white-space: nowrap; padding-right: 10pt; box-sizing: border-box;
+}
 .toc-page td.td-dots { width: auto; }
 .toc-page td.td-pg { width: 34pt; text-align: right; border-bottom: none; }
 .toc-page tr.toc-chapter td { font-weight: bold; font-family: "Liberation Sans", "SimHei", "Microsoft YaHei", sans-serif; padding-top: 10pt; }
-.toc-page tr.toc-section td.td-num { padding-left: 26pt; }
+/* 小节缩进用 padding，但仍留足「x.yy」全宽（2026-12 WPR 中期 2.10+ 粘标题踩坑） */
+.toc-page tr.toc-section td.td-num { padding-left: 16pt; }
 .toc-page tr.toc-section td { font-weight: normal; }
 .chapter { font-size: 17pt; font-weight: bold; font-family: "Liberation Sans", "SimHei", "Microsoft YaHei", sans-serif; text-align: center; margin: 22pt 0 10pt; page-break-after: avoid; }
 .section-wrap { margin-left: 0; }

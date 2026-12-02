@@ -407,8 +407,24 @@ block_univariate_prognosis <- function(ctx, ...) {
   }
 
   # 业务限定：文献不建议作为结局协变量的指标，从本步骤起即不参与后续分析
+  hard_prog <- if (exists("pipeline_prognosis_covariate_hard_exclude", mode = "function")) {
+    pipeline_prognosis_covariate_hard_exclude(cfg)
+  } else {
+    character(0)
+  }
+  never_pred <- if (exists("pipeline_never_predictor_names", mode = "function")) {
+    pipeline_never_predictor_names(cfg)
+  } else {
+    character(0)
+  }
+  excluded_predictors <- unique(c(excluded_predictors, hard_prog, never_pred))
   excluded_predictors <- intersect(excluded_predictors, names(data))
   predictor_vars <- setdiff(predictor_vars, excluded_predictors)
+  if (exists("pipeline_strip_prognosis_hard_exclude", mode = "function")) {
+    predictor_vars <- pipeline_strip_prognosis_hard_exclude(
+      predictor_vars, cfg, label = "单因素预后"
+    )
+  }
   traj_class_cols <- predictor_vars[grepl("^trajectory_class(\\b|_)", predictor_vars, ignore.case = TRUE) |
                                       grepl("^trajectory_class$", predictor_vars, ignore.case = TRUE)]
   if (length(traj_class_cols)) {

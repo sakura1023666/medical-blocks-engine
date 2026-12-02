@@ -55,6 +55,11 @@ alwaysApply: true
 | 病种白名单 | 见 `tst_disease_feature_whitelist`；禁止挂他病 `aki_mimic.R` |
 | 年龄/对照评分 | 见 `tst_age_and_comparator_gate` |
 | 发表图四目录 | 见 `pub_figure_three_formats` |
+| **Table S2 ≠ SHAP 轴 / 双重著录**（卒中 2026-12） | S2 **唯一**事实源 = 入模 `train/test.npz` `feature_names`（Dynamic 非 `static_*` + Static 去前缀）；禁止 coverage 审计把 `static_*` 标 Dynamic 后再追加 Static。OASIS/SOFA 等严重度分是对照、**不是**输入。SHAP 轴必须 ⊆ S2。入口：`build_summary_results._build_table_s2_feature_rows` / `repair_tst_pub_p0_gate.py` |
+| **分母三段链缺数** | Methods 必写：(i) 患者级 7:2:1 n；(ii) landmark 合格 n ∩ split 后 tensor train/val/test（含 test 死亡数）；(iii) eICU 年龄门后 assembled n + Day-5 evaluable n（`eICU_外验纳排.txt`）。禁中间链推造 |
+| **无 PyTorch / 超参** | `Methods_software_versions.txt` 必有 torch 行；Methods 写实 d_model/heads/layers/dropout/batch/focal γ/早停监控/`include_current_day` 日窗与 day_mask×cutoff（非经典三角因果掩码）。缺则省略并登记待确认，禁编造 |
+| **Table3 P 无构造** | 表注写清：P = Transformer 相对各基线自助分布的 **最小 Mann–Whitney U P**（非仅对 XGBoost；非默许 DeLong） |
+| **MICE 作用域空转** | 写 m/maxit/fit_on/结局不入模；S1 静态已完整时说明 before=after 属预期；小时缺失走 temporal forward-fill，**不是** MICE 填格 |
 
 ## Table2 / Table3 / Fig S6 硬锁（AKI 已踩：Acc/F1 分叉而 AUC 相同）
 

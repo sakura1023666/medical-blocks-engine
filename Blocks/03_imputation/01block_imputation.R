@@ -357,18 +357,26 @@
 # 数值稳定 PMM：在观测子集上剔除近常值 / QR 秩亏列后再走标准 PMM donor 匹配。
 # mice::estimice 在 diag(X'X)=0 时即使用 ridge 仍会 solve 失败；本方法保持 PMM 算法，
 # 仅做设计矩阵局部剪枝，并在极端情况下用 ginv 完成回归系数抽样。
+.imp01_pmm_empty_x <- function(n) {
+  ## 0 列时禁止 x[, FALSE]：ncol=0 下 length-1 逻辑列下标会报
+  ## "(subscript) logical subscript too long"（AFR 等 predictorMatrix 全 0 行已踩）
+  matrix(double(), nrow = as.integer(n)[1L], ncol = 0L)
+}
+
 .imp01_pmm_clean_x <- function(x, ry, tol = 1e-8) {
   x <- as.matrix(x)
   storage.mode(x) <- "double"
-  x[!is.finite(x)] <- 0
-  if (!any(ry) || ncol(x) < 1L) return(x[, FALSE, drop = FALSE])
+  n <- nrow(x)
+  if (!is.finite(n) || n < 0L) n <- length(ry)
+  if (ncol(x) < 1L || !any(ry)) return(.imp01_pmm_empty_x(n))
+  if (length(x) > 0L) x[!is.finite(x)] <- 0
   xr <- x[ry, , drop = FALSE]
   keep <- vapply(seq_len(ncol(xr)), function(j) {
     z <- xr[, j]
     z <- z[is.finite(z)]
     length(z) >= 2L && is.finite(stats::sd(z)) && stats::sd(z) > tol
   }, logical(1L))
-  if (!any(keep)) return(x[, FALSE, drop = FALSE])
+  if (!any(keep)) return(.imp01_pmm_empty_x(n))
   x <- x[, keep, drop = FALSE]
   xr <- x[ry, , drop = FALSE]
   if (ncol(xr) >= 2L) {
@@ -422,9 +430,13 @@
 mice.impute.pmm_stable <- function(y, ry, x, wy = NULL, donors = 5L, matchtype = 1L,
                                    ridge = 1e-05, ...) {
   if (is.null(wy)) wy <- !ry
+  ## predictorMatrix 全 0 → mice 仍可能传入 0 列 x；先兜底再 clean
+  if (is.null(x) || (is.matrix(x) || is.data.frame(x)) && ncol(x) < 1L) {
+    return(sample(y[ry], size = max(1L, sum(wy)), replace = TRUE))
+  }
   x <- .imp01_pmm_clean_x(x, ry)
   if (ncol(x) < 1L || sum(ry) < 2L) {
-    return(sample(y[ry], size = sum(wy), replace = TRUE))
+    return(sample(y[ry], size = max(1L, sum(wy)), replace = TRUE))
   }
   x <- cbind(1, x)
   ynum <- y

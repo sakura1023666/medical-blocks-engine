@@ -1078,6 +1078,11 @@ pipeline_never_predictor_names <- function(cfg) {
     } else {
       c("Disease", "Disease_Group")
     },
+    if (exists("pipeline_prognosis_covariate_hard_exclude", mode = "function")) {
+      pipeline_prognosis_covariate_hard_exclude(cfg)
+    } else {
+      character(0)
+    },
     uv_excl,
     as.character(mc$exclude_vars %||% character(0)),
     as.character(pr$forbidden_model_predictors %||% character(0)),
@@ -2240,6 +2245,73 @@ pipeline_outcome_leak_columns <- function(cfg) {
   unique(c("Disease", "Disease_Group", oc)[nzchar(c("Disease", "Disease_Group", oc))])
 }
 
+#' 预后/生存建模：随访时间、LOS、死亡标记、严重度评分 — 一律不得进 UV/VIF/Model1–2
+#'
+#' SOFA 等若仅作分层/诺模图强制项，须放 protect_vars 保列，但仍应在 base_exclude / 本名单中，
+#' 禁止进入调整集。
+pipeline_prognosis_covariate_hard_exclude <- function(cfg = NULL) {
+  cfg <- cfg %||% list()
+  surv <- cfg$survival %||% list()
+  time_var <- as.character(surv$time_var %||% "futime")[1L]
+  event_var <- as.character(surv$event_var %||% "fustatus")[1L]
+  named <- c(
+    time_var, event_var,
+    "futime", "futime_30d", "futime_365d",
+    "time_d30", "time_d365", "time_30d", "time_365d",
+    "fu_day", "survival_day",
+    "hosp_day", "hosp_survival_day", "icu_day", "icu_day_num",
+    "icu_to_disch_day", "icu_survival_day",
+    "los_hospital", "los_icu", "Hosp_LOS", "ICU_LOS",
+    "hospital_los", "icu_los",
+    "death_within_icu_28days", "death_within_hosp_28days",
+    "death_within_hosp_30days", "death_within_hosp_365days",
+    "death_within_30days", "death_within_365days",
+    "is_icu_dead", "is_hosp_dead", "is_dead",
+    "event_30d", "event_365d", "event_d30", "event_d365",
+    "fustatus", "hospital_expire_flag",
+    ## 严重度 / 器官支持评分（分层用 SOFA 另走 protect，仍不得进 Model）
+    "APSIII", "APS_III", "APACHEIII", "APACHE_III",
+    "OASIS", "SAPSII", "SAPS", "SIRS", "GCS", "gcs",
+    "LODS", "Charlson", "CHARLSON", "SOFA_score"
+  )
+  extra <- as.character(
+    (cfg$covariate_policy %||% list())$prognosis_hard_exclude %||% character(0)
+  )
+  unique(c(named, extra)[nzchar(c(named, extra))])
+}
+
+#' 按名/模式从候选协变量中剔除预后硬排除列
+pipeline_strip_prognosis_hard_exclude <- function(vars, cfg = NULL, label = NULL) {
+  vars <- unique(as.character(vars %||% character(0)))
+  vars <- vars[nzchar(vars)]
+  if (!length(vars)) return(character(0))
+  ban <- if (exists("pipeline_prognosis_covariate_hard_exclude", mode = "function")) {
+    pipeline_prognosis_covariate_hard_exclude(cfg)
+  } else {
+    character(0)
+  }
+  drop <- intersect(vars, ban)
+  ## 名称模式：death_*/futime*/hosp_*day/icu_*day/event_*
+  pat <- grepl(
+    paste0(
+      "(?i)^(death_|futime|event_|is_.*dead|hosp_day|hosp_survival|",
+      "icu_day|icu_survival|icu_to_disch|los_|.*_los$)"
+    ),
+    vars,
+    perl = TRUE
+  )
+  drop <- unique(c(drop, vars[pat]))
+  ## 严重度短名（大小写不敏感）
+  sev <- grepl("(?i)^(APSIII|OASIS|SAPSII?|GCS|LODS|CHARLSON|SIRS)$", vars, perl = TRUE)
+  drop <- unique(c(drop, vars[sev]))
+  if (length(drop) && !is.null(label) && nzchar(as.character(label)[1L])) {
+    cli::cli_alert_info(
+      "{label}: 预后硬排除 {length(drop)} 个 — {paste(head(drop, 12), collapse = ', ')}{if (length(drop) > 12) ' ...' else ''}"
+    )
+  }
+  setdiff(vars, drop)
+}
+
 pipeline_ensure_outcome_group_on_ctx <- function(ctx) {
   if (is.null(ctx) || !is.list(ctx) || is.null(ctx$config)) return(ctx)
   if (is.null(ctx$data)) ctx$data <- list()
@@ -3119,26 +3191,35 @@ pipeline_apply_index_exclude_patch <- function(cfg, extra_covariate_vars = chara
   cfg$incidence <- cfg$incidence %||% list()
   cfg$incidence$index_exclude_vars <- unique(c(idx_names, extra))
 
+  hard_prog <- if (exists("pipeline_prognosis_covariate_hard_exclude", mode = "function")) {
+    pipeline_prognosis_covariate_hard_exclude(cfg)
+  } else {
+    character(0)
+  }
   cov_excl <- unique(c(
     components,
     extra,
+    hard_prog,
     intersect(extra_src, meta_excl)
   ))
   cov_excl <- setdiff(cov_excl, c(exposure, force_cov))
-  model_excl <- unique(c(idx_names, extra))
+  model_excl <- unique(c(idx_names, extra, hard_prog))
 
   mc <- cfg$multicollinearity %||% list()
   cfg$multicollinearity <- mc
   cfg$multicollinearity$exclude_vars <- setdiff(unique(c(
     as.character(mc$exclude_vars %||% character(0)),
     intersect(extra_src, meta_excl),
-    extra
+    extra,
+    hard_prog
   )), idx_names)
 
   for (blk in c(
     "univariate_nhanes", "univariate_incidence_binary",
+    "univariate_prognosis",
     "multivariate_nhanes", "multivariate_incidence_binary",
-    "multivariate_incidence_harmonized"
+    "multivariate_incidence_harmonized",
+    "multivariate_prognosis", "multivariate_prognosis_harmonized"
   )) {
     if (!is.null(cfg[[blk]])) {
       prev <- setdiff(

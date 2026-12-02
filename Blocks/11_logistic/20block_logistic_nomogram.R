@@ -9,9 +9,10 @@
 #    enable = TRUE,
 #    selection = "backward",         # none | backward（α=0.05；对齐 Jin stepwise）
 #    selection_alpha = 0.05,
-#    candidate_mode = "shared_clinical",  # shared_clinical | explicit
+#    candidate_mode = "shared_clinical",  # shared_clinical | explicit | model2 | uv_vif
 #    candidate_features = NULL,      # 仅 explicit 时用手写名单
 #    force_features = NULL,          # 额外强制（默认仍强制暴露+SOFA）
+#    inherit_from_primary = FALSE,   # 次库沿用主库各时点已选特征（外验）
 #    horizons = c("hosp", "d30", "d365"),
 #    hosp = list(event = "fustatus", label = "In-hospital mortality", panel = "A"),
 #    d30  = list(event = "event_d30", label = "30-day mortality", panel = "B"),
@@ -24,13 +25,149 @@
 #
 #  候选池 shared_clinical：当前表可用临床列 − 结局/时间/ID/疾病泄漏/
 #  暴露公式成分/其它复合指标/衍生分层；双库对齐后自然为交集。
-#  各时点独立 backward（原文 A/B/C 变量可不一致）。
+#  model2 / uv_vif：用主分析 Model2Factors（单因素→VIF 锁定集）作候选再 backward。
+#  inherit_from_primary=TRUE：次库不再筛选，读取主库 Table_nomogram_selected_features_*.csv。
 ###############################################################################
 
 .logistic_nomogram_cfg <- function(cfg) {
   top <- cfg$logistic_nomogram %||% list()
   if (length(top)) return(top)
   (cfg$jin_index_sofa %||% list())$nomogram %||% list()
+}
+
+.logistic_nomogram_is_secondary_db <- function(cfg) {
+  cur <- as.character(
+    cfg$dual_db$current_db %||% cfg$project$database %||% ""
+  )[1L]
+  if (!nzchar(cur)) return(FALSE)
+  slot <- if (exists("dual_db_normalize_slot", mode = "function")) {
+    tryCatch(dual_db_normalize_slot(cur), error = function(e) cur)
+  } else {
+    tolower(cur)
+  }
+  if (exists("dual_db_slot_is_primary", mode = "function")) {
+    return(!isTRUE(dual_db_slot_is_primary(slot)))
+  }
+  !tolower(as.character(slot)[1L]) %in% c("nhanes", "primary")
+}
+
+.logistic_nomogram_resolve_primary_feat_dir <- function(out_root, cfg) {
+  index_root <- dirname(as.character(out_root)[1L])
+  pri_name <- if (exists("dual_db_slot_path_name", mode = "function")) {
+    dual_db_slot_path_name(cfg, "nhanes")
+  } else {
+    "MIMIC"
+  }
+  cands <- c(
+    file.path(index_root, pri_name, "step_logistic_nomogram"),
+    file.path(index_root, pri_name, "step25_logistic_nomogram", "step_logistic_nomogram"),
+    file.path(index_root, pri_name, "step01_logistic_nomogram", "step_logistic_nomogram")
+  )
+  hits <- Sys.glob(file.path(
+    index_root, pri_name, "*logistic_nomogram*",
+    "Table_nomogram_selected_features_hosp.csv"
+  ))
+  if (length(hits)) cands <- c(dirname(hits), cands)
+  for (d in unique(cands)) {
+    if (dir.exists(d) && file.exists(file.path(d, "Table_nomogram_selected_features_hosp.csv"))) {
+      return(d)
+    }
+  }
+  ## 宽松：任意时点 csv
+  hits2 <- Sys.glob(file.path(
+    index_root, pri_name, "*logistic_nomogram*",
+    "Table_nomogram_selected_features_*.csv"
+  ))
+  if (length(hits2)) return(dirname(hits2[[1L]]))
+  NA_character_
+}
+
+.logistic_nomogram_load_primary_features <- function(feat_dir, horizon) {
+  if (!nzchar(feat_dir %||% "") || !dir.exists(feat_dir)) return(character(0))
+  fp <- file.path(feat_dir, sprintf("Table_nomogram_selected_features_%s.csv", horizon))
+  if (!file.exists(fp)) {
+    fp <- file.path(feat_dir, "Table_nomogram_selected_features.csv")
+  }
+  if (!file.exists(fp)) return(character(0))
+  df <- tryCatch(utils::read.csv(fp, stringsAsFactors = FALSE), error = function(e) NULL)
+  if (is.null(df) || !nrow(df)) return(character(0))
+  col <- if ("feature" %in% names(df)) "feature" else names(df)[[1L]]
+  unique(as.character(df[[col]])[nzchar(as.character(df[[col]]))])
+}
+
+.logistic_nomogram_model2_candidates <- function(ctx, data) {
+  r <- ctx$results %||% list()
+  cfg <- ctx$config %||% list()
+  cands <- unique(c(
+    as.character(r$Model2Factors %||% character(0)),
+    as.character(r$cox_model2_covariates %||% character(0)),
+    as.character(r$logistic_model2_factors %||% character(0)),
+    as.character((cfg$cox_quartile %||% list())$model2_factors %||% character(0)),
+    as.character((cfg$cox_tertile %||% list())$model2_factors %||% character(0)),
+    as.character((cfg$cox_binary %||% list())$model2_factors %||% character(0))
+  ))
+  ## Gate B pending / locked
+  for (db in c("nhanes", "mimic")) {
+    pf <- tryCatch({
+      if (exists("dual_db_read_pending_factors", mode = "function")) {
+        dual_db_read_pending_factors(
+          as.character(cfg$project$root %||% getwd())[1L], cfg, db
+        )
+      } else NULL
+    }, error = function(e) NULL)
+    if (is.list(pf)) {
+      cands <- unique(c(
+        cands,
+        as.character(pf$Model2Factors %||% pf$m2 %||% character(0))
+      ))
+    }
+  }
+  gb <- tryCatch({
+    if (exists("dual_db_load_gate_b", mode = "function")) {
+      dual_db_load_gate_b(as.character(cfg$project$root %||% getwd())[1L], cfg)
+    } else NULL
+  }, error = function(e) NULL)
+  if (is.list(gb)) {
+    cands <- unique(c(
+      cands,
+      as.character(gb$harmonized_model2_nhanes %||% character(0)),
+      as.character(gb$harmonized_model2_mimic %||% character(0))
+    ))
+  }
+  cands <- cands[nzchar(cands)]
+  cands <- intersect(cands, names(data))
+  ## 硬剔随访/结局/严重度泄漏（即便 VIF 池误留也不得进诺模图）
+  if (exists("pipeline_strip_prognosis_hard_exclude", mode = "function")) {
+    before <- cands
+    cands <- pipeline_strip_prognosis_hard_exclude(
+      cands, cfg, label = "logistic_nomogram Model2"
+    )
+    drop_n <- setdiff(before, cands)
+    if (length(drop_n)) {
+      cli::cli_alert_info(
+        "logistic_nomogram: Model2 候选剔除泄漏/严重度 {length(drop_n)} 个 — {paste(drop_n, collapse = ', ')}"
+      )
+    }
+  } else {
+    bad <- grepl(
+      paste0(
+        "(?i)^(futime|fustatus|event_|death_|is_.*dead|hosp_day|icu_day|",
+        "hosp_survival|icu_survival|icu_to_disch|los_|.*_los$)"
+      ),
+      cands,
+      perl = TRUE
+    )
+    drop_sev <- cands %in% c(
+      "APSIII", "OASIS", "SAPSII", "SAPS", "SIRS", "GCS", "Charlson", "CHARLSON"
+    )
+    if (any(bad | drop_sev)) {
+      cli::cli_alert_info(
+        "logistic_nomogram: Model2 候选剔除泄漏/严重度 {length(cands[bad | drop_sev])} 个 — {paste(cands[bad | drop_sev], collapse = ', ')}"
+      )
+      cands <- cands[!(bad | drop_sev)]
+    }
+  }
+  cands
 }
 
 .logistic_nomogram_all_index_names <- function() {
@@ -570,16 +707,31 @@ block_logistic_nomogram <- function(ctx, ...) {
   if (!length(hz_specs)) stop("logistic_nomogram: 无可用时点", call. = FALSE)
 
   cand_mode <- tolower(as.character(ng$candidate_mode %||% "shared_clinical")[1L])
+  inherit_pri <- isTRUE(ng$inherit_from_primary %||% FALSE) &&
+    isTRUE(.logistic_nomogram_is_secondary_db(ctx$config))
+
   if (identical(cand_mode, "explicit") || identical(cand_mode, "manual")) {
     cands <- as.character(ng$candidate_features %||% character(0))
     cands <- cands[cands %in% names(data)]
+  } else if (cand_mode %in% c("model2", "uv_vif", "vif", "gate_b")) {
+    cands <- .logistic_nomogram_model2_candidates(ctx, data)
+    if (!length(cands)) {
+      cli::cli_alert_warning(
+        "logistic_nomogram: candidate_mode={cand_mode} 未读到 Model2，回退 shared_clinical"
+      )
+      cands <- .logistic_nomogram_shared_clinical_pool(
+        data, ctx$config, expo, sofa_var, unique(outcome_vars)
+      )
+      cand_mode <- "shared_clinical_fallback"
+    }
   } else {
     cands <- .logistic_nomogram_shared_clinical_pool(
       data, ctx$config, expo, sofa_var, unique(outcome_vars)
     )
   }
-  ## 别名补齐（仅 shared_clinical 自动池；explicit 名单原样，勿偷加 TotalCo2）
-  if (!identical(cand_mode, "explicit") && !identical(cand_mode, "manual")) {
+  ## 别名补齐（仅 shared_clinical 自动池；explicit/model2 名单原样）
+  if (identical(cand_mode, "shared_clinical") ||
+      identical(cand_mode, "shared_clinical_fallback")) {
     if ("NBPM" %in% names(data) && !"NBPM" %in% cands &&
         any(c("MBP", "MAP") %in% cands)) {
       cands <- unique(c(cands, "NBPM"))
@@ -604,13 +756,27 @@ block_logistic_nomogram <- function(ctx, ...) {
   if (!is.finite(sel_alpha) || sel_alpha <= 0 || sel_alpha >= 1) sel_alpha <- 0.05
   max_feat <- suppressWarnings(as.integer(ng$max_features %||% 12L)[1L])
   if (!is.finite(max_feat) || max_feat < 2L) max_feat <- 12L
-  cli::cli_alert_info(
-    "logistic_nomogram: selection={sel_mode} α={sel_alpha}; max_features={max_feat}"
-  )
 
   out_root <- as.character(
     ctx$output_dir %||% ctx$config$project$output_dir %||% getwd()
   )[1L]
+  pri_feat_dir <- NA_character_
+  if (isTRUE(inherit_pri)) {
+    pri_feat_dir <- .logistic_nomogram_resolve_primary_feat_dir(out_root, ctx$config)
+    if (!nzchar(pri_feat_dir %||% "") || !dir.exists(pri_feat_dir)) {
+      stop(
+        "logistic_nomogram: inherit_from_primary=TRUE 但未找到主库特征目录（请先跑完主库 nomogram）",
+        call. = FALSE
+      )
+    }
+    sel_mode <- "none"
+    cli::cli_alert_info(
+      "logistic_nomogram: 次库沿用主库特征 dir={pri_feat_dir}"
+    )
+  }
+  cli::cli_alert_info(
+    "logistic_nomogram: selection={sel_mode} α={sel_alpha}; max_features={max_feat}; inherit={inherit_pri}"
+  )
   step_dir <- file.path(out_root, "step_logistic_nomogram")
   fig_dir <- file.path(out_root, "Figures")
   dir.create(step_dir, recursive = TRUE, showWarnings = FALSE)
@@ -628,12 +794,39 @@ block_logistic_nomogram <- function(ctx, ...) {
       step_dir,
       sprintf("nomogram_panel_%s_%s.pdf", sp$panel, hid)
     )
+    feats_use <- pool
+    sel_use <- sel_mode
+    if (isTRUE(inherit_pri)) {
+      locked <- .logistic_nomogram_load_primary_features(pri_feat_dir, hid)
+      if (!length(locked)) {
+        cli::cli_alert_warning(
+          "logistic_nomogram: 主库无 {hid} 特征表，跳过该时点"
+        )
+        next
+      }
+      miss <- setdiff(locked, names(data))
+      locked_ok <- intersect(locked, names(data))
+      ## 强制项始终保留
+      locked_ok <- unique(c(force_keep, locked_ok))
+      locked_ok <- locked_ok[locked_ok %in% names(data)]
+      if (length(miss)) {
+        cli::cli_alert_warning(
+          "logistic_nomogram: {hid} 主库特征次库缺失已剔除 — {paste(miss, collapse = ', ')}"
+        )
+      }
+      if (length(locked_ok) < 2L) {
+        cli::cli_alert_warning("logistic_nomogram: {hid} 继承后特征过少，跳过")
+        next
+      }
+      feats_use <- locked_ok
+      sel_use <- "none"
+    }
     res <- .logistic_nomogram_fit_one(
       data = data,
       outcome = sp$event,
-      feats = pool,
+      feats = feats_use,
       force_keep = force_keep,
-      sel_mode = sel_mode,
+      sel_mode = sel_use,
       sel_alpha = sel_alpha,
       cfg = ctx$config,
       funlabel = sp$funlabel,

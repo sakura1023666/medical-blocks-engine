@@ -186,9 +186,18 @@ config <- list(
     ram_per_worker_gb = 2.0, cpu_headroom = 2L, ram_headroom_gb = 4.0,
     max_workers = NULL, gate_a_missing_threshold = 1.0, min_valid_per_db = 50L,
     nhanes_imputation_threshold = 0.40, mimic_imputation_threshold = 0.40,
-    base_exclude_vars = c("ID", "SEQN", id_col, "Hemoglobin", time_var, event_var,
+    base_exclude_vars = c(
+      "ID", "SEQN", id_col, "Hemoglobin", time_var, event_var,
       "new_Weight", "WTINT2YR", "WTMEC2YR", "WTMEC4YR",
-      "WTSAF2YR", "WTSAF4YR", "SDMVPSU", "SDMVSTRA", "Source_File"),
+      "WTSAF2YR", "WTSAF4YR", "SDMVPSU", "SDMVSTRA", "Source_File",
+      ## 随访/LOS/严重度：不得进 UV→VIF→Model（引擎另有 hard_exclude 兜底）
+      "futime", "futime_30d", "futime_365d",
+      "hosp_day", "hosp_survival_day", "icu_day", "icu_day_num",
+      "icu_to_disch_day", "icu_survival_day",
+      "los_hospital", "los_icu",
+      "event_30d", "event_365d", "event_d30", "event_d365",
+      "APSIII", "OASIS", "SAPSII", "GCS", "LODS", "CHARLSON"
+    ),
     extra_index_exclude_vars = c("Hemoglobin"),
     base_subgroup_vars = c("Age", "BMI", "Gender", "Hypertension", "T2DM",
                            "COPD", "Heart_Failure", "CKD", "Pneumonia"),

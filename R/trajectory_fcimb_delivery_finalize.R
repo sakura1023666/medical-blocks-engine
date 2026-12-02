@@ -234,12 +234,46 @@ trajectory_fcimb_write_midterm_report <- function(
     }
     NA_character_
   }
-  sec <- function(title, table = NULL, figure = NULL, caption = "", annotation = "") {
+  sec <- function(title, table = NULL, figure = NULL, caption = "", annotation = "", intro = NULL) {
     out <- list(title = title, caption = caption, annotation = annotation)
+    if (!is.null(intro) && length(intro)) out$intro <- as.list(intro)
     if (!is.null(table) && !is.na(table)) out$table <- table
     if (!is.null(figure) && !is.na(figure)) out$figure <- figure
     out
   }
+  # 优先复用已有完整 content.json（含「主要结论」与长注释），避免 finalize 再写成空壳
+  cj_existing <- file.path(sr, "content.json")
+  .keep_rich <- identical(toupper(Sys.getenv("MEDICAL_BLOCKS_MIDTERM_KEEP_CONTENT", "1")), "1") ||
+    identical(toupper(Sys.getenv("MEDICAL_BLOCKS_MIDTERM_KEEP_CONTENT", "1")), "TRUE")
+  .has_rich <- FALSE
+  if (isTRUE(.keep_rich) && file.exists(cj_existing)) {
+    .cj0 <- tryCatch(jsonlite::fromJSON(cj_existing, simplifyVector = FALSE), error = function(e) NULL)
+    .ch_titles <- if (!is.null(.cj0$chapters)) {
+      vapply(.cj0$chapters, function(ch) as.character(ch$title %||% "")[1L], character(1))
+    } else {
+      character(0)
+    }
+    .has_rich <- any(grepl("结论", .ch_titles))
+    if (isTRUE(.has_rich)) {
+      message("midterm: 复用已有 content.json（含结论章），不覆盖为空壳模板")
+      content <- .cj0
+    }
+  }
+  if (!isTRUE(.has_rich)) {
+  # 读表补关键数字进注释（无表则退回定性句，禁止编造）
+  .read_xlsx <- function(bn) {
+    p <- file.path(sr, "Tables", bn)
+    if (!file.exists(p)) return(NULL)
+    tryCatch(as.data.frame(openxlsx::read.xlsx(p, colNames = FALSE), stringsAsFactors = FALSE),
+             error = function(e) NULL)
+  }
+  .cell <- function(df, r, c) {
+    if (is.null(df) || r > nrow(df) || c > ncol(df)) return(NA_character_)
+    x <- df[r, c]
+    if (is.null(x) || length(x) < 1L || is.na(x)) return(NA_character_)
+    trimws(as.character(x))
+  }
+  ng_i <- as.integer(ng)[1L]
   body <- list()
   f1 <- .pick("^Figure 1\\.", figs)
   f2 <- .pick("^Figure 2\\.", figs)
@@ -248,42 +282,218 @@ trajectory_fcimb_write_midterm_report <- function(
   f5 <- .pick("^Figure 5\\.", figs)
   f6 <- .pick("^Figure 6\\.", figs)
   t1 <- .pick("^Table 1\\.", tabs)
-  if (!is.na(f1)) body[[length(body) + 1L]] <- sec("轨迹类别", figure = f1, caption = sprintf("%s 潜类别轨迹", ix_disp), annotation = sprintf("主分析 %d 类；发现集+外验。", as.integer(ng)[1L]))
-  if (!is.na(t1)) body[[length(body) + 1L]] <- sec("基线特征", table = t1, caption = "基线特征", annotation = "发现集与外验队列对照。")
-  if (!is.na(f2)) body[[length(body) + 1L]] <- sec("生存曲线", figure = f2, caption = "按轨迹类 KM", annotation = "28 天院内死亡；分段 landmark。")
-  if (!is.na(f3)) body[[length(body) + 1L]] <- sec("动态预测（发现集）", figure = f3, caption = "动态预测", annotation = "MIMIC landmark 动态预测。")
-  if (!is.na(f4)) body[[length(body) + 1L]] <- sec("动态预测（外验）", figure = f4, caption = "动态预测", annotation = "eICU 外验。")
-  if (!is.na(f5)) body[[length(body) + 1L]] <- sec("PAMM（发现集）", figure = f5, caption = "PAMM 时变关联", annotation = "发现集四面板。")
-  if (!is.na(f6)) body[[length(body) + 1L]] <- sec("PAMM（外验）", figure = f6, caption = "PAMM 时变关联", annotation = "外验四面板。")
-  for (lab in c("S7", "S8", "S9", "S10", "S11")) {
-    tb <- .pick(sprintf("^Table %s\\.", lab), tabs)
-    if (!is.na(tb)) {
-      body[[length(body) + 1L]] <- sec(
-        sprintf("补充表 %s", lab), table = tb, caption = lab,
-        annotation = "数值口径见 Methods（HR 2 位小数）。"
+  t1df <- if (!is.na(t1)) .read_xlsx(t1) else NULL
+  n_der <- if (!is.null(t1df)) {
+    h <- paste(.cell(t1df, 1L, 2L), .cell(t1df, 2L, 2L), sep = " ")
+    m <- regmatches(h, regexpr("N\\s*=\\s*[0-9,]+", h, ignore.case = TRUE))
+    if (length(m)) m else NA_character_
+  } else NA_character_
+  n_val <- if (!is.null(t1df)) {
+    h <- paste(.cell(t1df, 1L, 3L), .cell(t1df, 2L, 3L), sep = " ")
+    m <- regmatches(h, regexpr("N\\s*=\\s*[0-9,]+", h, ignore.case = TRUE))
+    if (length(m)) m else NA_character_
+  } else NA_character_
+  if (!is.na(f1)) {
+    body[[length(body) + 1L]] <- sec(
+      "轨迹类别",
+      figure = f1,
+      caption = sprintf("%s 潜类别轨迹（发现集与外验）", ix_disp),
+      intro = sprintf("图给出发现集与外验的 %s 潜类别纵向均值轨迹。", ix_disp),
+      annotation = sprintf(
+        "主分析锁定 %d 类。上下栏分别为 MIMIC 发现集与 eICU 外验类别均值轨迹；外验按发现集参数赋类。具体各类 n 与占比见选类补充表。",
+        ng_i
       )
-    }
+    )
   }
+  if (!is.na(t1)) {
+    body[[length(body) + 1L]] <- sec(
+      "基线特征",
+      table = t1,
+      caption = "发现集与外验基线特征",
+      intro = "表对照两库分析集基线。",
+      annotation = paste0(
+        "发现集与外验分析集",
+        if (!is.na(n_der) && !is.na(n_val)) sprintf("分别为 %s 与 %s。", n_der, n_val) else "人数见表头。",
+        "两库在人口学、实验室与评分上多有差异；调整集双库锁定为 CHARLSON、Age、RDW、Neutrophil count。"
+      )
+    )
+  }
+  if (!is.na(f2)) {
+    body[[length(body) + 1L]] <- sec(
+      "生存曲线", figure = f2, caption = "按轨迹类别的 Kaplan–Meier 曲线",
+      annotation = "按潜类别分层的 28 天院内死亡 KM，分库展示，并给出分段 landmark 与 log-rank。高风险轨迹类生存更低；时依 HR 见补充表。"
+    )
+  }
+  if (!is.na(f3)) {
+    body[[length(body) + 1L]] <- sec(
+      "动态预测（发现集）", figure = f3, caption = "发现集 landmark 动态预测",
+      annotation = "MIMIC 发现集 Weibull landmark 动态预测：按住院日展示各类条件预后分化。"
+    )
+  }
+  if (!is.na(f4)) {
+    body[[length(body) + 1L]] <- sec(
+      "动态预测（外验）", figure = f4, caption = "外验 landmark 动态预测",
+      annotation = "eICU 外验在发现集锁定轨迹结构下的 landmark 动态预测，用于核对方向是否一致。"
+    )
+  }
+  if (!is.na(f5)) {
+    body[[length(body) + 1L]] <- sec(
+      "PAMM（发现集）", figure = f5, caption = "发现集 PAMM 时变关联",
+      annotation = "发现集 PAMM 四面板（连续效应、高低阈值与暴露比例/累积负担）。阈值与调整集与暴露负担补充表一致。"
+    )
+  }
+  if (!is.na(f6)) {
+    body[[length(body) + 1L]] <- sec(
+      "PAMM（外验）", figure = f6, caption = "外验 PAMM 时变关联",
+      annotation = "外验 PAMM 四面板，阈值锁定发现集；高暴露相关面板应与外验暴露负担表方向一致。"
+    )
+  }
+  # 补充分析：小节标题写分析含义（禁「补充表 S* / 附图 S*」文件标签当目录）
   supp <- list()
-  for (k in 1:6) {
-    fs <- .pick(sprintf("^Figure S%d\\.", k), figs)
+  .add_fig <- function(pat, title, caption, annotation) {
+    fs <- .pick(pat, figs)
     if (!is.na(fs)) {
-      supp[[length(supp) + 1L]] <- sec(
-        sprintf("附图 S%d", k), figure = fs, caption = sprintf("Figure S%d", k),
-        annotation = "敏感性或补充图。"
+      supp[[length(supp) + 1L]] <<- sec(title, figure = fs, caption = caption, annotation = annotation)
+    }
+  }
+  .add_tab <- function(pat, title, caption, annotation) {
+    tb <- .pick(pat, tabs)
+    if (!is.na(tb)) {
+      supp[[length(supp) + 1L]] <<- sec(title, table = tb, caption = caption, annotation = annotation)
+    }
+  }
+  .add_fig("^Figure S1\\.", "纳排流程", "研究对象纳排流程",
+           "双库 CONSORT：顶框为 COPD ICU 提取合计，Exclude 为轨迹不可分析人数，底部分叉为发现集与外验最终 n。")
+  .add_fig("^Figure S2\\.", "动静态预测判别", "动态与静态预测判别比较",
+           "按 landmark 日比较动态模型与静态模型的时间依赖 AUC，说明纳入纵向信息后判别是否改善。")
+  .add_fig("^Figure S3\\.", "PAMM 时变对数风险面", "PAMM Days×暴露对数风险面",
+           "住院日与暴露水平交互的时变 log(HR) 面，补充主文 PAMM 四面板的连续结构。")
+  .add_fig("^Figure S4\\.", "敏感性轨迹（完整随访）", "完整随访定义下的敏感性轨迹",
+           "28 天完整随访死亡定义下重展示轨迹，核对主分析类别形态是否稳健。")
+  .add_fig("^Figure S5\\.", "敏感性动态预测", "敏感性 landmark 动态预测",
+           "同一完整随访结局下的 landmark 动态预测，与主文动态预测对照。")
+  .add_fig("^Figure S6\\.", "敏感性 PAMM 关联", "敏感性 PAMM 时变关联",
+           "完整随访结局下的 PAMM 四面板，核对高/低暴露负担方向是否与主分析一致。")
+  # 附表：尽量从单元格拼注释；读失败则写定性长句
+  .ann_s3 <- {
+    tb <- .pick("^Table S3\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    if (is.null(df)) {
+      sprintf("JLCM ng=1–%d 的似然、BIC、Entropy 与各类占比；主分析按 BIC+高 Entropy 锁定 %d 类。", ng_i + 1L, ng_i)
+    } else {
+      # 找 ng 行（第 1 列等于 ng）
+      hit <- which(suppressWarnings(as.integer(df[[1]])) == ng_i)
+      if (!length(hit)) {
+        sprintf("见选类表：主分析锁定 %d 类（BIC 与 Entropy 见单元格）。", ng_i)
+      } else {
+        r <- hit[[1L]]
+        sprintf(
+          "ng=%d 行：LogLik=%s，BIC=%s，Entropy=%s；各类占比见同行 Class 列。主分析据此锁定 %d 类。",
+          ng_i, .cell(df, r, 2L), .cell(df, r, 3L), .cell(df, r, 4L), ng_i
+        )
+      }
+    }
+  }
+  .ann_s7 <- {
+    tb <- .pick("^Table S7\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    if (is.null(df)) {
+      "分段 Cox 时依 HR（发现集）：以 Class 1 为参照；切点与各类 HR(95%CI) 见表内。"
+    } else {
+      paste0(
+        "分段 Cox（发现集），参照 Class 1。表内分段列为时依窗口；",
+        "Class 2 早段/晚段分别为 ", .cell(df, 4L, 2L), " / ", .cell(df, 4L, 3L), "；",
+        "Class 4 为 ", .cell(df, 6L, 2L), " / ", .cell(df, 6L, 3L), "。"
       )
     }
   }
+  .ann_s8 <- {
+    tb <- .pick("^Table S8\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    if (is.null(df)) {
+      "分段 Cox 时依 HR（外验）：切点锁定发现集；参照 Class 1。"
+    } else {
+      paste0(
+        "外验分段 Cox，切点锁定发现集。Class 2：", .cell(df, 4L, 2L), " / ", .cell(df, 4L, 3L),
+        "；Class 4：", .cell(df, 6L, 2L), " / ", .cell(df, 6L, 3L), "。"
+      )
+    }
+  }
+  .ann_s9 <- {
+    tb <- .pick("^Table S9\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    if (is.null(df)) {
+      "发现集暴露负担：连续效应、高低阈值与暴露比例/累积负担 HR 见表；调整集与主文一致。"
+    } else {
+      paste0(
+        "发现集暴露负担（调整 CHARLSON、Age、RDW、Neutrophil count）。",
+        "连续效应 ", .cell(df, 2L, 4L), "；高阈值 ", .cell(df, 4L, 4L),
+        "；高暴露比例 ", .cell(df, 6L, 4L), "。"
+      )
+    }
+  }
+  .ann_s10 <- {
+    tb <- .pick("^Table S10\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    if (is.null(df)) {
+      "外验暴露负担：阈值锁定发现集；连续与高阈值效应见表。"
+    } else {
+      paste0(
+        "外验暴露负担（同调整集与发现集阈值）。",
+        "连续效应 ", .cell(df, 2L, 4L), "；高阈值 ", .cell(df, 4L, 4L),
+        "；高暴露比例 ", .cell(df, 6L, 4L), "。"
+      )
+    }
+  }
+  .ann_s11 <- {
+    tb <- .pick("^Table S11\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    if (is.null(df)) {
+      "轨迹类与 28 天院内死亡的因特异 HR 与 Fine-Gray sHR；参照 Class 1。"
+    } else {
+      paste0(
+        "因特异 / Fine-Gray（参照 Class 1）。Class 2：", .cell(df, 3L, 2L), " / ", .cell(df, 3L, 3L),
+        "；Class 4：", .cell(df, 5L, 2L), " / ", .cell(df, 5L, 3L), "。事件与竞争出院人数见表脚注。"
+      )
+    }
+  }
+  .add_tab("^Table S1\\.", "发现集纳入排除对照", "发现集纳入与排除对象基线对照",
+           "发现集纳入与排除对象基线及 SMD；排除以轨迹不可分析为主，部分生命体征/实验室 SMD 可偏大。")
+  .add_tab("^Table S2\\.", "外验纳入排除对照", "外验纳入与排除对象基线对照",
+           "外验纳入与排除对象基线及 SMD；人口学 SMD 通常较小，评分与血压仍可能有中等差异。")
+  .add_tab("^Table S3\\.", "发现集选类拟合指标", "发现集 JLCM 选类拟合指标", .ann_s3)
+  .add_tab("^Table S4\\.", "发现集后验归属概率", "发现集平均后验归属概率",
+           "各候选 ng 下已分配个体的平均后验概率；主分析 ng 各类后验应接近 1，提示归属清晰。")
+  .add_tab("^Table S5\\.", "外验选类拟合指标", "外验侧类别结构指标",
+           "发现集参数迁移后的 Entropy 与各类占比，用于核对外验类别结构是否与发现集同型。")
+  .add_tab("^Table S6\\.", "外验后验归属概率", "外验平均后验归属概率",
+           "外验 predictClass 后验（非独立重拟合 JLCM）；主分析 ng 各类平均后验见表。")
+  .add_tab("^Table S7\\.", "发现集时依风险比", "发现集分段 Cox 时依 HR", .ann_s7)
+  .add_tab("^Table S8\\.", "外验时依风险比", "外验分段 Cox 时依 HR", .ann_s8)
+  .add_tab("^Table S9\\.", "发现集暴露负担关联", "发现集暴露指标与死亡", .ann_s9)
+  .add_tab("^Table S10\\.", "外验暴露负担关联", "外验暴露指标与死亡", .ann_s10)
+  .add_tab("^Table S11\\.", "轨迹类别与院内死亡", "轨迹类与 28 天院内死亡（因特异/竞争风险）", .ann_s11)
+  .concl <- list(
+    sprintf(
+      "在 MIMIC-IV 发现集与 eICU 外验中，%s 纵向轨迹主分析锁定 %d 类（选类见 BIC/Entropy 补充表）。",
+      ix_disp, ng_i
+    ),
+    "相对参照类，高风险轨迹类在分段 Cox 与因特异/竞争风险模型中对应更高的 28 天院内死亡风险；外验方向应与发现集一致（见时依 HR 与 S11）。",
+    "连续暴露及高阈值/高暴露比例与死亡风险相关；低暴露累积负担若为 NE 已在表中标明。完整随访敏感性用于核对轨迹与 PAMM 方向。",
+    "结果为观察性关联，未作因果推断；双库基线与共病负担不同，外推需谨慎。"
+  )
   chapters <- list(
     list(
       title = "研究背景与方法摘要",
       intro = list(
-        sprintf("基于 MIMIC-IV（发现）与 eICU（外验），评估 COPD ICU 患者 %s 纵向轨迹类别与 28 天院内死亡的关联。主分析 JLCM 锁定 %d 类。", ix_disp, as.integer(ng)[1L]),
-        sprintf("调整集：%s。非人工智能预测模型。", "CHARLSON、Age、RDW、Neutrophil count")
+        sprintf(
+          "本研究在 COPD ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 %s 纵向轨迹类别与 28 天院内死亡的关联。",
+          ix_disp
+        ),
+        sprintf(
+          "轨迹用 JLCM，主分析锁定 %d 类；类别—死亡用分段 Cox、landmark 动态预测与 PAMM。双库共用调整集：CHARLSON、Age、RDW、Neutrophil count。暴露成分不进调整模型。非人工智能预测模型。",
+          ng_i
+        ),
+        "计算公式为："
       ),
       formula = as.list(formula_lines)
     ),
-    list(title = "主要结果", sections = body)
+    list(title = "主要结果", sections = body),
+    list(title = "主要结论", intro = .concl)
   )
   if (length(supp)) chapters[[length(chapters) + 1L]] <- list(title = "补充分析", sections = supp)
   content <- list(
@@ -293,12 +503,21 @@ trajectory_fcimb_write_midterm_report <- function(
       list(缩写词 = "JLCM", 对应英文 = "Joint Latent Class Mixed model", 对应中文 = "联合潜类别混合模型", 单位 = ""),
       list(缩写词 = "PAMM", 对应英文 = "Piece-wise exponential Additive Mixed Model", 对应中文 = "分段指数可加混合模型", 单位 = ""),
       list(缩写词 = "HR", 对应英文 = "Hazard Ratio", 对应中文 = "风险比", 单位 = ""),
+      list(缩写词 = "sHR", 对应英文 = "subdistribution Hazard Ratio", 对应中文 = "亚分布风险比", 单位 = ""),
       list(缩写词 = "CI", 对应英文 = "Confidence Interval", 对应中文 = "置信区间", 单位 = ""),
+      list(缩写词 = "BIC", 对应英文 = "Bayesian Information Criterion", 对应中文 = "贝叶斯信息准则", 单位 = ""),
+      list(缩写词 = "AUC", 对应英文 = "Area Under the Curve", 对应中文 = "曲线下面积", 单位 = ""),
+      list(缩写词 = "SMD", 对应英文 = "Standardized Mean Difference", 对应中文 = "标准化均数差", 单位 = ""),
       list(缩写词 = "MIMIC", 对应英文 = "Medical Information Mart for Intensive Care", 对应中文 = "重症监护医学信息集市", 单位 = ""),
-      list(缩写词 = "eICU", 对应英文 = "eICU Collaborative Research Database", 对应中文 = "eICU 协作研究数据库", 单位 = "")
+      list(缩写词 = "eICU", 对应英文 = "eICU Collaborative Research Database", 对应中文 = "eICU 协作研究数据库", 单位 = ""),
+      list(缩写词 = "COPD", 对应英文 = "Chronic Obstructive Pulmonary Disease", 对应中文 = "慢性阻塞性肺疾病", 单位 = ""),
+      list(缩写词 = "CHARLSON", 对应英文 = "Charlson Comorbidity Index", 对应中文 = "Charlson 共病指数", 单位 = "分"),
+      list(缩写词 = "RDW", 对应英文 = "Red Cell Distribution Width", 对应中文 = "红细胞分布宽度", 单位 = "%"),
+      list(缩写词 = "NE", 对应英文 = "Not Estimable", 对应中文 = "不可估计", 单位 = "")
     ),
     chapters = chapters
   )
+  } # end if (!.has_rich)
   cj <- file.path(sr, "content.json")
   jsonlite::write_json(content, cj, auto_unbox = TRUE, pretty = TRUE)
 

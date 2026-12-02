@@ -8,10 +8,11 @@
 #
 args <- commandArgs(trailingOnly = TRUE)
 opt <- list(
-  disease = NULL, out = NULL, workers = "1", min_age = 20L,
+  disease = NULL, out = NULL, workers = "1", min_age = 20L, age_max = NULL,
+  sex = "both",
   cycles = NULL, include_smoke = FALSE, require_urine_creat = FALSE,
   creat_adjust = TRUE, require_weight = NULL, weighted = FALSE,
-  weight_col = "WTSA2YR",
+  weight_col = "WTSA2YR", data_dir = NULL,
   # none=粗模型; age=仅Age; demo=Age+Race+Education; full=原文迁移全套(默认无Smoke)
   covars_set = "full"
 )
@@ -22,7 +23,10 @@ while (i <= length(args)) {
   } else if (a == "--out" && i < length(args)) { opt$out <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--workers" && i < length(args)) { opt$workers <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--min-age" && i < length(args)) { opt$min_age <- as.integer(args[[i + 1L]]); i <- i + 2L
+  } else if (a == "--age-max" && i < length(args)) { opt$age_max <- as.integer(args[[i + 1L]]); i <- i + 2L
+  } else if (a == "--sex" && i < length(args)) { opt$sex <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--cycles" && i < length(args)) { opt$cycles <- args[[i + 1L]]; i <- i + 2L
+  } else if (a == "--data-dir" && i < length(args)) { opt$data_dir <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--include-smoke") { opt$include_smoke <- TRUE; i <- i + 1L
   } else if (a == "--no-smoke") { opt$include_smoke <- FALSE; i <- i + 1L
   } else if (a == "--require-urine-creat") { opt$require_urine_creat <- TRUE; i <- i + 1L
@@ -41,12 +45,15 @@ while (i <= length(args)) {
     opt$covars_set <- args[[i + 1L]]; i <- i + 2L
   } else stop("未知参数: ", a, call. = FALSE)
 }
+opt$sex <- match.arg(tolower(opt$sex), c("both", "female", "male", "f", "m", "2", "1"))
+if (opt$sex %in% c("f", "2")) opt$sex <- "female"
+if (opt$sex %in% c("m", "1")) opt$sex <- "male"
 opt$covars_set <- match.arg(opt$covars_set, c("none", "age", "demo", "full"))
 if (isTRUE(opt$weighted) && is.null(opt$require_weight)) {
   opt$require_weight <- opt$weight_col
 }
 if (is.null(opt$disease) || is.null(opt$out)) stop("需要 --disease 与 --out", call. = FALSE)
-opt$disease <- match.arg(opt$disease, c("prostate", "breast", "pancancer"))
+opt$disease <- match.arg(opt$disease, c("prostate", "breast", "pancancer", "hashimoto"))
 
 ca <- commandArgs(trailingOnly = FALSE)
 f <- grep("^--file=", ca, value = TRUE)
@@ -65,13 +72,48 @@ to_host_path <- function(p) {
   if (grepl("^/mnt/[A-Za-z]/", p)) paste0(toupper(substr(p, 6, 6)), ":/", substring(p, 8)) else p
 }
 
-data_dir <- to_host_path("/mnt/g/02block_result/51_gastric cancer/environment_41380607/data")
+data_dir <- to_host_path(
+  if (!is.null(opt$data_dir) && nzchar(opt$data_dir)) {
+    opt$data_dir
+  } else if (identical(opt$disease, "hashimoto")) {
+    "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/data/exwas_toxicant"
+  } else if (dir.exists("/mnt/g/02block_result/58_cancer/environment_41380607/data")) {
+    "/mnt/g/02block_result/58_cancer/environment_41380607/data"
+  } else {
+    "/mnt/g/02block_result/51_gastric cancer/environment_41380607/data"
+  }
+)
 out <- to_host_path(opt$out)
 exwas_ensure_dir(out)
 
 exwas_log("==== ", opt$disease, " 毒物 ExWAS 筛查（文献对齐）====")
+exwas_log("data_dir=", data_dir)
 built <- exwas_tox_build_cancer_table(opt$disease, data_dir, min_age = opt$min_age)
 d0 <- built$data
+# 性别门（桥本中年女性等）：female/male；both 不筛
+if (!identical(opt$sex, "both")) {
+  n_before_sex <- nrow(d0)
+  g_num <- if ("RIAGENDR" %in% names(d0)) {
+    exwas_to_num(d0$RIAGENDR)
+  } else if ("Gender" %in% names(d0)) {
+    ifelse(grepl("^[Ff]|Female|女", as.character(d0$Gender)), 2,
+           ifelse(grepl("^[Mm]|Male|男", as.character(d0$Gender)), 1, NA_real_))
+  } else {
+    rep(NA_real_, nrow(d0))
+  }
+  want_g <- if (identical(opt$sex, "female")) 2 else 1
+  d0 <- d0[is.finite(g_num) & g_num == want_g, , drop = FALSE]
+  exwas_log("限制性别=", opt$sex, ": ", n_before_sex, "→", nrow(d0),
+            " 病例=", sum(d0$DN == 1, na.rm = TRUE))
+}
+# 年龄上限（如中年 ≤65）；min_age 已在 build 落实
+if (!is.null(opt$age_max) && is.finite(opt$age_max)) {
+  n_before_amax <- nrow(d0)
+  aa <- if ("Age" %in% names(d0)) exwas_to_num(d0$Age) else exwas_to_num(d0$RIDAGEYR)
+  d0 <- d0[is.finite(aa) & aa <= as.numeric(opt$age_max), , drop = FALSE]
+  exwas_log("限制 Age<=", opt$age_max, ": ", n_before_amax, "→", nrow(d0),
+            " 病例=", sum(d0$DN == 1, na.rm = TRUE))
+}
 # 可选单周期（原文 2013-2014）
 if (!is.null(opt$cycles) && nzchar(opt$cycles)) {
   keep_cyc <- trimws(strsplit(opt$cycles, ",", fixed = TRUE)[[1]])
@@ -154,8 +196,11 @@ exwas_log("人级缺失>1/3（周期内面板）剔除 ", person$n_excluded,
 
 attrition <- data.frame(
   step = c(
-    paste0("merged_outcome_x_toxicant_agege", opt$min_age, "_nevercancer_ctrl",
-           if (isTRUE(opt$require_urine_creat)) "_require_URXUCR" else ""),
+    paste0(
+      "merged_outcome_x_toxicant_agege", opt$min_age,
+      if (identical(opt$disease, "hashimoto")) "_hashimoto_DN" else "_nevercancer_ctrl",
+      if (isTRUE(opt$require_urine_creat)) "_require_URXUCR" else ""
+    ),
     "after_analyte_LOD_screen_pool",
     "after_person_missing_le_1_3"
   ),
@@ -165,8 +210,8 @@ attrition <- data.frame(
 )
 utils::write.csv(attrition, file.path(out, "Table_S0_attrition.csv"), row.names = FALSE)
 
-# 协变量方案（默认无 Smoke；泛癌双性别含 Gender，对齐原文）
-sex_strat <- opt$disease != "pancancer"
+# 协变量方案（默认无 Smoke；双性别含 Gender；单性别亚组不含 Gender）
+sex_strat <- (!opt$disease %in% c("pancancer", "hashimoto")) || !identical(opt$sex, "both")
 want <- switch(
   opt$covars_set,
   none = character(0),
@@ -316,6 +361,8 @@ summ <- data.frame(
   cycles = if (is.null(opt$cycles)) "multi" else opt$cycles,
   include_smoke = isTRUE(opt$include_smoke),
   min_age = opt$min_age,
+  age_max = if (is.null(opt$age_max)) NA_integer_ else as.integer(opt$age_max),
+  sex = opt$sex,
   require_urine_creat = isTRUE(opt$require_urine_creat),
   creat_adjust = isTRUE(opt$creat_adjust),
   require_weight = if (is.null(opt$require_weight)) NA_character_ else opt$require_weight,
@@ -328,7 +375,11 @@ utils::write.csv(summ, file.path(out, "Table_compare_summary.csv"), row.names = 
 writeLines(c(
   paste0("# ExWAS toxicant screen — ", opt$disease),
   "Literature alignment (Dong 2026 EWAS-new):",
-  paste0("- Age >= ", opt$min_age, "; cases DN=1; controls never-cancer (MCQ220=2)"),
+  if (identical(opt$disease, "hashimoto")) {
+    paste0("- Age >= ", opt$min_age, "; Hashimoto DN=1 (antibody) vs DN=0 controls")
+  } else {
+    paste0("- Age >= ", opt$min_age, "; cases DN=1; controls never-cancer (MCQ220=2)")
+  },
   paste0("- Require urine creatinine (URXUCR>0): ", isTRUE(opt$require_urine_creat)),
   paste0("- Require weight >0: ",
          if (is.null(opt$require_weight)) "FALSE" else opt$require_weight,

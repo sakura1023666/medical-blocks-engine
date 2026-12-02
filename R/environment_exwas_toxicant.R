@@ -317,7 +317,8 @@ exwas_run_unweighted_mice <- function(df, y, exposures, covars,
 
 # 从结局周期 csv × 毒物 sav × baseline × 尿肌酐 拼分析表
 # disease=pancancer：双性别；MCQ220 任意癌（DN=1）vs 从未患癌（DN=0）
-exwas_tox_build_cancer_table <- function(disease = c("prostate", "breast", "pancancer"),
+# disease=hashimoto：双性别；抗体结局 DN（TPO/Tg）；无 MCQ220 门
+exwas_tox_build_cancer_table <- function(disease = c("prostate", "breast", "pancancer", "hashimoto"),
                                          data_dir,
                                          min_age = 20L) {
   disease <- match.arg(disease)
@@ -326,6 +327,10 @@ exwas_tox_build_cancer_table <- function(disease = c("prostate", "breast", "panc
     sex_keep <- NULL
     pattern <- "泛癌-.*样本_.*\\.csv$"
     dx_dir <- file.path(data_dir, "pancancer_nhanes")
+  } else if (disease == "hashimoto") {
+    sex_keep <- NULL
+    pattern <- "桥本|Hashimoto|hashimoto"
+    dx_dir <- file.path(data_dir, "hashimoto_nhanes")
   } else if (disease == "prostate") {
     sex_keep <- 1L
     pattern <- "前列腺癌-.*样本_.*\\.csv$"
@@ -336,8 +341,11 @@ exwas_tox_build_cancer_table <- function(disease = c("prostate", "breast", "panc
     dx_dir <- file.path(data_dir, "breast_nhanes")
   }
 
-  fs <- list.files(dx_dir, pattern = pattern, full.names = TRUE)
+  fs <- list.files(dx_dir, pattern = pattern, full.names = TRUE, ignore.case = TRUE)
   if (!length(fs)) stop("未找到结局 csv: ", dx_dir, call. = FALSE)
+  # 优先「分析样本」全队列，避免只吃到病例子集
+  prefer <- grepl("分析样本", basename(fs))
+  if (any(prefer)) fs <- fs[prefer]
   outc <- do.call(rbind, lapply(fs, function(f) {
     d <- utils::read.csv(f, stringsAsFactors = FALSE, check.names = FALSE, fileEncoding = "UTF-8")
     names(d) <- sub("^\ufeff", "", names(d))
@@ -350,9 +358,14 @@ exwas_tox_build_cancer_table <- function(disease = c("prostate", "breast", "panc
   }
   outc$Age <- exwas_to_num(outc$RIDAGEYR)
   outc$DN <- exwas_to_num(outc$DN)
-  outc$MCQ220 <- exwas_to_num(outc$MCQ220)
-  # 病例 或 从未患癌对照（泛癌：DN 已=MCQ220 门；仍剔除 7/9/缺失）
-  outc$.keep_out <- (outc$DN == 1L) | (outc$DN == 0L & outc$MCQ220 == 2)
+  if (disease == "hashimoto") {
+    # 抗体结局：DN=1 病例 / DN=0 对照；无癌症 MCQ220 门
+    outc$.keep_out <- is.finite(outc$DN) & outc$DN %in% c(0, 1)
+  } else {
+    outc$MCQ220 <- exwas_to_num(outc$MCQ220)
+    # 病例 或 从未患癌对照（泛癌：DN 已=MCQ220 门；仍剔除 7/9/缺失）
+    outc$.keep_out <- (outc$DN == 1L) | (outc$DN == 0L & outc$MCQ220 == 2)
+  }
   outc <- outc[outc$.keep_out & is.finite(outc$Age) & outc$Age >= min_age, , drop = FALSE]
 
   sav_path <- file.path(data_dir, "enviroment-factors.sav")
@@ -416,13 +429,24 @@ exwas_tox_build_cancer_table <- function(disease = c("prostate", "breast", "panc
     rep(disease == "breast", nrow(d))
   }
   d$eGFR <- exwas_tox_egfr_ckdepi2021(creat, d$Age, sex_f)
-  # 泛癌双性别：补 Gender 因子（原文含 gender）
-  if (disease == "pancancer" && !"Gender" %in% names(d) && "RIAGENDR" %in% names(d)) {
+  # 双性别课题：补 Gender 因子（原文含 gender）
+  if (disease %in% c("pancancer", "hashimoto") && !"Gender" %in% names(d) && "RIAGENDR" %in% names(d)) {
     g <- exwas_to_num(d$RIAGENDR)
     d$Gender <- factor(ifelse(g == 1, "Male", ifelse(g == 2, "Female", NA_character_)),
                        levels = c("Male", "Female"))
-  } else if (disease == "pancancer" && "Gender" %in% names(d)) {
+  } else if (disease %in% c("pancancer", "hashimoto") && "Gender" %in% names(d)) {
     d$Gender <- factor(as.character(d$Gender))
+  }
+  # Hashimoto 结局表偶用 wt_subsample；若 baseline WTSA2YR 缺失则回填
+  if (disease == "hashimoto") {
+    if (!"WTSA2YR" %in% names(d) || all(!is.finite(exwas_to_num(d$WTSA2YR)))) {
+      if ("wt_subsample" %in% names(d)) d$WTSA2YR <- exwas_to_num(d$wt_subsample)
+      else if ("WTSAF2YR" %in% names(d)) d$WTSA2YR <- exwas_to_num(d$WTSAF2YR)
+    } else {
+      w1 <- exwas_to_num(d$WTSA2YR)
+      w2 <- if ("wt_subsample" %in% names(d)) exwas_to_num(d$wt_subsample) else rep(NA_real_, nrow(d))
+      d$WTSA2YR <- ifelse(is.finite(w1) & w1 > 0, w1, w2)
+    }
   }
   d <- exwas_tox_recode_covars_like_paper(d)
 

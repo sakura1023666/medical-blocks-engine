@@ -178,17 +178,48 @@ config$analysis_exclusion <- list(
   exclude_exposure_if_uses_disease_var = TRUE
 )
 
+## 随访时间 / LOS / 死亡标记 / 严重度评分 — 一律不得进 UV→VIF→Model1/2（SOFA 仅分层，仍禁入调整集）
+.prognosis_hard_exclude_vars <- c(
+  "futime", "futime_30d", "futime_365d",
+  "time_d30", "time_d365", "time_30d", "time_365d",
+  "hosp_day", "hosp_survival_day", "icu_day", "icu_day_num",
+  "icu_to_disch_day", "icu_survival_day",
+  "los_hospital", "los_icu", "Hosp_LOS", "ICU_LOS",
+  "death_within_icu_28days", "death_within_hosp_28days",
+  "death_within_hosp_30days", "death_within_hosp_365days",
+  "is_icu_dead", "is_hosp_dead", "is_dead",
+  "event_30d", "event_365d", "event_d30", "event_d365",
+  "fustatus",
+  "APSIII", "APS_III", "OASIS", "SAPSII", "SAPS", "GCS", "LODS", "CHARLSON", "Charlson",
+  "SOFA", "SOFA_score"
+)
+
 config$survival_batch <- utils::modifyList(config$survival_batch %||% list(), list(
   base_subgroup_vars = c("Age", "BMI", "Gender", "Hypertension", "T2DM",
                          "COPD", "Heart_Failure", "Pneumonia"),
   base_exclude_vars = unique(c(
     as.character((config$survival_batch %||% list())$base_exclude_vars %||% character(0)),
-    .disease_exclusion_vars, "SOFA"
+    .disease_exclusion_vars,
+    .prognosis_hard_exclude_vars
   )),
   trim_quantile = 0,
   ## Jin 原文图序：Fig1=RCS, Fig2=Nomogram, Fig3=SHAP, Fig4=Mediation;
   ## S1=Flowchart, S2=KM, S3=Calibration（见 R/jin_index_sofa_pub.R）
   pub_figure_scheme = "jin_index_sofa"
+))
+
+config$multicollinearity <- utils::modifyList(config$multicollinearity %||% list(), list(
+  exclude_vars = unique(c(
+    as.character((config$multicollinearity %||% list())$exclude_vars %||% character(0)),
+    .prognosis_hard_exclude_vars
+  ))
+))
+
+config$univariate_prognosis <- utils::modifyList(config$univariate_prognosis %||% list(), list(
+  excluded_predictors = unique(c(
+    as.character((config$univariate_prognosis %||% list())$excluded_predictors %||% character(0)),
+    .prognosis_hard_exclude_vars
+  ))
 ))
 
 ## 主终点 = 院内死亡（D2）；不作 28 天 landmark 覆盖院内口径
@@ -236,16 +267,16 @@ config$rcs_sofa_horizon <- list(
   plot_x_quantiles = c(0.01, 0.99)
 )
 
-## 诺模图 Fig2：强制暴露+SOFA；shared_clinical 池 backward α=0.05；
-## 院内/30d/365d → A|B|C（对齐 Jin；禁止 MIMIC|eICU 当 Fig2 两栏）
+## 诺模图 Fig2：主库 Model2(UV→VIF) 候选 + backward；次库 inherit_from_primary
 config$logistic_nomogram <- list(
   enable = TRUE,
   selection = "backward",
   selection_alpha = 0.05,
-  candidate_mode = "shared_clinical",
+  candidate_mode = "model2",
   candidate_features = NULL,
-  include_comorbidities = FALSE,  # 共病不进列线图，避免 Fig2 变量过多
-  max_features = 12L,             # 强制 WPR+SOFA 后总特征上限（对齐 Jin ~10–14）
+  inherit_from_primary = TRUE,
+  include_comorbidities = FALSE,
+  max_features = 12L,
   horizons = c("hosp", "d30", "d365"),
   hosp = list(event = "fustatus", label = "Probability of In-hospital Mortality", panel = "A"),
   d30  = list(event = "event_d30", label = "Probability of 30-day Mortality", panel = "B"),
@@ -259,6 +290,19 @@ config$dual_db <- utils::modifyList(config$dual_db %||% list(), list(
   combine_figures = utils::modifyList(
     (config$dual_db %||% list())$combine_figures %||% list(),
     list(skip_roles = c("fig2_nomogram"))
+  ),
+  harmonization = utils::modifyList(
+    (config$dual_db %||% list())$harmonization %||% list(),
+    list(
+      covariate_source = "vif_screen",
+      lock_from_primary = TRUE,
+      gate_b_lock_mode = "primary",
+      require_same_clinical_cols = TRUE,
+      require_same_demo_cols = TRUE,
+      keep_secondary_only_table1_cols = FALSE,
+      lock_cox_to_gate_b = TRUE,
+      prune_highest_group_dual = FALSE
+    )
   )
 ))
 

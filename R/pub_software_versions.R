@@ -43,7 +43,7 @@ pub_collect_python_software_lines <- function(extra_modules = NULL, modules_only
   } else {
     mods <- unique(c(
       "numpy", "pandas", "sklearn", "xgboost", "lightgbm", "shap",
-      "imblearn", "joblib", "openpyxl", "matplotlib",
+      "imblearn", "joblib", "openpyxl", "matplotlib", "torch",
       extra
     ))
   }

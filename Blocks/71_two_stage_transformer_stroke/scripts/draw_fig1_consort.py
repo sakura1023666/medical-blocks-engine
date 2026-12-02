@@ -506,14 +506,15 @@ def counts_from_project(proj: Path, *, db_name: str = "MIMIC") -> dict:
                     excl_lab = None
                     low = lab.lower()
                     if prev_n is not None:
+                        # 「First ICU stay」含 "icu stay"，须先于 24h 分支匹配
                         if "age" in low or "sex" in low:
                             excl_lab = "< 18 years or\nunknown sex"
+                        elif "first" in low:
+                            excl_lab = "Not first\nICU stay"
                         elif "24" in low or "icu stay" in low:
                             excl_lab = "ICU stay < 24 h"
                         elif "missing" in low or "30%" in low:
                             excl_lab = f"Records with\n> {miss_pct}% missing\n(day 1-5 proxy)"
-                        elif "first" in low:
-                            excl_lab = "Not first\nICU stay"
                         else:
                             excl_lab = "Excluded"
                     item = {"label": lab, "n": n}

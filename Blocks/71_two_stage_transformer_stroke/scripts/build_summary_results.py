@@ -1080,6 +1080,61 @@ def write_yang_table3_xlsx(
     print(f"[Table3] wrote {path}")
 
 
+def _build_table_s2_feature_rows(proj: Path, primary_lm: int) -> list[dict[str, str]]:
+    """Table S2 行：唯一事实源 = 入模 npz ``feature_names``。
+
+    Dynamic = 非 ``static_*``；Static = ``static_*``（展示名去前缀）。
+    禁止再从 coverage 审计把 static_* 标成 Dynamic 后再追加 Static（双重著录）。
+    OASIS/SOFA 等严重度评分不在输入清单内。
+    """
+    import numpy as _np
+
+    npz_cands = [
+        proj
+        / f"by_unit/【success】L{primary_lm}_B_twostage/step09_tst_train_eval/Tables/npz/train.npz",
+        proj
+        / f"by_unit/L{primary_lm}_B_twostage/step09_tst_train_eval/Tables/npz/train.npz",
+        proj
+        / f"by_unit/【success】L{primary_lm}_B_twostage/step09_tst_train_eval/Tables/npz/test.npz",
+        proj
+        / f"by_unit/L{primary_lm}_B_twostage/step09_tst_train_eval/Tables/npz/test.npz",
+    ]
+    fn: list[str] = []
+    for ud in npz_cands:
+        if not ud.exists():
+            continue
+        try:
+            fn = [str(x) for x in _np.load(ud, allow_pickle=True)["feature_names"]]
+            if fn:
+                break
+        except Exception:
+            continue
+    if not fn:
+        return []
+
+    cleaned: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for name in fn:
+        key = name.strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        is_static = key.lower().startswith("static_")
+        if is_static:
+            disp = key[7:] if key.lower().startswith("static_") else key
+            section = "Static (baseline broadcast)"
+        else:
+            disp = key
+            section = "Dynamic (hourly)"
+        cleaned.append(
+            {
+                "Section": section,
+                "Feature": pub_strip_underscores(disp.replace("_", " ")),
+            }
+        )
+    return cleaned
+
+
 def _build_table3_from_s6(proj: Path, primary_lm: int, tables: Path) -> bool:
     """Yang Table 3：优先用 Day5 bootstrap mean(SD)+Mann–Whitney P（与 Fig S6 同口径）。
 
@@ -1830,75 +1885,36 @@ def build_summary_results(
         f"L{primary_lm} Day5 bootstrap mean(SD) + Mann–Whitney P；对齐文献 Table 3",
     )
 
-    feat_src = proj / "_shared/step06_tst_timeseries/_tst_feature_coverage_audit.csv"
-    if not feat_src.exists():
-        feat_src = proj / "_shared/step06_tst_timeseries/Tables/_tst_feature_coverage_audit.csv"
-    if not feat_src.exists():
-        feat_src = proj / "_shared/step05_tst_timeseries/_tst_feature_coverage_audit.csv"
-    if not feat_src.exists():
-        feat_src = proj / "_shared/step05_tst_timeseries/Tables/_tst_feature_coverage_audit.csv"
-    if not feat_src.exists():
-        feat_src = proj / "_shared/step04_tst_timeseries/_tst_feature_coverage_audit.csv"
-    if not feat_src.exists():
-        feat_src = proj / "_shared/step04_tst_timeseries/Tables/_tst_feature_coverage_audit.csv"
-    if feat_src.exists():
-        feat_rows = read_csv(feat_src)
-        # 对齐 AKI 定稿 Table S2：仅 Section + Feature（最终入模）
-        cleaned = []
-        for r in feat_rows:
-            feat = str(r.get("feature") or r.get("Feature") or "").strip()
-            act = str(r.get("action") or r.get("Action") or "").strip()
-            if not feat or act not in ("KEPT", "KEPT_FORCE"):
-                continue
-            cleaned.append(
-                {
-                    "Section": "Dynamic (hourly)",
-                    "Feature": pub_strip_underscores(feat.replace("_", " ")),
-                }
-            )
-        n_static = 0
-        for ud in (
-            proj / f"by_unit/【success】L{primary_lm}_B_twostage/step09_tst_train_eval/Tables/npz/test.npz",
-            proj / f"by_unit/L{primary_lm}_B_twostage/step09_tst_train_eval/Tables/npz/test.npz",
-        ):
-            if not ud.exists():
-                continue
-            try:
-                import numpy as _np
-
-                fn = [str(x) for x in _np.load(ud, allow_pickle=True)["feature_names"]]
-                for name in fn:
-                    if not name.lower().startswith("static_"):
-                        continue
-                    disp = name[len("static_"):] if name.lower().startswith("static_") else name
-                    cleaned.append(
-                        {
-                            "Section": "Static (baseline broadcast)",
-                            "Feature": pub_strip_underscores(disp.replace("_", " ")),
-                        }
-                    )
-                    n_static += 1
-                break
-            except Exception:
-                continue
-        feat_xlsx = tables / lit_tab(2, "Features used in Transformer", supp=True, sci=True)
-        # 内外标题一致；定稿：Table S2 不要脚注
+    # Table S2 唯一事实源 = 入模 npz feature_names（防 coverage 审计把 static_*
+    # 标成 Dynamic 后再追加 Static → 双重著录 / 与 SHAP 轴矛盾）。
+    cleaned = _build_table_s2_feature_rows(proj, primary_lm)
+    feat_xlsx = tables / lit_tab(2, "Features used in Transformer", supp=True, sci=True)
+    if cleaned:
         s2_title = feat_xlsx.stem
+        n_dyn = sum(1 for r in cleaned if str(r.get("Section", "")).startswith("Dynamic"))
+        n_sta = sum(1 for r in cleaned if str(r.get("Section", "")).startswith("Static"))
+        s2_feet = [
+            (
+                f"Final model inputs from train/test tensors (F={len(cleaned)}): "
+                f"{n_dyn} dynamic hourly + {n_sta} static baseline-broadcast. "
+                "Severity scores (OASIS/SOFA/APSIII/SAPSII) are comparators only and are not model inputs. "
+                "SHAP axes must match this list."
+            )
+        ]
         rows_to_xlsx(
             feat_xlsx,
             cleaned,
             s2_title,
-            footnotes=None,
+            footnotes=s2_feet,
         )
         old_feat = tables / lit_tab(1, "Features", supp=True)
         if old_feat.exists() and old_feat.resolve() != feat_xlsx.resolve():
             old_feat.unlink()
     else:
-        feat_xlsx = tables / lit_tab(2, "Features used in Transformer", supp=True, sci=True)
         blank_xlsx(
             feat_xlsx,
             "Table S2. Features",
-            "Source missing",
+            "Source missing (train/test.npz feature_names)",
         )
     lit(
         str(Path("Tables") / feat_xlsx.name),

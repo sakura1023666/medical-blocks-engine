@@ -58,7 +58,10 @@ config <- list(
     creat_col           = "UrineCreatinine",
     creat_alias         = "URXUCR",
     adjust_urine_creat  = TRUE,
-    toxin_row_missing_threshold = 1 / 3,
+    # 列缺失>40%整列剔；按人删默认关（若开须写 toxin_row_missing_vars）
+    toxin_col_missing_threshold = 0.40,
+    toxin_row_missing_threshold = NULL,
+    toxin_row_missing_vars = NULL,
     save_merged         = TRUE,
     merged_obj          = "EnvResult",
     merged_filename     = "D03_EnvResult_Hashimoto_Env.RData"

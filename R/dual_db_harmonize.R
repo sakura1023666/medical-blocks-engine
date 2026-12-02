@@ -2771,6 +2771,14 @@ dual_db_rebuild_logistic_table2_for_db <- function(root, cfg, db_name, gate_b, s
   invisible(TRUE)
 }
 
+dual_db_harmonization_lock_from_primary <- function(cfg) {
+  harm <- (cfg$dual_db %||% list())$harmonization %||% list()
+  if (isTRUE(harm$lock_from_primary %||% FALSE)) return(TRUE)
+  mode <- tolower(trimws(as.character(harm$gate_b_lock_mode %||% "")[1L]))
+  identical(mode, "primary") || identical(mode, "primary_only") ||
+    identical(mode, "dev") || identical(mode, "development")
+}
+
 dual_db_force_gate_b_sync <- function(root, cfg) {
   # 程序员显式锁定协变量时优先走 preset，避免 VIF screen/final 覆盖 lock
   preset <- dual_db_preset_gate_b(cfg)
@@ -2781,6 +2789,7 @@ dual_db_force_gate_b_sync <- function(root, cfg) {
   harm <- cfg$dual_db$harmonization %||% list()
   demo_kw <- as.character(harm$demo_keywords %||% character(0))
   cov_src <- dual_db_resolve_gate_b_covariate_source(root, cfg)
+  lock_pri <- dual_db_harmonization_lock_from_primary(cfg)
 
   cfg_read <- cfg
   cfg_read$dual_db <- cfg_read$dual_db %||% list()
@@ -2788,6 +2797,77 @@ dual_db_force_gate_b_sync <- function(root, cfg) {
   cfg_read$dual_db$harmonization$covariate_source <- cov_src
   fn <- dual_db_read_factors_for_gate_b(root, cfg_read, "nhanes", apply_max = FALSE)
   fm <- dual_db_read_factors_for_gate_b(root, cfg_read, "mimic", apply_max = FALSE)
+
+  ## 主库锁定：Model1/2 只取 primary（nhanes 槽）UV→VIF 结果，再按次库可用列裁剪；
+  ## 次库不再参与筛选定义（外验沿用）。
+  if (isTRUE(lock_pri)) {
+    if (is.null(fn)) {
+      stage_label <- if (identical(cov_src, "vif_screen")) "VIF screen" else "VIF final"
+      stop(
+        "GATE_B_SYNC_FAIL: lock_from_primary 缺少主库 ", stage_label, " 检查点，已停止。",
+        call. = FALSE
+      )
+    }
+    gate_a <- tryCatch(dual_db_load_gate_a(root, cfg), error = function(e) NULL)
+    avail_sec <- character(0)
+    if (is.list(gate_a)) {
+      avail_sec <- unique(c(
+        as.character(gate_a$column_keep_mimic %||% character(0)),
+        as.character(gate_a$common_non_demo_cols %||% character(0)),
+        as.character(gate_a$demo_cols_mimic %||% character(0)),
+        as.character(gate_a$demo_cols_nhanes %||% character(0))
+      ))
+    }
+    if (!length(avail_sec) && !is.null(fm)) {
+      avail_sec <- unique(c(
+        as.character(fm$Model1Factors %||% character(0)),
+        as.character(fm$Model2Factors %||% character(0))
+      ))
+    }
+    m1 <- unique(as.character(fn$Model1Factors %||% character(0)))
+    m2 <- unique(as.character(fn$Model2Factors %||% character(0)))
+    m1 <- m1[nzchar(m1)]
+    m2 <- m2[nzchar(m2)]
+    ## 预后硬排除：随访时间 / LOS / 死亡标记 / APSIII·GCS 等严重度 — 主库锁定后仍剔
+    if (exists("pipeline_strip_prognosis_hard_exclude", mode = "function")) {
+      m1 <- pipeline_strip_prognosis_hard_exclude(m1, cfg, label = "闸门 B 主库锁定 Model1")
+      m2 <- pipeline_strip_prognosis_hard_exclude(m2, cfg, label = "闸门 B 主库锁定 Model2")
+    }
+    if (exists("pipeline_index_exclude_vars", mode = "function")) {
+      ix_excl <- pipeline_index_exclude_vars(cfg)
+      m1 <- setdiff(m1, ix_excl)
+      m2 <- setdiff(m2, ix_excl)
+    }
+    if (length(avail_sec)) {
+      dropped <- setdiff(unique(c(m1, m2)), avail_sec)
+      m1 <- intersect(m1, avail_sec)
+      m2 <- unique(c(m1, intersect(setdiff(m2, m1), avail_sec)))
+      if (length(dropped)) {
+        cli::cli_alert_warning(
+          "闸门 B（主库锁定）: 次库不可用已剔除 {length(dropped)} 个 — {paste(head(dropped, 12), collapse = ', ')}{if (length(dropped) > 12) ' ...' else ''}"
+        )
+      }
+    }
+    if (!length(m1)) m1 <- "Age"
+    m2 <- unique(c(m1, setdiff(m2, m1)))
+    dual_db_write_pending_factors(root, cfg, "nhanes", m1, m2)
+    dual_db_write_pending_factors(root, cfg, "mimic", m1, m2)
+    gate_b <- list(
+      common_model_factors = setdiff(m2, m1),
+      harmonized_model1_nhanes = m1,
+      harmonized_model2_nhanes = m2,
+      harmonized_model1_mimic = m1,
+      harmonized_model2_mimic = m2,
+      gate_b_lock_from_primary = TRUE,
+      covariate_source_used = cov_src
+    )
+    lbl <- paste0(
+      "闸门 B（强制同步·主库锁定·",
+      if (identical(cov_src, "vif_screen")) "单因素 VIF screen" else cov_src,
+      "）"
+    )
+    return(dual_db_finalize_gate_b(root, cfg, gate_b, lbl))
+  }
 
   # auto 已在 resolve 里选好统一来源；若仍缺检查点则硬失败（禁止一库 screen 一库 final 拼凑）
   if (is.null(fn) || is.null(fm)) {

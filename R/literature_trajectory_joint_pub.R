@@ -160,7 +160,7 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
     ggplot2::theme(legend.position = "top")
 }
 
-## ── 面板：累积发病率 1-S(t) + Number at risk ───────────────────────────────
+## ── 面板：累积发病率 1-S(t) + Number at risk（风险表版式对齐 Fig2 survminer）──
 tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
                             time_unit_lab = "Follow-up (months)", breaks = NULL,
                             time_scale = c("raw", "wave"), n_waves = 3L) {
@@ -172,8 +172,7 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
   d <- d[!is.na(d$.tm) & d$.tm > 0 & !is.na(d$.ev), , drop = FALSE]
   d[[gv]] <- factor(d[[gv]])
   if (nlevels(d[[gv]]) < 2) return(NULL)
-  # 波次横轴：随访时间线性映射到 Examination wave 1..n_waves（与 Fig2 KM 同口径）
-  t0 <- 0
+  # 波次横轴：与 Fig2 KM 同口径
   if (identical(time_scale, "wave")) {
     n_waves <- as.integer(n_waves)[1L]
     if (!is.finite(n_waves) || n_waves < 2L) n_waves <- 3L
@@ -185,7 +184,6 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
     }
     time_unit_lab <- "Examination wave"
     breaks <- seq_len(n_waves)
-    t0 <- 1
   }
   km_fml <- stats::as.formula(paste0("survival::Surv(.tm, .ev) ~ ", gv))
   sfit <- eval(bquote(survival::survfit(.(km_fml), data = d)))
@@ -195,7 +193,8 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
     if (!is.finite(p)) return("NA")
     if (p < 0.001) "< 0.001" else sprintf("= %.3f", p)
   }
-  lab_p <- sprintf("Overall log-rank P%s", .fmt_lr_p(pval))
+  # 与 Fig2 字幕同口径（含空格）
+  lab_p <- sprintf("Overall log-rank P %s", .fmt_lr_p(pval))
   lv0 <- levels(d[[gv]])
   if (length(lv0) >= 3L) {
     lo_hi <- c(lv0[1L], lv0[length(lv0)])
@@ -204,58 +203,105 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
     lr_pw <- tryCatch(survival::survdiff(km_fml, data = d_pw), error = function(e) NULL)
     if (!is.null(lr_pw)) {
       p_pw <- stats::pchisq(lr_pw$chisq, df = 1L, lower.tail = FALSE)
-      lab_p <- paste0(lab_p, sprintf("; %s vs %s P%s", lo_hi[1], lo_hi[2], .fmt_lr_p(p_pw)))
+      lab_p <- paste0(lab_p, sprintf("; %s vs %s P %s", lo_hi[1], lo_hi[2], .fmt_lr_p(p_pw)))
     }
   }
-  # strata 标签取 names()（as.character(strata) 在 integer 向量上是计数而非标签）
+  # 与 Fig2 相同：清洗 strata 名 + hue_pal 配色
+  .sfit_strata_lab <- function(sf) {
+    nm <- names(sf$strata)
+    if (is.null(nm) || !length(nm)) return(nm)
+    cleaned <- sub("^[^=]*=", "", nm)
+    if (exists("pipeline_display_label", mode = "function")) {
+      cleaned <- tryCatch(pipeline_display_label(cleaned), error = function(e) cleaned)
+    }
+    cleaned
+  }
+  sl <- .sfit_strata_lab(sfit)
+  if (!is.null(sl) && length(sl) == length(sfit$strata)) {
+    names(sfit$strata) <- sl
+  }
+  cols <- scales::hue_pal()(nlevels(d[[gv]]))
+  # 优先 survminer：上=累积发病(fun=event)；风险表参数与 Fig2 tj_km_pdf 同款
+  # （不加 risk.table.col，避免表内第二行图例 + 数字分色）
+  if (requireNamespace("survminer", quietly = TRUE)) {
+    gs_args <- list(
+      fit = sfit, data = d, fun = "event", conf.int = TRUE,
+      risk.table = TRUE,
+      palette = cols, xlab = time_unit_lab, ylab = "Cumulative incidence",
+      legend.title = "", ggtheme = tj_theme(fam),
+      risk.table.height = 0.28, fontsize = 3.6)
+    if (!is.null(breaks) && length(breaks)) {
+      gs_args$break.time.by <- if (length(breaks) >= 2L)
+        diff(range(breaks)) / (length(breaks) - 1L) else 1
+      gs_args$xlim <- range(breaks)
+      gs_args$risk.table.xlab <- time_unit_lab
+    }
+    p <- tryCatch(do.call(survminer::ggsurvplot, gs_args),
+                  error = function(e) NULL)
+    if (!is.null(p)) {
+      p$plot <- p$plot + ggplot2::labs(title = lab, subtitle = lab_p,
+                                       x = time_unit_lab,
+                                       y = "Cumulative incidence")
+      if (!is.null(breaks) && length(breaks)) {
+        p$plot <- p$plot + ggplot2::scale_x_continuous(
+          breaks = breaks, limits = range(breaks))
+      }
+      # 与 Fig2 一致：若给了 out 路径，用 print(ggsurvplot) 落盘（版式=原生上下拼）
+      if (!is.null(out) && nzchar(as.character(out)[1L])) {
+        out_pdf <- as.character(out)[1L]
+        dir.create(dirname(out_pdf), recursive = TRUE, showWarnings = FALSE)
+        if (exists("pipeline_pdf_device", mode = "function")) {
+          pipeline_pdf_device(out_pdf, 6.4, 5.0, family = fam)
+        } else {
+          grDevices::cairo_pdf(out_pdf, width = 6.4, height = 5.0, family = fam)
+        }
+        on.exit(grDevices::dev.off(), add = TRUE)
+        print(p, newpage = FALSE)
+        return(invisible(TRUE))
+      }
+      # 无 out：返回可 ggsave 的 patchwork（表内去图例，逼近 Fig2）
+      if (requireNamespace("patchwork", quietly = TRUE) && !is.null(p$table)) {
+        tbl <- p$table +
+          ggplot2::labs(x = time_unit_lab, y = NULL) +
+          ggplot2::theme(
+            legend.position = "none",
+            plot.title = ggplot2::element_text(
+              family = fam, size = 10, face = "bold", hjust = 0))
+        return(p$plot / tbl + patchwork::plot_layout(heights = c(2.2, 0.75)))
+      }
+      return(p$plot)
+    }
+  }
+  # survminer 失败 → ggplot 回退（风险表仍按 Fig2：分色行名 + 独立下方面板）
   snames <- names(sfit$strata)
   if (is.null(snames)) snames <- as.character(sfit$strata)
   g_lab <- unique(sub("^[^=]*=", "", snames))
   g_lab <- g_lab[order(as.integer(sub("^T", "", g_lab)))]
+  t0 <- if (identical(time_scale, "wave")) 1 else 0
   curve <- data.frame(
     t = as.numeric(sfit$time), ci = 1 - as.numeric(sfit$surv),
     lo = 1 - as.numeric(sfit$upper), hi = 1 - as.numeric(sfit$lower),
-    class = rep(sub("^[^=]*=", "", snames), as.integer(sfit$strata)))
+    class = rep(sub("^[^=]*=", "", snames), as.integer(sfit$strata)),
+    stringsAsFactors = FALSE)
   curve <- curve[curve$class %in% g_lab, ]
-  # 补起点基线行（累积发病率 = 0）：raw 用 t=0，wave 用 wave 1
   base0 <- do.call(rbind, lapply(g_lab, function(gl)
     data.frame(t = t0, ci = 0, lo = 0, hi = 0, class = gl, stringsAsFactors = FALSE)))
   curve <- rbind(base0, curve)
-  # 基线行 log-log CI 为 NA → ribbon 删行警告；NA 处令 CI 塌缩到点值
   bad <- is.na(curve$lo) | is.na(curve$hi)
-  curve$lo[bad] <- curve$ci[bad]
-  curve$hi[bad] <- curve$ci[bad]
+  curve$lo[bad] <- curve$ci[bad]; curve$hi[bad] <- curve$ci[bad]
   curve$class <- factor(curve$class, levels = g_lab)
-  cols <- scales::hue_pal()(length(g_lab))
   if (is.null(breaks)) breaks <- pretty(range(c(t0, d$.tm)), n = 5)
   breaks <- breaks[breaks >= t0 & breaks <= max(d$.tm) * 1.02]
-  nar <- list()
-  for (i in seq_along(breaks)) {
-    tt <- breaks[i]
-    # 直接从数据算 risk set（= t 时点仍随访人数；多分层 summary 对象结构不稳）
-    n_at <- stats::setNames(
-      vapply(g_lab, function(gl)
-        sum(d$.tm[as.character(d[[gv]]) == gl] >= tt), numeric(1)),
-      g_lab)
-    nar[[i]] <- data.frame(t = tt, class = g_lab,
-                           n = as.integer(n_at[g_lab]),
-                           row = i, stringsAsFactors = FALSE)
-  }
-  ntab <- do.call(rbind, nar)
+  ntab <- do.call(rbind, lapply(breaks, function(tt) {
+    data.frame(
+      t = tt, class = g_lab,
+      n = vapply(g_lab, function(gl)
+        sum(d$.tm[as.character(d[[gv]]) == gl] >= tt), integer(1)),
+      stringsAsFactors = FALSE)
+  }))
   ntab$class <- factor(ntab$class, levels = g_lab)
-  xmax <- max(d$.tm)
-  xmin <- t0
   ymax <- min(1, max(curve$ci, na.rm = TRUE) * 1.10)
   if (!is.finite(ymax) || ymax <= 0) ymax <- 1
-  n_cls <- length(g_lab)
-  # 风险表嵌进同一坐标系负半轴：避免 patchwork 上下两图留白 / 纵题错位
-  row_h <- 0.055 * ymax
-  y_hdr <- -0.035 * ymax
-  ntab$y <- y_hdr - row_h * as.integer(factor(as.character(ntab$class),
-                                              levels = g_lab))
-  y_lab <- y_hdr - row_h * seq_len(n_cls)
-  names(y_lab) <- g_lab
-  y_bottom <- min(ntab$y, na.rm = TRUE) - 0.8 * row_h
   gg <- ggplot2::ggplot() +
     ggplot2::geom_ribbon(data = curve,
                          ggplot2::aes(x = t, ymin = lo, ymax = hi, group = class, fill = class),
@@ -263,31 +309,38 @@ tj_panel_cuminc <- function(df, gv, ev, tm, out, fam = "serif", lab = NULL,
     ggplot2::geom_step(data = curve,
                        ggplot2::aes(x = t, y = ci, color = class, group = class),
                        direction = "vh", linewidth = 0.9) +
-    ggplot2::geom_hline(yintercept = 0, color = "grey55", linewidth = 0.3) +
-    ggplot2::geom_text(data = ntab, ggplot2::aes(x = t, y = y, label = n),
-                       size = 2.6, family = fam, color = "grey15") +
-    ggplot2::annotate("text", x = xmin, y = y_hdr + 0.35 * row_h,
-                      label = "Number at risk", hjust = 0, vjust = 0,
-                      size = 2.6, fontface = "bold", family = fam, color = "grey20") +
-    ggplot2::annotate("text", x = xmin - 0.02 * (xmax - xmin), y = y_lab,
-                      label = names(y_lab), hjust = 1, vjust = 0.5,
-                      size = 2.5, fontface = "bold", family = fam, color = "grey25") +
     ggplot2::scale_color_manual(values = cols, name = NULL, breaks = g_lab) +
     ggplot2::scale_fill_manual(values = cols, guide = "none") +
-    ggplot2::coord_cartesian(xlim = c(xmin, xmax), ylim = c(y_bottom, ymax),
-                             clip = "off") +
-    ggplot2::scale_x_continuous(breaks = breaks, name = time_unit_lab,
-                                expand = ggplot2::expansion(mult = c(0.03, 0.02))) +
-    ggplot2::scale_y_continuous(
-      name = "Cumulative incidence",
-      breaks = pretty(c(0, ymax), n = 4),
-      labels = function(x) ifelse(x < 0, "", sprintf("%.2f", x))) +
-    ggplot2::labs(title = lab, subtitle = lab_p) +
+    ggplot2::coord_cartesian(xlim = range(breaks), ylim = c(0, ymax)) +
+    ggplot2::scale_x_continuous(breaks = breaks, name = time_unit_lab) +
+    ggplot2::labs(title = lab, subtitle = lab_p, y = "Cumulative incidence") +
     tj_theme(fam) +
     ggplot2::theme(legend.position = "top",
-                   legend.margin = ggplot2::margin(0, 0, 0, 0),
-                   legend.box.margin = ggplot2::margin(0, 0, -2, 0),
-                   plot.margin = ggplot2::margin(6, 10, 6, 18))
+                   axis.title.x = ggplot2::element_blank(),
+                   axis.text.x = ggplot2::element_blank(),
+                   axis.ticks.x = ggplot2::element_blank(),
+                   plot.margin = ggplot2::margin(4, 8, 0, 8))
+  tbl <- ggplot2::ggplot(ntab, ggplot2::aes(
+      x = t, y = factor(class, levels = rev(g_lab)), label = n, color = class)) +
+    ggplot2::geom_text(size = 3.2, family = fam, show.legend = FALSE) +
+    ggplot2::scale_color_manual(values = cols, breaks = g_lab, guide = "none") +
+    ggplot2::scale_x_continuous(breaks = breaks, limits = range(breaks),
+                                name = time_unit_lab) +
+    ggplot2::scale_y_discrete(name = NULL) +
+    ggplot2::labs(title = "Number at risk") +
+    ggplot2::theme_classic(base_family = fam, base_size = 10) +
+    ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 10, hjust = 0),
+                   axis.text.y = ggplot2::element_text(face = "bold", size = 9),
+                   plot.margin = ggplot2::margin(2, 8, 6, 8))
+  # 行名颜色跟 strata（逼近 survminer risk.table.col=strata）
+  if (requireNamespace("ggplot2", quietly = TRUE)) {
+    tbl <- tbl + ggplot2::theme(
+      axis.text.y = ggplot2::element_text(
+        color = cols[match(rev(g_lab), g_lab)], face = "bold", size = 9))
+  }
+  if (requireNamespace("patchwork", quietly = TRUE)) {
+    return(gg / tbl + patchwork::plot_layout(heights = c(2.2, 0.75)))
+  }
   gg
 }
 

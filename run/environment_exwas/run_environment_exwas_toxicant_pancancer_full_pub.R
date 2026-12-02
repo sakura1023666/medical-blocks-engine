@@ -13,7 +13,9 @@ args <- commandArgs(trailingOnly = TRUE)
 opt <- list(
   screen_dir = NULL, out = NULL,
   bootstrap = 1000L, wqs_boot = 1000L,
-  skip_downstream = FALSE, min_age = 20L
+  skip_downstream = FALSE, min_age = 20L, age_max = NULL,
+  sex = "both",
+  disease = "pancancer", data_dir = NULL
 )
 i <- 1L
 while (i <= length(args)) {
@@ -23,10 +25,18 @@ while (i <= length(args)) {
   } else if (a == "--bootstrap" && i < length(args)) { opt$bootstrap <- as.integer(args[[i + 1L]]); i <- i + 2L
   } else if (a == "--wqs-boot" && i < length(args)) { opt$wqs_boot <- as.integer(args[[i + 1L]]); i <- i + 2L
   } else if (a == "--min-age" && i < length(args)) { opt$min_age <- as.integer(args[[i + 1L]]); i <- i + 2L
+  } else if (a == "--age-max" && i < length(args)) { opt$age_max <- as.integer(args[[i + 1L]]); i <- i + 2L
+  } else if (a == "--sex" && i < length(args)) { opt$sex <- args[[i + 1L]]; i <- i + 2L
+  } else if (a == "--disease" && i < length(args)) { opt$disease <- args[[i + 1L]]; i <- i + 2L
+  } else if (a == "--data-dir" && i < length(args)) { opt$data_dir <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--skip-downstream") { opt$skip_downstream <- TRUE; i <- i + 1L
   } else stop("未知参数: ", a, call. = FALSE)
 }
 if (is.null(opt$screen_dir) || is.null(opt$out)) stop("需要 --screen-dir 与 --out", call. = FALSE)
+opt$disease <- match.arg(opt$disease, c("prostate", "breast", "pancancer", "hashimoto"))
+opt$sex <- match.arg(tolower(opt$sex), c("both", "female", "male", "f", "m", "2", "1"))
+if (opt$sex %in% c("f", "2")) opt$sex <- "female"
+if (opt$sex %in% c("m", "1")) opt$sex <- "male"
 
 ca <- commandArgs(trailingOnly = FALSE)
 f <- grep("^--file=", ca, value = TRUE)
@@ -44,7 +54,17 @@ to_host_path <- function(p) {
   p <- chartr("\\", "/", p)
   if (grepl("^/mnt/[A-Za-z]/", p)) paste0(toupper(substr(p, 6, 6)), ":/", substring(p, 8)) else p
 }
-data_dir <- to_host_path("/mnt/g/02block_result/51_gastric cancer/environment_41380607/data")
+data_dir <- to_host_path(
+  if (!is.null(opt$data_dir) && nzchar(opt$data_dir)) {
+    opt$data_dir
+  } else if (identical(opt$disease, "hashimoto")) {
+    "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/data/exwas_toxicant"
+  } else if (dir.exists("/mnt/g/02block_result/58_cancer/environment_41380607/data")) {
+    "/mnt/g/02block_result/58_cancer/environment_41380607/data"
+  } else {
+    "/mnt/g/02block_result/51_gastric cancer/environment_41380607/data"
+  }
+)
 screen_dir <- to_host_path(opt$screen_dir)
 out <- to_host_path(opt$out)
 exwas_ensure_dir(out)
@@ -84,12 +104,15 @@ if (!isTRUE(opt$skip_downstream)) {
   exwas_ensure_dir(down_dir)
   cmd <- paste(
     "Rscript", shQuote(file.path(root, "run/environment_exwas/run_environment_exwas_toxicant_downstream.R")),
-    "--disease pancancer",
+    "--disease", shQuote(opt$disease),
     "--min-age", as.integer(opt$min_age),
+    if (!is.null(opt$age_max) && is.finite(opt$age_max)) paste("--age-max", as.integer(opt$age_max)) else "",
+    "--sex", shQuote(opt$sex),
     "--covars-set full",
     "--no-smoke",
     "--require-urine-creat",
     "--require-weight WTSA2YR",
+    "--data-dir", shQuote(data_dir),
     "--hits-csv", shQuote(hits_csv),
     "--bootstrap", as.integer(opt$bootstrap),
     "--wqs-boot", as.integer(opt$wqs_boot),
@@ -103,12 +126,46 @@ if (!isTRUE(opt$skip_downstream)) {
 }
 
 # ---------- 1) 重建分析队列（与筛查同口径）----------
-built <- exwas_tox_build_cancer_table("pancancer", data_dir, min_age = opt$min_age)
+built <- exwas_tox_build_cancer_table(opt$disease, data_dir, min_age = opt$min_age)
+.case_lab <- if (identical(opt$disease, "hashimoto")) "Hashimoto" else "Cancer"
+.ctrl_lab <- if (identical(opt$disease, "hashimoto")) "Non-Hashimoto" else "No_cancer"
+.outcome_lab <- if (identical(opt$disease, "hashimoto")) {
+  "Hashimoto thyroiditis (antibody DN)"
+} else {
+  "pan-cancer (MCQ220)"
+}
+.t1_bn <- if (identical(opt$disease, "hashimoto")) {
+  "Table 1. Baseline characteristics by Hashimoto status.csv"
+} else {
+  "Table 1. Baseline characteristics by cancer status.csv"
+}
 d0 <- built$data
+if (!identical(opt$sex, "both")) {
+  g_num <- if ("RIAGENDR" %in% names(d0)) {
+    exwas_to_num(d0$RIAGENDR)
+  } else if ("Gender" %in% names(d0)) {
+    ifelse(grepl("^[Ff]|Female|女", as.character(d0$Gender)), 2,
+           ifelse(grepl("^[Mm]|Male|男", as.character(d0$Gender)), 1, NA_real_))
+  } else {
+    rep(NA_real_, nrow(d0))
+  }
+  want_g <- if (identical(opt$sex, "female")) 2 else 1
+  d0 <- d0[is.finite(g_num) & g_num == want_g, , drop = FALSE]
+}
+if (!is.null(opt$age_max) && is.finite(opt$age_max)) {
+  aa <- if ("Age" %in% names(d0)) exwas_to_num(d0$Age) else exwas_to_num(d0$RIDAGEYR)
+  d0 <- d0[is.finite(aa) & aa <= as.numeric(opt$age_max), , drop = FALSE]
+}
 ucr0 <- exwas_to_num(d0$URXUCR)
 d0 <- d0[is.finite(ucr0) & ucr0 > 0, , drop = FALSE]
 ww0 <- exwas_to_num(d0$WTSA2YR)
 d0 <- d0[is.finite(ww0) & ww0 > 0, , drop = FALSE]
+# 单性别亚组：Table1/协变量不含 Gender
+covars_full_base <- c("Age", "Race", "Education", "Marital_Status", "PIR_cat", "BMI_cat",
+                      "Alcohol_drinking", "eGFR")
+if (identical(opt$sex, "both")) {
+  covars_full_base <- c("Age", "Gender", setdiff(covars_full_base, "Age"))
+}
 tox <- intersect(built$tox_cols, names(d0))
 d1 <- exwas_tox_creatinine_adjust(d0, tox, creat_col = "URXUCR")$data
 scr <- exwas_tox_screen_transform(d1, tox)
@@ -129,11 +186,7 @@ if (!"SII" %in% names(df) || all(is.na(df$SII))) {
 df$SDMVSTRA_cyc <- as.integer(
   interaction(as.character(df$cycle), exwas_to_num(df$SDMVSTRA), drop = TRUE, lex.order = TRUE)
 )
-covars_full <- intersect(
-  c("Age", "Gender", "Race", "Education", "Marital_Status", "PIR_cat", "BMI_cat",
-    "Alcohol_drinking", "eGFR"),
-  names(df)
-)
+covars_full <- intersect(covars_full_base, names(df))
 df <- exwas_aligned_as_model_frame(df, covars_full)
 lab_map <- stats::setNames(built$code$Exposure, built$code$Labels)
 fam_map <- stats::setNames(built$code$Family, built$code$Labels)
@@ -149,10 +202,12 @@ t1_vars <- intersect(t1_vars, names(df))
 rows_t1 <- list()
 rows_t1[[1]] <- data.frame(
   Variable = "N", Overall = as.character(nrow(df)),
-  Cancer = as.character(sum(df$DN == 1, na.rm = TRUE)),
-  No_cancer = as.character(sum(df$DN == 0, na.rm = TRUE)),
+  Case = as.character(sum(df$DN == 1, na.rm = TRUE)),
+  Control = as.character(sum(df$DN == 0, na.rm = TRUE)),
   P = "", stringsAsFactors = FALSE
 )
+names(rows_t1[[1]])[names(rows_t1[[1]]) == "Case"] <- .case_lab
+names(rows_t1[[1]])[names(rows_t1[[1]]) == "Control"] <- .ctrl_lab
 for (v in t1_vars) {
   x <- df[[v]]
   if (is.numeric(x) || is.integer(x)) {
@@ -164,12 +219,15 @@ for (v in t1_vars) {
       sprintf("%.1f (%.1f, %.1f)", stats::median(z), stats::quantile(z, 0.25), stats::quantile(z, 0.75))
     }
     p <- tryCatch(stats::wilcox.test(g1, g0)$p.value, error = function(e) NA_real_)
-    rows_t1[[length(rows_t1) + 1L]] <- data.frame(
+    one_num <- data.frame(
       Variable = v,
-      Overall = med_fmt(x[ok]), Cancer = med_fmt(g1), No_cancer = med_fmt(g0),
+      Overall = med_fmt(x[ok]), Case = med_fmt(g1), Control = med_fmt(g0),
       P = if (is.finite(p)) format.pval(p, digits = 3, eps = 0.001) else "",
       stringsAsFactors = FALSE
     )
+    names(one_num)[names(one_num) == "Case"] <- .case_lab
+    names(one_num)[names(one_num) == "Control"] <- .ctrl_lab
+    rows_t1[[length(rows_t1) + 1L]] <- one_num
   } else {
     xx <- as.character(x)
     xx[is.na(xx) | !nzchar(xx)] <- "(Missing)"
@@ -189,20 +247,22 @@ for (v in t1_vars) {
       if (is.na(n1)) n1 <- 0L
       nA <- n0 + n1
       pct <- function(n, den) sprintf("%d (%.1f%%)", n, 100 * n / max(den, 1))
-      rows_t1[[length(rows_t1) + 1L]] <- data.frame(
+      one_cat <- data.frame(
         Variable = paste0(v, ": ", lv),
         Overall = pct(nA, nrow(df)),
-        Cancer = pct(n1, sum(df$DN == 1, na.rm = TRUE)),
-        No_cancer = pct(n0, sum(df$DN == 0, na.rm = TRUE)),
+        Case = pct(n1, sum(df$DN == 1, na.rm = TRUE)),
+        Control = pct(n0, sum(df$DN == 0, na.rm = TRUE)),
         P = if (identical(lv, levs[1]) && is.finite(p)) format.pval(p, digits = 3, eps = 0.001) else "",
         stringsAsFactors = FALSE
       )
+      names(one_cat)[names(one_cat) == "Case"] <- .case_lab
+      names(one_cat)[names(one_cat) == "Control"] <- .ctrl_lab
+      rows_t1[[length(rows_t1) + 1L]] <- one_cat
     }
   }
 }
 t1 <- do.call(rbind, rows_t1)
-utils::write.csv(t1, file.path(tab_dir, "Table 1. Baseline characteristics by cancer status.csv"),
-                 row.names = FALSE)
+utils::write.csv(t1, file.path(tab_dir, .t1_bn), row.names = FALSE)
 
 # ---------- Table 2 = 主 ExWAS ----------
 tab2_src <- file.path(screen_dir, "Table_2_ExWAS_toxicant_screen.csv")
@@ -219,7 +279,11 @@ n_ucr <- sum(is.finite(exwas_to_num(built$data$URXUCR)) & exwas_to_num(built$dat
 # rebuild counts from log-equivalent steps
 steps <- data.frame(
   step = c(
-    paste0("Age>=", opt$min_age, " cancer/never-cancer with toxicant join"),
+    paste0(
+      "Age>=", opt$min_age, " ",
+      if (identical(opt$disease, "hashimoto")) "Hashimoto DN with toxicant join"
+      else "cancer/never-cancer with toxicant join"
+    ),
     "URXUCR>0",
     "WTSA2YR>0",
     "Analyte LOD screen pool",
@@ -244,18 +308,19 @@ utils::write.csv(steps, file.path(tab_dir, "Flowchart_attrition.csv"), row.names
 
 if (requireNamespace("ggplot2", quietly = TRUE)) {
   lab <- sprintf(
-    "Age>=%d + toxicant\nn=%s (cases %s)\n\nExclude missing URXUCR\n→ n=%s (cases %s)\n\nExclude WTSA2YR<=0\n→ n=%s (cases %s)\n\nPerson missing>1/3\n→ Analytic n=%s (cases %s)\nCancer %s | Never-cancer %s",
+    "Age>=%d + toxicant\nn=%s (cases %s)\n\nExclude missing URXUCR\n→ n=%s (cases %s)\n\nExclude WTSA2YR<=0\n→ n=%s (cases %s)\n\nPerson missing>1/3\n→ Analytic n=%s (cases %s)\n%s %s | %s %s",
     opt$min_age,
     format(n0, big.mark = ","), format(c0, big.mark = ","),
     format(n1, big.mark = ","), format(c1, big.mark = ","),
     format(n2, big.mark = ","), format(c2, big.mark = ","),
     format(nrow(df), big.mark = ","), format(sum(df$DN == 1), big.mark = ","),
-    format(sum(df$DN == 1), big.mark = ","), format(sum(df$DN == 0), big.mark = ",")
+    .case_lab, format(sum(df$DN == 1), big.mark = ","),
+    .ctrl_lab, format(sum(df$DN == 0), big.mark = ",")
   )
   p1 <- ggplot2::ggplot() +
     ggplot2::annotate("text", x = 0.5, y = 0.5, label = lab, size = 3.6, family = "serif") +
     ggplot2::theme_void() +
-    ggplot2::labs(title = "Figure 1. Study flowchart (pan-cancer ExWAS, NHANES multi-cycle)")
+    ggplot2::labs(title = paste0("Figure 1. Study flowchart (", opt$disease, " ExWAS, NHANES)"))
   ggplot2::ggsave(file.path(fig_dir, "pdf", "Figure 1. Study flowchart.pdf"), p1, width = 7, height = 8)
   .write_md(
     file.path(fig_dir, "image_information", "Figure 1. Study flowchart.md"),
@@ -263,7 +328,7 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
     paste0("逐步人数：合并 Age>=", opt$min_age, " n=", n0, "（病例", c0, "）→ URXUCR>0 n=", n1,
            " → WTSA2YR>0 n=", n2, " → 人缺失<=1/3 分析集 n=", nrow(df),
            "（病例", sum(df$DN == 1), "；对照", sum(df$DN == 0), "）。"),
-    paste0("暴露=环境毒物；结局=泛癌(MCQ220)；库=NHANES 多周期；Grouping=无。")
+    paste0("暴露=环境毒物；结局=", .outcome_lab, "；库=NHANES；Grouping=无。")
   )
 }
 
@@ -451,8 +516,14 @@ if ("Smoke" %in% names(df)) {
 
 # S10 per IQR (main) + per unit (refit without IQR scaling) for FDR hits
 hits <- utils::read.csv(hits_csv, stringsAsFactors = FALSE)
-hit_cols <- intersect(hits$exposure, scr$keep)
+hit_cols <- if ("exposure" %in% names(hits)) intersect(hits$exposure, scr$keep) else character(0)
 s10_rows <- list()
+if (!length(hit_cols)) {
+  writeLines(
+    "No FDR hits; Table S10 per-IQR vs per-unit skipped.",
+    file.path(tab_dir, "Table S10. Per IQR and per unit associations for FDR hits.NOTE.txt")
+  )
+}
 for (x in hit_cols) {
   raw <- sub("_(ln|bin)$", "", x)
   # IQR from main table
@@ -801,37 +872,48 @@ if (file.exists(wqs_w) && requireNamespace("ggplot2", quietly = TRUE)) {
 }
 
 # ---------- Table S12 methods note ----------
+.write_outcome_s12 <- if (identical(opt$disease, "hashimoto")) {
+  "Hashimoto thyroiditis (antibody DN; RenXinyu no-age-limit)"
+} else {
+  "Ever any cancer (MCQ220)"
+}
 writeLines(c(
-  "# Table S12. Methodological comparison (paper vs this pan-cancer delivery)",
+  paste0("# Table S12. Methodological comparison (paper vs this ", opt$disease, " delivery)"),
   "",
-  "| Item | Dong 2026 periodontitis | This pan-cancer delivery |",
+  paste0("| Item | Dong 2026 periodontitis | This ", opt$disease, " delivery |"),
   "|---|---|---|",
-  "| Outcome | Periodontitis (CDC/AAP) | Ever any cancer (MCQ220) |",
+  paste0("| Outcome | Periodontitis (CDC/AAP) | ", .write_outcome_s12, " |"),
   "| Cycle | NHANES 2013-2014 | Multi-cycle NHANES with toxicant coverage |",
   paste0("| Age | >=20 | >=", opt$min_age, " |"),
   "| Urine creatinine | Adjust urine toxicants | Same (/URXUCR*100); require URXUCR>0 |",
   "| Weight | wtsa2yr for survey parts; ExWAS unweighted | Require WTSA2YR>0; ExWAS unweighted; ERS weighted |",
   "| ExWAS | Unweighted + BH-FDR; full covariates | Same; Smoke excluded from main ExWAS |",
-  "| Dental covariates | Last dental visit, mouthwash, floss | Dropped (N/A for cancer) |",
+  "| Dental covariates | Last dental visit, mouthwash, floss | Dropped (N/A) |",
   "| Gender | Included | Included (both sexes) |",
   "| ERS | Adaptive elastic-net; B=1000 | Same; glmnet adaptive (gcdnet optional) |",
   "| WQS | gWQS q=4 | Same |",
-  "| Mediation | mediation package exploratory | Product-method exploratory on available CBC indices |",
+  "| Mediation | mediation package exploratory | Exploratory on available CBC/inflam indices |",
   "",
   "Software seeds: mice/ExWAS 123456; WQS 123456; ERS bootstrap 123456 (paper also lists 2024 for some elastic-net)."
 ), file.path(tab_dir, "Table S12. Methodological comparison.md"))
 
 # Methods stub
+.write_pop <- if (identical(opt$disease, "hashimoto")) {
+  paste0("- Population: NHANES cycles with antibody outcome; Age>=", opt$min_age,
+         "; cases=Hashimoto DN=1; controls=DN=0 (RenXinyu no-age-limit definition).")
+} else {
+  paste0("- Population: NHANES multi-cycle; Age>=", opt$min_age, "; cases=MCQ220=1; controls=MCQ220=2.")
+}
 writeLines(c(
-  "# Methods_statistical_analysis (pan-cancer toxicant ExWAS)",
+  paste0("# Methods_statistical_analysis (", opt$disease, " toxicant ExWAS)"),
   "",
-  "Aligned to Dong et al. Ecotoxicology and Environmental Safety 2026 (EWAS-new), adapted to pan-cancer.",
-  paste0("- Population: NHANES multi-cycle; Age>=", opt$min_age, "; cases=MCQ220=1; controls=MCQ220=2."),
+  paste0("Aligned to Dong et al. Ecotoxicology and Environmental Safety 2026 (EWAS-new), adapted to ", opt$disease, "."),
+  .write_pop,
   "- Exclusions: missing urinary creatinine; non-positive WTSA2YR; person-level missing >1/3 of cycle toxicant panel.",
   "- Toxicants: LOD screen (drop if missing>40% or underLOD>90%; binary if underLOD>30%; else ln); urine creatinine adjustment.",
   "- ExWAS: unweighted logistic; OR per IQR; mice m=5 maxit=5 seed=123456 on covariates; Rubin; BH-FDR.",
   "- Covariates: Age, Gender, Race, Education, Marital_Status, PIR, BMI, Alcohol_drinking, eGFR (no Smoke in main; no dental vars).",
-  "- ERS: adaptive elastic-net on FDR hits; bootstrap inclusion; survey-weighted logistic Model1/Model2.",
+  "- ERS: adaptive elastic-net on full screened panel (Dong); bootstrap inclusion; survey-weighted logistic Model1/Model2.",
   "- RCS: ns(df=2); WQS: gWQS q=4; Mediation: exploratory.",
   "",
   "## Software",
@@ -840,7 +922,7 @@ writeLines(c(
 
 # ---------- 清单校验 ----------
 need_tabs <- c(
-  "Table 1. Baseline characteristics by cancer status.csv",
+  .t1_bn,
   "Table 2. ExWAS toxicant associations.csv",
   "Table S1. Toxicant analyte characteristics and LOD screen.csv",
   "Table S2. Familywise FDR ExWAS.csv",

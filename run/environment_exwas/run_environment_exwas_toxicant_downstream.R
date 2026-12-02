@@ -10,12 +10,13 @@
 #
 args <- commandArgs(trailingOnly = TRUE)
 opt <- list(
-  disease = "prostate", out = NULL, min_age = 45L,
+  disease = "prostate", out = NULL, min_age = 45L, age_max = NULL,
+  sex = "both",
   require_urine_creat = TRUE, creat_adjust = TRUE,
   require_weight = NULL,
   covars_set = "none", include_smoke = FALSE,
   hits_csv = NULL, bootstrap = 200L, wqs_boot = 200L,
-  weight_col = "WTSA2YR"
+  weight_col = "WTSA2YR", data_dir = NULL
 )
 i <- 1L
 while (i <= length(args)) {
@@ -23,10 +24,13 @@ while (i <= length(args)) {
   if (a == "--disease" && i < length(args)) { opt$disease <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--out" && i < length(args)) { opt$out <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--min-age" && i < length(args)) { opt$min_age <- as.integer(args[[i + 1L]]); i <- i + 2L
+  } else if (a == "--age-max" && i < length(args)) { opt$age_max <- as.integer(args[[i + 1L]]); i <- i + 2L
+  } else if (a == "--sex" && i < length(args)) { opt$sex <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--hits-csv" && i < length(args)) { opt$hits_csv <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--bootstrap" && i < length(args)) { opt$bootstrap <- as.integer(args[[i + 1L]]); i <- i + 2L
   } else if (a == "--wqs-boot" && i < length(args)) { opt$wqs_boot <- as.integer(args[[i + 1L]]); i <- i + 2L
   } else if (a == "--covars-set" && i < length(args)) { opt$covars_set <- args[[i + 1L]]; i <- i + 2L
+  } else if (a == "--data-dir" && i < length(args)) { opt$data_dir <- args[[i + 1L]]; i <- i + 2L
   } else if (a == "--require-urine-creat") { opt$require_urine_creat <- TRUE; i <- i + 1L
   } else if (a == "--no-creat-adjust") { opt$creat_adjust <- FALSE; i <- i + 1L
   } else if (a == "--require-weight" && i < length(args)) {
@@ -37,8 +41,11 @@ while (i <= length(args)) {
   } else if (a == "--no-smoke") { opt$include_smoke <- FALSE; i <- i + 1L
   } else stop("未知参数: ", a, call. = FALSE)
 }
+opt$sex <- match.arg(tolower(opt$sex), c("both", "female", "male", "f", "m", "2", "1"))
+if (opt$sex %in% c("f", "2")) opt$sex <- "female"
+if (opt$sex %in% c("m", "1")) opt$sex <- "male"
 if (is.null(opt$out)) stop("需要 --out", call. = FALSE)
-opt$disease <- match.arg(opt$disease, c("prostate", "breast", "pancancer"))
+opt$disease <- match.arg(opt$disease, c("prostate", "breast", "pancancer", "hashimoto"))
 opt$covars_set <- match.arg(opt$covars_set, c("none", "age", "demo", "full"))
 
 ca <- commandArgs(trailingOnly = FALSE)
@@ -57,16 +64,47 @@ to_host_path <- function(p) {
   p <- chartr("\\", "/", p)
   if (grepl("^/mnt/[A-Za-z]/", p)) paste0(toupper(substr(p, 6, 6)), ":/", substring(p, 8)) else p
 }
-data_dir <- to_host_path("/mnt/g/02block_result/51_gastric cancer/environment_41380607/data")
+data_dir <- to_host_path(
+  if (!is.null(opt$data_dir) && nzchar(opt$data_dir)) {
+    opt$data_dir
+  } else if (identical(opt$disease, "hashimoto")) {
+    "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/data/exwas_toxicant"
+  } else if (dir.exists("/mnt/g/02block_result/58_cancer/environment_41380607/data")) {
+    "/mnt/g/02block_result/58_cancer/environment_41380607/data"
+  } else {
+    "/mnt/g/02block_result/51_gastric cancer/environment_41380607/data"
+  }
+)
 out <- to_host_path(opt$out)
 exwas_ensure_dir(out)
 
 exwas_log("==== toxicant downstream ", opt$disease, " Age>=", opt$min_age,
           " ExWAS-covars=", opt$covars_set, " ====")
+exwas_log("data_dir=", data_dir)
 
 # 1) 重建与筛查一致的分析表
 built <- exwas_tox_build_cancer_table(opt$disease, data_dir, min_age = opt$min_age)
 d0 <- built$data
+if (!identical(opt$sex, "both")) {
+  g_num <- if ("RIAGENDR" %in% names(d0)) {
+    exwas_to_num(d0$RIAGENDR)
+  } else if ("Gender" %in% names(d0)) {
+    ifelse(grepl("^[Ff]|Female|女", as.character(d0$Gender)), 2,
+           ifelse(grepl("^[Mm]|Male|男", as.character(d0$Gender)), 1, NA_real_))
+  } else {
+    rep(NA_real_, nrow(d0))
+  }
+  want_g <- if (identical(opt$sex, "female")) 2 else 1
+  d0 <- d0[is.finite(g_num) & g_num == want_g, , drop = FALSE]
+  exwas_log("下游限制性别=", opt$sex, " → n=", nrow(d0),
+            " 病例=", sum(d0$DN == 1, na.rm = TRUE))
+}
+if (!is.null(opt$age_max) && is.finite(opt$age_max)) {
+  aa <- if ("Age" %in% names(d0)) exwas_to_num(d0$Age) else exwas_to_num(d0$RIDAGEYR)
+  d0 <- d0[is.finite(aa) & aa <= as.numeric(opt$age_max), , drop = FALSE]
+  exwas_log("下游限制 Age<=", opt$age_max, " → n=", nrow(d0),
+            " 病例=", sum(d0$DN == 1, na.rm = TRUE))
+}
 if (isTRUE(opt$require_urine_creat)) {
   ucr0 <- exwas_to_num(d0$URXUCR)
   d0 <- d0[is.finite(ucr0) & ucr0 > 0, , drop = FALSE]
@@ -96,8 +134,8 @@ df$SDMVSTRA_cyc <- as.integer(
   interaction(as.character(df$cycle), exwas_to_num(df$SDMVSTRA), drop = TRUE, lex.order = TRUE)
 )
 
-# ERS/RCS/中介 Model2：原文前述协变量；泛癌含 Gender；默认无 Smoke
-sex_strat <- opt$disease != "pancancer"
+# ERS/RCS/中介 Model2：原文前述协变量；单性别亚组不含 Gender；默认无 Smoke
+sex_strat <- (!opt$disease %in% c("pancancer", "hashimoto")) || !identical(opt$sex, "both")
 want_m2 <- exwas_tox_cancer_covars(
   sex_stratified = sex_strat, include_smoke = isTRUE(opt$include_smoke)
 )
@@ -258,7 +296,7 @@ if (length(wqs_pool) >= 2L && requireNamespace("gWQS", quietly = TRUE)) {
     } else "")
   )
   suppressPackageStartupMessages(library(gWQS))
-  try_pos_first <- isTRUE(opt$disease %in% c("pancancer", "breast"))
+  try_pos_first <- isTRUE(opt$disease %in% c("pancancer", "breast", "hashimoto"))
   pos_order <- if (try_pos_first) c(TRUE, FALSE) else c(FALSE, TRUE)
   fit_w <- NULL
   for (bp in pos_order) {
@@ -301,6 +339,9 @@ if (length(wqs_pool) >= 2L && requireNamespace("gWQS", quietly = TRUE)) {
 # 正式 Fig5/S4 重建入口：run/environment_exwas/rebuild_pancancer_fig5_mediation.R
 meds <- if (isTRUE(opt$disease %in% c("pancancer", "breast", "prostate", "gastric"))) {
   exwas_tox_cancer_mediators_default()
+} else if (identical(opt$disease, "hashimoto")) {
+  # 桥本：炎症/免疫细胞通路中介（基线 CBC 可算）
+  c("WBC", "NEUT", "MONO", "NLR", "SII", "SIRI", "CRP", "HSCRP")
 } else {
   c("WBC", "NEUT", "MONO", "NLR", "SII", "SIRI")
 }
@@ -337,6 +378,13 @@ if (length(med_rows)) {
 
 # 8) 分层 ExWAS（原文 Fig3：Age<60 / >=60；粗模型命中池上重估）
 exwas_log("分层 ExWAS（Age / 命中池）")
+if (!length(hit_cols)) {
+  writeLines(
+    "No FDR hits; stratified ExWAS on hit pool skipped.",
+    file.path(out, "Table_S3_S4_stratified_ExWAS_crudeHits_skipped.txt")
+  )
+  exwas_log("分层 ExWAS 跳过：FDR 命中池为空")
+} else {
 df$age60 <- ifelse(exwas_to_num(df$Age) < 60, "<60", ">=60")
 strata <- list(
   age_lt60 = which(df$age60 == "<60"),
@@ -363,6 +411,7 @@ if (length(stab)) {
   utils::write.csv(stab_df, file.path(out, "Table_S3_S4_stratified_ExWAS_crudeHits.csv"),
                    row.names = FALSE)
   exwas_log("分层 ExWAS 行数=", nrow(stab_df))
+}
 }
 
 # 9) 命中毒物相关矩阵（原文 Fig4A 风格）
