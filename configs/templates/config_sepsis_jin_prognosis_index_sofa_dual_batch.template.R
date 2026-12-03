@@ -53,7 +53,20 @@
   subgroup_fallback_enable = FALSE,
   feishu_enable            = TRUE,
 
-  model3_required_factors  = character(0)
+  model3_required_factors  = character(0),
+
+  ## 脓毒症文献核心临床协变量（禁暴露成分/SOFA 分层/疾病共病进 Model·nomo）
+  lock_covariates_preset = TRUE,
+  harmonized_model1 = c("Age", "Gender", "Race"),
+  harmonized_model2 = c(
+    "Age", "Gender", "Race",
+    "Temperature", "RR", "Creatinine", "PH", "PaO2",
+    "Neutrophil_Count", "PT", "CRP"
+  ),
+  common_model_factors = c(
+    "Temperature", "RR", "Creatinine", "PH", "PaO2",
+    "Neutrophil_Count", "PT", "CRP"
+  )
 )
 
 .study_config_file <- {
@@ -267,13 +280,17 @@ config$rcs_sofa_horizon <- list(
   plot_x_quantiles = c(0.01, 0.99)
 )
 
-## 诺模图 Fig2：主库 Model2(UV→VIF) 候选 + backward；次库 inherit_from_primary
+## 诺模图 Fig2：文献核心临床池 + 强制暴露；backward；不强制 SOFA；次库 inherit
 config$logistic_nomogram <- list(
   enable = TRUE,
   selection = "backward",
   selection_alpha = 0.05,
-  candidate_mode = "model2",
-  candidate_features = NULL,
+  candidate_mode = "explicit",
+  candidate_features = c(
+    "Age", "Temperature", "RR", "Creatinine", "PH", "PaO2",
+    "Neutrophil_Count", "PT", "CRP"
+  ),
+  force_sofa = TRUE,              # 对齐 Jin：列线图强制暴露+SOFA
   inherit_from_primary = TRUE,
   include_comorbidities = FALSE,
   max_features = 12L,
@@ -286,6 +303,24 @@ config$logistic_nomogram <- list(
   seed = 42L
 )
 
+config$methods <- utils::modifyList(config$methods %||% list(), list(
+  covariate_selection = paste0(
+    "Covariates were selected by univariate screening, VIF filtering, ",
+    "backward elimination, and prior literature."
+  )
+))
+
+## survival_dual_batch_build 末尾会 rm(.study)，此处写死文献名单
+.sepsis_lit_m1 <- c("Age", "Gender", "Race")
+.sepsis_lit_m2 <- c(
+  "Age", "Gender", "Race",
+  "Temperature", "RR", "Creatinine", "PH", "PaO2",
+  "Neutrophil_Count", "PT", "CRP"
+)
+.sepsis_lit_clinical <- c(
+  "Temperature", "RR", "Creatinine", "PH", "PaO2",
+  "Neutrophil_Count", "PT", "CRP"
+)
 config$dual_db <- utils::modifyList(config$dual_db %||% list(), list(
   combine_figures = utils::modifyList(
     (config$dual_db %||% list())$combine_figures %||% list(),
@@ -294,7 +329,13 @@ config$dual_db <- utils::modifyList(config$dual_db %||% list(), list(
   harmonization = utils::modifyList(
     (config$dual_db %||% list())$harmonization %||% list(),
     list(
-      covariate_source = "vif_screen",
+      lock_covariates_preset = TRUE,
+      common_model_factors = .sepsis_lit_clinical,
+      harmonized_model1_nhanes = .sepsis_lit_m1,
+      harmonized_model2_nhanes = .sepsis_lit_m2,
+      harmonized_model1_mimic = .sepsis_lit_m1,
+      harmonized_model2_mimic = .sepsis_lit_m2,
+      covariate_source = "vif_final",  # 保留 S5/S6（勿因 vif_screen 省略）
       lock_from_primary = TRUE,
       gate_b_lock_mode = "primary",
       require_same_clinical_cols = TRUE,
@@ -305,10 +346,13 @@ config$dual_db <- utils::modifyList(config$dual_db %||% list(), list(
     )
   )
 ))
+rm(.sepsis_lit_m1, .sepsis_lit_m2, .sepsis_lit_clinical)
 
 config$shap_glm <- list(
   enable = TRUE,
-  label = "SHAP for logistic nomogram (in-hospital mortality; not bare best-model)"
+  jin_fig3 = TRUE,
+  explain_backend = "xgboost",
+  label = "Fig3 SHAP (features = per-horizon backward nomogram; xgboost TreeSHAP)"
 )
 
 ## 兼容旧键（块内仍可读）；新课题以方法键为准
@@ -324,17 +368,34 @@ config$jin_index_sofa <- list(
   shap = config$shap_glm
 )
 
-## 中介：预后套路 — 血检池 LM 筛显著 → 双库锁 best（勿点名 TotalCo2）
+## 中介：LM 相关 → 中介；双库共有实验室；禁暴露成分/疾病/分层（勿预点名 TotalCo2）
+## Fig4 用 compose_jin_mediation_fig4.R（A 路径 + B/C/D bootstrap 密度）
 config$mediation_prognosis <- utils::modifyList(config$mediation_prognosis %||% list(), list(
   diagram_enable = TRUE,
-  mediators = NULL,
-  best_mediator = NULL,
   mediators_strict_only = FALSE,
+  also_include_lm_sig_mediators = TRUE,
   dual_library_lm_screen = TRUE,
+  dual_db_lock_shared_lm_mediators = TRUE,
   dual_db_lock_best_mediator = TRUE,
+  dual_db_require_both_significant = TRUE,
+  bootstrap_iter = 1000L,
+  lm_screen_exclude_vars = c(
+    "Hematocrit", "Hemoglobin", "RBC",
+    "SOFA", "SOFA_bin", "SOFA_score", "Index_SOFA_Q",
+    "Age", "Age_Group", "Gender", "Sex",
+    "Hypertension", "T2DM", "BMI", "BMI_Group"
+  ),
+  exclude_mediators = c(
+    "Hematocrit", "Hemoglobin", "RBC",
+    "SOFA", "SOFA_bin", "SOFA_score", "Index_SOFA_Q",
+    "Age", "Age_Group", "Gender", "Sex",
+    "Hypertension", "T2DM", "BMI", "BMI_Group"
+  ),
   skip_export_if_ns = TRUE,
   outcome_label = "In-hospital all-cause mortality"
 ))
+config$mediation_prognosis[["mediators"]] <- character(0)
+config$mediation_prognosis[["best_mediator"]] <- ""
 
 ## 连续暴露 × SOFA_bin 交互（复用 10_cox/cox_interaction；须在 derived_grouping 之后）
 ## pause_enable=FALSE：层内/编码异常时跳过交互块，不因 PAUSE 拖死整指标

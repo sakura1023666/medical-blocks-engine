@@ -355,7 +355,7 @@
 ###############################################################################
 block_mediation_prognosis <- function(ctx, exposure = NULL, mediators = NULL,
                                  time_var = NULL, event_var = NULL,
-                                 covariates = NULL, bootstrap_iter = 100,
+                                 covariates = NULL, bootstrap_iter = NULL,
                                  standardize_mediator = FALSE, seed = 1234, ...) {
   # dual-batch worker 的 getwd()/project$root 是课题目录，不含 Blocks/；优先 MEDICAL_BLOCKS_ROOT
   .engine_root <- function() {
@@ -401,7 +401,9 @@ block_mediation_prognosis <- function(ctx, exposure = NULL, mediators = NULL,
   } else {
     character(0)
   }
-  bootstrap_iter <- bootstrap_iter %||% bl_cfg$bootstrap_iter %||% 100
+  ## 形参默认须为 NULL，否则 bootstrap_iter=100 会盖掉 config$mediation_prognosis$bootstrap_iter
+  bootstrap_iter <- as.integer(bootstrap_iter %||% bl_cfg$bootstrap_iter %||% 1000L)[1L]
+  if (!is.finite(bootstrap_iter) || bootstrap_iter < 50L) bootstrap_iter <- 1000L
   standardize_mediator <- isTRUE(bl_cfg$standardize_mediator %||% TRUE)
   seed <- seed %||% bl_cfg$seed %||% cfg$splitting$seed %||% 1234
 

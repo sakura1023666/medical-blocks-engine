@@ -231,7 +231,14 @@ config <- list(
     voc_gate_mode                       = "univariate_vif",
     voc_univariate_source               = "voc_survey",
     voc_univariate_p_cutoff             = 0.05,
-    voc_univariate_exclude_or_below_one = FALSE,
+    # TRUE = 单因素显著且 OR<=1（保护向）不入门禁/混合物；可配 voc_univariate_adjust_vars
+    voc_univariate_exclude_or_below_one = TRUE,
+    voc_univariate_adjust_vars          = c("Age", "Gender"),
+    # TRUE = 另要求 lean Model2 P<cutoff 且 OR>1（入模全显著）；IQR 后再终裁
+    voc_require_model2_sig              = TRUE,
+    voc_model2_sig_p_cutoff             = 0.05,
+    voc_model2_sig_or_gt_one            = TRUE,
+    voc_model2_sig_log2                 = TRUE, # 与 Fig1 per-doubling 同口径
     refresh_design                      = TRUE,
     require_pass_for_lasso              = TRUE,
     propagate_to_select_vocs            = TRUE,

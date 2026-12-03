@@ -69,25 +69,124 @@ trajectory_fcimb_methods_lines <- function(
   }
 
   dig <- trajectory_fcimb_pub_digits_defaults()
+  # P0 iron rules (COPD WPR 2026-12): sole attrition version F; 28-day mortality
+  # (not pure in-hospital); no Fine-Gray when event includes post-discharge deaths;
+  # PAMM cov = locked set without Lymphocyte percent; dynpred Class count = ng.
   c(
     sprintf("# Statistical analysis (%s trajectory — COPD ICU)", ix_disp),
     "",
     "## Study design",
-    "This dual-database trajectory–prognosis study used MIMIC-IV as the derivation cohort and eICU-CRD as the external validation cohort. Eligible adults with COPD admitted to ICU were followed for 28-day in-hospital mortality. Longitudinal white-cell–platelet ratio trajectories were modelled with joint latent class mixed models (JLCM); class membership was linked to mortality with piecewise Cox models, landmark dynamic prediction, and piece-wise exponential additive mixed models (PAMM).",
+    sprintf(
+      paste0(
+        "This dual-database trajectory–prognosis study used MIMIC-IV as the derivation cohort ",
+        "and eICU-CRD as the external validation cohort. Eligible adults with COPD admitted to ICU ",
+        "were followed for **admission-anchored 28-day mortality**. Longitudinal %s trajectories ",
+        "were modelled with joint latent class mixed models (JLCM); class membership was linked to ",
+        "mortality with piecewise Cox models, landmark dynamic prediction, and piece-wise exponential ",
+        "additive mixed models (PAMM). **Scope of this delivery: %s only.**"
+      ),
+      ix_disp, ix_disp
+    ),
+    "",
+    "## Cohort attrition (version F; sole reporting version)",
+    paste0(
+      "Starting pools were the COPD D02 extracts with 28-day survival fields ",
+      "(Figure S1). **Excluded for insufficient ", ix_disp, " trajectory data** is the union of ",
+      "two coded filters: (i) fewer than 2 non-missing index days when building `12_", toupper(ix),
+      ".RData`; (ii) day-1 index not finite after merge (`trajectory_filter_to_index_cohort`). ",
+      "For WPR this equals MIMIC 50+32=82 and eICU 375+276=651. Analytic samples are the post-filter ",
+      "JLCM cohorts. MICE fit on these rows **did not remove additional participants**; older ",
+      "attrition labels “After imputation” were misnomers for the trajectory filter. ",
+      "**Do not report a parallel ICU-wide stepwise chain (legacy version I) alongside version F.**"
+    ),
+    "",
+    "## Outcome definition (P0-critical)",
+    paste0(
+      "- Time zero: ICU admission.\n",
+      "- Event indicator: `death_within_hosp_28days` mapped to `survival_28d`.\n",
+      "- This equals **death within 28 days of admission**, including deaths after hospital ",
+      "discharge within that window. It is **not** identical to `is_hosp_dead` (in-hospital death only).\n",
+      "- Display term: **28-day mortality** (not “in-hospital death”).\n",
+      "- Fine–Gray models treating alive discharge as a competing event are **not reported** when ",
+      "post-discharge deaths within 28 days are counted as events."
+    ),
     "",
     "## Exposure",
     formula_line,
-    sprintf("Primary JLCM solution used %d latent classes (BIC among high-entropy candidates after dual-database covariate lock; classes <5%% of the derivation cohort are disclosed). Validation applied discovery parameters without re-estimating mean trajectories. Class-stratified displays report assigned membership (derivation class counts sum to the analytic N; external validation may omit a small number of patients without assignable class under the locked discovery model—disclose panel n in Figure 1 legends when the sum is below the analytic N).", ng),
+    sprintf(
+      paste0(
+        "Primary JLCM solution used **%d** latent classes (BIC among high-entropy candidates after ",
+        "dual-database covariate lock; classes <5%% of the derivation cohort are disclosed). ",
+        "Validation applied discovery parameters without re-estimating mean trajectories. ",
+        "Dynamic-prediction legends (Figures 3–4) must show exactly %d classes (no extra Class bands)."
+      ),
+      ng, ng
+    ),
     "",
     "## Covariates",
-    sprintf("Adjusted JLCM, PAMM burden models, and class–mortality models used one locked dual-database set: %s. Lymphocyte percent was unavailable in eICU and was excluded so derivation and validation shared an identical adjustment set. Exposure components were not entered as covariates.", cov_txt),
+    sprintf(
+      paste0(
+        "Candidate clinical covariates were screened on the derivation cohort with univariate Cox ",
+        "models (entry P < 0.10), then multicollinearity screening with GVIF (strict threshold = 4; ",
+        "loose = 10). The final dual-database locked set for JLCM survival linkage, PAMM, and ",
+        "class–mortality models was **%s**. Lymphocyte percent was unavailable in eICU and was ",
+        "excluded so both databases share an identical adjustment set. PAMM gam terms match this ",
+        "set (no lymphocyte percent). Exposure components were not entered as covariates."
+      ),
+      cov_txt
+    ),
+    "",
+    "## Exposure time grid",
+    paste0(
+      "Daily WPR values were taken from ICU hospital-day laboratory panels relative to ICU admission ",
+      "(hospital/ICU day 1 through day 28), not calendar dates. JLCM / PAMM used the same day index ",
+      "(`time_day` = 1…28)."
+    ),
     "",
     "## Statistical models",
-    "JLCM (lcmm) estimated class-specific trajectories and posterior class probabilities. Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally searched cut. Dynamic prediction used Weibull landmark models; discrimination compared dynamic versus static AUC by landmark day. PAMM (pammtools + mgcv) estimated continuous time-varying log-hazard surfaces and exposure-burden associations. Sensitivity analyses repeated JLCM / dynpred / PAMM under a 28-day complete follow-up mortality definition.",
+    paste0(
+      "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
+      "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
+      "searched cut on derivation (locked for validation; WPR cut = 14 days). Dynamic prediction used ",
+      "Weibull landmark models at days 3, 5, 7, and 12; discrimination compared dynamic versus static ",
+      "AUC by landmark day (Figure S2, days 1–14). ",
+      "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
+      "exposure-burden associations. Tables S7–S11 (adjusted piecewise Cox, PAMM exposure-metric Cox, ",
+      "and class–mortality Cox) were fit on each of the m = 5 completed datasets and combined by ",
+      "Rubin's rules; latent class labels were fixed from the JLCM solution on complete dataset #1."
+    ),
+    "",
+    "## Sensitivity: 28-day complete follow-up (Figures S4–S6)",
+    paste0(
+      "Primary event uses the extract flag `death_within_hosp_28days` (admission-anchored 28-day ",
+      "mortality, including post-discharge deaths in window). Sensitivity re-derived the event from ",
+      "timestamps: let Δ = dead_time − icu_intime (days); event = 1 if dead_time is observed and ",
+      "0 ≤ Δ ≤ 28, else 0; follow-up time = min(28, Δ) if event = 1, else 28. JLCM / dynpred / PAMM ",
+      "were refit under this complete-follow-up definition (Figures S4–S6)."
+    ),
+    "",
+    "## Imputation",
+    paste0(
+      "MICE (`mice`), method = cart, m = 5, maxit = 5, seed = 42558177. The imputed variable set was ",
+      "the analysis baseline matrix after analysis_exclusion, excluding composite-index columns and ",
+      "outcome/administrative leak variables listed in config (`exclude_from_mice_cols`); the outcome ",
+      "was not used to drop rows at the MI step. Complete dataset #1 was used for operational layers ",
+      "(Table 1, Figures, JLCM class assignment). Inferential Cox tables S7–S11 used Rubin's rules ",
+      "across m = 5. Baseline Tables S1–S2 Included columns mirror Table 1 (complete #1); Excluded ",
+      "columns remain unimputed raw."
+    ),
     "",
     "## Reporting digits (literature-aligned)",
-    sprintf("Numeric display follows the index literature and project publication rules: hazard ratios and 95%% CIs to %d decimal places; P values to %d decimals or <0.001 / >0.999; descriptive continuous statistics and percentages up to %d decimals with trailing zeros trimmed; AUC / C-index to 3 decimals; entropy to 3 decimals; counts with thousands separators. Display labels use Times New Roman (Liberation Serif fallback) and never show programming underscores.",
-            dig$est, dig$p, dig$desc),
+    sprintf(
+      paste0(
+        "Numeric display follows the index literature and project publication rules: hazard ratios and ",
+        "95%% CIs to %d decimal places; P values to %d decimals or <0.001 / >0.999; descriptive continuous ",
+        "statistics and percentages up to %d decimals with trailing zeros trimmed; AUC / C-index to 3 decimals; ",
+        "entropy to 3 decimals; counts with thousands separators. Display labels use Times New Roman ",
+        "(Liberation Serif fallback) and never show programming underscores."
+      ),
+      dig$est, dig$p, dig$desc
+    ),
     "",
     "## Figure and table order",
     "Delivery numbering follows Frontiers CIMB fcimb-16-1871653 where counterparts exist:",
@@ -97,14 +196,14 @@ trajectory_fcimb_methods_lines <- function(
     "- Figure 3: dynamic prediction (MIMIC derivation)",
     "- Figure 4: dynamic prediction (eICU external)",
     "- Figure 5–6: PAMM time-varying association panels",
-    "- Figure S1: flowchart",
+    "- Figure S1: flowchart (version F only)",
     "- Figure S2: dynamic versus static time-dependent AUC",
     "- Figure S3: PAMM Days × exposure Log(HR) surface",
     "- Figure S4–S6: sensitivity trajectory / dynpred / PAMM",
     "- Tables 1 / S1–S11: baseline, selection metrics, posterior probabilities, time-dependent HR, exposure burden, class–mortality associations",
     "",
     "## Software",
-    "Analyses were performed in R. Core packages included lcmm, survival, pammtools, mgcv, survminer, openxlsx, forestploter, data.table, and ggplot2. Exact versions are listed in Methods software versions.txt."
+    "Analyses were performed in R. Core packages included lcmm, survival, pammtools, mgcv, survminer, openxlsx, forestploter, data.table, ggplot2, and mice. Exact versions are listed in Methods software versions.txt."
   )
 }
 
@@ -160,7 +259,7 @@ trajectory_fcimb_write_midterm_report <- function(
     client = "天涯",
     no_date = TRUE,
     ng = 4L,
-    outcome_lab = "28天院内死亡",
+    outcome_lab = "28天死亡",
     methods_lab = "JLCM轨迹、分段Cox、动态预测、PAMM",
     database = "MIMIC-IV、eICU",
     formula_lines = NULL) {
@@ -321,7 +420,7 @@ trajectory_fcimb_write_midterm_report <- function(
   if (!is.na(f2)) {
     body[[length(body) + 1L]] <- sec(
       "生存曲线", figure = f2, caption = "按轨迹类别的 Kaplan–Meier 曲线",
-      annotation = "按潜类别分层的 28 天院内死亡 KM，分库展示，并给出分段 landmark 与 log-rank。高风险轨迹类生存更低；时依 HR 见补充表。"
+      annotation = "按潜类别分层的 admission-anchored 28 天死亡 KM（含出院后 28 天内死亡；非纯院内死亡），分库展示，并给出分段 landmark 与 log-rank。高风险轨迹类生存更低；时依 HR 见补充表。"
     )
   }
   if (!is.na(f3)) {
@@ -443,11 +542,12 @@ trajectory_fcimb_write_midterm_report <- function(
   .ann_s11 <- {
     tb <- .pick("^Table S11\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
     if (is.null(df)) {
-      "轨迹类与 28 天院内死亡的因特异 HR 与 Fine-Gray sHR；参照 Class 1。"
+      "轨迹类与 28 天死亡的因特异 Cox HR（参照 Class 1）。事件含出院后死亡，故不报告 Fine-Gray（存活出院为竞争）。"
     } else {
       paste0(
-        "因特异 / Fine-Gray（参照 Class 1）。Class 2：", .cell(df, 3L, 2L), " / ", .cell(df, 3L, 3L),
-        "；Class 4：", .cell(df, 5L, 2L), " / ", .cell(df, 5L, 3L), "。事件与竞争出院人数见表脚注。"
+        "因特异 Cox only（参照 Class 1；无 Fine-Gray）。Class 2：", .cell(df, 3L, 2L),
+        "；Class 3：", .cell(df, 4L, 2L),
+        "；Class 4：", .cell(df, 5L, 2L), "。事件定义与脚注见 Table S11。"
       )
     }
   }
@@ -466,13 +566,13 @@ trajectory_fcimb_write_midterm_report <- function(
   .add_tab("^Table S8\\.", "外验时依风险比", "外验分段 Cox 时依 HR", .ann_s8)
   .add_tab("^Table S9\\.", "发现集暴露负担关联", "发现集暴露指标与死亡", .ann_s9)
   .add_tab("^Table S10\\.", "外验暴露负担关联", "外验暴露指标与死亡", .ann_s10)
-  .add_tab("^Table S11\\.", "轨迹类别与院内死亡", "轨迹类与 28 天院内死亡（因特异/竞争风险）", .ann_s11)
+  .add_tab("^Table S11\\.", "轨迹类别与28天死亡", "轨迹类与 28 天死亡（因特异 Cox；无 Fine-Gray）", .ann_s11)
   .concl <- list(
     sprintf(
       "在 MIMIC-IV 发现集与 eICU 外验中，%s 纵向轨迹主分析锁定 %d 类（选类见 BIC/Entropy 补充表）。",
       ix_disp, ng_i
     ),
-    "相对参照类，高风险轨迹类在分段 Cox 与因特异/竞争风险模型中对应更高的 28 天院内死亡风险；外验方向应与发现集一致（见时依 HR 与 S11）。",
+    "相对参照类，高风险轨迹类在分段 Cox 与因特异 Cox（无 Fine-Gray）中对应更高的 28 天死亡风险；外验方向应与发现集一致（见时依 HR 与 S11）。",
     "连续暴露及高阈值/高暴露比例与死亡风险相关；低暴露累积负担若为 NE 已在表中标明。完整随访敏感性用于核对轨迹与 PAMM 方向。",
     "结果为观察性关联，未作因果推断；双库基线与共病负担不同，外推需谨慎。"
   )
@@ -481,7 +581,7 @@ trajectory_fcimb_write_midterm_report <- function(
       title = "研究背景与方法摘要",
       intro = list(
         sprintf(
-          "本研究在 COPD ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 %s 纵向轨迹类别与 28 天院内死亡的关联。",
+          "本研究在 COPD ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 %s 纵向轨迹类别与入院锚定 28 天死亡（含出院后）的关联。",
           ix_disp
         ),
         sprintf(

@@ -404,6 +404,7 @@ trajectory_rank_covariates_by_univar <- function(vars, ctx) {
 
 trajectory_select_survival_covariates <- function(d, candidates, ctx, cfg) {
   bl_cfg <- cfg$trajectory_jlcm %||% cfg
+  cfg_full <- if (!is.null(ctx$config)) ctx$config else cfg
   max_n <- suppressWarnings(as.integer(bl_cfg$survival_covariate_max %||% 5L)[1L])
   if (!is.finite(max_n) || max_n < 1L) max_n <- 5L
   continuous_only <- isTRUE(bl_cfg$survival_covariate_continuous_only %||% TRUE)
@@ -411,6 +412,53 @@ trajectory_select_survival_covariates <- function(d, candidates, ctx, cfg) {
   candidates <- unique(as.character(candidates))
   candidates <- candidates[nzchar(candidates)]
   if (is.data.frame(d)) candidates <- intersect(candidates, names(d))
+
+  # 引擎硬规则：JLCM survival 不得含当前暴露成分 / 其它复合指标 / 暴露本身
+  dropped_exposure_related <- character(0)
+  before_ban <- candidates
+  if (exists("pipeline_strip_exposure_component_vars", mode = "function")) {
+    candidates <- pipeline_strip_exposure_component_vars(
+      candidates, cfg_full, label = "JLCM survival"
+    )
+  }
+  exposure <- if (exists("pipeline_index_exposure_var", mode = "function")) {
+    as.character(pipeline_index_exposure_var(cfg_full) %||% character(0))
+  } else {
+    character(0)
+  }
+  exposure <- exposure[nzchar(exposure)]
+  other_ix <- character(0)
+  if (exists("trajectory_batch_other_index_vars", mode = "function")) {
+    other_ix <- tryCatch(
+      trajectory_batch_other_index_vars(cfg_full, exposure),
+      error = function(e) character(0)
+    )
+  }
+  if (!length(other_ix) && exists(".composite_index_vars", inherits = TRUE)) {
+    other_ix <- setdiff(
+      as.character(get0(".composite_index_vars", inherits = TRUE) %||% character(0)),
+      exposure
+    )
+  }
+  ban <- unique(c(exposure, other_ix))
+  if (length(ban)) {
+    hit <- intersect(candidates, ban)
+    if (length(hit)) {
+      dropped_exposure_related <- unique(c(dropped_exposure_related, hit))
+      candidates <- setdiff(candidates, hit)
+    }
+  }
+  dropped_exposure_related <- unique(c(
+    dropped_exposure_related,
+    setdiff(before_ban, candidates)
+  ))
+  if (length(dropped_exposure_related) && requireNamespace("cli", quietly = TRUE)) {
+    show <- dropped_exposure_related
+    if (length(show) > 8L) show <- c(head(show, 8L), "...")
+    cli::cli_alert_info(
+      "JLCM survival: 已剔除暴露相关/其它复合指标 ({length(dropped_exposure_related)}): {paste(show, collapse = ', ')}"
+    )
+  }
 
   dropped_non_cont <- character(0)
   cont_vars <- character(0)
@@ -445,6 +493,7 @@ trajectory_select_survival_covariates <- function(d, candidates, ctx, cfg) {
     vars = cont_vars,
     dropped_non_continuous = dropped_non_cont,
     dropped_extra = dropped_extra,
+    dropped_exposure_related = dropped_exposure_related,
     max_n = max_n
   )
 }
@@ -559,17 +608,22 @@ trajectory_class_column_names <- function(data_or_names) {
 trajectory_batch_other_index_vars <- function(cfg, ix = NULL) {
   cfg <- cfg %||% list()
   ix <- as.character(ix %||% pipeline_index_exposure_var(cfg))[1L]
-  all_ix <- character(0)
+  if (is.na(ix)) ix <- ""
+  # 引擎铁律：轨迹 UV/MV/VIF/JLCM 协变量池排除「库内全部其它复合指标」，
+  # 不仅是本 batch 的兄弟暴露（否则 BAR/CaAR 等仍会进 Model2 → JLCM）。
+  batch_ix <- character(0)
   if (exists("trajectory_batch_resolve_index_vars", mode = "function")) {
-    all_ix <- tryCatch(trajectory_batch_resolve_index_vars(cfg), error = function(e) character(0))
+    batch_ix <- tryCatch(trajectory_batch_resolve_index_vars(cfg), error = function(e) character(0))
   }
-  if (!length(all_ix) && exists(".composite_index_vars_dual_safe", inherits = TRUE)) {
-    all_ix <- get0(".composite_index_vars_dual_safe", inherits = TRUE) %||% character(0)
+  lib_ix <- character(0)
+  if (exists(".composite_index_vars", inherits = TRUE)) {
+    lib_ix <- as.character(get0(".composite_index_vars", inherits = TRUE) %||% character(0))
+  } else if (exists(".composite_index_vars_dual_safe", inherits = TRUE)) {
+    lib_ix <- as.character(get0(".composite_index_vars_dual_safe", inherits = TRUE) %||% character(0))
   }
-  if (!length(all_ix) && exists(".composite_index_vars", inherits = TRUE)) {
-    all_ix <- get0(".composite_index_vars", inherits = TRUE) %||% character(0)
-  }
-  setdiff(unique(as.character(all_ix)[nzchar(as.character(all_ix))]), ix)
+  all_ix <- unique(c(batch_ix, lib_ix))
+  all_ix <- all_ix[nzchar(all_ix)]
+  setdiff(all_ix, ix)
 }
 
 #' 合并 day-1 暴露指标后，仅保留有有效暴露值的受试者（与轨迹图/JLCM 人数对齐）

@@ -276,12 +276,15 @@ cols <- c(
     theme(
       axis.line.y = element_blank(),
       axis.ticks.y = element_blank(),
-      legend.position = c(0.98, 0.98),
-      legend.justification = c(1, 1),
+      # Outside-right legend avoids Class label text-text / text-stroke collision FAIL
+      legend.position = "right",
+      legend.direction = "vertical",
       legend.background = element_rect(fill = "white", color = NA),
-      legend.key.height = grid::unit(0.32, "cm"),
+      legend.key.height = grid::unit(0.55, "cm"),
+      legend.key.width = grid::unit(0.7, "cm"),
+      legend.spacing.y = grid::unit(0.2, "cm"),
       legend.text = element_text(size = 9),
-      plot.margin = margin(4, 8, 2, 4)
+      plot.margin = margin(4, 14, 2, 4)
     )
 
   # 风险表（0,7,14,21,28）
@@ -296,8 +299,11 @@ cols <- c(
     theme(
       axis.title.y = element_text(size = 10),
       axis.text.y = element_text(size = 9, color = unname(cols[rev(lvl)])),
-      axis.text.x = element_text(size = 9),
-      plot.margin = margin(2, 8, 4, 6)
+      # Keep tick labels clear of the x-axis stroke (nature-figure text-stroke FAIL)
+      axis.ticks.length.x = grid::unit(2.5, "pt"),
+      axis.text.x = element_text(size = 9, margin = margin(t = 6, unit = "pt"), vjust = 1),
+      axis.line.x = element_line(linewidth = 0.4),
+      plot.margin = margin(2, 8, 6, 6)
     )
 
   # 中间窄条只写红色 landmark 日，模仿文献断轴

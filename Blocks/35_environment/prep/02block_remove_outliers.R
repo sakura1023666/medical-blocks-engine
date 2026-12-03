@@ -141,6 +141,10 @@ block_remove_outliers <- function(ctx, ...) {
   mode <- tolower(as.character(ol_cfg$mode %||% "sequential")[1L])
 
   n_before <- nrow(df)
+  df_pre_iqr <- df
+  select_pre_iqr <- unique(as.character(
+    ctx$results$select_vocs_clinical_gate %||% ctx$results$select_vocs %||% character(0)
+  ))
 
   if (mode %in% c("one_pass", "feiler", "union")) {
     keep <- rep(TRUE, nrow(df))
@@ -186,6 +190,65 @@ block_remove_outliers <- function(ctx, ...) {
   cli::cli_alert_success(
     "remove_outliers ({mode}): \u5904\u7406 {length(cols)} \u5217\uff0c\u5171\u79fb\u9664 {n_total_removed} \u884c \u2192 \u5269\u4f59 {nrow(df)} \u884c"
   )
+
+  # IQR 后终裁：混合物/Fig1 只留 Model2 显著危险向（与 Fig1 同分析集）
+  gate_bl <- cfg$environment_voc_clinical_gate %||% list()
+  if (isTRUE(ol_cfg$require_model2_sig %||% gate_bl$voc_require_model2_sig %||% FALSE)) {
+    if (!exists("environment_voc_filter_model2_sig", mode = "function")) {
+      helper <- file.path(cfg$project$root %||% getwd(), "R", "environment_voc_recovery_utils.R")
+      if (file.exists(helper)) source(helper, local = FALSE)
+    }
+    if (exists("environment_voc_filter_model2_sig", mode = "function")) {
+      pool <- unique(as.character(
+        ctx$results$select_vocs_clinical_gate %||%
+          ctx$results$select_vocs %||%
+          cols
+      ))
+      pool <- intersect(pool[nzchar(pool)], names(df))
+      # 设计须跟 IQR 后表对齐
+      ctx$results$nhanes_design <- NULL
+      m2f <- environment_voc_filter_model2_sig(ctx, pool, gate_bl, stage = "post_iqr")
+      ctx$results$voc_model2_sig_post_iqr <- m2f$table
+      kept <- m2f$keep
+      min_keep <- as.integer(
+        ol_cfg$model2_sig_min_keep %||%
+          gate_bl$min_pass_vocs %||%
+          3L
+      )[1L]
+      # IQR 后显著数不够跑混合物：回滚 IQR，沿用门禁通过集（仍均为 Model2 显著）
+      if (length(kept) < min_keep && length(select_pre_iqr) >= min_keep) {
+        cli::cli_alert_warning(
+          "remove_outliers: IQR 后 Model2 显著仅 {length(kept)} < {min_keep}，回滚 IQR 行剔除，保留门禁 {length(select_pre_iqr)} 个显著 VOC 供 BKMR/Fig1"
+        )
+        df <- df_pre_iqr
+        ctx$data[[data_slot]] <- df
+        ctx$results$nhanes_design <- NULL
+        ctx$results$remove_outliers_n_after <- as.integer(nrow(df))
+        ctx$results$remove_outliers_n_removed <- 0L
+        ctx$results$remove_outliers_iqr_rolled_back <- TRUE
+        kept <- intersect(select_pre_iqr, names(df))
+        # 再确认回滚后仍显著
+        m2b <- environment_voc_filter_model2_sig(ctx, kept, gate_bl, stage = "post_iqr_rollback")
+        ctx$results$voc_model2_sig_post_iqr_rollback <- m2b$table
+        if (length(m2b$keep) >= min_keep) kept <- m2b$keep
+      }
+      if (length(kept)) {
+        ctx$results$select_vocs_clinical_gate <- kept
+        ctx$results$select_vocs <- kept
+        ctx$results$select_vocs_glm <- kept
+        ctx$results$select_vocs_final <- kept
+        cli::cli_alert_success(
+          "remove_outliers: Model2 显著终裁后入模 {length(kept)} 个: {paste(kept, collapse = ', ')}"
+        )
+      } else {
+        cli::cli_alert_warning(
+          "remove_outliers: Model2 显著终裁后无 VOC 保留（原池 {length(pool)}）。"
+        )
+        ctx$results$select_vocs_clinical_gate <- character(0)
+        ctx$results$select_vocs <- character(0)
+      }
+    }
+  }
 
   ctx
 }

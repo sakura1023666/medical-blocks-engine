@@ -39,7 +39,10 @@
 
 ## 协变量
 
-- 发现集 UV → VIF → 锁定后套外验（`covariate_vars_from_vif=TRUE`）
+- Sodium / eGFR **同一锁定集**（最多 5）：`APSIII`, `CHARLSON`, `Weight`, `Hemoglobin`, `HR`
+- 依据：AHF/ICU 短期死亡常用（严重度 + 共病 + 人体测量 + 贫血 + 生命体征）
+- 禁止：Age（eGFR CKD-EPI 成分）、Creatinine/Sodium、BAR 等其它复合指标
+- `covariate_vars_from_vif=FALSE`；外验套同一名单
 
 ## 配置 / 入口
 

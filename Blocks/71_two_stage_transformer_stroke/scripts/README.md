@@ -26,6 +26,15 @@ python Blocks/71_two_stage_transformer_stroke/scripts/draw_fig1_consort.py \
 python Blocks/71_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py \
   --project-root /path/to/study_output --landmark 120
 
+# 交付闸门：Table S2←npz feature_names；Methods 分母/超参/MICE；Table3 MWU 脚注；software torch
+# （tst_summary_results 在 finalize 后默认会跑；可单独重跑）
+python Blocks/71_two_stage_transformer_stroke/scripts/rebuild_tst_pub_delivery_gates.py \
+  --project-root /path/to/study_output --landmark 120
+
+# Table 1/S1/S2 对齐 AKI 基线版式（可选返工）
+python Blocks/71_two_stage_transformer_stroke/scripts/rebuild_tst_baseline_tables_aki_layout.py \
+  --project-root /path/to/study_output
+
 # eICU 外验 Figure S7
 # 识别顺序：data/eicu|eICU/*_eicu_*_hourly_full_*.csv
 #          → 否则宽表 序列矩阵*.csv（卒中等）直接落 npz
@@ -51,4 +60,9 @@ $PYTHON Blocks/71_two_stage_transformer_stroke/scripts/add_pub_supplements_midte
 - **引擎唯一副本**：本路径。勿在 `02block_result` 课题目录另存脚本。  
 - 复用地图：`docs/reuse/2026-10-08-nature-pub-qc-tst-reuse-map.md`
 
-`run/two_stage_transformer_stroke/_tmp_*` 已废弃，勿再引用。
+## 共用绘图
+
+- `tst_mpl_times.py`：matplotlib Times New Roman 初始化（`build_summary_results` / redraw_* / eICU 外验共用）。
+
+`run/two_stage_transformer_stroke/_tmp_*` / `_check_*` / `exp_*` 一次性脚本已删除，勿再引用。
+关闸门：`MEDICAL_BLOCKS_SKIP_TST_PUB_GATES=1` 或 `config$tst_stroke$run_pub_delivery_gates=FALSE`。

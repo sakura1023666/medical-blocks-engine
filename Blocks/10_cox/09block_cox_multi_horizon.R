@@ -306,8 +306,7 @@ block_cox_multi_horizon <- function(ctx, ...) {
         title = title,
         table_footnotes = c(
           pool_note,
-          paste0("Exposure=", expo, "; SOFA used only in stratum coding, not as adjuster."),
-          "Middle tertile of exposure excluded from Q1-Q4 (NA)."
+          "SOFA used only for stratum coding, not as a covariate."
         )
       )
       exported <- TRUE

@@ -16,7 +16,8 @@
 #'
 #' @param name 根下条目名
 #' @param figures_tables_only TRUE 时仅 Figures/Tables（指标级 summary_results）
-pub_delivery_keep_name <- function(name, figures_tables_only = FALSE) {
+pub_delivery_keep_name <- function(name, figures_tables_only = FALSE,
+                                   delivery_root = NULL) {
   name <- as.character(name %||% "")[1L]
   if (!nzchar(name)) return(FALSE)
   # 标准 Figures/Tables；兼容交叉滞后历史 figure/table（finalize 会规范为大写）
@@ -31,6 +32,20 @@ pub_delivery_keep_name <- function(name, figures_tables_only = FALSE) {
     return(TRUE)
   }
   if (grepl("(?i)midterm.*\\.pdf$", name, perl = TRUE)) return(TRUE)
+  # 全项目默认保留：原始 Data/ + 项目信息.md（用户 2026-12：交付面含数据溯源）
+  # 关闭：MEDICAL_BLOCKS_KEEP_PROJECT_DATA=0；中期合成输入「项目信息-中期.md」仍 prune。
+  .keep_off <- identical(Sys.getenv("MEDICAL_BLOCKS_KEEP_PROJECT_DATA", "1"), "0")
+  if (!.keep_off) {
+    if (identical(name, "Data") || identical(name, "data")) return(TRUE)
+    if (identical(name, "\u9879\u76ee\u4fe1\u606f.md") || identical(name, "项目信息.md")) {
+      return(TRUE)
+    }
+    # 兼容非「-中期」的项目信息变体；「项目信息-中期.md」留给 midterm 输入，仍 prune
+    if (grepl("^项目信息", name) && grepl("\\.md$", name, ignore.case = TRUE) &&
+        !grepl("中期", name, fixed = TRUE)) {
+      return(TRUE)
+    }
+  }
   FALSE
 }
 
@@ -132,7 +147,15 @@ pub_prune_delivery_root <- function(delivery_root,
   keep <- character(0)
   move <- character(0)
   for (nm in ents) {
-    if (isTRUE(pub_delivery_keep_name(nm, figures_tables_only = figures_tables_only))) {
+    if (identical(nm, ".keep_project_data") || identical(nm, ".keep_raster")) {
+      keep <- c(keep, nm)
+      next
+    }
+    if (isTRUE(pub_delivery_keep_name(
+      nm,
+      figures_tables_only = figures_tables_only,
+      delivery_root = delivery_root
+    ))) {
       keep <- c(keep, nm)
     } else {
       move <- c(move, nm)
@@ -463,4 +486,104 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
     python = py_res, underscore = u, chinese = cjk,
     image_information = im, times = times
   ))
+}
+
+#' 把课题原始 Data/ 与 项目信息.md 同步进交付根（全项目默认）
+#'
+#' @param delivery_root summary_results 路径
+#' @param project_root 课题根（含 data/ 或 Data/）；缺省则向上猜 by_index 父级
+#' @return list(data_ok, info_ok, data_n, info_path)
+pub_delivery_ensure_project_assets <- function(delivery_root, project_root = NULL) {
+  delivery_root <- as.character(delivery_root %||% "")[1L]
+  if (!nzchar(delivery_root) || !dir.exists(delivery_root)) {
+    return(invisible(list(data_ok = FALSE, info_ok = FALSE, data_n = 0L, info_path = NA_character_)))
+  }
+  if (identical(Sys.getenv("MEDICAL_BLOCKS_KEEP_PROJECT_DATA", "1"), "0")) {
+    return(invisible(list(data_ok = FALSE, info_ok = FALSE, data_n = 0L, info_path = NA_character_,
+                          skipped = TRUE)))
+  }
+  pr <- as.character(project_root %||% "")[1L]
+  if (!nzchar(pr) || !dir.exists(pr)) {
+    # .../by_index/【success】IX/summary_results → 课题根
+    cand <- normalizePath(delivery_root, winslash = "/", mustWork = FALSE)
+    for (i in seq_len(4L)) {
+      cand <- dirname(cand)
+      if (dir.exists(file.path(cand, "data")) || dir.exists(file.path(cand, "Data")) ||
+          length(list.files(cand, pattern = "^config_.*\\.R$", full.names = FALSE))) {
+        pr <- cand
+        break
+      }
+    }
+  }
+  data_ok <- FALSE
+  data_n <- 0L
+  if (nzchar(pr) && dir.exists(pr)) {
+    src_data <- if (dir.exists(file.path(pr, "data"))) {
+      file.path(pr, "data")
+    } else if (dir.exists(file.path(pr, "Data"))) {
+      file.path(pr, "Data")
+    } else {
+      NA_character_
+    }
+    if (!is.na(src_data)) {
+      dst <- file.path(delivery_root, "Data")
+      dir.create(dst, recursive = TRUE, showWarnings = FALSE)
+      # 增量同步：复制文件树
+      ok <- tryCatch({
+        file.copy(list.files(src_data, full.names = TRUE, all.files = TRUE, no.. = TRUE),
+                  dst, recursive = TRUE, overwrite = TRUE)
+        TRUE
+      }, error = function(e) FALSE)
+      data_n <- length(list.files(dst, recursive = TRUE, all.files = TRUE, no.. = TRUE))
+      data_ok <- isTRUE(ok) && data_n > 0L
+      if (requireNamespace("cli", quietly = TRUE)) {
+        cli::cli_alert_info("交付 Data/ 已同步自 {src_data}（{data_n} 项）")
+      }
+    }
+  }
+  info_ok <- FALSE
+  info_path <- NA_character_
+  info_cands <- character(0)
+  if (nzchar(pr) && dir.exists(pr)) {
+    info_cands <- c(
+      file.path(pr, "项目信息.md"),
+      file.path(pr, "data", "_docs", "项目说明.md"),
+      file.path(pr, "Data", "_docs", "项目说明.md")
+    )
+    extra <- list.files(pr, pattern = "^项目信息.*\\.md$", full.names = TRUE)
+    extra <- extra[!grepl("中期", basename(extra), fixed = TRUE)]
+    info_cands <- c(info_cands, extra)
+  }
+  info_cands <- unique(info_cands[file.exists(info_cands)])
+  if (length(info_cands)) {
+    dst_info <- file.path(delivery_root, "项目信息.md")
+    tryCatch({
+      file.copy(info_cands[[1L]], dst_info, overwrite = TRUE)
+      info_ok <- file.exists(dst_info)
+      info_path <- dst_info
+    }, error = function(e) NULL)
+    if (isTRUE(info_ok) && requireNamespace("cli", quietly = TRUE)) {
+      cli::cli_alert_info("交付 项目信息.md 已同步自 {info_cands[[1L]]}")
+    }
+  } else {
+    ## 无现成文件时，写一份最小项目信息（可后续手工改）
+    dst_info <- file.path(delivery_root, "项目信息.md")
+    if (!file.exists(dst_info)) {
+      tryCatch({
+        writeLines(c(
+          "客户: ",
+          "暴露指标: ",
+          "结局: ",
+          "研究人群: ",
+          "数据集: ",
+          "分析方法: ",
+          "指标计算公式: ",
+          "报告标题: "
+        ), dst_info, useBytes = TRUE)
+        info_ok <- TRUE
+        info_path <- dst_info
+      }, error = function(e) NULL)
+    }
+  }
+  invisible(list(data_ok = data_ok, info_ok = info_ok, data_n = data_n, info_path = info_path))
 }

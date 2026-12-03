@@ -370,15 +370,44 @@ block_shap_glm <- function(ctx, ...) {
     dep_path <- file.path(step_dir, dep_bn)
 
     title_bee <- sprintf("%s. %s", sp$panel, sp$label)
-    grDevices::pdf(bee_path, width = 5.2, height = 4.6, useDingbats = FALSE)
+    ## 发表铁律：特征轴禁下划线 + Times 系嵌入字体
+    .ff <- if (exists("resolve_plot_font_family", mode = "function")) {
+      resolve_plot_font_family("Times New Roman")
+    } else {
+      "Liberation Serif"
+    }
+    .sv_plot <- comp$sv
+    if (!is.null(.sv_plot$S) && !is.null(colnames(.sv_plot$S)) &&
+        exists("pipeline_display_label", mode = "function")) {
+      colnames(.sv_plot$S) <- pipeline_display_label(colnames(.sv_plot$S))
+      if (!is.null(.sv_plot$X) && length(names(.sv_plot$X))) {
+        names(.sv_plot$X) <- pipeline_display_label(names(.sv_plot$X))
+      }
+    }
+    .expo_lab <- if (exists("pipeline_display_label", mode = "function")) {
+      pipeline_display_label(exposure)
+    } else {
+      gsub("_", " ", exposure, fixed = TRUE)
+    }
+    .sofa_lab <- if (exists("pipeline_display_label", mode = "function")) {
+      pipeline_display_label(sofa_var)
+    } else {
+      gsub("_", " ", sofa_var, fixed = TRUE)
+    }
+    if (exists("pipeline_pdf_device", mode = "function")) {
+      pipeline_pdf_device(bee_path, width = 5.2, height = 4.6, family = "Times New Roman")
+    } else {
+      grDevices::pdf(bee_path, width = 5.2, height = 4.6, useDingbats = FALSE)
+    }
     p_bee <- tryCatch({
-      shapviz::sv_importance(comp$sv, kind = "beeswarm", max_display = top_n) +
+      shapviz::sv_importance(.sv_plot, kind = "beeswarm", max_display = top_n) +
         ggplot2::ggtitle(title_bee) +
-        ggplot2::theme_bw(base_size = 9) +
-        ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 10))
+        ggplot2::theme_bw(base_size = 9, base_family = .ff) +
+        ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 10, family = .ff))
     }, error = function(e) {
-      shapviz::sv_importance(comp$sv, kind = "bar", max_display = top_n) +
-        ggplot2::ggtitle(title_bee)
+      shapviz::sv_importance(.sv_plot, kind = "bar", max_display = top_n) +
+        ggplot2::ggtitle(title_bee) +
+        ggplot2::theme_bw(base_family = .ff)
     })
     print(p_bee)
     grDevices::dev.off()
@@ -386,9 +415,13 @@ block_shap_glm <- function(ctx, ...) {
     ## 依赖图：暴露 SHAP vs 暴露值，颜色 = SOFA（对齐文献 D–F）
     dep_letter <- c(A = "D", B = "E", C = "F")[[sp$panel]] %||% "D"
     title_dep <- sprintf(
-      "%s. %s impact on %s", dep_letter, exposure, sp$label
+      "%s. %s impact on %s", dep_letter, .expo_lab, sp$label
     )
-    grDevices::pdf(dep_path, width = 5.2, height = 4.6, useDingbats = FALSE)
+    if (exists("pipeline_pdf_device", mode = "function")) {
+      pipeline_pdf_device(dep_path, width = 5.2, height = 4.6, family = "Times New Roman")
+    } else {
+      grDevices::pdf(dep_path, width = 5.2, height = 4.6, useDingbats = FALSE)
+    }
     ## 手绘依赖图：点按 SOFA 上色 + 预计算黑色 LOESS（文献 D–F；勿用默认 lm）
     p_dep <- tryCatch({
       sv_obj <- comp$sv
@@ -427,15 +460,15 @@ block_shap_glm <- function(ctx, ...) {
           inherit.aes = FALSE,
           color = "black", linewidth = 1.55, lineend = "round"
         ) +
-        ggplot2::scale_color_viridis_c(option = "plasma", name = sofa_var, na.value = "grey60") +
+        ggplot2::scale_color_viridis_c(option = "plasma", name = .sofa_lab, na.value = "grey60") +
         ggplot2::ggtitle(title_dep) +
         ggplot2::labs(
-          x = exposure,
-          y = paste0("SHAP value for ", exposure, " (Impact on Mortality Prediction)")
+          x = .expo_lab,
+          y = paste0("SHAP value for ", .expo_lab, " (Impact on Mortality Prediction)")
         ) +
-        ggplot2::theme_bw(base_size = 9) +
+        ggplot2::theme_bw(base_size = 9, base_family = .ff) +
         ggplot2::theme(
-          plot.title = ggplot2::element_text(face = "bold", size = 10),
+          plot.title = ggplot2::element_text(face = "bold", size = 10, family = .ff),
           legend.position = "right"
         )
     }, error = function(e) {

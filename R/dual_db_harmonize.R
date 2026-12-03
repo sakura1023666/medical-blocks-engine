@@ -152,6 +152,23 @@ dual_db_lock_shared_lab_indicator_pool <- function(root, cfg,
     } else {
       pools[[db]] <- character(0)
     }
+    # 铁律：共享池也要剔暴露组分 / 疾病 / 课题 exclude（与 mediation block 同口径）
+    if (length(pools[[db]]) && exists("pipeline_mediation_filter_mediators", mode = "function")) {
+      pools[[db]] <- pipeline_mediation_filter_mediators(
+        pools[[db]], cfg, data_cols = cols, label = paste0("双库实验室池-", db)
+      )
+    }
+    excl_extra <- unique(c(
+      as.character(bl$lm_screen_exclude_vars %||% character(0)),
+      as.character(bl$exclude_mediators %||% character(0)),
+      as.character((cfg$analysis_exclusion %||% list())$disease_vars %||% character(0))
+    ))
+    excl_extra <- excl_extra[nzchar(excl_extra)]
+    if (length(excl_extra) && length(pools[[db]])) {
+      pools[[db]] <- pools[[db]][
+        !(tolower(pools[[db]]) %in% tolower(excl_extra))
+      ]
+    }
   }
   if (any(!vapply(pools, length, integer(1L)))) {
     cli::cli_alert_warning("双库实验室池：至少一侧候选为空，暂不锁定")
@@ -331,8 +348,19 @@ dual_db_lock_shared_best_mediator <- function(root, cfg, db_seq = c("nhanes", "m
   ok <- names(scores)[is.finite(scores)]
   if (!length(ok)) return(NULL)
 
+  # 优先两库 Prop_Med 均落在 (0, 100]（排除 >100% 伪中介比例）
+  bounded <- ok[vapply(ok, function(m) {
+    vals <- vapply(db_seq, function(db) .prop(tbls[[db]], m), numeric(1))
+    all(is.finite(vals) & vals > 0 & vals <= 100)
+  }, logical(1L))]
   pos <- ok[scores[ok] > 0]
-  pool <- if (length(pos)) pos else ok
+  pool <- if (length(bounded)) {
+    bounded
+  } else if (length(pos)) {
+    pos
+  } else {
+    ok
+  }
   best <- pool[which.max(scores[pool])]
 
   # 课题显式 best_mediator（且在两库显著候选池内）优先于 Prop_Med 均值

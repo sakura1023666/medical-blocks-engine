@@ -329,6 +329,8 @@
     list(name = "Sodium_mean", expr = "Sodium_mean", digits = 4),
     list(name = "Sodium_CV",   expr = "Sodium_CV",   digits = 4),
     # 住院日级血钠 / eGFR 原值（AHF 轨迹；identity，日列来自 labsodium / labegfr）
+    # eGFR 取数端多为 CKD-EPI 2021：identity 表达式解析不到 Age/Sex/Cr，
+    # 成分硬排除见 pipeline_index_latent_components("eGFR")
     list(name = "Sodium", expr = "Sodium", digits = 4),
     list(name = "eGFR",   expr = "eGFR",   digits = 4),
     list(name = "Hemoglobin_CV", expr = "Hemoglobin_CV", digits = 4),
@@ -977,6 +979,25 @@ pipeline_expand_lab_var_aliases <- function(vars) {
   out
 }
 
+#' 预计算 / identity 指标的上游公式成分（expr 解析不到时补全）
+#'
+#' 例：住院日级 eGFR 列已在取数端按 CKD-EPI 2021 算好，definitions 里是
+#' `eGFR` identity，但 Age / Sex / Creatinine 仍属暴露成分，不得进 Model/JLCM。
+pipeline_index_latent_components <- function(index_var) {
+  index_var <- as.character(index_var)[1L]
+  if (is.na(index_var) || !nzchar(index_var)) return(character(0))
+  switch(
+    index_var,
+    eGFR = c(
+      "Age", "age",
+      "Gender", "Sex", "gender", "sex",
+      "Creatinine", "Creatinine_mg_dL", "Creatinine_mgdl",
+      "Scr", "SCr", "serum_creatinine"
+    ),
+    character(0)
+  )
+}
+
 pipeline_index_raw_components <- function(
     index_var,
     definitions = pipeline_index_definition_map(),
@@ -988,9 +1009,10 @@ pipeline_index_raw_components <- function(
       call. = FALSE
     )
   }
+  latent <- pipeline_index_latent_components(index_var)
   # 原始血检/临床列：不在复合指标公式表中，自身即暴露成分
   if (!index_var %in% names(definitions)) {
-    return(index_var)
+    return(unique(c(index_var, latent)))
   }
   if (index_var %in% visited) {
     stop(
@@ -1027,7 +1049,7 @@ pipeline_index_raw_components <- function(
       )
     )
   }
-  unique(raw[nzchar(raw)])
+  unique(c(raw[nzchar(raw)], latent))
 }
 
 pipeline_indices_using_vars <- function(

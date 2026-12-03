@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Repair TST delivery P0 gates (S2 feature list, Methods denom/hyper/MICE/Table3, software torch).
+"""Rebuild TST delivery gates (Table S2, Methods denom/hyper/MICE, Table3 P footnote, torch).
 
-Usage:
-  python repair_tst_pub_p0_gate.py --project-root "/mnt/g/.../two_stage_transformer_40041421"
+Formal reusable entry (not a one-off hotfix). Prefer calling from
+``12block_tst_summary_results`` after ``finalize_delivery_root``, or:
 
-Idempotent. Numbers come only from project ledgers (split note, landmark CSV, npz, eICU_外验纳排,
-train_meta_b.json, config). Does not invent intermediate attrition.
+  python Blocks/71_two_stage_transformer_stroke/scripts/rebuild_tst_pub_delivery_gates.py \
+    --project-root /path/to/study_output
+
+Idempotent. Numbers come only from project ledgers (split note, landmark CSV, npz,
+eICU_外验纳排, train_meta_b.json, config). Does not invent intermediate attrition.
 """
 from __future__ import annotations
 

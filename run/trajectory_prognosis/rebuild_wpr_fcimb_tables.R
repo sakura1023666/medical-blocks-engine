@@ -46,17 +46,25 @@ ix_root <- file.path(proj, paste0("by_index/\u3010success\u3011", ix))
 tab_out <- file.path(ix_root, "summary_results/Tables")
 dir.create(tab_out, recursive = TRUE, showWarnings = FALSE)
 
-# 旧 xlsx 挪出交付
+.args_rebuild <- commandArgs(trailingOnly = TRUE)
+.only_s1s2 <- "--only-s1s2" %in% .args_rebuild
+
+# 旧 xlsx 挪出交付（--only-s1s2 只归档 S1/S2，避免误伤其余表）
 .ws <- file.path(ix_root, "summary_results_delivery_workspace")
 dir.create(.ws, showWarnings = FALSE)
 .arch <- file.path(.ws, paste0("tables_archive_", format(Sys.time(), "%Y%m%d_%H%M%S")))
 dir.create(.arch, showWarnings = FALSE)
 old <- list.files(tab_out, pattern = "\\.(xlsx|csv|md)$", full.names = TRUE)
-# 不归档子目录
 old <- old[file.info(old)$isdir %in% FALSE]
+if (isTRUE(.only_s1s2)) {
+  old <- old[grepl("^Table S[12]\\.", basename(old))]
+}
 if (length(old)) {
   file.rename(old, file.path(.arch, basename(old)))
   cli::cli_alert_info("归档 {length(old)} → {.file {basename(.arch)}}")
+}
+if (isTRUE(.only_s1s2)) {
+  cli::cli_alert_info("--only-s1s2：跳过 Table1 / S3–S11 重建")
 }
 
 .fmt_hr <- function(hr, lo, hi, digits = 2) {
@@ -98,6 +106,7 @@ if (length(old)) {
 # ═══════════════════════════════════════════════════════════════════════════
 # Table 1：双库共有基线全集（三线表）
 # ═══════════════════════════════════════════════════════════════════════════
+if (!isTRUE(.only_s1s2)) {
 cli::cli_h1("Table 1 · dual shared baseline (SCI booktabs)")
 .m <- .load_imp("mimic")
 .e <- .load_imp("eicu")
@@ -295,6 +304,7 @@ cli::cli_alert_success(basename(t1_path))
 cli::cli_alert_info(
   "小节: {paste(names(sec_use), collapse=' | ')}; level rows={length(built$level_row_idx)}"
 )
+} # end !only_s1s2 Table 1
 # ═══════════════════════════════════════════════════════════════════════════
 # S1 / S2：Included vs Excluded + SMD（列角色对齐 data sheet；行序对齐 Table 1）
 # ═══════════════════════════════════════════════════════════════════════════
@@ -308,7 +318,8 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
 }
 .n_pct2 <- function(k, n) {
   if (!is.finite(n) || n <= 0) return("")
-  sprintf("%s (%.2f%%)", format(as.integer(k), big.mark = ",", scientific = FALSE), 100 * k / n)
+  # 与 Table 1 同口径：百分比 1 位小数（Included 对齐主表）
+  sprintf("%s (%.1f%%)", format(as.integer(k), big.mark = ",", scientific = FALSE), 100 * k / n)
 }
 .yes01 <- function(x) {
   if (is.logical(x)) return(as.integer(x))
@@ -396,38 +407,53 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     raw[[v]][idx[ok]] <- suppressWarnings(as.numeric(inc[[v]][ok]))
   }
 
+  # P1-2：Included 必须以 Table 1 同源（imputed complete #1）为权威；
+  # Excluded 仍用 raw（从未进分析集、无插补行）。禁止 Included 再算 raw 造成 Neut 8.34/8.41 等漂移。
+  for (nm in names(alias)) {
+    if (!nm %in% names(inc)) {
+      src <- .resolve_col(inc, alias[[nm]])
+      if (!is.na(src)) inc[[nm]] <- inc[[src]]
+    }
+  }
   raw$.group <- factor(
     ifelse(raw$subject_id %in% inc$subject_id, "Included", "Excluded"),
     levels = c("Excluded", "Included")
   )
-  raw$Gender_f <- .gender_t1(raw$Gender)
-  raw$Race_f <- .race_t1(raw$Race)
-  if ("SIRS" %in% names(raw)) {
-    raw$SIRS_f <- factor(as.character(raw$SIRS), levels = as.character(0:4))
-  }
-  .dich <- c(
-    "Hypertension", "Diabetes", "T1DM", "T2DM", "Heart_Failure",
-    "Myocardial_Infarction", "Stroke", "CKD", "Acute_Renal_Failure",
-    "Malignant_Tumor", "Hyperlipidemia", "Liver_cirrhosis", "Hepatitis",
-    "Pneumonia", "CRRT", "Ventilation"
-  )
-  for (v in .dich) {
-    if (v %in% names(raw)) {
-      raw[[v]] <- factor(
-        ifelse(.yes01(raw[[v]]) == 1L, "Yes", "No"),
-        levels = c("No", "Yes")
-      )
+  .prep_demo <- function(d) {
+    d$Gender_f <- .gender_t1(d$Gender)
+    d$Race_f <- .race_t1(d$Race)
+    if ("SIRS" %in% names(d)) {
+      d$SIRS_f <- factor(as.character(d$SIRS), levels = as.character(0:4))
     }
+    .dich <- c(
+      "Hypertension", "Diabetes", "T1DM", "T2DM", "Heart_Failure",
+      "Myocardial_Infarction", "Stroke", "CKD", "Acute_Renal_Failure",
+      "Malignant_Tumor", "Hyperlipidemia", "Liver_cirrhosis", "Hepatitis",
+      "Pneumonia", "CRRT", "Ventilation"
+    )
+    for (v in .dich) {
+      if (v %in% names(d)) {
+        d[[v]] <- factor(
+          ifelse(.yes01(d[[v]]) == 1L, "Yes", "No"),
+          levels = c("No", "Yes")
+        )
+      }
+    }
+    # 结局可能是 0/1 或 Survivor/Non-survivor 标签；须用 .event01 而非 .yes01
+    ev <- if ("survival_28d" %in% names(d)) d$survival_28d else NA
+    d$Mortality_28d <- factor(
+      ifelse(.event01(ev) == 1L, "Yes", "No"),
+      levels = c("No", "Yes")
+    )
+    d
   }
-  raw$Mortality_28d <- factor(
-    ifelse(.yes01(raw$survival_28d) == 1L, "Yes", "No"),
-    levels = c("No", "Yes")
-  )
+  raw <- .prep_demo(raw)
+  inc <- .prep_demo(inc)
 
   n_ex <- sum(raw$.group == "Excluded")
-  n_in <- sum(raw$.group == "Included")
+  n_in <- nrow(inc)
   g_ex <- raw[raw$.group == "Excluded", , drop = FALSE]
-  g_in <- raw[raw$.group == "Included", , drop = FALSE]
+  g_in <- inc
 
   rows <- list()
   level_idx <- integer(0)
@@ -502,7 +528,7 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
   add_ny("Ventilation")
 
   add_sec("Outcomes")
-  add_ny("Mortality_28d", "28-day in-hospital mortality")
+  add_ny("Mortality_28d", "28-day mortality")
 
   add_sec("Exposure")
   add_cont("WPR", "WPR")
@@ -532,9 +558,10 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     "Columns follow fcimb data sheet Table S1 (Excluded | Included | SMD).",
     "Row order and section headers align with main-text Table 1.",
     sprintf(
-      "Derivation (MIMIC-IV): Excluded n=%s; Included n=%s (analysis set after missingness filter / imputation).",
+      "Derivation (MIMIC-IV): Excluded n=%s (raw pre-filter); Included n=%s = Table 1 analytic set (MICE complete dataset #1).",
       .s1$n_ex, .s1$n_in
     ),
+    "Included column is the single authoritative baseline snapshot shared with Table 1; Excluded remains unimputed raw.",
     "Continuous: median [IQR]. Categorical: n (%). SMD = absolute standardized mean difference (on the first listed level for multi-level variables; Yes for dichotomous)."
   ),
   section_titles = .s1$section_titles,
@@ -550,14 +577,21 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     "Columns follow fcimb data sheet Table S2 (Excluded | Included | SMD).",
     "Row order and section headers align with main-text Table 1.",
     sprintf(
-      "Validation (eICU): Excluded n=%s; Included n=%s (analysis set after missingness filter / imputation).",
+      "Validation (eICU): Excluded n=%s (raw pre-filter); Included n=%s = Table 1 analytic set (MICE complete dataset #1).",
       .s2$n_ex, .s2$n_in
     ),
+    "Included column is the single authoritative baseline snapshot shared with Table 1; Excluded remains unimputed raw.",
     "Continuous: median [IQR]. Categorical: n (%). SMD = absolute standardized mean difference (on the first listed level for multi-level variables; Yes for dichotomous)."
   ),
   section_titles = .s2$section_titles,
   level_row_idx = .s2$level_row_idx
 )
+
+if (isTRUE(.only_s1s2)) {
+  cli::cli_alert_success("S1/S2 已按 Table1 同源（imputed complete #1）重建")
+  print(list.files(tab_out, pattern = "^Table S[12]\\."))
+  quit(save = "no", status = 0L)
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
 # S3–S6：对齐 data sheet 单行表头
@@ -893,7 +927,7 @@ s7 <- rbind(.ref7, s7)
   h1 = .h1, h2 = .h2,
   footnotes = c(
     "Aligned with data sheet Table S7.",
-    sprintf("Piecewise Cox; cutpoint = %s days; reference = Class %s; outcome = 28-day in-hospital death.", cut_v, ref_v)
+    sprintf("Piecewise Cox; cutpoint = %s days; reference = Class %s; outcome = admission-anchored 28-day mortality.", cut_v, ref_v)
   )
 )
 cli::cli_alert_success("Table S7")
@@ -1238,76 +1272,42 @@ s11 <- do.call(rbind, lapply(lev, function(cl) {
   tab_out,
   "Table S11. Association between WPR trajectory classes and in-hospital mortality.xlsx"
 )
-.h1_s11 <- c("Item", "Cause-specific hazard models", "Fine-Gray competing-risk model")
-.h2_s11 <- c("", "HR (95% CI)", "sHR (95% CI)")
+# P0: primary event includes post-discharge deaths → Fine-Gray (alive discharge competing) invalid.
+.h1_s11 <- c("Item", "Cause-specific hazard models")
+.h2_s11 <- c("", "HR (95% CI)")
+# drop sHR column if present
+if (ncol(s11) >= 3) s11 <- s11[, 1:2, drop = FALSE]
 .sci_xlsx_double_header_booktabs(
   filepath = .s11_path,
   title = .s11_title,
   df_body = s11,
   h1 = .h1_s11, h2 = .h2_s11,
   footnotes = c(
-    "HR indicates cause-specific hazard ratio; sHR indicates subdistribution hazard ratio accounting for the competing event of alive hospital discharge before day 28.",
+    "HR indicates cause-specific hazard ratio. Fine-Gray competing-risk models were not reported: the primary event is admission-anchored 28-day mortality (death_within_hosp_28days), which includes deaths after hospital discharge within 28 days; treating alive discharge as a competing event would be invalid.",
     sprintf(
-      "Aligned with primary 28-day in-hospital death (survival_28d). Event = death by day 28; competing = alive discharge with hosp_day < 28; censored = still hospitalized at day 28. Reference = Class %s.",
+      "Primary outcome = 28-day mortality from ICU admission (flag death_within_hosp_28days). Reference = Class %s. Cause-specific Cox only.",
       ref_v
     ),
     paste0(.shared_covs_methods_note, " Same set as Tables S9/S10."),
     sprintf(
-      "n = %s; 28-day deaths = %s; competing discharges = %s; censored at day 28 = %s.",
+      "n = %s; 28-day mortality events = %s; analysis set as in Table 1 / assignment.",
       format(nrow(.s11), big.mark = ","),
-      format(sum(.s11$fstatus == 1L), big.mark = ","),
-      format(sum(.s11$fstatus == 2L), big.mark = ","),
-      format(sum(.s11$fstatus == 0L), big.mark = ",")
+      format(sum(.s11$fstatus == 1L), big.mark = ",")
     )
   )
 )
 cli::cli_alert_success("Table S11")
 
-# Methods：协变量选型写实（单因素 → VIF + 文献 + 双库可得性）
-.meth_dir <- file.path(ix_root, "summary_results")
-dir.create(.meth_dir, recursive = TRUE, showWarnings = FALSE)
-.meth_path <- file.path(.meth_dir, "Methods_statistical_analysis.md")
-writeLines(
-  c(
-    "# Statistical analysis (WPR trajectory — COPD)",
-    "",
-    paste0(
-      "Joint latent class mixed models (JLCM) identified longitudinal WPR trajectories in the ",
-      "MIMIC-IV derivation cohort; the primary solution used ", .opt_ng,
-      " latent classes (selected by BIC among high-entropy candidates after dual-database ",
-      "covariate lock; solutions with a class <5% of the cohort are disclosed). Class membership ",
-      "was applied to eICU with fixed discovery parameters. Associations with 28-day in-hospital ",
-      "mortality used piecewise Cox models and dynamic prediction. Piece-wise exponential additive ",
-      "mixed models (PAMM) summarized continuous WPR–mortality associations (burden tables)."
-    ),
-    "",
-    paste0(
-      "Covariate selection for adjusted JLCM, PAMM burden models, and class–mortality models ",
-      "(Tables S9–S11) followed univariate screening, VIF multicollinearity screening, and ",
-      "literature-informed finalization with dual-database availability. The locked shared set was ",
-      paste(.shared_covs, collapse = ", "),
-      "; LymphocytePercent was excluded because it is unavailable in eICU, so derivation and ",
-      "validation used one identical adjustment set."
-    ),
-    "",
-    "Figure/table order follows Frontiers CIMB fcimb-16-1871653 where counterparts exist:",
-    "",
-    "- Figure 1: trajectory classes (derivation)",
-    "- Figure 2: Kaplan–Meier by class (derivation + validation)",
-    "- Figure 3: dynamic prediction (MIMIC derivation; mortality secondary axis; landmarks 3/5/7/12 d)",
-    "- Figure 4: dynamic prediction (eICU external; same landmarks; discovery JLCM fixed)",
-    "- Figure 5–6: PAMM time-varying association panels (derivation / external)",
-    "- Figure S1: flowchart (literature Supplementary Figure 1)",
-    "- Figure S4: dynamic vs static AUC (supplement; not main-text Figure 4)",
-    "",
-    "Full mapping: reports/WPR_FIGURE_TABLE_MANIFEST_fcimb.md",
-    "",
-    "## Software",
-    paste0("- R ", paste(R.version$major, R.version$minor, sep = "."), " (", R.version$string, ")")
-  ),
-  .meth_path
+# Methods：走引擎 finalize 文案（含 R4 五句参数）；禁止再用短模板冲掉交付 Methods
+source("R/trajectory_fcimb_delivery_finalize.R")
+.meth_paths <- trajectory_fcimb_write_methods_software(
+  summary_root = file.path(ix_root, "summary_results"),
+  index_lab = ix,
+  ng = as.integer(.opt_ng %||% 4L),
+  formula_line = "WPR = WBC / Platelet count (unitless; components excluded from adjustment models).",
+  covars = .shared_covs
 )
-cli::cli_alert_success("Methods: {.file {(.meth_path)}}")
+cli::cli_alert_success("Methods: {.file {(.meth_paths$methods)}}")
 
 cli::cli_alert_success("全部表已按三线表 + Times New Roman 重建")
 print(list.files(tab_out, pattern = "\\.xlsx$"))

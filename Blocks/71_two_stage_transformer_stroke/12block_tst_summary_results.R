@@ -7,9 +7,11 @@
 #  （R/pub_figure_export.R::export_pub_figures）。
 #
 #  调用: Blocks/71_two_stage_transformer_stroke/scripts/build_summary_results.py
+#  收口后默认再跑: scripts/rebuild_tst_pub_delivery_gates.py（S2/Methods/Table3/torch）
 #  配置（可选）:
 #    config$tst_stroke$summary_primary_landmark = 72L
 #    config$tst_stroke$summary_results_dirname = "summary_results"（仅文档；脚本固定该名）
+#    config$tst_stroke$run_pub_delivery_gates = TRUE（默认；FALSE 或 MEDICAL_BLOCKS_SKIP_TST_PUB_GATES=1 可关）
 ###############################################################################
 
 `%||%` <- function(a, b) if (is.null(a) || (length(a) == 1L && !nzchar(as.character(a)[1L]))) b else a
@@ -276,6 +278,54 @@ block_tst_summary_results <- function(ctx, ...) {
     }
   }, error = function(e) {
     cli::cli_alert_warning("tst_summary_results 交付收口跳过: {conditionMessage(e)}")
+  })
+
+  # 交付闸门：S2=npz feature_names、Methods 分母/超参/MICE、Table3 MWU 脚注、software torch
+  # 放在 finalize 之后，避免 Methods 被 finalize 模板冲掉；只改白名单内表/文。
+  tryCatch({
+    gate_skip <- identical(Sys.getenv("MEDICAL_BLOCKS_SKIP_TST_PUB_GATES", unset = "0"), "1")
+    gate_on <- isTRUE((ctx$config$tst_stroke %||% list())$run_pub_delivery_gates %||% TRUE)
+    if (isTRUE(gate_on) && !isTRUE(gate_skip) && dir.exists(summary_dir)) {
+      gate_py <- file.path(
+        root, "Blocks/71_two_stage_transformer_stroke/scripts/rebuild_tst_pub_delivery_gates.py"
+      )
+      if (file.exists(gate_py)) {
+        .tst71_ensure_py_lit(root)
+        py2 <- literature_python_bin()
+        gate_script <- gate_py
+        gate_root <- project_root
+        if (exists(".wsl_to_win_path", mode = "function") &&
+            grepl("python\\.exe$", py2, ignore.case = TRUE)) {
+          gate_script <- .wsl_to_win_path(gate_py)
+          gate_root <- .wsl_to_win_path(project_root)
+        }
+        gargs <- c(
+          gate_script,
+          "--project-root", gate_root,
+          "--landmark", as.character(primary)
+        )
+        if (grepl("python\\.exe$", py2, ignore.case = TRUE) ||
+            identical(.Platform$OS.type, "windows")) {
+          if (exists(".system2_quote_args", mode = "function")) {
+            gargs <- .system2_quote_args(gargs)
+          } else {
+            gargs <- .tst71_quote_sys2(gargs)
+          }
+        }
+        cli::cli_alert_info("Python [tst_summary_results]: rebuild_tst_pub_delivery_gates.py")
+        gout <- system2(py2, gargs, stdout = TRUE, stderr = TRUE, timeout = 600L)
+        gcode <- attr(gout, "status") %||% 0L
+        if (!identical(as.integer(gcode), 0L)) {
+          cli::cli_alert_warning(
+            "tst_summary_results pub delivery gates 非零退出: {paste(utils::tail(gout, 8L), collapse = ' | ')}"
+          )
+        } else if (length(gout)) {
+          cli::cli_alert_info("{utils::tail(gout, 1L)}")
+        }
+      }
+    }
+  }, error = function(e) {
+    cli::cli_alert_warning("tst_summary_results pub delivery gates 跳过: {conditionMessage(e)}")
   })
 
   checklist <- file.path(summary_dir, "Pub_deliverables_checklist.pdf")

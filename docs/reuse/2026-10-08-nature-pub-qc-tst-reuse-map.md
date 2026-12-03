@@ -118,3 +118,17 @@ rm -rf /tmp/nature-skills-staging /tmp/nature-skills-deferred.txt /tmp/ns.zip
 | `.cursor/rules/pub_nhanes_incidence_p0_gate.mdc` | alwaysApply：加权切点、Table2↔step、中介≠主表、Methods、NE md |
 | `pub-qc-after-project/checklist.md` §B3 | 质控打勾清单 |
 | `nature-statistics/.../common-failure-modes.md` | Layer D 漏检行 |
+
+---
+
+## A6 交付闸门（2026-12 卒中 P0 → 全 TST 复用）
+
+| 路径 | 作用 |
+|------|------|
+| `Blocks/71/.../scripts/rebuild_tst_pub_delivery_gates.py` | S2←npz；Methods 分母/超参/MICE；Table3 MWU 脚注；software 补 torch |
+| `Blocks/71/.../12block_tst_summary_results.R` | finalize 后默认调用上项 |
+| `R/pub_tst_methods.R` | Methods 模板 + 账本采集 |
+| `R/pub_software_versions.R` | Python 默认含 `torch` |
+| `.cursor/rules/tst_methods_leakage_denom_gate.mdc` | S2/分母/超参/MICE/Table3 铁律 |
+
+禁止再在 `run/two_stage_transformer_stroke/scripts/` 留业务脚本副本。

@@ -36,11 +36,8 @@ if (!dir.exists(root)) stop("missing index root: ", root)
 out_tables <- file.path(root, "summary_results", "Tables")
 dir.create(out_tables, recursive = TRUE, showWarnings = FALSE)
 
-## Jin Model II clinical core (WPR delivery footnotes); drop missing cols per db
-JIN_MODEL2_CORE <- c(
-  "Age", "Gender", "APSIII", "BUN", "OASIS", "Temperature", "AnionGap",
-  "Charlson", "SpO2", "MAP", "Creatinine", "RDW", "Ventilation"
-)
+## 双库统一轻量 Model II（全文一致；避免过度调整）
+JIN_MODEL2_CORE <- c("Age", "Gender", "Race")
 
 .fmt_hr_ci <- function(hr, lo, hi) {
   if (!is.finite(hr) || !is.finite(lo) || !is.finite(hi)) return("NE")
@@ -169,19 +166,23 @@ JIN_MODEL2_CORE <- c(
     alt <- names(data)[grepl("_quartile$", names(data))]
     if (length(alt)) q_var <- alt[[1L]]
   }
-  if (!"Index_SOFA_Q" %in% names(data)) {
-    stop(db, ": Index_SOFA_Q missing")
-  }
   if (!"SOFA_bin" %in% names(data)) stop(db, ": SOFA_bin missing")
-
-  data$Index_SOFA_Q <- factor(
-    as.character(data$Index_SOFA_Q),
-    levels = c("Q1", "Q2", "Q3", "Q4")
-  )
   data$SOFA_bin <- factor(as.character(data$SOFA_bin), levels = c("Low", "High"))
   if (q_var %in% names(data)) {
     data[[q_var]] <- factor(as.character(data[[q_var]]), levels = c("Q1", "Q2", "Q3", "Q4"))
+  } else {
+    stop(db, ": missing ", q_var)
   }
+  ## Combined = 四分位极端 Q1/Q4 × SOFA（与 Table2 锁定 quartile 一致）
+  low_h <- data[[q_var]] == "Q1"
+  high_h <- data[[q_var]] == "Q4"
+  low_s <- data$SOFA_bin == "Low"
+  high_s <- data$SOFA_bin == "High"
+  data$Index_SOFA_Q <- factor(NA_character_, levels = c("Q1", "Q2", "Q3", "Q4"))
+  data$Index_SOFA_Q[low_h & low_s] <- "Q1"
+  data$Index_SOFA_Q[high_h & low_s] <- "Q2"
+  data$Index_SOFA_Q[low_h & high_s] <- "Q3"
+  data$Index_SOFA_Q[high_h & high_s] <- "Q4"
 
   # subgroup flags (WPR labels)
   data$`.sg_Age65` <- factor(
@@ -204,7 +205,8 @@ JIN_MODEL2_CORE <- c(
   if ("Myocardial_Infarction" %in% names(data)) {
     data$`.sg_AMI` <- yes_no(data$Myocardial_Infarction)
   }
-  if ("Heart_Failure" %in% names(data)) {
+  ## HF 亚组 eICU 常分离出 NE，主文 S1–S3 不再纳入
+  if (FALSE && "Heart_Failure" %in% names(data)) {
     data$`.sg_HF` <- yes_no(data$Heart_Failure)
   }
   dm_col <- if ("Diabetes" %in% names(data)) "Diabetes" else if ("T2DM" %in% names(data)) "T2DM" else NA_character_
@@ -414,7 +416,6 @@ JIN_MODEL2_CORE <- c(
     list(lab = "Age \u226565", col = ".sg_Age65"),
     list(lab = "Female", col = ".sg_Female"),
     list(lab = "AMI", col = ".sg_AMI"),
-    list(lab = "HF", col = ".sg_HF"),
     list(lab = "Diabetes", col = ".sg_Diabetes")
   )
   sg_defs <- Filter(function(x) x$col %in% names(data), sg_defs)
@@ -465,7 +466,7 @@ JIN_MODEL2_CORE <- c(
     ),
     paste0(
       "Index SOFA strata: Low/High ", index,
-      " (tertile extremes) \u00d7 Low/High SOFA (SOFA cut 5); reference = Low ",
+      " (quartile extremes Q1/Q4) \u00d7 Low/High SOFA (SOFA cut 5); reference = Low ",
       index, " and Low SOFA."
     ),
     "AKI subgroup omitted (variable not available in the dual-db analysis set).",
@@ -475,7 +476,7 @@ JIN_MODEL2_CORE <- c(
     notes <- c(
       notes,
       paste0(
-        "Jin Model II core vars omitted (not in analysis set): ",
+        "Model II vars omitted (not in analysis set): ",
         paste(db_obj$omitted, collapse = ", "), "."
       )
     )
@@ -510,7 +511,7 @@ for (db in dbs) {
   if (length(obj$omitted)) {
     message("Omitted: ", paste(obj$omitted, collapse = ", "))
   }
-  .build_table2(obj)
+  ## Table2 由 /tmp/hhr_rebuild_table2_jin.R 出 Jin 双层表头；此处只重建 S1–S3
   for (h in .horizons) {
     if (!all(c(h$time, h$event) %in% names(obj$data))) {
       warning("skip ", h$sn, " for ", db, ": missing time/event")

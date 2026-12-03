@@ -1,0 +1,51 @@
+# 轨迹 fcimb 发表 P0 铁律（COPD WPR 2026-12 教训）
+
+凡 **JLCM+PAMM / fcimb 双库轨迹预后** 在 finalize、质控、中期时必须遵守。
+
+## 1. 纳排只许一版（版本 F）
+
+1. Fig S1 / attrition CSV / Table S1–S2 Excluded **同一条链**：D02 提取 n → Insufficient \<INDEX\> trajectory data → 分析集 n。  
+2. **禁止**另写 ICU 全库层层筛查链（版本 I）与 F 并存。  
+3. Exclude 标签禁止用 “After imputation” 冒充轨迹不足；若 cleaned==imputed，Methods 须写「MI 未再删行」。  
+4. 顶框须写清 D02 分库 n（或合计 + 分库括号）。  
+5. **Insufficient WPR trajectory data 操作性定义（两步并集，须可复算）**：  
+   - (i) `trajectory_calc_28d_index` / `save_28d_index`：纵向有效天数 `< 2` → 不进 `12_<INDEX>.RData`；  
+   - (ii) `trajectory_filter_to_index_cohort`：已有宽表但 day-1 指标不可算（`WPR_1` 等非有限）再剔。  
+   COPD WPR 实测：MIMIC 50+32=**82**；eICU 375+276=**651**。Methods / Fig S1 md / 裁决清单须写同一定义，禁止只写笼统「轨迹不足」。
+
+## 2. 结局用词与竞争风险
+
+1. 若事件 = `death_within_hosp_28days` 且与 `is_hosp_dead` 不一致 → 正文/表题/Table1 行名写 **28-day mortality**，禁止冒充纯院内死亡（禁残留 `28-day in-hospital mortality`）。  
+2. 事件含出院后死亡时：**禁止** Fine-Gray「存活出院为竞争」。Table S11 仅因特异 Cox，或改事件定义后重算。  
+3. Methods 必须一句写清时间原点、flag 名、是否含院外死亡。  
+4. `trajectory_fcimb_methods_lines` / 中期默认 `outcome_lab` **禁止**再写「院内死亡」模板；finalize 不得冲掉本铁律。
+
+## 2b. 分段 Cox cut ≡ Fig2 landmark
+
+1. 发现集 piecewise Cox 最优 cut（偏似然扫描）必须与 Table S7 区间、Figure 2 landmark 红字 **同一天**。  
+2. 外验 Table S8 必须 **锁定** 发现集 cut（禁止外验自行搜到 13/8 等）。  
+3. Methods 断点句与 S7/S8 脚注同值；禁止交付 cut=4 表却画 cut=14 图（2026-12 WPR 教训）。
+
+## 3. 类别数锁死
+
+1. `prefer_ng` / `optimal_ng` / Fig1–4 / S 表类别列必须同 ng。  
+2. dynpred 图例 Class 数 > 锁定 ng → **P0**，重跑 `rerun_index_dynpred_fcimb.R` 并覆盖 summary Figure 3/4。
+
+## 4. 调整集唯一
+
+1. PAMM gam 项 ⊆ 锁定协变量（COPD WPR：CHARLSON, Age, RDW, NeutrophilCount）。  
+2. 图注/image_information 禁止写已剔除的 Lymphocyte percent。
+
+## 5. 中期 vs 终版
+
+终稿数字只认 `summary_results` Tables/Figures；旧中期版本 I 数字不得进 Methods。范围须写清单暴露或批量。
+
+## 检查清单
+
+```
+[ ] Fig S1 与 D02/分析集同版 F；无版本 I 链
+[ ] 结局用词=flag 语义；无错误 Fine-Gray
+[ ] Fig3/4 Class 数=锁定 ng
+[ ] PAMM 协变量=锁集；无 LP 残留
+[ ] Methods/参数对表/code 指针可核
+```

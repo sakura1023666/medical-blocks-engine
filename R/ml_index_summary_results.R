@@ -485,10 +485,16 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
         "The clinical endpoint was ", disease, "."
       )
     }
+    cov_sel_note <- trimws(as.character(
+      (cfg$methods %||% list())$covariate_selection %||%
+        (cfg$methods %||% list())$covariate_selection_note %||% ""
+    )[1L])
     assoc_line <- if (isTRUE(pred_mode)) {
       paste0(
         "Cox models reported hazard ratios (HRs) with 95% confidence intervals as adjusted associations ",
-        "among selected predictors. Model 1 and Model 2 covariates follow the regression table footnotes. ",
+        "among selected predictors. ",
+        if (nzchar(cov_sel_note)) paste0(cov_sel_note, " ") else "",
+        "Model 1 and Model 2 covariates follow the regression table footnotes. ",
         "Restricted cubic splines and subgroup forests for representative continuous predictors ",
         "(for example Age or the leading continuous feature retained after selection) ",
         "are descriptive of model-captured structure."
@@ -496,8 +502,14 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
     } else {
       paste0(
         "Cox models reported hazard ratios (HRs) with 95% confidence intervals. ",
-        "Model 1 and Model 2 covariates follow the regression table footnotes ",
-        "(Age was not used as a covariate when Age was the exposure). ",
+        if (nzchar(cov_sel_note)) {
+          paste0(cov_sel_note, " Model covariates are listed in the regression table footnotes. ")
+        } else {
+          paste0(
+            "Model 1 and Model 2 covariates follow the regression table footnotes ",
+            "(Age was not used as a covariate when Age was the exposure). "
+          )
+        },
         "Restricted cubic splines described the Age–mortality dose–response. ",
         "Subgroup forests estimated the highest-versus-lowest Age quartile contrast ",
         "within strata on the full analytic sample."

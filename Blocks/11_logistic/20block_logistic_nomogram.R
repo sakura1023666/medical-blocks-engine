@@ -11,7 +11,8 @@
 #    selection_alpha = 0.05,
 #    candidate_mode = "shared_clinical",  # shared_clinical | explicit | model2 | uv_vif
 #    candidate_features = NULL,      # 仅 explicit 时用手写名单
-#    force_features = NULL,          # 额外强制（默认仍强制暴露+SOFA）
+#    force_features = NULL,          # 额外强制（默认另强制暴露；SOFA 见 force_sofa）
+#    force_sofa = TRUE,              # FALSE：不强制 SOFA（脓毒症文献池等；SOFA 仅作分层）
 #    inherit_from_primary = FALSE,   # 次库沿用主库各时点已选特征（外验）
 #    horizons = c("hosp", "d30", "d365"),
 #    hosp = list(event = "fustatus", label = "In-hospital mortality", panel = "A"),
@@ -26,6 +27,7 @@
 #  候选池 shared_clinical：当前表可用临床列 − 结局/时间/ID/疾病泄漏/
 #  暴露公式成分/其它复合指标/衍生分层；双库对齐后自然为交集。
 #  model2 / uv_vif：用主分析 Model2Factors（单因素→VIF 锁定集）作候选再 backward。
+#  explicit：candidate_features 手写文献/临床池（仍强制暴露；SOFA 受 force_sofa 控制）。
 #  inherit_from_primary=TRUE：次库不再筛选，读取主库 Table_nomogram_selected_features_*.csv。
 ###############################################################################
 
@@ -52,33 +54,84 @@
 }
 
 .logistic_nomogram_resolve_primary_feat_dir <- function(out_root, cfg) {
-  index_root <- dirname(as.character(out_root)[1L])
+  out_root <- normalizePath(as.character(out_root)[1L], winslash = "/", mustWork = FALSE)
   pri_name <- if (exists("dual_db_slot_path_name", mode = "function")) {
     dual_db_slot_path_name(cfg, "nhanes")
   } else {
     "MIMIC"
   }
-  cands <- c(
-    file.path(index_root, pri_name, "step_logistic_nomogram"),
-    file.path(index_root, pri_name, "step25_logistic_nomogram", "step_logistic_nomogram"),
-    file.path(index_root, pri_name, "step01_logistic_nomogram", "step_logistic_nomogram")
-  )
-  hits <- Sys.glob(file.path(
-    index_root, pri_name, "*logistic_nomogram*",
-    "Table_nomogram_selected_features_hosp.csv"
-  ))
-  if (length(hits)) cands <- c(dirname(hits), cands)
-  for (d in unique(cands)) {
-    if (dir.exists(d) && file.exists(file.path(d, "Table_nomogram_selected_features_hosp.csv"))) {
-      return(d)
-    }
+  sec_name <- if (exists("dual_db_slot_path_name", mode = "function")) {
+    dual_db_slot_path_name(cfg, "mimic")
+  } else {
+    "eICU"
   }
-  ## 宽松：任意时点 csv
-  hits2 <- Sys.glob(file.path(
-    index_root, pri_name, "*logistic_nomogram*",
-    "Table_nomogram_selected_features_*.csv"
-  ))
-  if (length(hits2)) return(dirname(hits2[[1L]]))
+  ## out_root 可能是库目录、step* 目录或更深；向上找含主库文件夹的指标根
+  index_roots <- character(0)
+  cur <- out_root
+  for (i in seq_len(6L)) {
+    if (!nzchar(cur) || cur %in% index_roots) break
+    index_roots <- c(index_roots, cur)
+    if (dir.exists(file.path(cur, pri_name))) break
+    parent <- dirname(cur)
+    if (identical(parent, cur)) break
+    cur <- parent
+  }
+  ## 也试 dirname(out_root)（常见：库目录的父 = 指标根）
+  index_roots <- unique(c(dirname(out_root), index_roots))
+
+  .hit_dir <- function(root) {
+    if (!nzchar(root) || !dir.exists(root)) return(NA_character_)
+    pri_root <- file.path(root, pri_name)
+    if (!dir.exists(pri_root)) return(NA_character_)
+    cands <- c(
+      file.path(pri_root, "step_logistic_nomogram"),
+      file.path(pri_root, "step25_logistic_nomogram", "step_logistic_nomogram"),
+      file.path(pri_root, "step01_logistic_nomogram", "step_logistic_nomogram"),
+      Sys.glob(file.path(pri_root, "*logistic_nomogram*", "step_logistic_nomogram")),
+      Sys.glob(file.path(pri_root, "*logistic_nomogram*"))
+    )
+    ## 递归找 hosp 特征表（兼容 SMB/嵌套 step 名）
+    hits <- list.files(
+      pri_root,
+      pattern = "^Table_nomogram_selected_features_hosp\\.csv$",
+      recursive = TRUE,
+      full.names = TRUE
+    )
+    if (length(hits)) cands <- c(dirname(hits), cands)
+    for (d in unique(cands[nzchar(cands)])) {
+      if (dir.exists(d) && file.exists(file.path(d, "Table_nomogram_selected_features_hosp.csv"))) {
+        return(d)
+      }
+    }
+    hits2 <- list.files(
+      pri_root,
+      pattern = "^Table_nomogram_selected_features_.*\\.csv$",
+      recursive = TRUE,
+      full.names = TRUE
+    )
+    if (length(hits2)) return(dirname(hits2[[1L]]))
+    NA_character_
+  }
+
+  .ok_dir <- function(d) {
+    is.character(d) && length(d) == 1L && !is.na(d) && nzchar(d) && dir.exists(d)
+  }
+  for (root in index_roots) {
+    d <- .hit_dir(root)
+    if (.ok_dir(d)) return(d)
+  }
+  ## 最后兜底：从 out_root 旁路 sec 名，换到同级主库
+  if (grepl(paste0("(^|/)", sec_name, "(/|$)"), out_root)) {
+    alt <- sub(
+      paste0("(^|/)(", sec_name, ")(/|$)"),
+      paste0("\\1", pri_name, "\\3"),
+      out_root
+    )
+    d <- .hit_dir(dirname(alt))
+    if (.ok_dir(d)) return(d)
+    d <- .hit_dir(alt)
+    if (.ok_dir(d)) return(d)
+  }
   NA_character_
 }
 
@@ -491,11 +544,69 @@
     if (length(ticks) < 2L) next
     axis_args[[vn]] <- ticks
   }
-  grDevices::pdf(pdf_path, width = w_use, height = h, useDingbats = FALSE)
+  ## 发表铁律：轴/变量名禁下划线；PDF 走 Times 系设备（禁裸 pdf→Helvetica）
+  .lab_map <- NULL
+  if (exists("pipeline_display_label", mode = "function")) {
+    raw_nms <- unique(c(feats, names(d), names(axis_args)))
+    lab_nms <- pipeline_display_label(raw_nms)
+    .lab_map <- stats::setNames(lab_nms, raw_nms)
+    if (length(axis_args)) {
+      names(axis_args) <- unname(.lab_map[names(axis_args)])
+      names(axis_args)[is.na(names(axis_args))] <-
+        pipeline_display_label(names(axis_args)[is.na(names(axis_args))])
+    }
+  }
+  if (!is.null(.lab_map) && length(.lab_map)) {
+    d_plot <- d
+    nn <- names(d_plot)
+    nn2 <- unname(.lab_map[nn])
+    nn2[is.na(nn2)] <- if (exists("pipeline_display_label", mode = "function")) {
+      pipeline_display_label(nn[is.na(nn2)])
+    } else {
+      gsub("_", " ", nn[is.na(nn2)], fixed = TRUE)
+    }
+    names(d_plot) <- nn2
+    feats_plot <- unname(.lab_map[feats])
+    feats_plot[is.na(feats_plot)] <- pipeline_display_label(feats[is.na(feats_plot)])
+    y_lab <- .lab_map[[outcome]]
+    if (is.null(y_lab) || !nzchar(y_lab) || !y_lab %in% names(d_plot)) {
+      y_lab <- pipeline_display_label(outcome)
+    }
+    if (!y_lab %in% names(d_plot)) {
+      ## outcome 列已随 names(d) 映射
+      yi <- match(outcome, names(d))
+      y_lab <- if (!is.na(yi)) names(d_plot)[[yi]] else names(d_plot)[[1L]]
+    }
+    ## 展示名可能含空格：公式项必须反引号，否则 str2lang 失败
+    .bt <- function(x) paste0("`", gsub("`", "", as.character(x), fixed = TRUE), "`")
+    fml_plot <- stats::as.formula(
+      paste(.bt(y_lab), "~", paste(.bt(feats_plot), collapse = " + "))
+    )
+    dd_plot <- rms::datadist(d_plot)
+    options(datadist = "dd_plot")
+    assign("dd_plot", dd_plot, envir = .GlobalEnv)
+    fit_plot <- tryCatch(
+      rms::lrm(fml_plot, data = d_plot, x = TRUE, y = TRUE),
+      error = function(e) {
+        warning("nomogram display-label refit failed: ", conditionMessage(e),
+                "; fallback original fit", call. = FALSE)
+        fit
+      }
+    )
+  } else {
+    fit_plot <- fit
+  }
+  if (exists("pipeline_pdf_device", mode = "function")) {
+    pipeline_pdf_device(pdf_path, width = w_use, height = h, family = "Times New Roman")
+  } else {
+    grDevices::pdf(pdf_path, width = w_use, height = h, useDingbats = FALSE)
+  }
+  ## 勿强设 par(family=Liberation Serif)：rms::plot.nomogram → text.default 会 invalid font type
+  ## 字体交给 pipeline_pdf_device / cairo 设备族即可
   nom <- tryCatch({
     args <- c(
       list(
-        fit = fit,
+        fit = fit_plot,
         fun = stats::plogis,
         funlabel = funlabel,
         fun.at = fun_at
@@ -505,7 +616,7 @@
     do.call(rms::nomogram, args)
   }, error = function(e) {
     tryCatch(
-      rms::nomogram(fit, fun = stats::plogis, funlabel = funlabel, fun.at = fun_at),
+      rms::nomogram(fit_plot, fun = stats::plogis, funlabel = funlabel, fun.at = fun_at),
       error = function(e2) NULL
     )
   })
@@ -644,15 +755,20 @@ block_logistic_nomogram <- function(ctx, ...) {
   }
 
   sofa_var <- as.character(ng$sofa_var %||% strata$sofa_var %||% "SOFA")[1L]
-  if (!sofa_var %in% names(data)) {
+  ## 默认对齐 Jin：强制暴露+SOFA；脓毒症文献池等可 force_sofa=FALSE（SOFA 仅分层，不进列线图）
+  force_sofa <- if (is.null(ng$force_sofa)) TRUE else isTRUE(ng$force_sofa)
+  if (isTRUE(force_sofa) && !sofa_var %in% names(data)) {
     stop("logistic_nomogram: 无 SOFA 列", call. = FALSE)
   }
 
   extra_force <- as.character(ng$force_features %||% character(0))
-  force_keep <- unique(c(expo, sofa_var, extra_force))
-  force_keep <- force_keep[force_keep %in% names(data)]
-  if (!all(c(expo, sofa_var) %in% force_keep)) {
-    stop("logistic_nomogram: 强制特征暴露/SOFA 缺失", call. = FALSE)
+  force_keep <- unique(c(expo, if (isTRUE(force_sofa)) sofa_var else character(0), extra_force))
+  force_keep <- force_keep[nzchar(force_keep) & force_keep %in% names(data)]
+  if (!expo %in% force_keep) {
+    stop("logistic_nomogram: 强制特征暴露缺失", call. = FALSE)
+  }
+  if (isTRUE(force_sofa) && !sofa_var %in% force_keep) {
+    stop("logistic_nomogram: 强制特征 SOFA 缺失", call. = FALSE)
   }
 
   horiz_ids <- as.character(ng$horizons %||% c("hosp", "d30", "d365"))
@@ -924,7 +1040,12 @@ block_logistic_nomogram <- function(ctx, ...) {
     )
   }
   if (length(cal_list)) {
-    grDevices::pdf(cal_path, width = max(6.5, 4.2 * length(cal_list)), height = 4.8)
+    .cal_w <- max(6.5, 4.2 * length(cal_list))
+    if (exists("pipeline_pdf_device", mode = "function")) {
+      pipeline_pdf_device(cal_path, width = .cal_w, height = 4.8, family = "Times New Roman")
+    } else {
+      grDevices::pdf(cal_path, width = .cal_w, height = 4.8, useDingbats = FALSE)
+    }
     graphics::par(mfrow = c(1L, length(cal_list)), mar = c(5, 4, 3, 1))
     for (hid in names(cal_list)) {
       ci <- cal_list[[hid]]
@@ -951,7 +1072,11 @@ block_logistic_nomogram <- function(ctx, ...) {
       rms::calibrate(primary_fit, method = "boot", B = B),
       error = function(e) NULL
     )
-    grDevices::pdf(cal_legacy, width = 6.5, height = 6.5)
+    if (exists("pipeline_pdf_device", mode = "function")) {
+      pipeline_pdf_device(cal_legacy, width = 6.5, height = 6.5, family = "Times New Roman")
+    } else {
+      grDevices::pdf(cal_legacy, width = 6.5, height = 6.5, useDingbats = FALSE)
+    }
     if (!is.null(cal)) {
       plot(cal, legend = FALSE, subtitles = FALSE,
            xlab = "Predicted probability", ylab = "Observed probability",
@@ -963,7 +1088,6 @@ block_logistic_nomogram <- function(ctx, ...) {
     grDevices::dev.off()
     cal_path <- cal_legacy
   }
-
   ## 汇总所选特征
   sel_rows <- lapply(names(by_hz), function(hid) {
     data.frame(
@@ -1005,8 +1129,10 @@ block_logistic_nomogram <- function(ctx, ...) {
     bootstrap_B = B,
     seed = seed,
     note = paste0(
-      "Jin-style multi-horizon logistic nomogram: force exposure+SOFA; ",
-      "shared_clinical candidate pool; per-horizon backward α=", sel_alpha, "."
+      "Multi-horizon logistic nomogram: force=", paste(force_keep, collapse = "+"),
+      "; candidate_mode=", cand_mode, "; selection=", sel_mode,
+      if (identical(sel_mode, "backward")) paste0(" α=", sel_alpha) else "",
+      "."
     )
   )
   ctx$results$logistic_nomogram <- res

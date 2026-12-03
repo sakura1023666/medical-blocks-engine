@@ -91,9 +91,11 @@ config <- list(
     ),
     component_scope = "current_transitive",
     allow_no_index = TRUE,
-    exclude_other_composite_indices = FALSE,
+    # 引擎级：其它复合指标（BAR/CaAR…）不得进 UV/MV/VIF/JLCM；单元 patch 也会强制
+    exclude_other_composite_indices = TRUE,
     exclude_exposure_if_uses_disease_var = TRUE,
-    protect_vars = character(0)
+    # eGFR=CKD-EPI：Age/Sex 是成分但仍留列供 Table1/亚组（Model/JLCM 由成分硬排除踢掉）
+    protect_vars = c("Age", "Gender", "Sex")
   ),
 
   imputation = list(
@@ -153,12 +155,14 @@ config <- list(
     survival_time_var = "survival_time_28d",
     survival_event_var = "survival_28d",
     max_followup = 28,
-    # 协变量：发现集 UV→VIF 后取连续≤4；Age/age 双列已在 prepare 消除。
-    # 外验套同一套；禁止再混入 stay_id / 小写 age。
-    covariate_vars = NULL,
-    covariate_vars_from_vif = TRUE,
-    dual_db_harmonize_survival_covariates = TRUE,
-    survival_covariate_max = 4L,
+    # 协变量：Sodium/eGFR **同一锁定集**（交集队列并报）；最多 5 个连续变量。
+    # 文献口径（AHF/ICU 短期死亡常用）：急性严重度 + 共病负担 + 人体测量 + 贫血 + 生命体征。
+    # 禁止：Age（eGFR=CKD-EPI 成分）、Creatinine/Sodium（暴露域）、BAR 等其它复合指标。
+    # 对标 COPD 轨迹定稿写法：手锁 + 关 VIF 扩池；外验直接套同一名单。
+    covariate_vars = c("APSIII", "CHARLSON", "Weight", "Hemoglobin", "HR"),
+    covariate_vars_from_vif = FALSE,
+    dual_db_harmonize_survival_covariates = FALSE,
+    survival_covariate_max = 5L,
     survival_covariate_continuous_only = TRUE,
     # ng=2 未收敛时继续试更高类（大样本 AHF 常见）；ng=1 仍硬失败
     stop_on_ng1_fail = TRUE,

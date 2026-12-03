@@ -151,6 +151,31 @@ trajectory_batch_patch_config_for_index <- function(config, ix) {
   cfg$analysis_exclusion$allow_no_index <- FALSE
   cfg$analysis_exclusion$index_var <- ix
   cfg$analysis_exclusion$current_index_vars <- ix
+  # 轨迹单元：默认剔除其它复合指标（BAR 等不得当当前暴露协变量）
+  if (is.null(cfg$analysis_exclusion$exclude_other_composite_indices)) {
+    cfg$analysis_exclusion$exclude_other_composite_indices <- TRUE
+  }
+  # eGFR 等预计算指标：Age/Sex 是成分但 Table1/亚组仍需保留列（不进 Model）
+  if (exists("pipeline_index_latent_components", mode = "function") ||
+      exists("pipeline_index_raw_components", mode = "function")) {
+    comps <- character(0)
+    if (exists("pipeline_index_latent_components", mode = "function")) {
+      comps <- tryCatch(pipeline_index_latent_components(ix), error = function(e) character(0))
+    }
+    if (!length(comps) && exists("pipeline_index_raw_components", mode = "function")) {
+      comps <- tryCatch(pipeline_index_raw_components(ix), error = function(e) character(0))
+    }
+    demo_keep <- intersect(
+      as.character(comps),
+      c("Age", "age", "Gender", "Sex", "gender", "sex")
+    )
+    if (length(demo_keep)) {
+      cfg$analysis_exclusion$protect_vars <- unique(c(
+        as.character(cfg$analysis_exclusion$protect_vars %||% character(0)),
+        demo_keep
+      ))
+    }
+  }
   if (is.null(cfg$prediction)) cfg$prediction <- list()
   cfg$prediction$index_vars <- c(ix)
   cfg$incidence <- cfg$incidence %||% list()

@@ -24,9 +24,10 @@ X <- cbind(Age = as.numeric(scale(as.numeric(d$Age))),
 y <- d$.y
 ok <- stats::complete.cases(Z) & is.finite(y) & stats::complete.cases(X)
 Z <- Z[ok, , drop = FALSE]; y <- y[ok]; X <- X[ok, , drop = FALSE]
-message("TEST BKMR n=", length(y), " events=", sum(y), " voc=", paste(voc, collapse=","), " iter=60")
+n_iter <- if (length(voc) >= 5L) 120L else 80L
+message("TEST BKMR n=", length(y), " events=", sum(y), " voc=", paste(voc, collapse=","), " iter=", n_iter)
 set.seed(1234)
-fit <- bkmr::kmbayes(y = y, Z = Z, X = X, iter = 60L, family = "gaussian",
+fit <- bkmr::kmbayes(y = y, Z = Z, X = X, iter = n_iter, family = "gaussian",
                      verbose = TRUE, varsel = FALSE, est.h = TRUE)
 ctx$results$fit_bkmr <- list(fit)
 ctx$results$bkmr_y <- y

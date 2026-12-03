@@ -175,6 +175,16 @@ block_environment_voc_clinical_gate <- function(ctx, ...) {
     } else {
       voc_pool
     }
+    # 入模必须 Model2 显著（默认关；TEST/Feiler 可开）：在 VIF/相关前先剔 NS
+    if (isTRUE(bl$voc_require_model2_sig %||% FALSE) && length(uni_candidates)) {
+      if (!exists("environment_voc_filter_model2_sig", mode = "function")) {
+        helper <- file.path(cfg$project$root %||% getwd(), "R", "environment_voc_recovery_utils.R")
+        if (file.exists(helper)) source(helper, local = FALSE)
+      }
+      m2f <- environment_voc_filter_model2_sig(ctx, uni_candidates, bl, stage = "pre_vif")
+      ctx$results$voc_model2_sig_pre_vif <- m2f$table
+      uni_candidates <- m2f$keep
+    }
     vif_after <- uni_candidates
     cor_after <- uni_candidates
     cor_pairs_log <- data.frame(
@@ -322,7 +332,7 @@ block_environment_voc_clinical_gate <- function(ctx, ...) {
   }
 
   ctx$results$tb1_voc_univariate <- unique(intersect(voc_pool, tb1))
-  # 通过单因素(P<0.05 且 OR>1)的 VOC —— 供临床 VIF 表(S4)展示环境毒物 VIF 用
+  # 通过单因素门禁的 VOC（若 voc_univariate_exclude_or_below_one=TRUE 则要求 OR>1，保护向不入模）
   ctx$results$voc_univariate_pass <- unique(as.character(uni_pass))
 
   detail <- environment_voc_clinical_gate_detail(

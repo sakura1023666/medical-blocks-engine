@@ -39,6 +39,20 @@ suppressPackageStartupMessages({
   library(gridExtra)
 })
 
+## 发表铁律：Times 设备 / display label（与引擎 utils 对齐）
+.eng_root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+if (!nzchar(.eng_root)) {
+  .eng_root <- tryCatch(
+    normalizePath(file.path(dirname(sys.frame(1)$ofile %||% "."), ".."), winslash = "/", mustWork = FALSE),
+    error = function(e) "/mnt/e/01block/01Block-new-Final"
+  )
+}
+.utils <- file.path(.eng_root, "R", "utils.R")
+if (!file.exists(.utils)) .utils <- "/mnt/e/01block/01Block-new-Final/R/utils.R"
+if (file.exists(.utils)) {
+  tryCatch(source(.utils, local = FALSE), error = function(e) NULL)
+}
+
 covars <- trimws(unlist(strsplit(as.character(covars_s), ",", fixed = TRUE)))
 covars <- covars[nzchar(covars)]
 
@@ -164,12 +178,22 @@ hz <- list(
       size = 2.6, fontface = "bold", color = "#222222"
     ) +
     ggplot2::labs(title = title, x = NULL, y = ylab) +
-    ggplot2::theme_bw(base_size = 9) +
+    ggplot2::theme_bw(base_size = 9, base_family = .jin_fig4_font()) +
     ggplot2::theme(
-      plot.title = ggplot2::element_text(face = "bold", size = 9, hjust = 0.5),
+      plot.title = ggplot2::element_text(
+        face = "bold", size = 9, hjust = 0.5, family = .jin_fig4_font()
+      ),
       panel.grid.minor = ggplot2::element_blank(),
       plot.margin = ggplot2::margin(4, 6, 2, 6)
     )
+}
+
+.jin_fig4_font <- function() {
+  if (exists("resolve_plot_font_family", mode = "function")) {
+    resolve_plot_font_family("Times New Roman")
+  } else {
+    "Liberation Serif"
+  }
 }
 
 .path_diagram_grob <- function(exposure, mediator, outcome_lab = "Mortality risk",
@@ -199,13 +223,14 @@ hz <- list(
       rectGrob(x, y, w, h, gp = gpar(fill = fill, col = col, lwd = 1.5))
     }
   }
+  ff <- .jin_fig4_font()
   boxes <- gList(
     .box(ex, ey, bw, bh, "#F4A261", "#E07A3D"),
-    textGrob(exposure, ex, ey, gp = gpar(fontsize = 12, fontface = "bold", col = "white")),
+    textGrob(exposure, ex, ey, gp = gpar(fontsize = 12, fontface = "bold", col = "white", fontfamily = ff)),
     .box(mx, my, bw, bh, "#4C78A8", "#2F5A86"),
-    textGrob(mediator, mx, my, gp = gpar(fontsize = 12, fontface = "bold", col = "white")),
+    textGrob(mediator, mx, my, gp = gpar(fontsize = 12, fontface = "bold", col = "white", fontfamily = ff)),
     .box(ox, oy, bw * 1.15, bh, "#E07A7A", "#C45C5C"),
-    textGrob(outcome_lab, ox, oy, gp = gpar(fontsize = 11, fontface = "bold", col = "white"))
+    textGrob(outcome_lab, ox, oy, gp = gpar(fontsize = 11, fontface = "bold", col = "white", fontfamily = ff))
   )
   arr <- arrow(type = "closed", length = unit(0.12, "inches"), angle = 18)
   gp_arr <- gpar(col = "#2E8B57", fill = "#2E8B57", lwd = 2)
@@ -215,24 +240,24 @@ hz <- list(
       y = unit(c(ey + bh / 2 * 0.7, my - bh / 2 * 0.7), "npc"),
       arrow = arr, gp = gp_arr
     ),
-    textGrob("a1", x = 0.30, y = 0.58, gp = gpar(fontsize = 11, fontface = "bold", col = "#2E8B57")),
+    textGrob("a1", x = 0.30, y = 0.58, gp = gpar(fontsize = 11, fontface = "bold", col = "#2E8B57", fontfamily = ff)),
     linesGrob(
       x = unit(c(mx + bw / 2 * 0.55, ox - bw / 2 * 0.55), "npc"),
       y = unit(c(my - bh / 2 * 0.7, oy + bh / 2 * 0.7), "npc"),
       arrow = arr, gp = gp_arr
     ),
-    textGrob("b1", x = 0.70, y = 0.58, gp = gpar(fontsize = 11, fontface = "bold", col = "#2E8B57")),
+    textGrob("b1", x = 0.70, y = 0.58, gp = gpar(fontsize = 11, fontface = "bold", col = "#2E8B57", fontfamily = ff)),
     linesGrob(
       x = unit(c(ex + bw / 2, ox - bw / 2), "npc"),
       y = unit(c(ey, oy), "npc"),
       arrow = arr, gp = gp_arr
     ),
-    textGrob("c1", x = 0.50, y = 0.22, gp = gpar(fontsize = 11, fontface = "bold", col = "#2E8B57"))
+    textGrob("c1", x = 0.50, y = 0.22, gp = gpar(fontsize = 11, fontface = "bold", col = "#2E8B57", fontfamily = ff))
   )
   title <- textGrob(
     paste0("A. Mediation path (", db_lab, ")"),
     x = 0.02, y = 0.96, just = c("left", "top"),
-    gp = gpar(fontsize = 12, fontface = "bold")
+    gp = gpar(fontsize = 12, fontface = "bold", fontfamily = ff)
   )
   grobTree(boxes, arrows, title)
 }
@@ -315,7 +340,11 @@ full <- gridExtra::arrangeGrob(
 )
 
 dir.create(dirname(out_pdf), recursive = TRUE, showWarnings = FALSE)
-grDevices::pdf(out_pdf, width = 14, height = 10, useDingbats = FALSE)
+if (exists("pipeline_pdf_device", mode = "function")) {
+  pipeline_pdf_device(out_pdf, width = 14, height = 10, family = "Times New Roman")
+} else {
+  grDevices::cairo_pdf(out_pdf, width = 14, height = 10, family = .jin_fig4_font())
+}
 grid::grid.draw(full)
 grDevices::dev.off()
 .message("wrote %s", out_pdf)

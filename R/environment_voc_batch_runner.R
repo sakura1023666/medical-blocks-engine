@@ -108,6 +108,23 @@ environment_batch_resolve_from_shared_ck <- function(config, candidate_vocs = NU
     }
   }
   if (!length(final)) {
+    # Feiler / 无 GLM 课题：回退 clinical_gate / select_vocs（门禁通过集）
+    final <- unique(as.character(
+      obj$ctx$results$select_vocs_clinical_gate %||%
+        obj$ctx$results$select_vocs %||%
+        character(0)
+    ))
+    final <- final[nzchar(final)]
+    if (exists("environment_intersect_voc_only", mode = "function")) {
+      final <- environment_intersect_voc_only(final, data, config)
+    }
+    if (length(final)) {
+      cli::cli_alert_warning(
+        "GLM 通过 VOC 为空，回退 clinical_gate/select_vocs：{paste(final, collapse = ', ')}"
+      )
+    }
+  }
+  if (!length(final)) {
     stop("共享层 checkpoint 中 GLM 通过 VOC 为空，无法派发 RCS worker。", call. = FALSE)
   }
   cli::cli_alert_success(

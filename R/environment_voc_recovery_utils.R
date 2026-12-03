@@ -481,21 +481,38 @@ environment_voc_survey_univariate <- function(ctx, voc_pool, bl = list()) {
   if (!length(voc_pool)) return(empty)
 
   exclude_or_lt1 <- isTRUE(bl$voc_univariate_exclude_or_below_one %||% FALSE)
+  # 可选：单因素方向/P 在 Age+Sex（或其它）调整后判；默认空 = 仅暴露粗模型
+  adj_vars <- unique(as.character(bl$voc_univariate_adjust_vars %||% character(0)))
+  adj_vars <- adj_vars[nzchar(adj_vars)]
+  adj_vars <- intersect(adj_vars, names(design$variables))
+  adj_lab <- if (length(adj_vars)) paste(adj_vars, collapse = "+") else "crude"
+
   rows <- list()
   keep <- character(0)
   n_or_dropped <- 0L
   for (v in voc_pool) {
-    f <- stats::as.formula(paste0("Disease_Group ~ ", v))
+    rhs <- paste(c(v, adj_vars), collapse = " + ")
+    f <- stats::as.formula(paste0("Disease_Group ~ ", rhs))
     fit_u <- tryCatch(
       survey::svyglm(f, design = design, family = stats::quasibinomial()),
       error = function(e) NULL
     )
     if (is.null(fit_u)) next
     sm <- summary(fit_u)$coefficients
-    if (is.null(sm) || nrow(sm) < 2L) next
-    est <- sm[2L, 1L]
-    se  <- sm[2L, 2L]
-    pval <- sm[2L, 4L]
+    if (is.null(sm) || !nrow(sm)) next
+    rn <- rownames(sm)
+    # 取暴露主效应行（避免 Age/Gender 因子水平挤掉第 2 行）
+    hit <- which(rn == v | startsWith(rn, paste0(v, "")))
+    if (!length(hit)) hit <- which(rn == v)
+    if (!length(hit)) {
+      # 因子暴露：取第一个以 v 开头且非截距的系数
+      hit <- which(rn != "(Intercept)" & startsWith(rn, v))
+    }
+    if (!length(hit)) next
+    i <- hit[[1L]]
+    est <- sm[i, 1L]
+    se  <- sm[i, 2L]
+    pval <- sm[i, 4L]
     or_v <- exp(est)
     rows[[length(rows) + 1L]] <- data.frame(
       Variable = v,
@@ -503,6 +520,7 @@ environment_voc_survey_univariate <- function(ctx, voc_pool, bl = list()) {
       CI_lo = round(exp(est - 1.96 * se), 4),
       CI_hi = round(exp(est + 1.96 * se), 4),
       P = round(pval, 6),
+      Adjust = adj_lab,
       stringsAsFactors = FALSE
     )
     is_sig <- !is.na(pval) && pval < p_cutoff
@@ -515,9 +533,148 @@ environment_voc_survey_univariate <- function(ctx, voc_pool, bl = list()) {
 
   tbl <- if (length(rows)) do.call(rbind, rows) else empty$table
   cli::cli_alert_info(
-    "environment_voc_survey_univariate: P<{p_cutoff}{if (exclude_or_lt1) ' & OR>1' else ''} 通过 {length(keep)}/{length(voc_pool)} 个 VOC{if (exclude_or_lt1 && n_or_dropped > 0L) paste0('（其中 ', n_or_dropped, ' 个因 OR<1 剔除）') else ''}"
+    "environment_voc_survey_univariate: adjust={adj_lab}; P<{p_cutoff}{if (exclude_or_lt1) ' & OR>1' else ''} 通过 {length(keep)}/{length(voc_pool)} 个 VOC{if (exclude_or_lt1 && n_or_dropped > 0L) paste0('（其中 ', n_or_dropped, ' 个因 OR<=1 保护向剔除）') else ''}"
   )
   list(keep = unique(keep), table = tbl)
+}
+
+#' 按 lean Model2（加权 svyglm）筛 VOC：默认要求 P<p 且 OR>1（入模必须显著危险向）
+environment_voc_filter_model2_sig <- function(ctx, vocs, bl = list(), stage = "gate") {
+  vocs <- unique(as.character(vocs[nzchar(as.character(vocs))]))
+  if (!length(vocs)) {
+    return(list(keep = character(0), table = data.frame(
+      Variable = character(0), OR = numeric(0), P = numeric(0), stringsAsFactors = FALSE
+    ), dropped = character(0)))
+  }
+  if (!isTRUE(bl$voc_require_model2_sig %||% FALSE)) {
+    return(list(keep = vocs, table = NULL, dropped = character(0)))
+  }
+  data <- ctx$data$imputed %||% ctx$data$mapped %||% ctx$data$cleaned
+  if (is.null(data) || !nrow(data)) {
+    cli::cli_alert_warning("environment_voc_filter_model2_sig: 无数据，跳过。")
+    return(list(keep = vocs, table = NULL, dropped = character(0)))
+  }
+  vocs <- intersect(vocs, names(data))
+  if (!length(vocs)) {
+    return(list(keep = character(0), table = NULL, dropped = character(0)))
+  }
+  if (!requireNamespace("survey", quietly = TRUE)) {
+    cli::cli_alert_warning("environment_voc_filter_model2_sig: 缺 survey，跳过。")
+    return(list(keep = vocs, table = NULL, dropped = character(0)))
+  }
+
+  cfg <- ctx$config %||% list()
+  p_cutoff <- as.numeric(bl$voc_model2_sig_p_cutoff %||% bl$voc_univariate_p_cutoff %||% 0.05)[1L]
+  require_or_gt1 <- !isFALSE(bl$voc_model2_sig_or_gt_one %||% TRUE)
+  adj <- unique(as.character(bl$voc_model2_adjust_vars %||% character(0)))
+  if (!length(adj)) {
+    adj <- unique(as.character(
+      ctx$results$Model2Factors %||%
+        ctx$results$nhanes_logistic_M2 %||%
+        character(0)
+    ))
+  }
+  if (!length(adj)) {
+    adj <- c("Age", "Gender", "Antihypertensive_agents", "Lipid_lowering_agents")
+  }
+  adj <- intersect(adj[nzchar(adj)], names(data))
+  # 暴露自身不进调整集
+  adj <- setdiff(adj, vocs)
+
+  design <- ctx$results$nhanes_design
+  nh <- cfg$nhanes %||% list()
+  wt_col  <- as.character(nh$survey_weight  %||% "new_Weight")[1L]
+  psu_col <- as.character(nh$survey_cluster %||% "SDMVPSU")[1L]
+  str_col <- as.character(nh$survey_strata  %||% "SDMVSTRA")[1L]
+  need <- c(psu_col, str_col, wt_col)
+  if (is.null(design) || !all(need %in% names(design$variables)) ||
+      nrow(design$variables) != nrow(data)) {
+    if (!all(need %in% names(data))) {
+      cli::cli_alert_warning("environment_voc_filter_model2_sig: 缺权重列，跳过。")
+      return(list(keep = vocs, table = NULL, dropped = character(0)))
+    }
+    options(survey.lonely.psu = "adjust")
+    w <- suppressWarnings(as.numeric(data[[wt_col]]))
+    ok <- is.finite(w) & w > 0
+    df_des <- if (all(ok)) data else data[ok, , drop = FALSE]
+    design <- survey::svydesign(
+      id = stats::as.formula(paste0("~", psu_col)),
+      strata = stats::as.formula(paste0("~", str_col)),
+      weights = stats::as.formula(paste0("~", wt_col)),
+      data = df_des,
+      nest = TRUE
+    )
+  }
+
+  outcome_col <- cfg$data$outcome_column %||% "Disease"
+  proj <- cfg$project %||% list()
+  disease_lbl <- proj$analysis_group %||% proj$disease %||% "Case"
+  # DN 可能是 0/1
+  y_raw <- design$variables[[outcome_col]]
+  y01 <- if (is.numeric(y_raw) || all(as.character(y_raw) %in% c("0", "1", NA))) {
+    as.numeric(as.character(y_raw) %in% c("1"))
+  } else {
+    as.numeric(as.character(y_raw) == disease_lbl)
+  }
+  design <- stats::update(design, Disease_Group = y01)
+
+  use_log2 <- isTRUE(bl$voc_model2_sig_log2 %||% TRUE) # 与 Fig1 log2 倍增口径对齐
+  rows <- list()
+  keep <- character(0)
+  dropped <- character(0)
+  adj_lab <- if (length(adj)) paste(adj, collapse = "+") else "none"
+  # 若需 log2：在 design$variables 上写临时列，避免改原数据槽
+  for (v in vocs) {
+    expo_term <- v
+    if (use_log2) {
+      tmp <- paste0(".m2sig_log2_", v)
+      x <- suppressWarnings(as.numeric(design$variables[[v]]))
+      design$variables[[tmp]] <- ifelse(is.finite(x) & x > 0, log2(x), NA_real_)
+      expo_term <- tmp
+    }
+    rhs <- paste(c(expo_term, adj), collapse = " + ")
+    f <- stats::as.formula(paste0("Disease_Group ~ ", rhs))
+    fit <- tryCatch(
+      survey::svyglm(f, design = design, family = stats::quasibinomial()),
+      error = function(e) NULL
+    )
+    if (is.null(fit)) {
+      dropped <- c(dropped, v)
+      next
+    }
+    sm <- summary(fit)$coefficients
+    rn <- rownames(sm)
+    hit <- which(rn == expo_term | startsWith(rn, expo_term) | rn == v | startsWith(rn, v))
+    if (!length(hit)) {
+      dropped <- c(dropped, v)
+      next
+    }
+    est <- sm[hit[[1L]], 1L]
+    se <- sm[hit[[1L]], 2L]
+    pval <- sm[hit[[1L]], 4L]
+    or_v <- exp(est)
+    rows[[length(rows) + 1L]] <- data.frame(
+      Variable = v, OR = round(or_v, 4),
+      CI_lo = round(exp(est - 1.96 * se), 4),
+      CI_hi = round(exp(est + 1.96 * se), 4),
+      P = round(pval, 6), Adjust = adj_lab, Stage = stage,
+      stringsAsFactors = FALSE
+    )
+    ok_p <- is.finite(pval) && pval < p_cutoff
+    ok_or <- !require_or_gt1 || (is.finite(or_v) && or_v > 1)
+    if (ok_p && ok_or) {
+      keep <- c(keep, v)
+    } else {
+      dropped <- c(dropped, v)
+    }
+  }
+  tbl <- if (length(rows)) do.call(rbind, rows) else data.frame(
+    Variable = character(0), OR = numeric(0), P = numeric(0), stringsAsFactors = FALSE
+  )
+  cli::cli_alert_info(
+    "Model2 显著门禁({stage}): scale={if (use_log2) 'log2' else 'raw'}; adjust={adj_lab}; P<{p_cutoff}{if (require_or_gt1) ' & OR>1' else ''} 保留 {length(keep)}/{length(vocs)}；剔除: {if (length(dropped)) paste(dropped, collapse=', ') else '(无)'}"
+  )
+  list(keep = unique(keep), table = tbl, dropped = unique(dropped))
 }
 
 environment_voc_univariate_candidates <- function(ctx, voc_pool, bl = list()) {

@@ -48,6 +48,9 @@ prefer_ng <- if (file.exists(opt_ng)) {
   suppressWarnings(as.integer(trimws(readLines(opt_ng, warn = FALSE)[1L])))
 } else 3L
 if (!is.finite(prefer_ng) || prefer_ng < 2L) prefer_ng <- 3L
+# P0 gate: CLI --ng overrides (fcimb WPR 锁 4 类防 Fig4 Class5)
+.ng_cli <- suppressWarnings(as.integer(.get("--ng", "")))
+if (is.finite(.ng_cli) && .ng_cli >= 2L) prefer_ng <- as.integer(.ng_cli)
 
 config$trajectory_dynpred$pred_scale <- "mortality"
 config$trajectory_dynpred$index_vars <- ix

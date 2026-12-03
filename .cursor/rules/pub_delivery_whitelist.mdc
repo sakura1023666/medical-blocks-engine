@@ -15,8 +15,10 @@ alwaysApply: true
 | `Methods_software_versions.txt` | 软件版本清单 |
 | `*中期*.pdf` | 中期分析结果 PDF |
 | `Shiny/` 或 `ShinyApp/` | 跑了 `shiny_ml_app` 时进 `summary_results`（2026-11 用户确认） |
+| `Data/` | 本课题用到的原始/分析输入数据（默认保留；`MEDICAL_BLOCKS_KEEP_PROJECT_DATA=0` 可关） |
+| `项目信息.md` | 从课题根/34 提取目录同步的项目说明（默认保留） |
 
-**全项目铁律（用户 2026-10-27；2026-11-02 收紧；2026-11-23 Shiny 入白名单；2026-11-26 再收紧）**：每个课题 finalize 后交付面为上表项；`code/`/`reports/`/`content.json`/`_report_dump.md`/`项目信息-中期.md`/`checkpoints/`、根级非中期 PDF（如切点汇报/说明稿）、纳排对照草稿等一律 prune 到同级 `*_delivery_workspace/`。单库文件名/表题**不加** `-库名`（`pub_strip_db_tags_from_delivery` + `pub_config_is_single_db`）。Nature P0 清零后出中期，再 prune 一次。展示层：禁下划线 + Times New Roman + `pub_digits_consistency` 小数位（见对应规则）。
+**全项目铁律（用户 2026-10-27；2026-11-02 收紧；2026-11-23 Shiny 入白名单；2026-11-26 再收紧；2026-12-03 Data+项目信息入白名单）**：每个课题 finalize 后交付面为上表项；`code/`/`reports/`/`content.json`/`_report_dump.md`/`项目信息-中期.md`（中期合成输入，出 PDF 后仍 prune）/`checkpoints/`、根级非中期 PDF（如切点汇报/说明稿）、纳排对照草稿等一律 prune 到同级 `*_delivery_workspace/`。单库文件名/表题**不加** `-库名`（`pub_strip_db_tags_from_delivery` + `pub_config_is_single_db`）。Nature P0 清零后出中期，再 prune 一次。展示层：禁下划线 + Times New Roman + `pub_digits_consistency` 小数位（见对应规则）。同步入口：`pub_delivery_ensure_project_assets()`。
 
 ## 铁律
 

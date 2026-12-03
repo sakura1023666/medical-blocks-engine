@@ -82,21 +82,42 @@ race_col <- if ("Race" %in% names(dat)) "Race" else NA_character_
 age_col <- if ("Age" %in% names(dat)) "Age" else NA_character_
 pir_col <- if ("PIR" %in% names(dat)) "PIR" else NA_character_
 
-# VOC pool：仅 clinical_gate 通过集（不对 42 全集；无 quartile GLM）
-.read_gate_vocs <- function(path) {
+# VOC pool：优先 IQR 后终裁 select_vocs（Model2 显著入模）；勿与 step13 预 IQR 门禁做并集
+.read_gate_vocs <- function(path, prefer_select = TRUE) {
   tryCatch({
     obj <- readRDS(path)
     ctx <- if (!is.null(obj$ctx)) obj$ctx else obj
     r <- ctx$results %||% list()
-    unique(as.character(r$select_vocs_clinical_gate %||% r$select_vocs %||% character(0)))
+    if (isTRUE(prefer_select)) {
+      unique(as.character(r$select_vocs %||% r$select_vocs_clinical_gate %||% character(0)))
+    } else {
+      unique(as.character(r$select_vocs_clinical_gate %||% r$select_vocs %||% character(0)))
+    }
   }, error = function(e) character(0))
 }
-cg <- unique(c(
-  .read_gate_vocs(file.path(ckpt, "step13_environment_voc_clinical_gate.rds")),
-  .read_gate_vocs(file.path(ckpt, "environment_voc_clinical_gate.rds")),
-  as.character(res0$select_vocs_clinical_gate %||% character(0)),
-  as.character(res0$select_vocs %||% character(0))
-))
+cg <- character(0)
+# 1) post-IQR / remove_outliers 终裁
+for (p in c(
+  file.path(ckpt, "step14_remove_outliers.rds"),
+  file.path(ckpt, "remove_outliers.rds")
+)) {
+  cg <- .read_gate_vocs(p, prefer_select = TRUE)
+  if (length(cg)) break
+}
+# 2) 当前 res0
+if (!length(cg)) {
+  cg <- unique(c(
+    as.character(res0$select_vocs %||% character(0)),
+    as.character(res0$select_vocs_clinical_gate %||% character(0))
+  ))
+}
+# 3) 仅当无 IQR 终裁时回退 clinical_gate（不与终裁并集）
+if (!length(cg)) {
+  cg <- unique(c(
+    .read_gate_vocs(file.path(ckpt, "step13_environment_voc_clinical_gate.rds"), prefer_select = FALSE),
+    .read_gate_vocs(file.path(ckpt, "environment_voc_clinical_gate.rds"), prefer_select = FALSE)
+  ))
+}
 cg <- cg[nzchar(cg)]
 if (!length(cg)) stop("clinical_gate VOC 为空：Fig1 只报门禁通过暴露")
 vocs <- cg
