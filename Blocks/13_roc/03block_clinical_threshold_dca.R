@@ -47,16 +47,23 @@ block_clinical_threshold_dca <- function(ctx, ...) {
     y <- suppressWarnings(as.integer(data[[ybin]]))
     ok <- is.finite(x) & !is.na(y)
     if (sum(ok) < 30L || length(unique(y[ok])) < 2L) next
-    rr <- pROC::roc(y[ok], x[ok], quiet = TRUE, direction = "<")
+    rr <- pROC::roc(y[ok], x[ok], quiet = TRUE, direction = "auto")
     auc <- as.numeric(pROC::auc(rr))
     ci <- as.numeric(pROC::ci.auc(rr, quiet = TRUE))
-    youden <- which.max(rr$sensitivities + rr$specificities - 1)
-    cut_x <- as.numeric(rr$thresholds[youden])
+    # Skip Inf/-Inf thresholds when picking Youden (pROC pads ends)
+    thr <- as.numeric(rr$thresholds)
+    sens <- as.numeric(rr$sensitivities)
+    spec <- as.numeric(rr$specificities)
+    finite <- is.finite(thr)
+    if (!any(finite)) next
+    youden_f <- which.max((sens + spec - 1)[finite])
+    youden <- which(finite)[youden_f]
+    cut_x <- thr[youden]
     roc_rows[[length(roc_rows) + 1L]] <- data.frame(
       predictor = p, AUC = auc, AUC_lo = ci[1], AUC_hi = ci[3],
       youden_cut = cut_x,
-      sens = as.numeric(rr$sensitivities[youden]),
-      spec = as.numeric(rr$specificities[youden]),
+      sens = sens[youden],
+      spec = spec[youden],
       n = sum(ok)
     )
     pdf(file.path(out_fig, paste0("Figure_ROC_", p, ".pdf")), width = 6, height = 6)

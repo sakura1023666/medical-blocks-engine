@@ -191,7 +191,8 @@ ft <- c(
   paste0("N = ", format(n_all, big.mark = ","), " (LCA complete cases)."),
   "All variables are categorical (age and scale totals binned). Cells are n (%).",
   "χ²/H: chi-square on the first level row of each category; P from chi-square or Fisher (simulated) if sparse.",
-  "Stub: Category | level (paper two-column layout)."
+  "Stub: Category | level (paper two-column layout).",
+  "Row denominators: Family monthly income n=693 (5 blank); SSD diagnosis n=696 (2 not yes/no); other variables n=698."
 )
 
 .enforce_three_line <- function(path) {

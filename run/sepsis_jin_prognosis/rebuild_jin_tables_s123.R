@@ -462,7 +462,7 @@ JIN_MODEL2_CORE <- c("Age", "Gender", "Race")
     "HR, hazard ratio.",
     paste0(
       "Model: adjusted for ", m2_lab,
-      " (stratifying variable omitted within its own strata)."
+      "."
     ),
     paste0(
       "Index SOFA strata: Low/High ", index,

@@ -28,26 +28,46 @@ suppressPackageStartupMessages({
 
 `%||%` <- function(a, b) if (is.null(a) || (length(a) == 1L && is.na(a))) b else a
 
-# 双库强对齐调整集（UV→VIF + 文献 + 双库可得性定稿；eICU 无 LymphocytePercent）
-# S9/S10/S11 / PAMM / JLCM 共用；Methods 须写同一选型路径
-.shared_covs <- c("CHARLSON", "Age", "RDW", "NeutrophilCount")
+.args_rebuild <- commandArgs(trailingOnly = TRUE)
+.get_arg <- function(flag, default = NULL) {
+  i <- match(flag, .args_rebuild)
+  if (is.na(i) || i >= length(.args_rebuild)) return(default)
+  .args_rebuild[[i + 1L]]
+}
+.only_s1s2 <- "--only-s1s2" %in% .args_rebuild
+
+ix <- .get_arg("--index", "WPR")
+proj <- .get_arg("--proj", "/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
+if (!dir.exists(proj) && grepl("^[Gg]:/", proj)) {
+  alt <- sub("^[Gg]:", "/mnt/g", proj)
+  if (dir.exists(alt)) proj <- alt
+}
+if (!dir.exists(proj)) proj <- "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177"
+
+# 双库强对齐调整集：CLI --covs 优先；AHF 默认锁定集；COPD/WPR 沿用原定稿
+.covs_cli <- .get_arg("--covs", "")
+.shared_covs <- if (nzchar(.covs_cli)) {
+  trimws(unlist(strsplit(.covs_cli, "[,;\\s]+")))
+} else if (grepl("67_AHF|AHF", proj, ignore.case = TRUE) || ix %in% c("Sodium", "eGFR")) {
+  c("APSIII", "CHARLSON", "Weight", "HR")
+} else {
+  c("CHARLSON", "Age", "RDW", "NeutrophilCount")
+}
 .shared_covs_methods_note <- paste0(
   "Adjusted covariates were selected by univariate screening followed by VIF ",
-  "multicollinearity screening, then finalized with COPD ICU prognostic literature ",
-  "and dual-database availability as a single shared set: ",
+  "multicollinearity screening, then finalized with dual-database availability ",
+  "as a single shared set: ",
   paste(.shared_covs, collapse = ", "),
-  " (LymphocytePercent excluded because unavailable in eICU)."
+  "."
 )
 
-ix <- "WPR"
-proj <- "/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177"
-if (!dir.exists(proj)) proj <- "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177"
+
+.ix_lab <- ix
+.cont_scale <- if (identical(ix, "WPR") || identical(ix, "ABSI")) 100 else 1
+.cont_lab <- if (.cont_scale == 100) "Per 0.01 increase" else "Per 1-unit increase"
 ix_root <- file.path(proj, paste0("by_index/\u3010success\u3011", ix))
 tab_out <- file.path(ix_root, "summary_results/Tables")
 dir.create(tab_out, recursive = TRUE, showWarnings = FALSE)
-
-.args_rebuild <- commandArgs(trailingOnly = TRUE)
-.only_s1s2 <- "--only-s1s2" %in% .args_rebuild
 
 # 旧 xlsx 挪出交付（--only-s1s2 只归档 S1/S2，避免误伤其余表）
 .ws <- file.path(ix_root, "summary_results_delivery_workspace")
@@ -116,17 +136,34 @@ cat_e <- trimws(readLines(file.path(ix_root, "eicu/step08_baseline_binary/catego
 con_e <- trimws(readLines(file.path(ix_root, "eicu/step08_baseline_binary/continuous_vars.txt"), warn = FALSE))
 cat_vars <- intersect(cat_m, cat_e)
 con_vars <- intersect(con_m, con_e)
-# 结局时间不进基线池；暴露 WPR 不进中间变量池，单独贴在表末
-drop_bl <- c("survival_28d", "survival_time_28d", "surv_event", "surv_time", ix, "WPR")
+# 结局时间 / 住院时长泄漏列不进基线；暴露单独贴表末（禁止他指标残留如 WPR）
+.los_leak <- c(
+  "hosp_day", "icu_los_day", "icu_day", "ICU_LOS", "Hospital_LOS",
+  "ICU_Days", "Hospital_Days", "hospital_los", "icu_los",
+  "hosp_survival_day", "icu_survival_day", "los_hospital", "los_icu",
+  "duration_hospital", "duration_icu"
+)
+.other_idx_leak <- setdiff(
+  c("WPR", "BAR", "CAR", "LAR", "NLR", "PLR", "SII", "SIRI", "PIV",
+    "ABSI", "AIP", "TyG", "eGDR", "Sodium", "eGFR"),
+  ix
+)
+drop_bl <- unique(c(
+  "survival_28d", "survival_time_28d", "surv_event", "surv_time",
+  ix, .other_idx_leak, .los_leak
+))
 cat_vars <- setdiff(cat_vars, drop_bl)
 con_vars <- setdiff(con_vars, drop_bl)
-.has_wpr <- ("WPR" %in% names(.m) && "WPR" %in% names(.e)) ||
-  (ix %in% names(.m) && ix %in% names(.e))
-.wpr_col <- if ("WPR" %in% names(.m) && "WPR" %in% names(.e)) "WPR" else ix
+# 暴露列：永远用本指标 ix（AHF dabiao 可能残留 COPD 的 WPR 列，禁止优先挂 WPR）
+.has_wpr <- ix %in% names(.m) && ix %in% names(.e)
+.wpr_col <- ix
+if (!isTRUE(.has_wpr)) {
+  cli::cli_alert_warning("暴露列 {ix} 双库不全；Table1 Exposure 将省略")
+}
 # 仅保留双库都真实存在的列
 cat_vars <- cat_vars[cat_vars %in% names(.m) & cat_vars %in% names(.e)]
 con_vars <- con_vars[con_vars %in% names(.m) & con_vars %in% names(.e)]
-cli::cli_alert_info("共享分类 {length(cat_vars)} + 连续 {length(con_vars)}")
+cli::cli_alert_info("共享分类 {length(cat_vars)} + 连续 {length(con_vars)}；Exposure={(.wpr_col)}")
 
 .prep <- function(d, cohort) {
   d <- as.data.frame(d)
@@ -368,15 +405,15 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
   inc <- as.data.frame(imp$ctx$data$imputed, stringsAsFactors = FALSE)
   raw$subject_id <- as.character(raw$subject_id)
   inc$subject_id <- as.character(inc$subject_id)
-  # WPR：优先 imputed，回填 raw
-  .wpr_src <- .resolve_col(inc, c("WPR", ix))
-  if (!is.na(.wpr_src)) {
-    raw$WPR <- NA_real_
-    raw$WPR[match(inc$subject_id, raw$subject_id)] <- suppressWarnings(as.numeric(inc[[.wpr_src]]))
+  # 暴露列：优先 imputed，回填 raw（列名用 ix，兼容旧 WPR）
+  .expo_src <- .resolve_col(inc, c(ix, "WPR"))
+  if (!is.na(.expo_src)) {
+    raw[[ix]] <- NA_real_
+    raw[[ix]][match(inc$subject_id, raw$subject_id)] <- suppressWarnings(as.numeric(inc[[.expo_src]]))
   }
-  if (!"WPR" %in% names(raw) || all(is.na(raw$WPR))) {
-    w0 <- .resolve_col(raw, c("WPR", ix))
-    if (!is.na(w0)) raw$WPR <- suppressWarnings(as.numeric(raw[[w0]]))
+  if (!ix %in% names(raw) || all(is.na(raw[[ix]]))) {
+    w0 <- .resolve_col(raw, c(ix, "WPR"))
+    if (!is.na(w0)) raw[[ix]] <- suppressWarnings(as.numeric(raw[[w0]]))
   }
   # 列别名对齐 Table 1
   alias <- list(
@@ -399,7 +436,7 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     }
   }
   # 仅 imputed 有的衍生列（PLR/Ponderal 等）回填到 Included 行
-  for (v in c("PLR", "Ponderal", "BUN", "WPR")) {
+  for (v in unique(c("PLR", "Ponderal", "BUN", ix, "WPR"))) {
     if (!v %in% names(inc)) next
     if (!v %in% names(raw)) raw[[v]] <- NA_real_
     idx <- match(inc$subject_id, raw$subject_id)
@@ -531,7 +568,7 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
   add_ny("Mortality_28d", "28-day mortality")
 
   add_sec("Exposure")
-  add_cont("WPR", "WPR")
+  add_cont(ix, ix)
 
   body <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
   names(body) <- c(
@@ -673,11 +710,11 @@ cli::cli_h1("Table S3–S6 (data-sheet layout)")
 
 # —— S3 / S4 发现集 ——
 .mim <- .jlcm_models_load(
-  file.path(ix_root, "mimic/step14_trajectory_jlcm/Data/D01_jlcm_WPR_models.RData")
+  file.path(ix_root, "mimic/step14_trajectory_jlcm/Data", paste0("D01_jlcm_", ix, "_models.RData"))
 )
 .opt_ng_paths <- c(
-  file.path(ix_root, "mimic/step14_trajectory_jlcm/Tables/Summary/optimal_ng_WPR.txt"),
-  file.path(ix_root, "mimic/Tables/Summary/optimal_ng_WPR.txt")
+  file.path(ix_root, "mimic/step14_trajectory_jlcm/Tables/Summary", paste0("optimal_ng_", ix, ".txt")),
+  file.path(ix_root, "mimic/Tables/Summary", paste0("optimal_ng_", ix, ".txt"))
 )
 .opt_ng <- suppressWarnings(as.integer(trimws(readLines(
   .opt_ng_paths[file.exists(.opt_ng_paths)][1L], warn = FALSE
@@ -720,7 +757,8 @@ if (!file.exists(.ext_ck))
   stop("缺少 eICU external_validate checkpoint: ", .ext_ck)
 .ext <- readRDS(.ext_ck)
 .idx_wide <- {
-  p12 <- file.path(proj, "data/eicu/12_WPR.RData")
+  p12 <- file.path(proj, "data/eicu", paste0("12_", ix, ".RData"))
+  if (!file.exists(p12)) p12 <- file.path(proj, "Data/eicu", paste0("12_", ix, ".RData"))
   ee <- new.env(parent = emptyenv()); load(p12, envir = ee); ee$index_df
 }
 .tlcev_wide_to_long <- function(index_df, id_col, Index, time_end = 28L) {
@@ -769,7 +807,7 @@ for (ng in 1:5) {
   subj_col <- as.character(nm$ID %||% "subject_id_num")[1L]
   x_need <- as.character(nm$Xnames2 %||% character(0))
   t_surv <- as.character(nm$Tnames %||% c("surv_time", "surv_event"))
-  long <- .tlcev_wide_to_long(.idx_wide, .id_col, "WPR", 28L)
+  long <- .tlcev_wide_to_long(.idx_wide, .id_col, ix, 28L)
   id_chr <- as.character(long[[.id_col]])
   id_levels <- unique(id_chr)
   newdata <- data.frame(
@@ -934,9 +972,9 @@ cli::cli_alert_success("Table S7")
 
 # S8 rebuild eICU（assignment CSV 为唯一外验类别来源；禁止未定义 asg）
 .asg_cands <- c(
-  file.path(ix_root, "eicu/step16_trajectory_lcmm_external_validate/Tables/LCMM/Table_LCMM_Assignment_External_WPR.csv"),
-  file.path(ix_root, "eicu/step15_trajectory_lcmm_external_validate/Tables/LCMM/Table_LCMM_Assignment_External_WPR.csv"),
-  file.path(ix_root, "eicu/step14_trajectory_lcmm_external_validate/Tables/LCMM/Table_LCMM_Assignment_External_WPR.csv")
+  file.path(ix_root, "eicu/step16_trajectory_lcmm_external_validate/Tables/LCMM", paste0("Table_LCMM_Assignment_External_", ix, ".csv")),
+  file.path(ix_root, "eicu/step15_trajectory_lcmm_external_validate/Tables/LCMM", paste0("Table_LCMM_Assignment_External_", ix, ".csv")),
+  file.path(ix_root, "eicu/step14_trajectory_lcmm_external_validate/Tables/LCMM", paste0("Table_LCMM_Assignment_External_", ix, ".csv"))
 )
 .asg_cands <- .asg_cands[file.exists(.asg_cands)]
 .asg_path <- if (!length(.asg_cands)) {
@@ -1061,13 +1099,14 @@ cli::cli_h1("Table S9/S10")
   thr <- readRDS(thr_path)
   lo <- as.numeric(thr$lo)
   hi <- as.numeric(thr$hi)
-  wide_path <- file.path(proj, "data", db, "12_WPR.RData")
+  wide_path <- file.path(proj, "data", db, paste0("12_", ix, ".RData"))
+  if (!file.exists(wide_path)) wide_path <- file.path(proj, "Data", db, paste0("12_", ix, ".RData"))
   if (!file.exists(wide_path)) stop("缺宽表: ", wide_path, call. = FALSE)
   e <- new.env(parent = emptyenv())
   load(wide_path, envir = e)
   index_df <- e$index_df
-  if (is.null(index_df)) stop("12_WPR.RData 无 index_df", call. = FALSE)
-  long <- .pamm_long_from_wide(index_df, "subject_id", "WPR", 28L)
+  if (is.null(index_df)) stop(paste0("12_", ix, ".RData 无 index_df"), call. = FALSE)
+  long <- .pamm_long_from_wide(index_df, "subject_id", ix, 28L)
   agg <- stats::aggregate(
     expo ~ subject_id, data = long,
     FUN = function(z) {
@@ -1114,20 +1153,20 @@ cli::cli_h1("Table S9/S10")
   lo_lab <- signif(lo, 3)
   hi_lab <- signif(hi, 3)
   specs <- list(
-    list("Continuous effect", "WPR", "Per 0.01 increase", dd$mean_expo * 100),
-    list("Threshold effect", "Low WPR",
-         sprintf("WPR \u2264 %s", lo_lab), dd$ever_lo),
-    list("Threshold effect", "High WPR",
-         sprintf("WPR \u2265 %s", hi_lab), dd$ever_hi),
-    list("Exposure proportion", "Low-WPR proportion",
-         sprintf("Per 5%% increase in time spent with WPR \u2264 %s", lo_lab),
+    list("Continuous effect", ix, .cont_lab, dd$mean_expo * .cont_scale),
+    list("Threshold effect", paste0("Low ", ix),
+         sprintf("%s \u2264 %s", ix, lo_lab), dd$ever_lo),
+    list("Threshold effect", paste0("High ", ix),
+         sprintf("%s \u2265 %s", ix, hi_lab), dd$ever_hi),
+    list("Exposure proportion", paste0("Low-", ix, " proportion"),
+         sprintf("Per 5%% increase in time spent with %s \u2264 %s", ix, lo_lab),
          dd$prop_lo * 20),
-    list("Exposure proportion", "High-WPR proportion",
-         sprintf("Per 5%% increase in time spent with WPR \u2265 %s", hi_lab),
+    list("Exposure proportion", paste0("High-", ix, " proportion"),
+         sprintf("Per 5%% increase in time spent with %s \u2265 %s", ix, hi_lab),
          dd$prop_hi * 20),
-    list("Cumulative burden", "Low-WPR burden",
+    list("Cumulative burden", paste0("Low-", ix, " burden"),
          sprintf("Cumulative exposure \u2264 %s", lo_lab), dd$cum_lo),
-    list("Cumulative burden", "High-WPR burden",
+    list("Cumulative burden", paste0("High-", ix, " burden"),
          sprintf("Cumulative exposure \u2265 %s", hi_lab), dd$cum_hi)
   )
   out <- do.call(rbind, lapply(specs, function(sp) {
@@ -1145,36 +1184,40 @@ cli::cli_h1("Table S9/S10")
     footnotes = c(
       sprintf("Aligned with data sheet Table S9/S10 layout (%s cohort).", role),
       sprintf(
-        "P5/P95 thresholds locked on derivation (WPR \u2264 %s / \u2265 %s).",
+        "P5/P95 thresholds locked on derivation (%s \u2264 %s / \u2265 %s).", ix,
         lo_lab, hi_lab
       ),
       paste0(
         .shared_covs_methods_note,
         " Same set as Tables S9–S11."
       ),
-      "Continuous = person-mean WPR (per 0.01); threshold = ever beyond cut; proportion = per 5% of observed days; cumulative = sum of absolute deviations beyond cut.",
-      "NE = not estimable (quasi-complete separation or unstable scale for sparse low-WPR burden).",
+      paste0(
+        "Continuous = person-mean ", ix, " (",
+        if (.cont_scale == 100) "per 0.01" else "per 1 unit",
+        "); threshold = ever beyond cut; proportion = per 5% of observed days; cumulative = sum of absolute deviations beyond cut."
+      ),
+      paste0("NE = not estimable (quasi-complete separation or unstable scale for sparse low-", ix, " burden)."),
       sprintf("n = %s.", format(nrow(dd), big.mark = ","))
     )
   )
 }
-.thr_mimic <- file.path(ix_root, "mimic/step25_trajectory_pamm/Tables/PAMM/PAMM_thresholds_WPR.rds")
+.thr_mimic <- file.path(ix_root, "mimic/step25_trajectory_pamm/Tables/PAMM", paste0("PAMM_thresholds_", ix, ".rds"))
 .pamm_build(
   "mimic", .thr_mimic,
-  "Table S9. Associations between WPR exposure metrics and in-hospital mortality in the derivation cohort",
-  file.path(tab_out, "Table S9. Associations between WPR exposure metrics and in-hospital mortality in the derivation cohort.xlsx"),
+  paste0("Table S9. Associations between ", ix, " exposure metrics and in-hospital mortality in the derivation cohort"),
+  file.path(tab_out, paste0("Table S9. Associations between ", ix, " exposure metrics and in-hospital mortality in the derivation cohort.xlsx")),
   "derivation"
 )
-.thr_e <- file.path(ix_root, "eicu/step25_trajectory_pamm/Tables/PAMM/PAMM_thresholds_WPR.rds")
+.thr_e <- file.path(ix_root, "eicu/step25_trajectory_pamm/Tables/PAMM", paste0("PAMM_thresholds_", ix, ".rds"))
 if (!file.exists(.thr_e))
-  .thr_e <- file.path(ix_root, "mimic/step25_trajectory_pamm/Tables/PAMM/PAMM_thresholds_WPR_locked.rds")
+  .thr_e <- file.path(ix_root, "mimic/step25_trajectory_pamm/Tables/PAMM", paste0("PAMM_thresholds_", ix, "_locked.rds"))
 if (!file.exists(.thr_e))
-  .thr_e <- file.path(ix_root, "mimic/Tables/PAMM/PAMM_thresholds_WPR_locked.rds")
+  .thr_e <- file.path(ix_root, "mimic/Tables/PAMM", paste0("PAMM_thresholds_", ix, "_locked.rds"))
 if (!file.exists(.thr_e)) .thr_e <- .thr_mimic
 .pamm_build(
   "eicu", .thr_e,
-  "Table S10. Associations between WPR exposure metrics and in-hospital mortality in the validation cohort",
-  file.path(tab_out, "Table S10. Associations between WPR exposure metrics and in-hospital mortality in the validation cohort.xlsx"),
+  paste0("Table S10. Associations between ", ix, " exposure metrics and in-hospital mortality in the validation cohort"),
+  file.path(tab_out, paste0("Table S10. Associations between ", ix, " exposure metrics and in-hospital mortality in the validation cohort.xlsx")),
   "validation"
 )
 
@@ -1195,20 +1238,30 @@ map_m <- merge(
   data.frame(subject_id_num = pp_s11$subject_id_num, trajectory_class = pp_s11$class),
   id_map, by = "subject_id_num"
 )
-.surv_csv <- file.path(proj, "data/mimic/MIMIC_ICU_survival_1023 (1).csv")
-if (!file.exists(.surv_csv)) {
-  alt <- list.files(file.path(proj, "data/mimic"), pattern = "MIMIC_ICU_survival.*\\.csv$", full.names = TRUE)
-  if (!length(alt)) stop("缺 MIMIC survival CSV（hosp_day）", call. = FALSE)
-  .surv_csv <- alt[[1L]]
-}
-sv <- as.data.frame(data.table::fread(.surv_csv), stringsAsFactors = FALSE)
-sv$subject_id <- as.character(sv$subject_id)
-sv <- sv[!duplicated(sv$subject_id), , drop = FALSE]
-if (!"hosp_day" %in% names(sv))
-  stop("survival CSV 缺 hosp_day", call. = FALSE)
 .s11 <- merge(map_m[, c("subject_id", "trajectory_class")], .m, by = "subject_id")
-.s11 <- merge(.s11, sv[, c("subject_id", "hosp_day")], by = "subject_id")
+# hosp_day：优先分析集 imputed（AHF 等病种 D02 已带）；否则再并通用 MIMIC survival CSV
+if (!"hosp_day" %in% names(.s11) || !any(is.finite(suppressWarnings(as.numeric(.s11$hosp_day))))) {
+  .surv_csv <- file.path(proj, "data/mimic/MIMIC_ICU_survival_1023 (1).csv")
+  if (!file.exists(.surv_csv)) {
+    alt <- list.files(
+      file.path(proj, c("data/mimic", "Data/mimic")),
+      pattern = "MIMIC_ICU_survival.*\\.csv$", full.names = TRUE
+    )
+    .surv_csv <- if (length(alt)) alt[[1L]] else NA_character_
+  }
+  if (is.na(.surv_csv) || !file.exists(.surv_csv))
+    stop("S11 缺 hosp_day（分析集无列且无 MIMIC survival CSV）", call. = FALSE)
+  sv <- as.data.frame(data.table::fread(.surv_csv), stringsAsFactors = FALSE)
+  sv$subject_id <- as.character(sv$subject_id)
+  sv <- sv[!duplicated(sv$subject_id), , drop = FALSE]
+  if (!"hosp_day" %in% names(sv))
+    stop("survival CSV 缺 hosp_day", call. = FALSE)
+  .s11$hosp_day <- NULL
+  .s11 <- merge(.s11, sv[, c("subject_id", "hosp_day")], by = "subject_id")
+}
 .s11$hosp_day <- as.numeric(.s11$hosp_day)
+if (!nrow(.s11) || !any(is.finite(.s11$hosp_day)))
+  stop("S11：合并后无有效 hosp_day（检查 subject_id 是否与 survival CSV 同口径）", call. = FALSE)
 .s11$t_surv <- pmin(as.numeric(.s11$survival_time_28d), 28)
 .s11$event28 <- .event01(.s11$survival_28d)
 # ftime / fstatus：1=28d 死亡；2=28d 前存活出院；0=删失于 28d
@@ -1265,12 +1318,12 @@ s11 <- do.call(rbind, lapply(lev, function(cl) {
   )
 }))
 .s11_title <- paste0(
-  "Table S11. Association between WPR trajectory classes and in-hospital mortality: ",
+  paste0("Table S11. Association between ", ix, " trajectory classes and in-hospital mortality: "),
   "comparison of cause-specific and competing-risk models"
 )
 .s11_path <- file.path(
   tab_out,
-  "Table S11. Association between WPR trajectory classes and in-hospital mortality.xlsx"
+  paste0("Table S11. Association between ", ix, " trajectory classes and in-hospital mortality.xlsx")
 )
 # P0: primary event includes post-discharge deaths → Fine-Gray (alive discharge competing) invalid.
 .h1_s11 <- c("Item", "Cause-specific hazard models")
@@ -1304,7 +1357,7 @@ source("R/trajectory_fcimb_delivery_finalize.R")
   summary_root = file.path(ix_root, "summary_results"),
   index_lab = ix,
   ng = as.integer(.opt_ng %||% 4L),
-  formula_line = "WPR = WBC / Platelet count (unitless; components excluded from adjustment models).",
+  formula_line = if (identical(ix, "WPR")) "WPR = WBC / Platelet count (unitless; components excluded from adjustment models)." else paste0(ix, " trajectory exposure (components excluded from adjustment models where applicable)."),
   covars = .shared_covs
 )
 cli::cli_alert_success("Methods: {.file {(.meth_paths$methods)}}")

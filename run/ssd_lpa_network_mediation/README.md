@@ -58,3 +58,18 @@ Rscript run/ssd_lpa_network_mediation/finalize_ssd_summary_delivery.R
 ```
 
 中期 PDF（客户：王玉贤；分析日期：无）在 Nature P0 清零后按 `Aiya-NB004-midterm-report` 出，再 prune 一次。
+
+## P0 一致性（2026-12 起引擎锁）
+
+返工入口：`Rscript run/ssd_lpa_network_mediation/repair_p0_pub_consistency.R`  
+收口门控：`ssd_pub_p0_gate()`（挂在 `ssd_finalize_summary_delivery`）
+
+| 锁 | 口径 |
+|---|---|
+| 主文中介 | 仅 SSD-12 / Whiteley-8；GAD-7 → Figure S4 |
+| 主估计 | Table 6 单中介 bootstrap；H3 → Table S1 A；平行 SEM → Table S6 敏感性 |
+| DAS | DAS1–12 全入；禁止 “DAS8/9 absent” 假注 |
+| Youden | 允许巧合同切点，须脚注 + Sens/Spec 不同 |
+| n&lt;15 | 仅模型编码合并；表可保留原水平 |
+| 网络 CS | Table S8；禁止无 CS 写 “stable” |
+| 伦理/纳排 | Methods 留 `AUTHOR_INPUT_NEEDED` 直至作者填实 |

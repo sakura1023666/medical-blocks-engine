@@ -575,8 +575,15 @@ trajectory_batch_dispatch_workers <- function(root, config, index_vars,
   }
 
   cli::cli_alert_info("等待最后 {length(active)} 个 worker…")
+  # JLCM gridsearch（ng=2:6 + 大样本）常远超 2h；默认 36h，可用
+  # trajectory_batch$worker_wait_secs 或 MEDICAL_BLOCKS_TRAJ_WORKER_WAIT_SECS 覆盖
+  wait_secs <- suppressWarnings(as.numeric(
+    tb$worker_wait_secs %||%
+      Sys.getenv("MEDICAL_BLOCKS_TRAJ_WORKER_WAIT_SECS", unset = NA_character_)
+  )[1L])
+  if (!is.finite(wait_secs) || wait_secs < 1) wait_secs <- 36 * 3600
   t0 <- Sys.time()
-  while (length(active) > 0 && as.numeric(difftime(Sys.time(), t0, units = "secs")) < 7200) {
+  while (length(active) > 0 && as.numeric(difftime(Sys.time(), t0, units = "secs")) < wait_secs) {
     Sys.sleep(15)
     still <- list()
     for (p in active) {
@@ -590,6 +597,21 @@ trajectory_batch_dispatch_workers <- function(root, config, index_vars,
       }
     }
     active <- still
+  }
+  if (length(active) > 0) {
+    left <- vapply(active, function(p) p$unit, character(1))
+    cli::cli_alert_warning(
+      "等待 worker 超时（{round(wait_secs/3600, 1)}h），仍未写 status: {paste(left, collapse = ', ')}；将按现有 status 汇总（可能仍为 pending）"
+    )
+  }
+  # 超时后若 worker 已晚到写好 success，再补一次重命名
+  for (unit in index_vars) {
+    sp <- study_batch_status_path(output_base, unit)
+    if (!file.exists(sp)) next
+    st <- tryCatch(jsonlite::fromJSON(sp), error = function(e) NULL)
+    if (!is.null(st) && identical(st$status, "success")) {
+      trajectory_batch_rename_unit_folders(config, unit, "success")
+    }
   }
 
   trajectory_batch_write_summary(config, index_vars)

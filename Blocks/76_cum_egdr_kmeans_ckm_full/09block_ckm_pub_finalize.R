@@ -85,8 +85,9 @@ block_ckm_pub_finalize <- function(ctx, ...) {
     "Rscript run/cum_egdr_kmeans_ckm/rebuild_publication.R",
     "```",
     "",
-    "Helpers：`R/literature_ckm_cum_egdr.R` + `R/cum_egdr_kmeans_pub.R`",
-    "勿复活 `run/cum_egdr_kmeans_ckm/_archive/` 下旧 rebuild 脚本。"
+    "Helpers：经 `Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R`",
+    "→ `R/literature_ckm_cum_egdr.R` + `R/cum_egdr_kmeans_pub.R`。",
+    "禁止课题 scripts /tmp 堆方法；旧 one-off 已删除勿复活。"
   ), file.path(sr, "README.md"))
 
   figs <- list.files(file.path(sr, "Figures"), recursive = TRUE, pattern = "\\.(pdf|png|tiff|md)$")

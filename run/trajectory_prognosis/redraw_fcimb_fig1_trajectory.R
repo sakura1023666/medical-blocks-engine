@@ -151,7 +151,17 @@ newdata[[subj_col]] <- as.integer(match(id_chr, id_levels))
 newdata[[id_col]] <- id_chr
 
 # 协变量：从 eICU dabiao 合并；缺则用发现集 model_data 中位数
-base_path <- file.path(proj, "data/eicu/D02_COPD_EICU_surv28.RData")
+# COPD / AHF / 其它课题：按实际 D02 文件名尝试，禁止写死仅 COPD
+base_cands <- c(
+  file.path(proj, "data/eicu/D02_AHF_EICU_surv28.RData"),
+  file.path(proj, "data/eicu/D02_COPD_EICU_surv28.RData"),
+  file.path(proj, "data/eicu/D02_EICU_surv28.RData")
+)
+base_path <- base_cands[file.exists(base_cands)][1L]
+if (is.na(base_path) || !nzchar(base_path)) {
+  stop("找不到 eICU D02 surv28 RData（已试 AHF/COPD/通用路径）: ",
+       paste(base_cands, collapse = " | "), call. = FALSE)
+}
 e_b <- new.env(parent = emptyenv())
 load(base_path, envir = e_b)
 base <- e_b$data_imp %||% e_b$data %||% NULL
@@ -411,13 +421,13 @@ writeLines(c(
   sprintf("# Figure 1. Trajectory of %s latent classes", ix),
   "",
   "## 图面说明",
-  "对齐文献 Figure 1：上下两栏。",
-  sprintf("- a：MIMIC-IV 发现集，JLCM ng=%d 的 predictY 类别均值曲线叠图；图例含各类 n。", ng),
-  sprintf("- b：eICU 外验，发现集 m%d 固定参数 predictClass 后，按日观测 %s 均值曲线叠图；图例含各类 n。", ng, ix),
-  "版式为单坐标系多类曲线（非分面灰线）。",
+  "对齐文献 Figure 1：上下两栏，均为类别均值轨迹（无个体观测散点层）。",
+  sprintf("- a：MIMIC-IV 发现集，JLCM ng=%d 的 predictY 拟合类别均值曲线叠图；图例含各类 n。", ng),
+  sprintf("- b：eICU 外验，发现集 m%d 固定参数 predictClass 后，按类日观测均值再 LOESS 平滑；图例含各类 n。", ng),
+  "版式为单坐标系多类曲线（非分面；非灰色单人轨迹/散点层）。",
   "",
   "## 分析上下文",
-  sprintf("暴露 %s；潜类数 %d；结局 28 天院内死亡；数据库 MIMIC（derivation）+ eICU（validation）。", ix, ng)
+  sprintf("暴露 %s；潜类数 %d；结局 28-day mortality（入院锚定）；数据库 MIMIC（derivation）+ eICU（validation）。", ix, ng)
 ), md)
 
 cli::cli_alert_success("已重画 Fig1 → {.file {out_pdf}}")

@@ -1621,7 +1621,20 @@ pub_figure_write_image_md <- function(md_path, stem, meta = list(), tech = list(
   out_col <- as.character(meta$outcome_column %||% "")[1L]
   out_show <- .pub_figure_plain_term(out_raw, "outcome")
   if (!nzchar(out_show)) out_show <- if (nzchar(out_raw)) out_raw else "未记录"
-  out_note <- if (nzchar(out_col) && !identical(out_col, out_show)) out_col else out_raw
+  # 发表层禁止暴露 DN/fustatus 等内部结局码（含「原字段」括注）
+  .is_internal_outcome <- function(x) {
+    grepl("^(?i)(DN|fustatus|Disease[_ ]Group|analysis[_ ]group|Group)$",
+          trimws(as.character(x %||% "")[1L]), perl = TRUE)
+  }
+  out_note <- if (nzchar(out_col) && !identical(out_col, out_show) &&
+                   !.is_internal_outcome(out_col)) {
+    out_col
+  } else if (nzchar(out_raw) && !identical(out_raw, out_show) &&
+             !.is_internal_outcome(out_raw)) {
+    out_raw
+  } else {
+    ""
+  }
   grp_raw <- as.character(meta$grouping %||% "")[1L]
   grp_show <- .pub_figure_plain_term(grp_raw, "grouping")
   if (!nzchar(grp_show)) grp_show <- if (nzchar(grp_raw)) grp_raw else "未记录"
@@ -1681,6 +1694,9 @@ pub_figure_write_image_md <- function(md_path, stem, meta = list(), tech = list(
       "- PNG/TIFF: 栅格化失败，未生成",
       ""
     )
+  }
+  if (exists("pipeline_scrub_pub_internal_tokens", mode = "function")) {
+    lines <- pipeline_scrub_pub_internal_tokens(lines)
   }
   writeLines(lines, md_path, useBytes = TRUE)
   invisible(md_path)

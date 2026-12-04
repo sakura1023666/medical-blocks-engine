@@ -18,7 +18,8 @@ COPD / 任意指标走 `build_fcimb_summary_results.R` 出 `summary_results` 后
 | API | `R/trajectory_fcimb_delivery_finalize.R` |
 | CLI | `run/trajectory_prognosis/finalize_fcimb_summary_delivery.R` |
 | 自动挂点 | `build_fcimb_summary_results.R` 末尾 |
-| PAMM 字体 | `Blocks/26_trajectory/30block_trajectory_pamm.R` → `.tpamm_draw_fcimb_panels` |
+| PAMM 字体 / 轴标 / 重导 | `Blocks/26_trajectory/30block_trajectory_pamm.R` → `.tpamm_draw_fcimb_panels` / `trajectory_pamm_redraw_fcimb_panels` |
+| S7–S11 Rubin | `Blocks/26_trajectory/32block_trajectory_fcimb_rubin_tables.R`（见 `2026-12-04-trajectory-fcimb-presubmit-reuse-map.md`） |
 
 ```bash
 Rscript run/trajectory_prognosis/finalize_fcimb_summary_delivery.R \

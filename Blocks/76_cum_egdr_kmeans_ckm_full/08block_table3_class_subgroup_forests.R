@@ -7,7 +7,8 @@
 
 block_table3_class_subgroup_forests <- function(ctx, ...) {
   root <- ctx$config$project$root %||% getwd()
-  source(file.path(root, "R/literature_ckm_cum_egdr.R"), local = FALSE)
+  source(file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R"), local = FALSE)
+  .ckm76_source_helpers(root)
   bl <- ctx$config$cum_egdr_kmeans %||% list()
   idx <- ctx$config$incidence$index_var %||% "eGDR"
   data <- ctx$data$imputed %||% ctx$data$cleaned

@@ -14,17 +14,22 @@ CHARLS / ELSA / HRS 类「两波暴露 → k-means 轨迹类 → 累积指数关
 - 批跑：`run/cum_egdr_kmeans_ckm/run_cum_egdr_kmeans_ckm_batch.R`
 - 发表定稿：`run/cum_egdr_kmeans_ckm/rebuild_publication*.R`
 
-## Helpers（跨课题，勿堆课题 scripts）
+## Helper 入口（强制）
 
 | 文件 | 职责 |
 |------|------|
-| `R/literature_ckm_cum_egdr.R` | 读数、列对齐（含 HRS `TC`→`Total_Cholesterol`）、kmeans、OR/HR、model sets |
-| `R/cum_egdr_kmeans_pub.R` | 发表表图、自适应 mean(SD)、Age SA 导出、HRS 波次 Methods 句 |
+| **`00common_ckm_helpers.R`** | **本目录唯一 source 入口**（`.ckm76_source_helpers`） |
+| `R/literature_ckm_cum_egdr.R` | 读数、列对齐、kmeans、OR/HR、model sets |
+| `R/cum_egdr_kmeans_pub.R` | 发表表图、unit_delta（HbA1c_HDL_C=0.1）、`ckm_stroke_plot_font_family`、Age SA、Methods/中期 |
+
+禁止各 `0*block_*.R` 再直接 `source(R/literature_…)` / `source(R/cum_egdr_…)` 分叉。  
+禁止在课题 `scripts/`、`/tmp`、`run/.../_archive/` 堆方法逻辑。
 
 ## Block 一览
 
 | 文件 | register_block | 作用 |
 |------|----------------|------|
+| `00common_ckm_helpers.R` | （非 block） | 统一加载 lit+pub helper |
 | `00block_ckm_attrition_flowchart.R` | `ckm_attrition_flowchart` | 纳排 flowchart |
 | `01block_ckm_stroke_data_ingest.R` | `ckm_stroke_data_ingest` | 读 wide + 列对齐 |
 | `02block_cum_exposure_build.R` | `cum_exposure_build` | 累积暴露 / 分位 |
@@ -40,6 +45,13 @@ CHARLS / ELSA / HRS 类「两波暴露 → k-means 轨迹类 → 累积指数关
 | `09block_ckm_pub_finalize.R` | `ckm_pub_finalize` | 指标级 `summary_results` 收口 |
 
 `pipeline_runner.R` 已注册上述 block 名。
+
+## 本对话沉淀的发表口径（勿回退）
+
+- HbA1c_HDL_C：`unit_delta=0.1`；公式 `HbA1c (%) / HDL (mg/dL)`；脚注中性 reference（禁 higher-worse）
+- 图面字体：`ckm_stroke_plot_font_family()`（Times New Roman / DejaVu Serif 优先于 Liberation）
+- Education 空水平 → `Unknown`
+- 交付白名单：Figures / Tables / Methods_* / 中期 / Data / 项目信息
 
 ## HRS 癌症波次（数据准备，非本目录 Block）
 

@@ -21,8 +21,14 @@
 #    covariate_vars = NULL,             # NULL → JLCM survival 协变量 / Model2
 #    lock_thresholds_from_discovery = TRUE,
 #    validation_apply_locked = TRUE,
-#    export_figures = TRUE
+#    export_figures = TRUE,
+#    plot_landmarks = c(2, 5, 12),
+#    hr_ylab = "HR for 28-day mortality"  # 禁止 in-hospital；与全文终点一致
 #  )
+#
+#  仅重导 Fig5/6 面板（不重拟合）:
+#    trajectory_pamm_redraw_fcimb_panels(ix_root, index, …)
+#    CLI: run/trajectory_prognosis/redraw_trajectory_pamm_fcimb_panels.R
 #
 #  register_block: "trajectory_pamm"
 ###############################################################################
@@ -258,12 +264,16 @@
 
 .tpamm_draw_fcimb_panels <- function(fit, ped, covs, Index, thr, landmarks, expo_levels,
                                      out_pdf, width = 10, height = 8,
-                                     hr_ylab = "HR for in-hospital mortality") {
+                                     hr_ylab = "HR for 28-day mortality") {
   # 对齐 fcimb Fig5/6：(a) HR~expo (b) 分层 landmark (c) HR~day (d) 分层 expo
+  # 轴标与全文终点一致：admission-anchored 28-day mortality（禁止残留 in-hospital）
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("trajectory_pamm 作图需要 ggplot2", call. = FALSE)
   }
-  hr_ylab <- as.character(hr_ylab %||% "HR for in-hospital mortality")[1L]
+  hr_ylab <- as.character(hr_ylab %||% "HR for 28-day mortality")[1L]
+  if (grepl("in-hospital", hr_ylab, ignore.case = TRUE)) {
+    hr_ylab <- "HR for 28-day mortality"
+  }
   covs <- intersect(covs, names(ped))
   ref_expo <- as.numeric(stats::median(ped$expo, na.rm = TRUE))
   ref_day <- as.numeric(stats::median(ped$tend, na.rm = TRUE))
@@ -381,6 +391,122 @@
     device = function(...) grDevices::cairo_pdf(..., family = .font)
   )
   invisible(out_pdf)
+}
+
+.tpamm_normalize_hr_ylab <- function(hr_ylab = NULL) {
+  hy <- as.character(hr_ylab %||% "HR for 28-day mortality")[1L]
+  if (!nzchar(hy) || grepl("in-hospital", hy, ignore.case = TRUE)) {
+    return("HR for 28-day mortality")
+  }
+  hy
+}
+
+#' 从已保存 PAMM gam pack 重导 fcimb 四面板（Fig5/6），不重拟合
+#'
+#' @param ix_root 指标根（含 mimic/eicu 与 summary_results）
+#' @param index 指标名（如 WPR）
+#' @param databases 要重画的库，默认 c("mimic","eicu")
+#' @param hr_ylab y 轴标签；默认 28-day mortality
+#' @param landmarks PAMM 切片日
+#' @param sync_summary 是否写入 summary_results/Figures/pdf
+#' @return 写出的 PDF 路径字符向量
+trajectory_pamm_redraw_fcimb_panels <- function(
+    ix_root,
+    index,
+    databases = c("mimic", "eicu"),
+    hr_ylab = "HR for 28-day mortality",
+    landmarks = c(2, 5, 12),
+    sync_summary = TRUE,
+    fig_bn_by_db = NULL) {
+  ix_root <- as.character(ix_root)[1L]
+  index <- as.character(index)[1L]
+  stopifnot(dir.exists(ix_root), nzchar(index))
+  hr_ylab <- .tpamm_normalize_hr_ylab(hr_ylab)
+  landmarks <- as.numeric(landmarks)
+  if (is.null(fig_bn_by_db) || !length(fig_bn_by_db)) {
+    fig_bn_by_db <- c(
+      mimic = "Figure 5. PAMM time-varying association.pdf",
+      eicu = "Figure 6. PAMM time-varying association.pdf"
+    )
+  }
+  role_by_db <- c(mimic = "Derivation MIMIC", eicu = "Validation eICU")
+  sr_pdf <- file.path(ix_root, "summary_results/Figures/pdf")
+  sr_md <- file.path(ix_root, "summary_results/Figures/image_information")
+  if (isTRUE(sync_summary)) {
+    dir.create(sr_pdf, recursive = TRUE, showWarnings = FALSE)
+    dir.create(sr_md, recursive = TRUE, showWarnings = FALSE)
+  }
+  out <- character(0)
+  for (db in as.character(databases)) {
+    gam_path <- file.path(
+      ix_root, db, "step25_trajectory_pamm/Tables/PAMM",
+      paste0("PAMM_gam_", index, ".rds")
+    )
+    if (!file.exists(gam_path)) {
+      stop("缺 PAMM gam pack: ", gam_path, call. = FALSE)
+    }
+    pack <- readRDS(gam_path)
+    fit <- pack$gam
+    if (is.null(fit)) stop("PAMM_gam pack 无 gam: ", gam_path, call. = FALSE)
+    ped <- if (is.data.frame(pack$ped) && nrow(pack$ped)) {
+      pack$ped
+    } else {
+      fit$model
+    }
+    covs <- as.character(pack$covs %||% character(0))
+    thr <- pack$thr
+    expo_levels <- as.numeric(stats::quantile(ped$expo, c(0.1, 0.5, 0.9), na.rm = TRUE))
+    fig_bn <- as.character(fig_bn_by_db[[db]] %||% fig_bn_by_db[[tolower(db)]] %||%
+      sprintf("Figure PAMM %s %s fcimb panels.pdf", index, db))[1L]
+    dest_db <- file.path(
+      ix_root, db, "Figures",
+      if (identical(tolower(db), "mimic")) {
+        "Figure 5-MIMIC. PAMM time-varying association.pdf"
+      } else if (identical(tolower(db), "eicu")) {
+        "Figure 6-eICU. PAMM time-varying association.pdf"
+      } else {
+        sprintf("Figure PAMM %s fcimb panels.pdf", index)
+      }
+    )
+    dir.create(dirname(dest_db), recursive = TRUE, showWarnings = FALSE)
+    dest_sr <- if (isTRUE(sync_summary)) file.path(sr_pdf, fig_bn) else dest_db
+    .tpamm_draw_fcimb_panels(
+      fit = fit, ped = ped, covs = covs, Index = index, thr = thr,
+      landmarks = landmarks, expo_levels = expo_levels,
+      out_pdf = dest_sr, hr_ylab = hr_ylab
+    )
+    file.copy(dest_sr, dest_db, overwrite = TRUE)
+    file.copy(
+      dest_sr,
+      file.path(ix_root, db, "Figures", sprintf("Figure PAMM %s fcimb panels.pdf", index)),
+      overwrite = TRUE
+    )
+    if (isTRUE(sync_summary)) {
+      role <- as.character(role_by_db[[tolower(db)]] %||% db)[1L]
+      md <- file.path(sr_md, sub("\\.pdf$", ".md", fig_bn))
+      writeLines(c(
+        paste0("# ", sub("\\.pdf$", "", fig_bn)),
+        "",
+        "## 图面说明",
+        sprintf(
+          "%s PAMM 四面板时变关联。全部面板 y 轴 = **%s**（入院锚定 28 天死亡；与全文终点一致，禁止 in-hospital）。",
+          role, hr_ylab
+        ),
+        "调整协变量与 Tables S9–S11 同一锁集（见 Methods / PAMM gam pack$covs）。",
+        "",
+        "## 分析上下文",
+        sprintf(
+          "暴露 %s；结局 28-day mortality (admission-anchored)；PAMM cov = pack；y 轴 = %s。",
+          index, hr_ylab
+        )
+      ), md)
+    }
+    out <- c(out, dest_sr)
+    if (exists("cli_alert_success", mode = "function")) {
+      cli::cli_alert_success("trajectory_pamm redraw: {fig_bn}")
+    }
+  }
+  invisible(out)
 }
 
 # 对齐 fcimb Supplementary Figure 3：Days × 暴露 Log(HR) 填色等高面（单库一页）
@@ -599,8 +725,15 @@ block_trajectory_pamm <- function(ctx, ...) {
   # 落盘 gam 供重绘
   if (!is.null(fit)) {
     saveRDS(
-      list(gam = fit, ped_n = nrow(ped), covs = intersect(covs, names(ped)),
-           thr = thr, Index = Index, is_discovery = is_disc),
+      list(
+        gam = fit,
+        ped = ped,
+        ped_n = nrow(ped),
+        covs = intersect(covs, names(ped)),
+        thr = thr,
+        Index = Index,
+        is_discovery = is_disc
+      ),
       file.path(out_tab, paste0("PAMM_gam_", Index, ".rds"))
     )
   }
@@ -616,7 +749,7 @@ block_trajectory_pamm <- function(ctx, ...) {
         fit = fit, ped = ped, covs = intersect(covs, names(ped)),
         Index = Index, thr = thr, landmarks = landmarks,
         expo_levels = expo_levels, out_pdf = pdf_path,
-        hr_ylab = bl$hr_ylab %||% "HR for in-hospital mortality"
+        hr_ylab = .tpamm_normalize_hr_ylab(bl$hr_ylab)
       )
       cli::cli_alert_success("trajectory_pamm 图已写: {.file {basename(pdf_path)}}")
     }, error = function(e) {

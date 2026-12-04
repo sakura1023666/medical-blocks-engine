@@ -7,9 +7,8 @@
 
 block_kmeans_trajectory_panels <- function(ctx, ...) {
   root <- ctx$config$project$root %||% getwd()
-  source(file.path(root, "R/literature_ckm_cum_egdr.R"), local = FALSE)
-  pub_helper <- file.path(root, "R/cum_egdr_kmeans_pub.R")
-  if (file.exists(pub_helper)) source(pub_helper, local = FALSE)
+  source(file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R"), local = FALSE)
+  .ckm76_source_helpers(root)
   bl <- ctx$config$cum_egdr_kmeans %||% list()
   idx <- ctx$config$incidence$index_var %||% "eGDR"
   data <- ctx$data$imputed %||% ctx$data$cleaned

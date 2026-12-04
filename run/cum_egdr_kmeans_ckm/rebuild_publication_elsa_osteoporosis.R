@@ -213,7 +213,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   stopifnot(!is.null(data0))
   data <- .prepare_data(data0, index)
 
-  # 按指标重挑参照类（higher-worse→最低 Wave4 均值类；eGDR→最高）
+  # 按指标重挑参照类（默认最低 Wave4 均值类；eGDR→最高；脚注不写 higher-worse）
   cmap <- ckm_stroke_class_map_for_index(
     data,
     index_name = index,
@@ -352,7 +352,8 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   )
 
   message("  Table 2 / S1 / S3 / S4...")
-  .ud <- ckm_stroke_cont_unit_delta(ix_lab)
+  # unit_delta 必须用原始指标名（禁用展示名，避免 "HbA1c HDL C" 漏匹配）
+  .ud <- ckm_stroke_cont_unit_delta(index)
   .ud_lab <- ckm_stroke_unit_delta_label(.ud)
   .cum_sd <- stats::sd(as.numeric(data$cum_eGDR), na.rm = TRUE)
   if (!isTRUE(all.equal(.ud, 1))) {
@@ -722,10 +723,15 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     setdiff(covars, "Age"), outcome = outcome, xlab = xlab_cum, nknots = .nk
   )
   .fig3_pdf <- file.path(fig_dir, sprintf("Figure 3. RCS of cumulative %s and osteoporosis.pdf", ix_lab))
-  if (exists("pipeline_pdf_device", mode = "function")) {
-    pipeline_pdf_device(.fig3_pdf, width = 12.8, height = 4.2)
+  .ff_ckm <- if (exists("ckm_stroke_plot_font_family", mode = "function")) {
+    ckm_stroke_plot_font_family()
   } else {
-    grDevices::cairo_pdf(.fig3_pdf, width = 12.8, height = 4.2)
+    "Times New Roman"
+  }
+  if (exists("pipeline_pdf_device", mode = "function")) {
+    pipeline_pdf_device(.fig3_pdf, width = 12.8, height = 4.2, family = .ff_ckm)
+  } else {
+    grDevices::cairo_pdf(.fig3_pdf, width = 12.8, height = 4.2, family = .ff_ckm)
   }
   gridExtra::grid.arrange(p3a, p3b, p3c, ncol = 3)
   grDevices::dev.off()
@@ -764,9 +770,9 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   )
   .figs1_pdf <- file.path(fig_dir, sprintf("Figure S1. RCS cumulative %s Cox HR.pdf", ix_lab))
   if (exists("pipeline_pdf_device", mode = "function")) {
-    pipeline_pdf_device(.figs1_pdf, width = 12.8, height = 4.2)
+    pipeline_pdf_device(.figs1_pdf, width = 12.8, height = 4.2, family = .ff_ckm)
   } else {
-    grDevices::cairo_pdf(.figs1_pdf, width = 12.8, height = 4.2)
+    grDevices::cairo_pdf(.figs1_pdf, width = 12.8, height = 4.2, family = .ff_ckm)
   }
   gridExtra::grid.arrange(pS1a, pS1b, pS1c, ncol = 3)
   grDevices::dev.off()

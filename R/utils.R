@@ -2115,7 +2115,7 @@ pipeline_display_label <- function(x, label_map = NULL) {
   pipeline_display_no_underscore(out)
 }
 
-# 发表表 data.frame 清洗：Variable/feature 走字典；字符列与列名禁下划线
+# 发表表 data.frame 清洗：Variable/feature 走字典；字符列与列名禁下划线 + 内部结局码
 pipeline_scrub_pub_df <- function(df, label_map = NULL) {
   if (is.null(df) || !is.data.frame(df)) return(df)
   df <- as.data.frame(df, stringsAsFactors = FALSE)
@@ -2124,13 +2124,75 @@ pipeline_scrub_pub_df <- function(df, label_map = NULL) {
   }
   df <- pipeline_display_no_underscore(df)
   names(df) <- pipeline_display_no_underscore(names(df))
+  if (exists("pipeline_scrub_pub_internal_tokens", mode = "function")) {
+    df <- pipeline_scrub_pub_internal_tokens(df)
+    names(df) <- pipeline_scrub_pub_internal_tokens(names(df))
+  }
   df
 }
 
 # 脚注/说明文字禁下划线
 pipeline_scrub_pub_text <- function(x) {
   if (is.null(x)) return(x)
-  pipeline_display_no_underscore(as.character(x))
+  pipeline_scrub_pub_internal_tokens(pipeline_display_no_underscore(as.character(x)))
+}
+
+#' 发表展示层：剔除内部结局列名 / 分层模板残留（全项目）
+#'
+#' 禁止出现在图题、表题、脚注、image_information 的常见泄漏：
+#' - 括号内原始结局码：`(DN)` / `(fustatus)` / `(Disease_Group)` 等
+#' - 分层模板句：`stratum variable omitted when stratified`
+#' 数据列名与 checkpoint 不受影响；仅展示字符串。
+pipeline_scrub_pub_internal_tokens <- function(x) {
+  if (is.null(x)) return(x)
+  if (is.data.frame(x)) {
+    chr <- vapply(x, function(col) is.character(col) || is.factor(col), logical(1L))
+    if (any(chr)) {
+      for (cn in names(x)[chr]) {
+        x[[cn]] <- pipeline_scrub_pub_internal_tokens(as.character(x[[cn]]))
+      }
+    }
+    return(x)
+  }
+  out <- as.character(x)
+  # 分层模板残留（含可选括号与句点；含近义写法）
+  out <- gsub(
+    "(?i)\\s*\\(?\\s*stratum\\s+variable\\s+omitted\\s+when\\s+stratified\\s*\\)?\\.?\\s*",
+    " ",
+    out,
+    perl = TRUE
+  )
+  out <- gsub(
+    "(?i)\\s*\\(?\\s*stratify(?:ing)?\\s+variable\\s+omitted\\s+within\\s+(?:its\\s+own\\s+)?strata\\s*\\)?\\.?\\s*",
+    " ",
+    out,
+    perl = TRUE
+  )
+  out <- gsub(
+    "(?i)\\s*\\(?\\s*stratification\\s+variable\\s+omitted\\s+within\\s+each\\s+stratum\\s*\\)?\\.?\\s*",
+    " ",
+    out,
+    perl = TRUE
+  )
+  # 括号内内部结局/分组列名
+  out <- gsub(
+    "(?i)\\s*\\(\\s*(DN|fustatus|Disease[_ ]Group|analysis[_ ]group|Group)\\s*\\)",
+    "",
+    out,
+    perl = TRUE
+  )
+  # 题名尾缀 " - DN" / " — fustatus"
+  out <- gsub(
+    "(?i)\\s*[–—\\-]\\s*(DN|fustatus)\\b",
+    "",
+    out,
+    perl = TRUE
+  )
+  out <- gsub("\\s{2,}", " ", out)
+  # 清理脚注末尾多余标点（如 ", ."）
+  out <- gsub(",\\s*\\.", ".", out)
+  out <- gsub("\\.\\s*\\.", ".", out)
+  trimws(out)
 }
 
 # SHAP waterfall：优先阳性且概率>阈值；否则阳性中最高概率（由 capability layer 覆盖增强）
@@ -6717,12 +6779,18 @@ sci_xlsx_single_header_booktabs <- function(filepath, title, df_body, sheet = "T
                                             section_titles = NULL,
                                             blank_na_cells = TRUE) {
   df_body <- as.data.frame(df_body, stringsAsFactors = FALSE)
+  if (exists("pipeline_scrub_pub_text", mode = "function")) {
+    title <- pipeline_scrub_pub_text(title %||% "")
+  }
   if (exists("pub_normalize_pub_df", mode = "function")) {
     df_body <- pub_normalize_pub_df(
       df_body,
       filepath = filepath %||% "",
       title = title %||% ""
     )
+  }
+  if (exists("pipeline_scrub_pub_df", mode = "function")) {
+    df_body <- pipeline_scrub_pub_df(df_body)
   }
   if (isTRUE(blank_na_cells)) {
     df_body <- .table1_blank_na_cells(df_body)

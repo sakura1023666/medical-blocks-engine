@@ -4,7 +4,8 @@
 
 block_ckm_stroke_data_ingest <- function(ctx, ...) {
   root <- ctx$config$project$root %||% getwd()
-  source(file.path(root, "R/literature_ckm_cum_egdr.R"), local = FALSE)
+  source(file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R"), local = FALSE)
+  .ckm76_source_helpers(root)
   bl <- ctx$config$cum_egdr_kmeans %||% list()
   path <- bl$data_csv %||% ctx$config$data$rawdata_path
   df <- ckm_stroke_read_wide(path)

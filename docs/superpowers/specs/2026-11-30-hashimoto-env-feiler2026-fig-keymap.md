@@ -11,10 +11,10 @@
 | 原文 | 本课题键 | 说明 |
 |------|----------|------|
 | Table 1 人口学 + 两种抗体均值（按性别/种族） | `Table 1. Baseline…` | 人口学 + **DN 患病率**；可附 TPO/ATG 分布作定义指标描述（脚注写 DN 与 TPO 界值关系） |
-| Fig.1 单化学物 → 百日咳（总体+性别/种族） | `Figure 1. Individual exposures → DN` | **logistic OR** 森林/点估计；总体 + 性别 + 种族分层；FDR |
-| Fig.2 单化学物 → 破伤风 | `Figure 2. Grouped parent-compound exposures → DN` | 原文 Fig.2 第二抗体位：改放 **父系/功能加和**（对应原文 Fig.S4–S8 主文升级），避免空第二病结局 |
-| Fig.3 qgcomp 双面板（百日咳/破伤风） | `Figure 3. qgcomp mixture → DN` | 单结局；面板改为 overall + sex（或 overall 权重图 + ψ）；种族进 S |
-| Fig.4 BKMR overall 双面板 | `Figure 4. BKMR overall mixture → DN` | 单结局 overall；分层 BKMR 进 S |
+| Fig.1 单化学物 → 百日咳（总体+性别/种族） | `Figure 1. Individual creatinine-adjusted toxicants → Hashimoto` | **logistic OR** 森林；总体 + 性别 + 种族；单结局 |
+| Fig.2 单化学物 → 破伤风 | （主文不占号） | 单结局无第二抗体；原文 Fig.2 槽不升主文；父系加和只放 **Fig.S4–S7** |
+| Fig.3 qgcomp 双面板（百日咳/破伤风） | `Figure 2. qgcomp mixture → Hashimoto` | **单结局 = 本课题主文 Figure 2**（单面板，对齐原文 Fig.3 版式） |
+| Fig.4 BKMR overall 双面板 | `Figure 3. BKMR overall mixture → Hashimoto` | **单结局 = 本课题主文 Figure 3**（对齐原文 Fig.4）；分层 BKMR 进 S |
 
 ## 补充图
 

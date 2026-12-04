@@ -113,14 +113,14 @@ ckm_stroke_pick_ref_class <- function(
     if (identical(direction, "higher_better")) {
       ref_cl <- names(which.max(means))[1L]
       reason <- sprintf(
-        "%s is higher-better; reference = highest %s mean class (%s, mean=%.3f)",
-        index_name, .t1_lab, ref_cl, as.numeric(means[[ref_cl]])
+        "reference = highest %s mean class (%s, mean=%.3f); association direction estimated empirically (not assumed a priori)",
+        .t1_lab, ref_cl, as.numeric(means[[ref_cl]])
       )
     } else {
       ref_cl <- names(which.min(means))[1L]
       reason <- sprintf(
-        "%s is higher-worse; reference = lowest %s mean class (%s, mean=%.3f)",
-        index_name, .t1_lab, ref_cl, as.numeric(means[[ref_cl]])
+        "reference = lowest %s mean class (%s, mean=%.3f); association direction estimated empirically (not assumed a priori)",
+        .t1_lab, ref_cl, as.numeric(means[[ref_cl]])
       )
     }
   }
@@ -370,7 +370,7 @@ ckm_stroke_class_display_labels <- function(
 ckm_stroke_index_formula_expr <- function(index_name) {
   idx <- as.character(index_name %||% "")[1L]
   .known <- c(
-    HbA1c_HDL_C = "HbA1c / HDL",
+    HbA1c_HDL_C = "HbA1c (%) / HDL (mg/dL)",
     CRI_II = "LDL / HDL",
     CHG = "ln[TC \u00d7 Glucose / (2 \u00d7 HDL)]",
     LCI = "((TC/38.67)\u00d7(TG/88.57)\u00d7(LDL/38.67))/(HDL/38.67)",
@@ -485,7 +485,10 @@ ckm_stroke_write_forest_image_md <- function(
     "## \u5206\u6790\u4e0a\u4e0b\u6587",
     sprintf("\u66b4\u9732\uff1a\u7d2f\u8ba1 %s\uff08%s\uff09\u3002\u7ed3\u5c40\uff1a%s\u3002", ix, scale_lab, outcome_lab),
     sprintf("\u6837\u672c\u91cf N=%s\uff08%s\uff09\u3002Model 3 = %s\u3002", n_txt, database, if (nzchar(m3)) m3 else "\uff08\u672a\u8bb0\u5f55\uff09"),
-    "Grouping\uff1a\u4e9a\u7ec4\u5206\u5c42\uff1b\u66b4\u9732\u4e3a\u8fde\u7eed\u6bcf 1 \u5355\u4f4d\uff08\u975e\u5206\u4f4d\u5bf9\u6bd4\uff09\u3002",
+    sprintf(
+      "Grouping\uff1a\u4e9a\u7ec4\u5206\u5c42\uff1b\u66b4\u9732\u4e3a\u8fde\u7eed %s\uff08\u975e\u5206\u4f4d\u5bf9\u6bd4\uff09\u3002",
+      scale_lab
+    ),
     sprintf("\u6570\u636e\u5e93\uff1a%s\u3002\u662f\u5426\u62fc\u56fe\uff1a\u5426\u3002", database)
   )
   writeLines(lines, md_path, useBytes = TRUE)
@@ -750,8 +753,11 @@ ckm_stroke_build_table1_by_class <- function(
     .row_shell(lab, overall, by, ckm_stroke_fmt_p(pv))
   }
   .cat_block <- function(lab, x) {
-    x <- ckm_stroke_blank_to_na(x)
-    x <- factor(x)
+    # 空标签水平不得上表：展示为 Unknown（保留人数，避免“首行无类别名”）
+    xc <- as.character(x)
+    blank <- !is.na(xc) & !nzchar(trimws(xc))
+    if (any(blank)) xc[blank] <- "Unknown"
+    x <- factor(xc)
     levs <- levels(x)
     levs <- levs[!is.na(levs) & nzchar(trimws(levs))]
     if (!length(levs)) {
@@ -1301,10 +1307,14 @@ ckm_stroke_assert_mice_footnote <- function(title, footnotes) {
 #'
 #' Krakauer ABSI（米制）单波约 0.08、累计 SD 约 0.02；per-1 不现实，默认 per 0.01。
 #' （旧错误 cm 公式约 10×，曾用 per 0.1；米制修正后改为 0.01。）
+#' HbA1c_HDL_C 累计约 0.2–0.7；per-1 落在分布外 → 默认 per 0.1。
 #' Other indices stay per 1.
 ckm_stroke_cont_unit_delta <- function(index_lab) {
-  ix <- toupper(trimws(as.character(index_lab %||% "")[1L]))
-  if (identical(ix, "ABSI")) 0.01 else 1
+  ix <- toupper(gsub("[^A-Za-z0-9]+", "_", trimws(as.character(index_lab %||% "")[1L])))
+  ix <- gsub("^_|_$", "", ix)
+  if (identical(ix, "ABSI")) return(0.01)
+  if (identical(ix, "HBA1C_HDL_C") || identical(ix, "HBA1C_HDL")) return(0.1)
+  1
 }
 
 ckm_stroke_unit_delta_label <- function(unit_delta) {
@@ -1846,12 +1856,41 @@ ckm_stroke_build_table_s2_long <- function(
 # -----------------------------------------------------------------------------
 # Figure 2: A elbow | B scatter+hull | C mean±SE
 # -----------------------------------------------------------------------------
-ckm_stroke_theme_paper <- function(base = 11) {
-  .ff <- if (exists("resolve_plot_font_family", mode = "function")) {
-    resolve_plot_font_family("Times New Roman")
-  } else {
-    "serif"
+#' CKM 图字体：优先 Times New Roman / DejaVu Serif
+#'
+#' Liberation Serif 在小字号图例/竖排 y 轴上，"r" 笔画极细，客户视觉常读成
+#' Modemte（Moderate）或 Osteoponosis（Osteoporosis）。文本层 Unicode 仍正确，
+#' 但交付可见字形须可读 → 本套路不用 Liberation 作首选。
+ckm_stroke_plot_font_family <- function() {
+  .cairo_ok <- function(ff) {
+    tryCatch({
+      tmp <- tempfile(fileext = ".pdf")
+      on.exit(unlink(tmp), add = TRUE)
+      suppressWarnings({
+        grDevices::cairo_pdf(tmp, width = 2, height = 2, family = ff)
+        grid::grid.text(
+          "Moderate Osteoporosis",
+          gp = grid::gpar(fontfamily = ff, fontsize = 8)
+        )
+        grDevices::dev.off()
+      })
+      isTRUE(file.info(tmp)$size > 1500)
+    }, error = function(e) FALSE)
   }
+  cands <- c("Times New Roman", "DejaVu Serif", "Nimbus Roman", "Liberation Serif", "serif")
+  if (isTRUE(capabilities("cairo"))) {
+    for (ff in cands) {
+      if (isTRUE(.cairo_ok(ff))) return(ff)
+    }
+  }
+  if (exists("resolve_plot_font_family", mode = "function")) {
+    return(resolve_plot_font_family("Times New Roman"))
+  }
+  "serif"
+}
+
+ckm_stroke_theme_paper <- function(base = 11) {
+  .ff <- ckm_stroke_plot_font_family()
   ggplot2::theme_classic(base_size = base, base_family = .ff) +
     ggplot2::theme(
       plot.title = ggplot2::element_text(face = "bold", size = base + 2, hjust = 0),
@@ -2004,12 +2043,13 @@ ckm_stroke_fig2_abc <- function(
     ggplot2::theme(
       legend.position = "bottom",
       legend.direction = "horizontal",
-      legend.title = ggplot2::element_text(size = 8, face = "bold"),
-      legend.text = ggplot2::element_text(size = 7),
-      legend.key.size = grid::unit(0.35, "cm"),
-      legend.key.height = grid::unit(0.32, "cm"),
-      legend.key.width = grid::unit(0.4, "cm"),
-      legend.spacing.x = grid::unit(0.2, "cm"),
+      # 图例 ≥9pt：避免 Liberation/细衬线把 Moderate 的 r 画成客户可见的 Modemte
+      legend.title = ggplot2::element_text(size = 9, face = "bold"),
+      legend.text = ggplot2::element_text(size = 9),
+      legend.key.size = grid::unit(0.38, "cm"),
+      legend.key.height = grid::unit(0.35, "cm"),
+      legend.key.width = grid::unit(0.42, "cm"),
+      legend.spacing.x = grid::unit(0.22, "cm"),
       legend.margin = ggplot2::margin(t = 1, r = 0, b = 0, l = 0),
       legend.box.margin = ggplot2::margin(0, 0, 0, 0)
     ) +
@@ -2033,8 +2073,11 @@ ckm_stroke_fig2_abc <- function(
       .panels
     }
     # 只用 grid.draw，避免 grid.arrange 在已打开的 pdf() 上再开一页空白页
+    .ff_dev <- ckm_stroke_plot_font_family()
     if (exists("pipeline_pdf_device", mode = "function")) {
-      pipeline_pdf_device(outfile, width = width, height = .h)
+      pipeline_pdf_device(outfile, width = width, height = .h, family = .ff_dev)
+    } else if (isTRUE(capabilities("cairo"))) {
+      grDevices::cairo_pdf(outfile, width = width, height = .h, family = .ff_dev)
     } else {
       grDevices::pdf(outfile, width = width, height = .h, useDingbats = FALSE, onefile = TRUE, family = "Times")
     }
@@ -2969,14 +3012,30 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
   if (!endsWith(trimws(.k_sentence), ".") && !endsWith(trimws(.k_sentence), ";")) {
     .k_sentence <- paste0(trimws(.k_sentence), ".")
   }
+  .wave_def_clause <- if (nzchar(.fx_sentence)) {
+    sprintf("Wave-specific %s used the formula above. ", ix)
+  } else {
+    sprintf(
+      "Wave-specific %s was computed from the study variables with units documented in the Methods (no closed-form placeholder). ",
+      ix
+    )
+  }
+  .ref_rule_elsa <- function(wave_lab) {
+    paste0(
+      "The regression reference class was re-selected for each index (not hard-coded to Class 2): ",
+      "default = lowest ", wave_lab, " mean class; for eGDR = highest ", wave_lab,
+      " mean class. Footnotes state the chosen reference without assuming risk direction a priori."
+    )
+  }
   exposure_para <- if (is_elsa && is_masld) {
     paste0(
       .fx_sentence,
+      .wave_def_clause,
       sprintf(
-        "Wave-specific %s used the formula above (or the study anthropometric definition when no closed form is listed). Cumulative exposure was ((%s Wave 2 + %s Wave 4)/2) \u00d7 4 (ELSA wave span). Continuous association estimates are reported per %s increase. Trajectory classes used k-means on unstandardized Wave 2 and Wave 4 values (nstart = 25, seed = 2026, iter.max = 100); %s Class display names follow the observed mean trajectory; a decline is labelled rapid only when the absolute mean change is at least 25%% of the between-class Wave 2 mean range. ",
-        ix, ix, ix, ud_lab, .k_sentence
+        "Cumulative exposure was ((%s Wave 2 + %s Wave 4)/2) \u00d7 4 (ELSA wave span). Continuous association estimates are reported per %s increase. Trajectory classes used k-means on unstandardized Wave 2 and Wave 4 values (nstart = 25, seed = 2026, iter.max = 100); %s Class display names follow the observed mean trajectory; a decline is labelled rapid only when the absolute mean change is at least 25%% of the between-class Wave 2 mean range. ",
+        ix, ix, ud_lab, .k_sentence
       ),
-      "The regression reference class was re-selected for each index (not hard-coded to Class 2): higher-worse indices use the lowest Wave-2 mean class; higher-better indices (eGDR) use the highest Wave-2 mean class.",
+      .ref_rule_elsa("Wave-2"),
       if (nzchar(as.character(ref_class_note %||% "")[1L])) {
         paste0(" For this index: ", as.character(ref_class_note)[1L], ".")
       } else {
@@ -2986,11 +3045,12 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
   } else if (is_elsa) {
     paste0(
       .fx_sentence,
+      .wave_def_clause,
       sprintf(
-        "Wave-specific %s used the formula above (or the study anthropometric definition when no closed form is listed). Cumulative exposure was ((%s Wave 4 + %s Wave 6)/2) \u00d7 4 (ELSA wave span). Continuous association estimates are reported per %s increase. Trajectory classes used k-means on unstandardized Wave 4 and Wave 6 values (nstart = 25, seed = 2026, iter.max = 100); %s Class display names follow the observed mean trajectory; a decline is labelled rapid only when the absolute mean change is at least 25%% of the between-class Wave 4 mean range. ",
-        ix, ix, ix, ud_lab, .k_sentence
+        "Cumulative exposure was ((%s Wave 4 + %s Wave 6)/2) \u00d7 4 (ELSA wave span). Continuous association estimates are reported per %s increase. Trajectory classes used k-means on unstandardized Wave 4 and Wave 6 values (nstart = 25, seed = 2026, iter.max = 100); %s Class display names follow the observed mean trajectory; a decline is labelled rapid only when the absolute mean change is at least 25%% of the between-class Wave 4 mean range. ",
+        ix, ix, ud_lab, .k_sentence
       ),
-      "The regression reference class was re-selected for each index (not hard-coded to Class 2): higher-worse indices use the lowest Wave-4 mean class; higher-better indices (eGDR) use the highest Wave-4 mean class.",
+      .ref_rule_elsa("Wave-4"),
       if (nzchar(as.character(ref_class_note %||% "")[1L])) {
         paste0(" For this index: ", as.character(ref_class_note)[1L], ".")
       } else {
@@ -3000,9 +3060,10 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
   } else {
     paste0(
       .fx_sentence,
+      .wave_def_clause,
       sprintf(
-        "Wave-specific %s used the formula above (or the study anthropometric definition when no closed form is listed). Cumulative exposure pooled the two analysis waves as defined in the project config. Continuous association estimates are reported per %s increase. Trajectory classes used k-means on unstandardized two-wave values (nstart = 25, seed = 2026, iter.max = 100); %s Class display names follow the observed mean trajectory; a decline is labelled rapid only when the absolute mean change is at least 25%% of the between-class first-wave mean range.",
-        ix, ud_lab, .k_sentence
+        "Cumulative exposure pooled the two analysis waves as defined in the project config. Continuous association estimates are reported per %s increase. Trajectory classes used k-means on unstandardized two-wave values (nstart = 25, seed = 2026, iter.max = 100); %s Class display names follow the observed mean trajectory; a decline is labelled rapid only when the absolute mean change is at least 25%% of the between-class first-wave mean range.",
+        ud_lab, .k_sentence
       )
     )
   }
@@ -3282,6 +3343,9 @@ ckm_stroke_finalize_summary_delivery <- function(
     } else {
       gsub("_", " ", as.character(index_lab)[1L], fixed = TRUE)
     }
+    .scale_lab <- paste0("per ", ckm_stroke_unit_delta_label(
+      if (is.null(unit_delta)) ckm_stroke_cont_unit_delta(index_lab) else unit_delta
+    ))
     if (!is.null(forest_s2_rows)) {
       try(
         ckm_stroke_write_forest_image_md(
@@ -3293,6 +3357,7 @@ ckm_stroke_finalize_summary_delivery <- function(
           model3_covars = model3_covars,
           n_analytic = n_analytic,
           database = database,
+          scale_lab = .scale_lab,
           outcome_lab = outcome_lab
         ),
         silent = TRUE
@@ -3309,6 +3374,7 @@ ckm_stroke_finalize_summary_delivery <- function(
           model3_covars = model3_covars,
           n_analytic = n_analytic,
           database = database,
+          scale_lab = .scale_lab,
           outcome_lab = outcome_lab
         ),
         silent = TRUE

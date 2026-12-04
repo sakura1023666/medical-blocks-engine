@@ -34,6 +34,9 @@ message("[AHF config] cohort=", .ahf_cohort_mode, " root=", .batch_project_root)
   "hospitaldischargestatus", "hospitaldischargestatus_28d", "Mortality_28d",
   "discharge_status", "discharge_status_28d", "icu_los", "hospital_los",
   "los_icu", "los_hospital", "duration_icu", "duration_hospital",
+  # 住院/ICU 时长：结局相关泄漏，不进 Table1 / UV / 基线池（用户 2026-12 明确剔除）
+  "hosp_day", "icu_los_day", "icu_day", "ICU_LOS", "Hospital_LOS",
+  "ICU_Days", "Hospital_Days",
   "admission_age_group", "readmission", "readmit",
   "death_within_hosp_28days", "death_within_icu_28days",
   "died_30d_hosp", "died_in_icu", "died_in_unit", "hospital_expire_flag",
@@ -43,6 +46,8 @@ message("[AHF config] cohort=", .ahf_cohort_mode, " root=", .batch_project_root)
   "age", "gender", "age_raw", "stay_id", "hadm_id", "ID",
   "admittime", "dischtime", "intime", "outtime",
   "sodium_d1", "egfr_d1",
+  # 他指标残留（COPD WPR 等）不得进本课题基线/暴露
+  "WPR",
   "icu_seq_of_subject_all", "unitvisitnumber",
   "is_first_eligible_stay_of_subject", "is_first_eligible_stay_of_hosp"
 )

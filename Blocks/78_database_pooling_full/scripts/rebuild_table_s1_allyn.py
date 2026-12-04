@@ -412,9 +412,12 @@ def main():
     footnote = (
         "ALT: alanine aminotransferase; AST: aspartate aminotransferase; BUN: blood urea nitrogen; "
         "GCS: Glasgow Coma Scale; IQR: interquartile range; PTT: partial thromboplastin time. "
-        "Prior to normalization, continuous measurements were clipped to the tabulated physiological ranges. "
-        f"Post-normalization outliers: raw values scaled with training-set q5/q95 to [−1, 1] between quantiles; "
-        f"observations with |scaled| > {abs(clip_hi):g} were counted (Total measurements = N before – N after). "
+        "Pipeline order: (1) clip to the tabulated Normal physiological range (MOESM1-style a priori "
+        "bounds; some lower bounds are non-physiological, e.g. negative BUN/GCS, as transcribed); "
+        "(2) train-only q5/q95 scaling to [−1, 1] between quantiles; (3) count post-scale outliers with "
+        f"|scaled| > {abs(clip_hi):g} (N clipped / % of total; Total measurements = N before − N after). "
+        "Before/After Median [IQR] columns reflect the hard physiological clip on the original scale, "
+        "not the post-scale outlier count. "
         f"Cohort: {args.cohort_label}; N stays={len(keep):,}.{drop_note}"
     )
 

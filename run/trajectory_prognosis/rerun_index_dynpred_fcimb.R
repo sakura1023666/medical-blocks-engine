@@ -30,11 +30,27 @@ source("Blocks/26_trajectory/06block_trajectory_dynpred.R")
 if (file.exists("R/trajectory_survival_utils.R")) source("R/trajectory_survival_utils.R")
 
 Sys.setenv(SMOKE_NO_FEISHU = "1", MEDICAL_BLOCKS_AUTO_PUB_QC = "0")
-source("configs/config_trajectory_prognosis_copd_jlcm_batch.R")
-config$feishu$enable <- FALSE
 
 ix <- .get("--index", "GPR")
 proj <- .get("--proj", "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
+if (!dir.exists(proj) && grepl("^[Gg]:/", proj)) {
+  alt <- sub("^[Gg]:", "/mnt/g", proj)
+  if (dir.exists(alt)) proj <- alt
+}
+.cfg_cli <- .get("--config", "")
+.cfg_use <- if (nzchar(.cfg_cli) && file.exists(.cfg_cli)) {
+  .cfg_cli
+} else if (grepl("67_AHF|AHF", proj, ignore.case = TRUE)) {
+  "configs/config_trajectory_prognosis_ahf_jlcm_batch.R"
+} else {
+  "configs/config_trajectory_prognosis_copd_jlcm_batch.R"
+}
+source(.cfg_use)
+config$feishu$enable <- FALSE
+# CLI --proj 覆盖 config 里的产出根，避免 AHF 误写 COPD
+if (is.null(config$project)) config$project <- list()
+config$project$output_dir <- proj
+
 ck_root <- file.path(proj, "checkpoints/by_index", ix)
 out_root <- file.path(proj, paste0("by_index/\u3010success\u3011", ix))
 disc_model_dir <- file.path(out_root, "mimic/step14_trajectory_jlcm/Data")
@@ -83,8 +99,12 @@ config$trajectory$jlcm <- config$trajectory_dynpred$jlcm
 
 .build_eicu_newdata <- function(ctx, models_env) {
   id_col <- "subject_id"
-  wide_path <- file.path(proj, "data/eicu", paste0("12_", ix, ".RData"))
-  if (!file.exists(wide_path)) stop("缺 eICU 宽表: ", wide_path)
+  wide_cands <- c(
+    file.path(proj, "data/eicu", paste0("12_", ix, ".RData")),
+    file.path(proj, "Data/eicu", paste0("12_", ix, ".RData"))
+  )
+  wide_path <- wide_cands[file.exists(wide_cands)][1]
+  if (is.na(wide_path) || !nzchar(wide_path)) stop("缺 eICU 宽表: ", wide_cands[[1]])
   e2 <- new.env(parent = emptyenv())
   load(wide_path, envir = e2)
   index_df <- e2$index_df

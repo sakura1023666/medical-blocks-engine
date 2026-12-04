@@ -9,14 +9,31 @@ suppressPackageStartupMessages({
   library(ggplot2)
   library(survey)
 })
-source("/mnt/e/01block/01Block-new-Final/R/utils.R")
-source("/mnt/e/01block/01Block-new-Final/R/pub_figure_export.R")
-source("/mnt/e/01block/01Block-new-Final/R/nhanes_env_subsample_weight.R")
-source("/mnt/e/01block/01Block-new-Final/R/hashimoto_env_covariates.R")
+.root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+if (!nzchar(.root)) {
+  .cand <- c(
+    "E:/01block/01Block-new-Final",
+    "/mnt/e/01block/01Block-new-Final",
+    normalizePath(file.path(getwd()), winslash = "/", mustWork = FALSE)
+  )
+  for (.p in .cand) if (file.exists(file.path(.p, "R/utils.R"))) { .root <- .p; break }
+}
+if (!nzchar(.root) || !file.exists(file.path(.root, "R/utils.R"))) {
+  stop("Cannot locate MEDICAL_BLOCKS_ROOT (R/utils.R)")
+}
+source(file.path(.root, "R/utils.R"))
+source(file.path(.root, "R/pub_figure_export.R"))
+source(file.path(.root, "R/nhanes_env_subsample_weight.R"))
+source(file.path(.root, "R/hashimoto_env_covariates.R"))
 
 ff <- resolve_plot_font_family("Times New Roman")
-unit <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/by_unit/Hashimoto_Env_Feiler2026"
-study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+.study_cand <- c(
+  "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383",
+  "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+)
+study <- .study_cand[file.exists(.study_cand)][1L]
+if (!nzchar(study %||% "")) stop("study root not found")
+unit <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026")
 ckpt <- file.path(study, "checkpoints/_shared/main")
 rs_fig <- file.path(unit, "Results_Summary/Figures/pdf")
 rs_tab <- file.path(unit, "Results_Summary/Tables")
@@ -347,11 +364,11 @@ p <- ggplot(plot_df, aes(x = OR_plot, y = Exposure, color = Group_disp)) +
   scale_color_manual(values = cols, name = NULL) +
   facet_wrap(~ Panel_type, nrow = 1, scales = "free_x") +
   labs(
-    title = "Individual creatinine-adjusted toxicants and Hashimoto (DN)",
+    title = "Individual creatinine-adjusted toxicants and Hashimoto",
     subtitle = paste0(
       "Survey-weighted logistic (WTSA2YR); OR per doubling (log2). Adjusted for lean Model 2: ",
       paste(vapply(base_cov, pipeline_display_label, character(1)), collapse = ", "),
-      " (stratum variable omitted when stratified)."
+      "."
     ),
     x = "OR (95% CI) per doubling", y = NULL
   ) +
@@ -365,7 +382,10 @@ p <- ggplot(plot_df, aes(x = OR_plot, y = Exposure, color = Group_disp)) +
     panel.grid.minor = element_blank()
   )
 
-out <- file.path(rs_fig, "Figure 1. Individual exposures and Hashimoto.pdf")
+out <- file.path(rs_fig, "Figure 1. Individual creatinine-adjusted toxicants and Hashimoto.pdf")
+# 交付只留这一份 Fig1；旧名 Individual exposures 禁止再写入 Results_Summary（会双 Fig1）
+legacy_bn <- "Figure 1. Individual exposures and Hashimoto.pdf"
+unlink(file.path(rs_fig, legacy_bn))
 pipeline_ggsave_pdf(out, p, width = 12.5, height = max(5.5, 0.22 * length(ord) + 2.2), family = ff)
 pub_figure_normalize_pdf(out, max_edge_in = 11, stack_pages = TRUE)
 message("wrote ", out, " n_voc=", length(ord), " n_points=", nrow(plot_df))
@@ -374,6 +394,7 @@ print(utils::head(res_o[order(res_o$P), c("Exposure", "OR", "CI_low", "CI_high",
 # image_information（与 PDF 同源）
 md_dir <- file.path(unit, "Results_Summary", "Figures", "image_information")
 dir.create(md_dir, recursive = TRUE, showWarnings = FALSE)
+unlink(file.path(md_dir, "Figure 1. Individual exposures and Hashimoto.md"))
 top5 <- utils::head(res_o[order(res_o$P), , drop = FALSE], 5)
 n_case <- sum(as.character(dat$DN) %in% c("Hashimoto", "1", "Yes"), na.rm = TRUE)
 n_ctrl <- nrow(dat) - n_case
@@ -383,16 +404,16 @@ top_lines <- sprintf(
   ifelse(top5$P < 0.001, "<0.001", sprintf("%.4g", top5$P))
 )
 md1 <- c(
-  "# Figure 1. Individual exposures and Hashimoto",
+  "# Figure 1. Individual creatinine-adjusted toxicants and Hashimoto",
   "",
   "## 图面说明",
   "",
   "三栏森林图（对齐 Feiler Environ Res 2026 Fig.1 版式）：左 Overall（绿）、中 By Sex（Female 粉 / Male 青，dodge）、右 By Ethnicity（White 蓝 / Black 粉红 / Hispanic 绿，dodge）。",
   "横轴为调查加权 logistic 的 **OR（95% CI）per doubling**（暴露取肌酐校正后 log2）；虚线 OR=1。",
   paste0(
-    "协变量（仅 UV 显著 → 迭代 VIF<4；强制 Age+Gender；暴露不入模）：",
+    "协变量（lean Model 2）：",
     paste(vapply(base_cov, pipeline_display_label, character(1)), collapse = " + "),
-    "；性别/种族分层时去掉分层变量本身。"
+    "。"
   ),
   "",
   "### 图上标注（Overall 按 P 前 5）",
@@ -413,5 +434,5 @@ md1 <- c(
   "- 数据库：NHANES",
   "- 拼图：单库三面板（Overall | Sex | Ethnicity）"
 )
-writeLines(md1, file.path(md_dir, "Figure 1. Individual exposures and Hashimoto.md"))
+writeLines(md1, file.path(md_dir, "Figure 1. Individual creatinine-adjusted toxicants and Hashimoto.md"))
 message("wrote image_information for Figure 1")

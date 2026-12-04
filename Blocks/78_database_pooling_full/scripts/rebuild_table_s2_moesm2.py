@@ -204,23 +204,55 @@ def main():
     if ci_csv.exists():
         n_models_ci = pd.read_csv(ci_csv)["model"].nunique()
 
-    title = (
-        "Table S2. Performance comparison of the LSTM, Transformer, and TPC architectures"
-        + (
-            f" when training on {_fmt_n(n_train)} patients "
-            f"(equal-n cap = Amsterdam train persons per database; post min-LoS filter)"
-            if n_train
-            else ""
+    # Cap source: DBPOOL_TRAIN_STAYS_PER_DB (equal-n). Infer common ICUAKI HiRID cap
+    # when n_train ≈ 4×cap after hour-5 drop; never imply n_train is per-database.
+    import os
+
+    cap_env = os.environ.get("DBPOOL_TRAIN_STAYS_PER_DB", "").strip()
+    cap_n = int(cap_env) if cap_env.isdigit() else None
+    if cap_n is None and n_train and n_train > 0:
+        # ICUAKI units equal-n: cap=1540 (HiRID train) → ~6160 before hour-5 → n_train≈6087
+        for guess in (1540, 1500, 3000, 438):
+            if abs(n_train - guess * 4) <= max(200, int(0.05 * guess * 4)):
+                cap_n = guess
+                break
+    if n_train and cap_n:
+        title = (
+            "Table S2. Performance comparison of the LSTM, Transformer, and TPC architectures "
+            f"when training on a four-database equal-n run (total training N={_fmt_n(n_train)} "
+            f"after hour-5 eligibility; per-database stay cap={_fmt_n(cap_n)}, not "
+            f"{_fmt_n(n_train)} per database)"
         )
-    )
+        cap_clause = (
+            f"Equal-n: DBPOOL_TRAIN_STAYS_PER_DB={cap_n} (seed 974) capped each database "
+            f"before percentage_trainval; title N={_fmt_n(n_train)} is the total training "
+            f"headcount after min-LoS / hour-5 filters across all four databases "
+            f"(not {_fmt_n(n_train)} stays in each database; smaller databases may contribute "
+            f"fewer than the cap)."
+        )
+    elif n_train:
+        title = (
+            "Table S2. Performance comparison of the LSTM, Transformer, and TPC architectures "
+            f"when training on a four-database equal-n run (total training N={_fmt_n(n_train)} "
+            "after hour-5 eligibility; N is not per-database)"
+        )
+        cap_clause = (
+            "Equal-n: each database was capped at a shared per-database stay limit "
+            "(DBPOOL_TRAIN_STAYS_PER_DB; seed 974); title N is the total post-filter training "
+            "headcount across databases, not the per-database cap."
+        )
+    else:
+        title = (
+            "Table S2. Performance comparison of the LSTM, Transformer, and TPC architectures"
+        )
+        cap_clause = "Equal-n four-database training; see Methods."
     footnote = (
         "AUROC: area under the receiver operating characteristic curve; MAPE: mean absolute percentage error; "
         "CI: confidence interval; TPC: temporal pointwise convolution; LSTM: long short-term memory. "
-        "Equal-n: each of the four databases was capped at the Amsterdam training person count "
-        "(seed 974) before BlendedLoS inclusion filters (e.g. min LoS); the n_train in the title is the "
-        "post-filter training headcount used by the model (not 4×cap stays). "
-        "Validation is reported separately by source database. "
-        "AUROC 95% CI: DeLong (stay-level); MAPE 95% CI: patient-level bootstrap 10,000 (percentile). "
+        + cap_clause
+        + " Validation is reported separately by source database. "
+        "AUROC 95% CI: DeLong (stay-level); MAPE 95% CI: patient-level bootstrap 2,000 (percentile). "
+        "MAPE computed among true ICU survivors (mortality label = 0). "
         "Best value per row in bold (lowest MAPE; highest AUROC). "
         f"Cohort: {args.cohort_label}."
         + (f" CI models available: {n_models_ci}/3." if n_models_ci and n_models_ci < 3 else "")

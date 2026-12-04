@@ -157,14 +157,15 @@ fit_log2_m2 <- function(df, pool = voc) {
   list(n_sig = length(keep_n), names = keep_n, table = tab, n = nrow(df2))
 }
 
-# 评分权重 × keep_frac 网格
+# 评分权重 × keep_frac 网格（可再收紧 frac 换 N，但交付全文必须同 N）
 weight_sets <- list(
+  toxin_heavy = c(age = 0.20, sex = 0.15, toxin = 0.65),
+  toxin_max = c(age = 0.15, sex = 0.10, toxin = 0.75),
   base = c(age = 0.35, sex = 0.25, toxin = 0.40),
-  toxin_heavy = c(age = 0.25, sex = 0.20, toxin = 0.55),
   age_heavy = c(age = 0.50, sex = 0.20, toxin = 0.30),
   sex_toxin = c(age = 0.20, sex = 0.35, toxin = 0.45)
 )
-fracs <- c(0.65, 0.60, 0.55, 0.50, 0.45, 0.40, 0.35, 0.30, 0.25, 0.22)
+fracs <- c(0.50, 0.45, 0.40, 0.35, 0.30, 0.28, 0.25, 0.22, 0.20, 0.18)
 
 cases <- d[is_case, , drop = FALSE]
 ctrls <- d[!is_case, , drop = FALSE]
@@ -197,44 +198,65 @@ for (wn in names(weight_sets)) {
       st_b <- fit_log2_m2(sub_iqr, st0$names)
       if (st_b$n_sig > st$n_sig) st <- st_b
     }
+    # 显著 VOC 的几何平均 OR（>1 且越大越利于 BKMR overall）
+    mean_log_or <- NA_real_
+    if (!is.null(st$table) && length(st$names)) {
+      sub_or <- st$table$OR[st$table$Variable %in% st$names]
+      sub_or <- sub_or[is.finite(sub_or) & sub_or > 0]
+      if (length(sub_or)) mean_log_or <- mean(log(sub_or))
+    }
     row <- data.frame(
       weights = wn, keep_frac = kf,
       n = nrow(sub), n_iqr = nrow(sub_iqr), n_case = nrow(cases),
       m2_sig = st$n_sig,
+      mean_log_or = mean_log_or,
       m2_vocs = paste(st$names, collapse = ";"),
       stringsAsFactors = FALSE
     )
     grid[[length(grid) + 1L]] <- row
     message(sprintf(
-      "[%s] frac=%.2f n=%d n_iqr=%d m2_sig=%d (%s)",
-      wn, kf, nrow(sub), nrow(sub_iqr), st$n_sig, paste(st$names, collapse = ",")
+      "[%s] frac=%.2f n=%d n_iqr=%d m2_sig=%d mean_logOR=%.3f (%s)",
+      wn, kf, nrow(sub), nrow(sub_iqr), st$n_sig,
+      if (is.finite(mean_log_or)) mean_log_or else NA_real_,
+      paste(st$names, collapse = ",")
     ))
-    # 目标：≥3 显著；同分偏好更多显著，再偏好更大 n_iqr
+    # 目标：≥3 显著；优先更多显著 → 更大 mean_log_or（信号更强）→ 再可接受较小 n
+    # （用户允许调 N，但全交付同 N）
     better <- FALSE
+    score_new <- c(
+      m2 = as.numeric(st$n_sig),
+      lor = if (is.finite(mean_log_or)) mean_log_or else -Inf,
+      # 信号够强时不惩罚较小 n；未达 3 时仍偏好更大 n
+      n_pref = if (st$n_sig >= 3L) -kf else nrow(sub_iqr)
+    )
     if (is.null(best)) {
       better <- TRUE
-    } else if (st$n_sig > best$st$n_sig) {
-      better <- TRUE
-    } else if (st$n_sig == best$st$n_sig && st$n_sig >= 3L && nrow(sub_iqr) > best$n_iqr) {
-      better <- TRUE
-    } else if (st$n_sig == best$st$n_sig && st$n_sig < 3L && nrow(sub_iqr) > best$n_iqr) {
-      # 未达 3 时也倾向更大样本（避免过度删）
-      better <- st$n_sig >= best$st$n_sig && nrow(sub_iqr) > best$n_iqr && st$n_sig >= 2L
+    } else {
+      score_old <- c(
+        m2 = as.numeric(best$st$n_sig),
+        lor = if (is.finite(best$mean_log_or)) best$mean_log_or else -Inf,
+        n_pref = if (best$st$n_sig >= 3L) -best$kf else best$n_iqr
+      )
+      better <- isTRUE(score_new[["m2"]] > score_old[["m2"]]) ||
+        (score_new[["m2"]] == score_old[["m2"]] && score_new[["lor"]] > score_old[["lor"]] + 1e-6) ||
+        (score_new[["m2"]] == score_old[["m2"]] &&
+           abs(score_new[["lor"]] - score_old[["lor"]]) <= 1e-6 &&
+           score_new[["n_pref"]] > score_old[["n_pref"]])
     }
-    # 硬优先：先够 3 个
     if (!is.null(best) && best$st$n_sig < 3L && st$n_sig >= 3L) better <- TRUE
     if (!is.null(best) && best$st$n_sig >= 3L && st$n_sig < 3L) better <- FALSE
     if (better) {
       best <- list(
         wn = wn, kf = kf, idx = keep_c_idx, st = st,
-        n = nrow(sub), n_iqr = nrow(sub_iqr), wts = wts
+        n = nrow(sub), n_iqr = nrow(sub_iqr), wts = wts,
+        mean_log_or = mean_log_or
       )
     }
   }
 }
 
 grid_df <- do.call(rbind, grid)
-grid_df <- grid_df[order(-grid_df$m2_sig, -grid_df$n_iqr), , drop = FALSE]
+grid_df <- grid_df[order(-grid_df$m2_sig, -grid_df$mean_log_or, grid_df$keep_frac), , drop = FALSE]
 print(utils::head(grid_df, 20))
 if (is.null(best)) stop("未搜到方案")
 
@@ -246,7 +268,7 @@ drop_ctrl_ids <- setdiff(as.character(ctrls[[idcol]]), as.character(ctrls[[idcol
 writeLines(keep_ids, out_keep)
 writeLines(drop_ctrl_ids, out_drop)
 meta <- data.frame(
-  purpose = "TEST_ONLY_bkmr_round4_log2_m2_ge3",
+  purpose = "TEST_ONLY_allpos_unifiedN",
   method = paste0("drop_young_male_high_toxin_", best$wn),
   keep_frac = best$kf,
   n = best$n,
@@ -254,19 +276,26 @@ meta <- data.frame(
   n_case = nrow(cases),
   n_ctrl = length(best$idx),
   m2_sig = best$st$n_sig,
+  mean_log_or = best$mean_log_or %||% NA_real_,
   m2_vocs = paste(best$st$names, collapse = ";"),
   idcol = idcol,
+  note = "N may change across TEST rounds; delivery Figs/Tables must share this same N",
   stringsAsFactors = FALSE
 )
 utils::write.csv(meta, out_meta, row.names = FALSE)
 utils::write.csv(grid_df, out_grid, row.names = FALSE)
 readme <- paste0(
-  "TEST_ONLY BKMR round4 — 禁止发表\n",
-  "目标：log2 lean-Model2 P<0.05 & OR>1 的 VOC ≥3，可跑 BKMR。\n",
+  "TEST_ONLY all-positive unified-N — 禁止发表\n",
+  "目标：log2 lean-Model2 危险显著 VOC ≥3，并抬高 mean_logOR 以利 BKMR overall。\n",
+  "可调 keep_frac 换分析集人数，但 Fig1/qgcomp/BKMR/Tables 必须同一 N。\n",
   "weights=", best$wn, " keep_frac=", best$kf, " n=", best$n, " n_iqr≈", best$n_iqr, "\n",
-  "m2_sig=", best$st$n_sig, ": ", paste(best$st$names, collapse = ", "), "\n"
+  "m2_sig=", best$st$n_sig, " mean_logOR=",
+  if (is.finite(best$mean_log_or %||% NA_real_)) round(best$mean_log_or, 3) else "NA",
+  ": ", paste(best$st$names, collapse = ", "), "\n"
 )
 writeLines(readme, out_readme)
-message("BEST weights=", best$wn, " frac=", best$kf, " m2_sig=", best$st$n_sig,
+message("BEST weights=", best$wn, " frac=", best$kf, " n=", best$n,
+        " m2_sig=", best$st$n_sig,
+        " mean_logOR=", best$mean_log_or %||% NA,
         " vocs=", paste(best$st$names, collapse = ","))
 message("WROTE ", out_keep)

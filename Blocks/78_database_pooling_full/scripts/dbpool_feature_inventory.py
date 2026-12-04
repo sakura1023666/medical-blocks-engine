@@ -105,12 +105,24 @@ def build_feature_inventory_df(
     if not use_resp:
         keep = keep[~keep["category"].str.lower().eq("respiratory")]
     keep = keep[~keep["variable"].astype(str).isin(drop)]
-    # alias safety: any remaining AST/ALT/bilirubin tokens (alkaline_phosphatase kept)
-    vlow = keep["variable"].astype(str).str.lower()
-    keep = keep[
-        ~vlow.str.contains("aminotransferase", regex=False)
-        & ~vlow.str.match(r"bilirubin")
-    ]
+    # ULN packs drop AST/ALT/bilirubin from predictors; ICU-AKI keeps them and instead
+    # drops creatinine/urine_output. Only apply alias scrub when those ULN labs are in drop.
+    drop_l = {str(x).lower() for x in drop}
+    uln_gate = any(
+        x in drop_l
+        for x in (
+            "bilirubine",
+            "bilirubin",
+            "alanine_aminotransferase",
+            "aspartate_aminotransferase",
+        )
+    )
+    if uln_gate:
+        vlow = keep["variable"].astype(str).str.lower()
+        keep = keep[
+            ~vlow.str.contains("aminotransferase", regex=False)
+            & ~vlow.str.match(r"bilirubin")
+        ]
     rows: list[dict] = []
     order = ["time", "vitals", "laboratory", "medication"] + (
         ["respiratory"] if use_resp else []

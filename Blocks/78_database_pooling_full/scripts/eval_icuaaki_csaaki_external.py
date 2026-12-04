@@ -343,7 +343,8 @@ def main():
             f"SICdb (n={len(csa_sicdb):,}) and INSPIRE (n={len(csa_inspire):,}) were not scored because "
             f"their CSA tensors lack the feature channels required by the frozen ICU-AKI TPC. "
             f"AUROC 95% CI: DeLong (stay level). AUPRC/MAPE 95% CI: patient-level percentile bootstrap "
-            f"({N_BOOT:,} resamples). MAPE among predicted survivors."
+            f"({N_BOOT:,} resamples). MAPE computed among true ICU survivors "
+            f"(mortality label = 0)."
         ),
     )
 
@@ -454,7 +455,7 @@ def _append_methods():
     marker = "## CSA-AKI domain-shift validation"
     block = f"""{marker}
 
-As a supplementary domain-shift check, the frozen units-harmonized ICU-AKI TPC weights (MIMIC-IV alone and AmsterdamUMC+MIMIC-IV pooling; no CSA-AKI retraining) were evaluated on cardiac surgery–associated AKI (CSA-AKI; perioperative DN=1) stays that already carried compatible BlendedICU tensors. The primary slice was the eICU CSA-AKI subset of the ICU-AKI eICU external set. A secondary MIMIC-IV CSA-AKI slice retained only stays in the ICU-AKI MIMIC internal test, excluding training-set overlap. SICdb and INSPIRE CSA-AKI extracts were not scored because their available feature channels are incompatible with the frozen ICU-AKI TPC feature inventory. Discrimination used stay-level AUROC (DeLong 95% CI) and AUPRC; RLoS used survivor MAPE (patient-level bootstrap, {N_BOOT:,} resamples). Pooling versus MIMIC-IV alone on shared CSA-AKI eICU stays used a paired DeLong test (Table S6–S7; Figure S1).
+As a supplementary domain-shift check, the frozen units-harmonized ICU-AKI TPC weights (MIMIC-IV alone and AmsterdamUMC+MIMIC-IV pooling; no CSA-AKI retraining) were evaluated on cardiac surgery–associated AKI (CSA-AKI; perioperative DN=1) stays that already carried compatible BlendedICU tensors. The primary slice was the eICU CSA-AKI subset of the ICU-AKI eICU external set. A secondary MIMIC-IV CSA-AKI slice retained only stays in the ICU-AKI MIMIC internal test, excluding training-set overlap. SICdb and INSPIRE CSA-AKI extracts were not scored because their available feature channels are incompatible with the frozen ICU-AKI TPC feature inventory. Discrimination used stay-level AUROC (DeLong 95% CI) and AUPRC; RLoS MAPE was computed among true ICU survivors (mortality label = 0; patient-level bootstrap, {N_BOOT:,} resamples). Pooling versus MIMIC-IV alone on shared CSA-AKI eICU stays used a paired DeLong test (Table S6–S7; Figure S1).
 """
     if marker in text:
         pre, _, rest = text.partition(marker)

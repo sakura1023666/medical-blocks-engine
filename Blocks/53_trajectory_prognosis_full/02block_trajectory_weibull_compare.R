@@ -456,7 +456,8 @@
 
 # 与 run_fig_APRI_v2.R 完全对齐：Dynamic vs Weibull 双线 + 0.5 参考线 + 95%CI 误差棒 +
 # 配对 permutation p 值标注 + x 轴按 landmark 天数 + coord_cartesian 收紧 y 轴。
-.twc02_make_line_plot <- function(res, metric, ylab, title, p_col, landmarks, font_family) {
+.twc02_make_line_plot <- function(res, metric, ylab, title, p_col, landmarks, font_family,
+                                   boot_n = 2000L, perm_n = 2000L) {
   suppressPackageStartupMessages({ library(ggplot2); library(dplyr); library(tidyr) })
   model_colors <- c("Dynamic prediction model" = "#D55E00", "Weibull survival model" = "#0072B2")
   dyn_col  <- paste0(metric, "_dyn");      weib_col <- paste0(metric, "_weib")
@@ -526,7 +527,11 @@
     ggplot2::coord_cartesian(ylim = c(y_min, y_max)) +
     ggplot2::labs(
       title = title, x = "Days after ICU entry", y = ylab,
-      caption = "Orange labels: paired permutation P (Dynamic vs Weibull), not metric values."
+      caption = sprintf(
+        "Orange labels: paired permutation P (Dynamic vs Weibull; B=%s), not metric values. AUC/CI: percentile bootstrap (B=%s); not DeLong.",
+        format(as.integer(perm_n %||% 2000L), big.mark = ","),
+        format(as.integer(boot_n %||% 2000L), big.mark = ",")
+      )
     ) +
     ggplot2::theme_bw(base_size = 13) +
     ggplot2::theme(
@@ -587,6 +592,8 @@ block_trajectory_weibull_compare <- function(ctx, ...) {
   landmarks_vec <- as.numeric(bl$landmarks %||% 4:14)
   horizon_val   <- as.numeric(bl$horizon %||% ctx$config$trajectory_jlcm$max_followup %||% 28)
   top_prop_val  <- as.numeric(bl$top_prop %||% 0.2)
+  boot_n_plot   <- as.integer(bl$boot_n %||% 2000L)
+  perm_n_plot   <- as.integer(bl$perm_n %||% 2000L)
   class_metric  <- tolower(as.character(bl$class_metric %||% "youden")[1L])
   if (!class_metric %in% c("youden", "top_prop")) class_metric <- "youden"
 
@@ -622,13 +629,19 @@ block_trajectory_weibull_compare <- function(ctx, ...) {
     utils::write.csv(res, out_csv, row.names = FALSE)
     cli::cli_alert_success("{Index}: 落盘 {.file {basename(out_csv)}}")
 
-    p_auc <- .twc02_make_line_plot(res, "auc", sprintf("AUC (landmark -> day %g)", horizon_val),
-                                   Index, "p_auc", landmarks_vec, font_family)
+    p_auc <- .twc02_make_line_plot(
+      res, "auc", sprintf("AUC (landmark -> day %g)", horizon_val),
+      Index, "p_auc", landmarks_vec, font_family,
+      boot_n = boot_n_plot, perm_n = perm_n_plot
+    )
     ctx <- save_figure(ctx, paste0("Figure_Weibull_Dynamic_Compare_", Index, "_AUC.pdf"),
                         local({ pp <- p_auc; function() pp }), width = 6.5, height = 4.8)
 
-    p_c <- .twc02_make_line_plot(res, "c", sprintf("C-index (landmark -> day %g)", horizon_val),
-                                 Index, "p_cindex", landmarks_vec, font_family)
+    p_c <- .twc02_make_line_plot(
+      res, "c", sprintf("C-index (landmark -> day %g)", horizon_val),
+      Index, "p_cindex", landmarks_vec, font_family,
+      boot_n = boot_n_plot, perm_n = perm_n_plot
+    )
     ctx <- save_figure(ctx, paste0("Figure_Weibull_Dynamic_Compare_", Index, "_Cindex.pdf"),
                         local({ pp <- p_c; function() pp }), width = 6.5, height = 4.8)
 

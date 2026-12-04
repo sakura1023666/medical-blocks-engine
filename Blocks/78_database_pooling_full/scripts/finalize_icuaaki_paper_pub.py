@@ -1301,35 +1301,17 @@ def write_image_information(out: Path, store: dict, ci: pd.DataFrame, pw: pd.Dat
 
 
 def write_methods(out: Path):
-    md = f"""# Statistical analysis
-
-## Study design and cohort
-This multi-database pooling study analysed adult ICU stays with KDIGO-defined ICU-acquired AKI (extraction label DN=1) in a units-harmonized four-database extract (AmsterdamUMC, MIMIC-IV, eICU, HiRID). Creatinine and urine output were excluded from model features to avoid definition leakage.
-
-## Preprocessing
-Continuous time-series values were clipped to a priori physiological ranges, then scaled with training-set 5th/95th percentiles and clipped after scaling. Missingness used forward-fill with observation masks. Quantiles were fitted on the training split only.
-
-## Model and endpoints
-The primary architecture was a Temporal Pointwise Convolution (TPC) multitask network predicting hourly in-ICU death risk and remaining length of stay (RLoS) among predicted survivors. Data were split at the patient level (70%/15%/15%, fixed seed 974). Main strategies: (1) AmsterdamUMC alone; (2) MIMIC-IV alone; (3) transfer learning (pretrain MIMIC-IV, fine-tune AmsterdamUMC); (4) pooling AmsterdamUMC with MIMIC-IV. Held-out generalization used eICU and HiRID.
-
-## Performance metrics and uncertainty
-Mortality discrimination used AUROC; precision–recall used AUPRC where reported. RLoS error used MAPE. AUROC 95% CIs used the DeLong method at the ICU-stay level; MAPE/AUPRC intervals used patient-level percentile bootstrap ({N_BOOT:,} resamples). Pooling versus MIMIC-IV alone on shared external stays used paired DeLong tests (Table S3).
-
-## Calibration, decision analysis, and clinical use
-Calibration curves and Brier scores compared MIMIC-IV alone with pooling on eICU and HiRID (Figure 3). Decision-curve net benefit was plotted over threshold probabilities 1%–50% with the y-axis starting at zero (negative net benefit versus treat-none omitted from the display; Figure 4). Age+Sex logistic regression fitted on MIMIC-IV served as a stronger tabular baseline, compared with TPC on shared external stays after stay-id harmonisation (Table S4). Pooling predicted risks were stratified into tertiles and evaluated at Youden and fixed (10%, 20%) thresholds for deployment-oriented operating points (Table S5, Figure 5).
-
-## Software
-Deep-learning training used Python with PyTorch on NVIDIA GPUs. Publication tables use SCI three-line xlsx (Times New Roman). Figures are exported under `Figures/{{pdf,png,tiff,image_information}}/`. See `Methods_software_versions.txt`.
-"""
-    (out / "Methods_statistical_analysis.md").write_text(md, encoding="utf-8")
-    ver = (
-        "ICUAKI 4DB TPC finalize\n"
-        f"root={ROOT}\n"
-        f"n_boot={N_BOOT}\n"
-        f"python={sys.version.split()[0]}\n"
-        "packages: pandas numpy scikit-learn matplotlib openpyxl scipy\n"
+    """Placeholder only. Canonical Methods + software versions come from
+    run/dbpool/finalize_summary_delivery.R → R/pub_dbpool_methods.R after
+    Table S9 / CSA append. Do not write a short competing Methods here.
+    """
+    marker = out / "_internal" / "methods_deferred_to_dbpool_finalize.flag"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(
+        "Methods_statistical_analysis.md and Methods_software_versions.txt "
+        "are written by _finalize_delivery_root_icuaaki (pub_dbpool_methods).\n",
+        encoding="utf-8",
     )
-    (out / "Methods_software_versions.txt").write_text(ver, encoding="utf-8")
 
 
 def _write_clinical_extras(ci_mod, store: dict, ci: pd.DataFrame, pw: pd.DataFrame, tables: Path):
@@ -1420,7 +1402,9 @@ def main():
             tables / "Table 3. Four training strategies",
             title="Table 3. Model performance on specialization and generalization in four separate training methods",
             footnote=(
-                "Endpoints: ICU mortality and remaining ICU LoS (RLoS; deaths excluded from MAPE). "
+                "Endpoints: ICU mortality and remaining ICU LoS (RLoS; MAPE among true ICU survivors, "
+                "mortality label = 0). t0 = ICU admission; predictions from hour 5 through discharge; "
+                "stay-level mortality risk = mean of eligible hourly probabilities. "
                 "AUROC 95% CI: DeLong (stay-level). "
                 f"MAPE 95% CI: patient-level bootstrap ({N_BOOT:,}). "
                 "Mcomposite uses Amsterdam-alone on Amsterdam as baseline. "
@@ -1490,10 +1474,35 @@ def main():
     print("tables:", sorted(p.name for p in tables.glob("*.xlsx")))
     print("figs:", sorted(p.name for p in (PUB / "Figures" / "pdf").glob("*.pdf")))
 
-    # Optional CSA-AKI domain-shift supplementary (Table S6–S7 / Figure S1)
-    _maybe_append_csaaki_external()
+    # Table S9 feature inventory before Methods (DBPOOL_FEATURE_SET picks up snip)
+    try:
+        os.environ.setdefault("DBPOOL_DROP_TS", "creatinine,urine_output")
+        os.environ.setdefault("DBPOOL_USE_RESP", "0")
+        from dbpool_feature_inventory import write_table_s9
 
-    # Engine delivery: Methods (dbpool) + Times/underscore scrub + whitelist prune + QC
+        ts_csv = MAIN_OUT / "liver_expD_pooled_mimic_amsterdam" / "ts_variables.csv"
+        if not ts_csv.exists():
+            hits = list(MAIN_OUT.rglob("ts_variables.csv"))
+            ts_csv = hits[0] if hits else None
+        s9_meta = write_table_s9(
+            tables,
+            ts_csv=ts_csv,
+            drop_vars=["creatinine", "urine_output"],
+            use_resp=False,
+        )
+        if s9_meta.get("methods_snip"):
+            os.environ["DBPOOL_FEATURE_SET"] = s9_meta["methods_snip"]
+        print(
+            "[finalize] Table S9 feature inventory:",
+            s9_meta.get("n_dynamic"),
+            "+",
+            s9_meta.get("n_static"),
+            flush=True,
+        )
+    except Exception as e:
+        print(f"[finalize] WARN Table S9 skipped: {e}", flush=True)
+
+    # Engine delivery FIRST: Methods (dbpool) + Times/underscore scrub + whitelist prune + QC
     skip_delivery = os.environ.get("LIVER_SKIP_DELIVERY", "").strip().lower() in (
         "1",
         "true",
@@ -1503,6 +1512,23 @@ def main():
         print("[finalize] LIVER_SKIP_DELIVERY=1 — skip delivery root finalize", flush=True)
     else:
         _finalize_delivery_root_icuaaki(PUB)
+
+    # CSA-AKI supplementary AFTER Methods so domain-shift paragraph is not wiped
+    _maybe_append_csaaki_external()
+
+    # Prevent-recurrence P0 gate (chain N / equal-n / clip / hour-5 / MAPE / versions / S9)
+    try:
+        from dbpool_pub_p0_assert import assert_delivery
+
+        _fails = assert_delivery(PUB, kind="icuaaki")
+        if _fails:
+            print("[finalize] DBPOOL_PUB_P0_FAIL:", flush=True)
+            for f in _fails:
+                print(" -", f, flush=True)
+        else:
+            print("[finalize] DBPOOL_PUB_P0_PASS", flush=True)
+    except Exception as e:
+        print(f"[finalize] WARN P0 assert skipped: {e}", flush=True)
 
 
 def _maybe_append_csaaki_external() -> None:
@@ -1568,6 +1594,14 @@ def _finalize_delivery_root_icuaaki(pub: Path) -> None:
         ),
     )
     env.setdefault("DBPOOL_KIND", "icuaaki")
+    # Training-host versions observed on 192.168.68.29 torch env (2026-12)
+    env.setdefault("DBPOOL_TRAINING_HOST", "192.168.68.29")
+    env.setdefault("DBPOOL_TORCH_VERSION", "2.8.0+cu128")
+    env.setdefault(
+        "DBPOOL_TORCH_ENV",
+        "conda env torch; CUDA 12.8; NVIDIA GPU; TPC multitask training",
+    )
+    env.setdefault("DBPOOL_TRAIN_STAYS_PER_DB", "1540")
     cmd = [
         "Rscript",
         str(thin),

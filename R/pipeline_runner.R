@@ -330,6 +330,7 @@ pipeline_block_sources <- function(root) {
     trajectory_baseline_by_class    = b("26_trajectory/21block_trajectory_baseline_by_class.R"),
     trajectory_calc_28d_index       = b("26_trajectory/22block_trajectory_calc_28d_index.R"),
     trajectory_pamm                 = b("26_trajectory/30block_trajectory_pamm.R"),
+    trajectory_fcimb_rubin_tables   = b("26_trajectory/32block_trajectory_fcimb_rubin_tables.R"),
     trajectory_gbmt                 = b("26_trajectory/01block_trajectory_gbmt.R"),
     trajectory_jlcm                 = b("26_trajectory/02block_trajectory_jlcm.R"),
     trajectory_plot_gbmt            = b("26_trajectory/03block_trajectory_plot_gbmt.R"),

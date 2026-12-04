@@ -1,0 +1,24 @@
+# 发表展示禁内部结局码 / 分层模板句铁律
+
+凡 **Tables xlsx / Figures PDF / image_information / 表脚注 / 图题**，展示层不得出现内部结局列名或分层模板残留。与 `pub_no_underscore_display` 同级。
+
+## 铁律
+
+1. **禁止**图题/表题/脚注出现 `(DN)`、`(fustatus)`、`(Disease_Group)`、`(analysis_group)` 等原始结局/分组码括号。
+2. **禁止**出现 `stratum variable omitted when stratified` 及近义句（`stratifying variable omitted within…` / `stratification variable omitted within each stratum`）。分层时直接从调整集去掉该变量即可，**不要**在脚注写这句模板。
+3. 疾病展示名用 `pipeline_outcome_case_label` / config `analysis_group`（如 Hashimoto），**不要**拼 `paste0(disease, " (DN)")`。
+4. **单一清洗入口**：`pipeline_scrub_pub_internal_tokens()`（挂在 `pipeline_scrub_pub_text` / `pipeline_scrub_pub_df`）。
+5. **收口兜底**：`pub_delivery_scrub_display` → xlsx（`python/pub_xlsx_scrub_display.py`）+ image_information + PDF（`python/pub_pdf_scrub_display.py`）。
+6. **质控 P0**：`R/pub_qc_internal_display.R` → `pub_qc_scan_internal_display` 挂 `pub_qc_run_after_project` **Layer A3b**；命中 → STRUCT_FAIL。
+
+## 检查清单
+
+- [ ] 新导图题无 `(DN)` / `(fustatus)`
+- [ ] 分层脚注无 stratum/stratifying/stratification omitted 模板句
+- [ ] `run_pub_qc_after_project.R` 报告「禁内部结局码/分层模板句：PASS」
+
+## 反例（禁止）
+
+- `Individual … and Hashimoto (DN)`
+- `Adjusted for Age, Sex (stratum variable omitted when stratified).`
+- curate/archive 用旧 `Individual exposures` PDF 覆盖已 scrub 的肌酐校正 Fig1

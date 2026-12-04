@@ -7,14 +7,29 @@ suppressPackageStartupMessages({
   library(qgcomp)
   library(ggplot2)
 })
-source("/mnt/e/01block/01Block-new-Final/R/utils.R")
-source("/mnt/e/01block/01Block-new-Final/R/pub_figure_export.R")
-source("/mnt/e/01block/01Block-new-Final/R/hashimoto_env_covariates.R")
-source("/mnt/e/01block/01Block-new-Final/Blocks/35_environment/qgcomp/01block_qgcomp_environment.R", local = FALSE)
+.root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+if (!nzchar(.root)) {
+  .cand <- c(
+    "E:/01block/01Block-new-Final",
+    "/mnt/e/01block/01Block-new-Final"
+  )
+  for (.p in .cand) if (file.exists(file.path(.p, "R/utils.R"))) { .root <- .p; break }
+}
+if (!nzchar(.root)) stop("Cannot locate MEDICAL_BLOCKS_ROOT")
+source(file.path(.root, "R/utils.R"))
+source(file.path(.root, "R/pub_figure_export.R"))
+source(file.path(.root, "R/hashimoto_env_covariates.R"))
+source(file.path(.root, "Blocks/35_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
 
 ff <- resolve_plot_font_family("Times New Roman")
-ckpt <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/checkpoints/_shared/main"
-rs <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/by_unit/Hashimoto_Env_Feiler2026/Results_Summary"
+.study_cand <- c(
+  "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383",
+  "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+)
+study <- .study_cand[file.exists(.study_cand)][1L]
+if (!nzchar(study %||% "")) stop("study root not found")
+ckpt <- file.path(study, "checkpoints/_shared/main")
+rs <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026/Results_Summary")
 fig_dir <- file.path(rs, "Figures/pdf")
 md_dir <- file.path(rs, "Figures/image_information")
 tab_dir <- file.path(rs, "Tables")
@@ -90,14 +105,15 @@ dd <- dd[ok, , drop = FALSE]
 message("qgcomp n=", nrow(dd), " events=", sum(dd$.y), " vocs=", length(expnms),
         " covars=", paste(covars, collapse = "+"))
 
-# Feiler: one-decile increase → q=10; keep seed stable
+# Feiler Methods：one-decile increase → q=10；bootstrap = 1000（原文 §2）
 q <- 10L
-B <- as.integer(Sys.getenv("HASHIMOTO_QGCOMP_B", "200"))
+B <- as.integer(Sys.getenv("HASHIMOTO_QGCOMP_B", "1000"))
+if (!is.finite(B) || B < 200L) B <- 1000L
 seed <- 2023L
 set.seed(seed)
 rhs <- paste(c(expnms, covars), collapse = " + ")
 fml <- stats::as.formula(paste(".y ~", rhs))
-message("fitting qgcomp.boot q=", q, " B=", B, " ...")
+message("fitting qgcomp.boot q=", q, " B=", B, " (Feiler default 1000) ...")
 fit <- qgcomp::qgcomp.boot(
   f = fml,
   expnms = expnms,
@@ -125,28 +141,43 @@ if (!is.finite(.pv_fig)) {
   .se <- tryCatch(sqrt(as.numeric(as.matrix(fit$covmat.psi)[1, 1])), error = function(e) NA_real_)
   if (is.finite(.se) && .se > 0) .pv_fig <- 2 * stats::pnorm(-abs(.psi_fig / .se))
 }
+.p_lab_fig <- if (exists("pub_format_p", mode = "function")) {
+  pub_format_p(.pv_fig)
+} else if (is.finite(.pv_fig) && .pv_fig < 0.001) {
+  "<0.001"
+} else if (is.finite(.pv_fig)) {
+  sprintf("%.3f", .pv_fig)
+} else {
+  "NA"
+}
 p <- plot(fit, suppressprint = TRUE)
+# 包默认纵轴是 Odds(Y=1) + scale_y_log10()；勿改成 log-odds（会误导解读）
+# 效应量/P 放 caption，避免长 subtitle 被裁成 P=0.000
 p <- p +
   labs(
-    title = "Quantile g-computation mixture and Hashimoto (DN)",
+    title = "Quantile g-computation mixture and Hashimoto",
     subtitle = sprintf(
-      "Adjusted for %s; q=%d deciles; B=%d bootstrap. psi logOR=%.3f (%.2f, %.2f), P=%.3f",
-      paste(covars_lab, collapse = ", "), q, B,
-      .psi_fig, .lo_fig, .hi_fig, .pv_fig
+      "Adjusted for %s; q=%d deciles; B=%d bootstrap (Feiler).",
+      paste(covars_lab, collapse = ", "), q, B
+    ),
+    caption = sprintf(
+      "psi logOR = %.3f (95%% CI %.2f, %.2f); P %s; OR = %.3f per decile increase.",
+      .psi_fig, .lo_fig, .hi_fig, .p_lab_fig, exp(.psi_fig)
     ),
     x = "Joint exposure quantile",
-    y = "log-odds of Hashimoto (Y)"
+    y = "Odds (Hashimoto)"
   ) +
   theme_classic(base_family = ff) +
   theme(
     text = element_text(family = ff),
     plot.title = element_text(family = ff, face = "bold", size = 11),
     plot.subtitle = element_text(family = ff, size = 8),
+    plot.caption = element_text(family = ff, size = 8, hjust = 0),
     legend.position = "right"
   )
 
+# 单结局：原文 Fig.3 → 本课题主文 Figure 2
 out2 <- file.path(fig_dir, "Figure 2. qgcomp mixture and Hashimoto.pdf")
-# drop old weights fig2
 pipeline_ggsave_pdf(out2, p, width = 7.2, height = 4.8, family = ff)
 pub_figure_normalize_pdf(out2, max_edge_in = 11, stack_pages = TRUE)
 message("wrote ", out2)
@@ -200,7 +231,7 @@ md2 <- c(
   "## 图面说明",
   "",
   "Quantile g-computation（bootstrap）MSM 拟合图，版式对齐 Feiler Environ Res 2026 Fig.3：横轴 Joint exposure quantile，纵轴结局模型线性预测（本课题为 Hashimoto 的 log-odds），含 MSM fit、model confidence band、pointwise 95% CI。",
-  sprintf("单结局单面板（原文 A/B 对应两抗体；本课题仅 DN）。q=%d（十分位，对齐原文 one-decile）、B=%d、调整 %s。", q, B, paste(covars_lab, collapse = ", ")),
+  sprintf("单结局单面板（原文 A/B 为两抗体；本课题仅 Hashimoto，对应原文 Fig.3 → 本课题 Fig.2）。q=%d（十分位）、B=%d、调整 %s。", q, B, paste(covars_lab, collapse = ", ")),
   {
     .psi <- as.numeric(fit$psi)[1L]
     .lo <- as.numeric(fit$ci)[1L]
@@ -223,11 +254,11 @@ md2 <- c(
   "## 分析上下文",
   "",
   "- 暴露：入选 VOC 混合物（肌酐校正）",
-  "- 结局：Hashimoto（DN）",
+  "- 结局：Hashimoto",
   sprintf("- 样本量：完整病例 n=%s", format(nrow(dd), big.mark = ",")),
   "- Grouping：qgcomp joint exposure quantile",
   "- 数据库：NHANES",
-  "- 拼图：单库单面板（对应原文 Fig.3 双结局之一）"
+  "- 拼图：单库单面板（原文 Fig.3 → 本课题 Figure 2）"
 )
 writeLines(md2, file.path(md_dir, "Figure 2. qgcomp mixture and Hashimoto.md"))
 

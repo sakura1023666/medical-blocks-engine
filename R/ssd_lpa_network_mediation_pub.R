@@ -81,8 +81,22 @@ ssd_write_software_versions <- function(path) {
 }
 
 #' 写统计分析 Methods（正文 + 补充编号；Common-Sense Model）
-ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L, entropy = NA_real_) {
+#'
+#' P0 口径锁：主文两条认知中介（SSD-12/Whiteley-8）；GAD-7 仅补充；
+#' 主估计=Table6 单中介 bootstrap；H3=S1 平行 bootstrap；S6=平行 SEM 敏感性；
+#' DAS1–12 全入；n&lt;15 仅模型编码合并；CS 必须有表号、禁止空口 stable。
+ssd_write_methods_md <- function(path,
+                                 n_total = 699L,
+                                 n_lca = 698L,
+                                 best_k = 3L,
+                                 entropy = NA_real_,
+                                 cs_summary = NULL) {
   ent_txt <- if (is.finite(entropy)) sprintf(" (relative entropy ≈ %.3f)", entropy) else ""
+  cs_txt <- if (!is.null(cs_summary) && nzchar(as.character(cs_summary)[1L])) {
+    as.character(cs_summary)[1L]
+  } else {
+    "see Table S8 when available"
+  }
   lines <- c(
     "# Statistical analysis",
     "",
@@ -93,18 +107,32 @@ ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L
       "(N = ", format(n_total, big.mark = ","), " after cleaning). ",
       "The analytic goal was to evaluate whether the association between somatic symptom burden ",
       "(PHQ-15; SSS-8 in sensitivity analyses) and functional disability (WHO-DAS 12) is accounted for ",
-      "by parallel mediators of illness-related cognitive–affective representations (SSD-12 and Whiteley-8), ",
+      "by parallel mediators of illness-related cognitive representations (SSD-12 and Whiteley-8), ",
       "alongside latent class analysis (LCA) of WHO-DAS items and class-stratified psychological networks. ",
       "Estimates are associations under the stated models; causal language is avoided."
     ),
     "",
+    "## Attrition and missingness",
+    "",
+    paste0(
+      "Analytic file after cleaning: N = ", format(n_total, big.mark = ","), ". ",
+      "LCA used complete cases on DAS1–DAS12 (n = ", format(n_lca, big.mark = ","), "). ",
+      "Multivariable complete-case n varies with covariate missingness (e.g., income / SSD-diagnosis rows in Table 1). ",
+      "AUTHOR_INPUT_NEEDED: original invited/returned counts and exclusion log before the cleaned N."
+    ),
+    "",
+    "## Ethics",
+    "",
+    "AUTHOR_INPUT_NEEDED: ethics committee name, approval number, informed-consent procedure, and registration number if any.",
+    "",
     "## Theoretical framing (Common-Sense Model)",
     "",
     paste0(
-      "Analyses are interpreted under a Common-Sense / symptom-perception framework: ",
-      "somatic symptom burden may impair functioning directly and/or via illness-related cognitive paths. ",
-      "The scientific claim emphasizes which cognitive path dominates (SSD-12 vs Whiteley-8) and for whom ",
-      "(class and moderator heterogeneity), not merely that mediation exists."
+      "Analyses are interpreted under a Common-Sense / symptom-perception framework. ",
+      "Primary cognitive paths are SSD-12 and Whiteley-8. GAD-7 indexes comorbid anxiety and is reported only as a ",
+      "supplementary comorbidity mediation path (Figure S4); it is not treated as an illness-representation mediator in the CSM claim. ",
+      "The scientific claim emphasizes whether either cognitive path dominates (SSD-12 vs Whiteley-8) and for whom ",
+      "(class and moderator heterogeneity)."
     ),
     "",
     "## Measures and scoring",
@@ -112,15 +140,15 @@ ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L
     paste0(
       "Likert responses were mapped to numeric scores and summed: PHQ-15 (0–2), SSS-8 (0–4), ",
       "SSD-12 (0–4), Whiteley-8 (0–4), WHO-DAS 12 (0–4), PHQ-9 and GAD-7 (0–3). ",
-      "Item-level category codes were retained for LCA and CFA. ",
-      "All twelve WHO-DAS items (DAS1–DAS12) were available for LCA; domain summaries used the standard six-domain pairing."
+      "All twelve WHO-DAS items (DAS1–DAS12) were present in the analytic file and entered LCA and domain summaries ",
+      "(standard six-domain pairing, including DAS8 in Getting along and DAS9 in Life activities)."
     ),
     "",
     "## Latent class analysis",
     "",
     paste0(
-      "Primary classification used polytomous latent class analysis (R package poLCA) on WHO-DAS ",
-      "items (complete cases; n = ", format(n_lca, big.mark = ","), "), treating Likert responses as categorical indicators. ",
+      "Primary classification used polytomous latent class analysis (R package poLCA) on DAS1–DAS12 ",
+      "(complete cases; n = ", format(n_lca, big.mark = ","), "), treating Likert responses as categorical indicators. ",
       "Candidate solutions K = 1–5 were fitted with multiple random starts. Model selection combined BIC ",
       "(lower better) with minimum class size (n ≥ 30; proportion ≥ 0.04) and rejection of degenerate solutions. ",
       "The selected solution was K = ", best_k, ent_txt, ". ",
@@ -133,38 +161,43 @@ ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L
       "EBICglasso networks (qgraph; γ = 0.5) were estimated within each LCA class using seven scale totals ",
       "(PHQ-15, SSS-8, SSD-12, Whiteley-8, WHO-DAS, PHQ-9, GAD-7). Node centrality indices ",
       "(Betweenness, Closeness, Strength, Expected Influence) were computed as z-scores within class. ",
-      "Case-drop bootstrap summarized correlation stability (CS) for strength."
+      "Case-drop bootstrap correlation stability (CS) for Strength is reported in Table S8 (", cs_txt, "). ",
+      "We do not claim networks are 'stable' without citing these CS values."
     ),
     "",
-    "## Parallel competing mediation",
+    "## Parallel competing mediation (estimate hierarchy)",
     "",
     paste0(
-      "Two paths were estimated: PHQ-15 → SSD-12 → WHO-DAS and PHQ-15 → Whiteley-8 → WHO-DAS, ",
-      "adjusted for age, sex, education, marriage, income, and livingsite. Rare factor levels (n < 15) ",
-      "were collapsed. Primary inference used nonparametric bootstrap of the product-of-coefficients ",
-      "(percentile 95% CI). The contrast ACME(SSD-12) − ACME(Whiteley-8) used the same bootstrap scheme. ",
-      "Class-specific ACMEs were compared for path diagrams (Figure 4)."
+      "Primary manuscript estimates (Table 6; Figure 4): for each cognitive mediator (SSD-12, Whiteley-8) separately, ",
+      "nonparametric bootstrap product-of-coefficients Total / Direct / Indirect (percentile 95% CI; B = 2000), ",
+      "adjusted for age, sex, education, marriage, income, and livingsite. ",
+      "In regression coding, factor levels with n < 15 were collapsed; baseline Table 1 / Table 3 still display original levels for transparency. ",
+      "H3 contrast ACME(SSD-12) − ACME(Whiteley-8) uses the parallel bootstrap scheme in Table S1 Panel A (same B). ",
+      "Table S6 reports a different specification (parallel-path SEM with MLR / FIML / mice+Rubin) as sensitivity only; ",
+      "numeric differences versus Table 6 are expected and must not be read as alternative primary estimates."
     ),
     "",
     "## Supplementary analyses",
     "",
     paste0(
-      "Supplementary tables/figures (not main text) cover: WHO-DAS domain profiles; CFA discriminant validity ",
-      "and measurement invariance; multi-group path SEM; formal moderated mediation and stratified ACME; ",
-      "SSS-8 exposure and ±depression/anxiety sensitivity; competing/reverse models; ROC/DCA; ",
-      "objective visit burden (N12AA) and employment-related outcomes; FIML/MICE sensitivity; ",
-      "FDR-adjusted correlations; and qualitative functional subtypes from domain k-means. ",
+      "Supplementary materials cover: WHO-DAS domains (Table S2); CFA/invariance/multi-group SEM (Table S3); ",
+      "moderated mediation and stratified ACME (Table S4; Figure S3); ROC/DCA and visit burden (Table S5; Figure S2); ",
+      "FIML/MI/FDR (Table S6); qualitative subtypes (Table S7); network CS (Table S8); ",
+      "GAD-7 comorbidity path (Figure S4); SSS-8 exposure and competing/reverse models (Table S1). ",
       "Named instruments for alexithymia, catastrophizing, and childhood trauma were unavailable."
     ),
     "",
     "## Clinical threshold analyses",
     "",
-    "ROC curves (pROC) and decision-curve analysis treated WHO-DAS median split as the binary label; ",
-    "predictors were SSD-12, Whiteley-8, PHQ-15, and SSS-8.",
+    paste0(
+      "ROC (pROC; finite thresholds for Youden) and DCA used WHO-DAS median-split as the binary label; ",
+      "predictors SSD-12, Whiteley-8, PHQ-15, SSS-8. A shared Youden cut of 8.5 across predictors was re-verified ",
+      "on the analytic sample and is coincidental (sensitivity/specificity differ); see Table S5 footnote."
+    ),
     "",
     "## Missing data",
     "",
-    "Primary analyses used complete cases. Supplementary sensitivity used lavaan FIML and mice (m = 5) with Rubin pooling for path-defined effects.",
+    "Primary analyses used complete cases. Supplementary sensitivity used lavaan FIML and mice (m = 5) with Rubin pooling for path-defined effects (Table S6).",
     "",
     "## Numerical reporting",
     "",
@@ -172,7 +205,7 @@ ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L
       "Display digits follow the index-style reporting of Ma et al. (2026, Acta Psychologica): ",
       "effect estimates and confidence intervals to three decimals; P values to three decimals ",
       "(values <0.001 reported as <0.001); descriptive percentages up to two decimals; ",
-      "information criteria to two decimals; entropy/AUC/ACME to three decimals. ",
+      "information criteria to two decimals; entropy/AUC/ACME/CS to three decimals. ",
       "Engine lock: ssd_pub_digits()."
     ),
     "",
@@ -186,12 +219,81 @@ ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L
     "",
     "## Main-text versus supplementary numbering",
     "",
-    "Main text: Tables 1–6 and Figures 1–4. All other tables/figures are supplementary (Tables S1–S7; Figures S1–S3).",
+    "Main text: Tables 1–6 and Figures 1–4. Supplementary: Tables S1–S8; Figures S1–S4.",
     ""
   )
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   writeLines(lines, path)
   invisible(path)
+}
+
+#' SSD 交付 P0 一致性门控（主文中介数 / DAS 注记 / 主口径脚注）
+ssd_pub_p0_gate <- function(summary_root) {
+  summary_root <- normalizePath(summary_root, winslash = "/", mustWork = TRUE)
+  tab <- file.path(summary_root, "Tables")
+  fails <- character(0)
+  t6 <- file.path(tab, "Table 6. Mediating effect analysis.xlsx")
+  if (file.exists(t6)) {
+    d6 <- tryCatch(openxlsx::read.xlsx(t6, colNames = TRUE, startRow = 2), error = function(e) NULL)
+    if (!is.null(d6) && "Mediator" %in% names(d6)) {
+      meds <- unique(na.omit(as.character(d6$Mediator)))
+      meds <- meds[nzchar(meds) & !grepl("^Exposure|^Covariate|^Effect |^Primary|^GAD", meds, ignore.case = TRUE)]
+      bad <- meds[grepl("GAD", meds, ignore.case = TRUE)]
+      if (length(bad)) fails <- c(fails, paste0("Table6 still has GAD mediator: ", paste(bad, collapse = ",")))
+    }
+  }
+  s2 <- file.path(tab, "Table S2. WHO-DAS domains and class gloss.xlsx")
+  if (file.exists(s2)) {
+    # scan all cells for forbidden 'absent' claim
+    raw <- tryCatch(openxlsx::read.xlsx(s2, colNames = FALSE), error = function(e) NULL)
+    if (!is.null(raw)) {
+      txt <- paste(unlist(raw), collapse = " ")
+      if (grepl("DAS8/DAS9 absent|DAS8 and DAS9 were unavailable", txt, ignore.case = TRUE)) {
+        fails <- c(fails, "Table S2 still claims DAS8/DAS9 absent")
+      }
+    }
+  }
+  meth <- file.path(summary_root, "Methods_statistical_analysis.md")
+  if (file.exists(meth)) {
+    m <- paste(readLines(meth, warn = FALSE), collapse = "\n")
+    if (!grepl("estimate hierarchy|Primary manuscript estimates", m, ignore.case = TRUE)) {
+      fails <- c(fails, "Methods missing estimate hierarchy (Table6 primary / S1 H3 / S6 sensitivity)")
+    }
+    if (grepl("networks were stable", m, ignore.case = TRUE) && !grepl("Table S8", m)) {
+      fails <- c(fails, "Methods claims network stability without Table S8")
+    }
+    if (!grepl("AUTHOR_INPUT_NEEDED: ethics", m, ignore.case = TRUE)) {
+      fails <- c(fails, "Methods missing ethics AUTHOR_INPUT_NEEDED placeholder")
+    }
+  }
+  fig4 <- file.path(summary_root, "Figures", "pdf", "Figure 4. Mediation path diagram.pdf")
+  if (file.exists(fig4)) {
+    t4 <- character(0)
+    if (nzchar(Sys.which("pdftotext"))) {
+      t4 <- tryCatch(
+        system2("pdftotext", c("-layout", fig4, "-"), stdout = TRUE, stderr = FALSE),
+        error = function(e) character(0)
+      )
+    }
+    if (!length(t4) || !any(nzchar(t4))) {
+      # Type3/custom fonts: fall back to PyMuPDF via temp script
+      pyf <- tempfile(fileext = ".py")
+      writeLines(c(
+        "import fitz, sys",
+        paste0("d=fitz.open(sys.argv[1])"),
+        "print('\\n'.join(p.get_text() for p in d))"
+      ), pyf)
+      t4 <- tryCatch(
+        system2("python3", c(pyf, fig4), stdout = TRUE, stderr = FALSE),
+        error = function(e) character(0)
+      )
+      unlink(pyf)
+    }
+    if (any(grepl("GAD-7", paste(t4, collapse = "\n"), fixed = TRUE))) {
+      fails <- c(fails, "Figure 4 PDF still contains GAD-7 (should be Figure S4 only)")
+    }
+  }
+  list(ok = !length(fails), fails = fails)
 }
 
 #' SSD summary_results 发表收口（scrub → Methods → versions → prune）
@@ -203,7 +305,11 @@ ssd_write_methods_md <- function(path, n_total = 699L, n_lca = 698L, best_k = 3L
 ssd_finalize_summary_delivery <- function(summary_root,
                                           engine_root = NULL,
                                           midterm_pdf = NULL,
-                                          run_struct_qc = TRUE) {
+                                          run_struct_qc = TRUE,
+                                          n_total = 699L,
+                                          n_lca = 698L,
+                                          entropy = 0.873,
+                                          cs_summary = NULL) {
   summary_root <- normalizePath(as.character(summary_root)[1L], winslash = "/", mustWork = TRUE)
   eng <- as.character(engine_root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
   if (!nzchar(eng)) eng <- getwd()
@@ -264,8 +370,19 @@ ssd_finalize_summary_delivery <- function(summary_root,
   }
 
   # Methods + software versions (no date stamp)
-  ssd_write_methods_md(file.path(summary_root, "Methods_statistical_analysis.md"))
+  ssd_write_methods_md(
+    file.path(summary_root, "Methods_statistical_analysis.md"),
+    n_total = n_total,
+    n_lca = n_lca,
+    entropy = entropy,
+    cs_summary = cs_summary
+  )
   ssd_write_software_versions(file.path(summary_root, "Methods_software_versions.txt"))
+
+  gate <- ssd_pub_p0_gate(summary_root)
+  if (!isTRUE(gate$ok)) {
+    stop("ssd_pub_p0_gate FAIL:\n- ", paste(gate$fails, collapse = "\n- "), call. = FALSE)
+  }
 
   # ensure figure formats
   if (exists("pub_figure_ensure_formats", mode = "function")) {

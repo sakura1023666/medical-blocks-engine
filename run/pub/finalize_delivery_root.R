@@ -118,6 +118,21 @@ dbs <- trimws(dbs)
 
 pub_delivery_normalize_fig_tab_dirs(dir)
 pub_delivery_clean_tables_xlsx_only(dir)
+## 全项目默认：同步 Data/ + 项目信息.md 进交付根（可用 MEDICAL_BLOCKS_KEEP_PROJECT_DATA=0 关闭）
+if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+  .proj_guess <- dirname(dir)
+  if (grepl("summary_results?$", basename(dir), ignore.case = TRUE)) {
+    .proj_guess <- dirname(dirname(dir))
+    if (grepl("success|failed|by_index|by_unit", basename(.proj_guess), ignore.case = TRUE) ||
+        grepl("【", basename(.proj_guess), fixed = TRUE)) {
+      .proj_guess <- dirname(.proj_guess)
+    }
+  }
+  tryCatch(
+    pub_delivery_ensure_project_assets(dir, project_root = .proj_guess),
+    error = function(e) warning("ensure project assets: ", conditionMessage(e), call. = FALSE)
+  )
+}
 if (exists("pub_delivery_scrub_display", mode = "function")) {
   tryCatch(
     pub_delivery_scrub_display(dir, root = engine),

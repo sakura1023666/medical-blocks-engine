@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 ###############################################################################
-# Jin Index×SOFA 指标交付收口（引擎级挂点）
+# HHR×SOFA 指标交付收口（引擎级挂点）
 #  - 表展示 scrub（禁下划线 + Times）
 #  - PDF 特征名 scrub（Neutrophil_Count → Neutrophil Count）
 #  - 同步 Data/ + 项目信息.md
@@ -98,7 +98,7 @@ if (isTRUE(need_methods)) {
     paste0(
       index, " was calculated as hematocrit divided by hemoglobin (same units as ",
       "in the source extracts). Patients were grouped into ", index, " quartiles ",
-      "(Q1 = lowest). Combined Index×SOFA strata followed the Jin Index×SOFA ",
+      "(Q1 = lowest). Combined Index×SOFA strata followed the HHR×SOFA ",
       "layout (Q1/Q4 crossed with SOFA categories). Follow-up used database-specific ",
       "time-to-event fields with status indicators for each mortality horizon."
     ),
@@ -131,7 +131,7 @@ if (isTRUE(need_methods)) {
     "",
     paste0(
       "Publication digits follow the engine `pub_digits` profile (aligned with ",
-      "Medical Blocks / prior Jin Index×SOFA deliveries): HRs and 95% CIs use ",
+      "Medical Blocks / prior HHR×SOFA deliveries): HRs and 95% CIs use ",
       "three decimal places (including trailing zeros); P values use three ",
       "decimals with `<0.001` / `>0.999` fences (never bare 0); descriptive ",
       "means/SDs/% use up to three decimals with trailing-zero trim; counts use ",
@@ -170,7 +170,7 @@ if (isTRUE(need_methods)) {
     paste0(
       index, " was calculated as hematocrit divided by hemoglobin (same units as ",
       "in the source extracts). Patients were grouped into ", index, " quartiles ",
-      "(Q1 = lowest). Combined Index×SOFA strata followed the Jin Index×SOFA ",
+      "(Q1 = lowest). Combined Index×SOFA strata followed the HHR×SOFA ",
       "layout (Q1/Q4 crossed with SOFA categories). Follow-up used database-specific ",
       "time-to-event fields with status indicators for each mortality horizon."
     ),
@@ -203,7 +203,7 @@ if (isTRUE(need_methods)) {
     "",
     paste0(
       "Publication digits follow the engine pub_digits profile (aligned with ",
-      "Medical Blocks / prior Jin Index×SOFA deliveries): HRs and 95% CIs use ",
+      "Medical Blocks / prior HHR×SOFA deliveries): HRs and 95% CIs use ",
       "three decimal places (including trailing zeros); P values use three ",
       "decimals with <0.001 / >0.999 fences (never bare 0); descriptive ",
       "means/SDs/% use up to three decimals with trailing-zero trim; counts use ",
@@ -245,6 +245,32 @@ if (!file.exists(ver_txt) || file.info(ver_txt)$size < 50) {
   sink()
 }
 
+## 4c) Figure S1 必须 quartile（与 Table1/2 硬对齐；禁 tertile 残留）
+s1_pdf <- file.path(sr, "Figures", "pdf", "Figure S1. Inclusion exclusion flowchart.pdf")
+need_s1 <- TRUE
+if (file.exists(s1_pdf)) {
+  txt <- tryCatch(
+    system2("pdftotext", c("-layout", s1_pdf, "-"), stdout = TRUE, stderr = FALSE),
+    error = function(e) character(0)
+  )
+  need_s1 <- any(grepl("tertile|T1/T3", txt, ignore.case = TRUE)) ||
+    !any(grepl("quartile|Q1/Q4", txt, ignore.case = TRUE))
+}
+if (isTRUE(need_s1)) {
+  message("[4c] redraw Figure S1 flowchart (quartile lock)…")
+  s1_script <- file.path(eng, "run/sepsis_jin_prognosis/redraw_jin_fig_s1_flowchart.R")
+  if (file.exists(s1_script)) {
+    status <- system2(
+      "Rscript",
+      c(s1_script, "--project", project, "--index", index),
+      env = c(sprintf("MEDICAL_BLOCKS_ROOT=%s", eng))
+    )
+    if (!identical(as.integer(status), 0L)) {
+      warning("Figure S1 redraw failed; check tertile residue manually")
+    }
+  }
+}
+
 ## 5) prune
 message("[5] prune delivery root…")
 tryCatch(
@@ -253,4 +279,5 @@ tryCatch(
 )
 
 message("DONE ", sr)
+message("NOTE: Nature P0 清零后须跑 Aiya-NB004 中期 PDF，再 prune 一次（Phase 7）。")
 invisible(TRUE)

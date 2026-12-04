@@ -37,8 +37,21 @@ trajectory_fcimb_methods_lines <- function(
     index_lab = "WPR",
     ng = 4L,
     covars = c("CHARLSON", "Age", "RDW", "Neutrophil count"),
-    formula_line = NULL) {
+    formula_line = NULL,
+    disease_lab = NULL,
+    boot_n = 2000L,
+    perm_n = 2000L) {
   ix <- as.character(index_lab %||% "Index")[1L]
+  .disease <- {
+    dl <- as.character(disease_lab %||% "")[1L]
+    if (nzchar(dl)) dl
+    else if (ix %in% c("Sodium", "eGFR")) "acute heart failure (AHF)"
+    else if (identical(toupper(ix), "WPR")) "COPD"
+    else "the target ICU condition"
+  }
+  .disease_short <- if (grepl("AHF|heart failure", .disease, ignore.case = TRUE)) "AHF"
+    else if (grepl("COPD", .disease, ignore.case = TRUE)) "COPD"
+    else .disease
   if (exists("pipeline_display_label", mode = "function")) {
     ix_disp <- pipeline_display_label(ix)
   } else {
@@ -56,30 +69,58 @@ trajectory_fcimb_methods_lines <- function(
     v <- gsub("LymphocytePercent", "Lymphocyte percent", v, fixed = TRUE)
     v
   }
-  cov_txt <- paste(vapply(as.character(covars %||% character(0)), .disp_cov, character(1)),
-                   collapse = ", ")
-  if (!nzchar(cov_txt)) cov_txt <- "CHARLSON, Age, RDW, Neutrophil count"
+  dig <- trajectory_fcimb_pub_digits_defaults()
+  .is_ahf <- ix %in% c("Sodium", "eGFR")
+  .cov_default_wpr <- c("CHARLSON", "Age", "RDW", "NeutrophilCount")
+  .cov_default_ahf <- c("APSIII", "CHARLSON", "Weight", "HR")
+  covars <- as.character(covars %||% character(0))
+  covars <- covars[nzchar(covars)]
+  # 调用方若仍传 COPD 默认协变量，AHF 指标强制改用 AHF 锁集
+  if (!length(covars) || (.is_ahf && identical(
+    sort(gsub(" ", "", covars, fixed = TRUE)),
+    sort(gsub(" ", "", .cov_default_wpr, fixed = TRUE))
+  ))) {
+    covars <- if (.is_ahf) .cov_default_ahf else .cov_default_wpr
+  }
+  cov_txt <- paste(vapply(covars, .disp_cov, character(1)), collapse = ", ")
   formula_line <- as.character(formula_line %||% "")[1L]
   if (!nzchar(formula_line)) {
     if (identical(toupper(ix), "WPR")) {
       formula_line <- "WPR = WBC / Platelet count (unitless ratio; components excluded from adjustment models)."
+    } else if (identical(ix, "Sodium")) {
+      formula_line <- "Sodium = first daily serum sodium (mmol/L) on each ICU hospital day 1–28."
+    } else if (identical(ix, "eGFR")) {
+      formula_line <- paste0(
+        "eGFR = CKD-EPI creatinine equation from daily creatinine (mL/min/1.73 m²); ",
+        "components excluded from adjustment models."
+      )
     } else {
       formula_line <- sprintf("%s formula: see composite index library / Methods footnotes.", ix_disp)
     }
   }
-
-  dig <- trajectory_fcimb_pub_digits_defaults()
-  # P0 iron rules (COPD WPR 2026-12): sole attrition version F; 28-day mortality
-  # (not pure in-hospital); no Fine-Gray when event includes post-discharge deaths;
-  # PAMM cov = locked set without Lymphocyte percent; dynpred Class count = ng.
+  .cov_extra <- if (.is_ahf) {
+    "Both databases share this locked adjustment set. PAMM gam terms match this set. Exposure components were not entered as covariates."
+  } else {
+    paste0(
+      "Lymphocyte percent was unavailable in eICU and was excluded so both databases share an ",
+      "identical adjustment set. PAMM gam terms match this set (no lymphocyte percent). ",
+      "Exposure components were not entered as covariates."
+    )
+  }
+  .pw_cut <- if (.is_ahf) "cut locked from derivation search" else "WPR cut = 14 days"
+  .B_boot <- format(as.integer(boot_n %||% 2000L)[1L], big.mark = ",")
+  .B_perm <- format(as.integer(perm_n %||% 2000L)[1L], big.mark = ",")
+  # P0: sole attrition version F; primary = admission-anchored 28-day mortality
+  # (extract flag may be named death_within_hosp_28days but includes post-discharge in window).
+  # sensitivity S4–S6 = timestamp complete-follow-up re-derivation.
   c(
-    sprintf("# Statistical analysis (%s trajectory — COPD ICU)", ix_disp),
+    sprintf("# Statistical analysis (%s trajectory — %s ICU)", ix_disp, .disease_short),
     "",
     "## Study design",
     sprintf(
       paste0(
         "This dual-database trajectory–prognosis study used MIMIC-IV as the derivation cohort ",
-        "and eICU-CRD as the external validation cohort. Eligible adults with COPD admitted to ICU ",
+        "and eICU-CRD as the external validation cohort. Eligible adults with ", .disease, " admitted to ICU ",
         "were followed for **admission-anchored 28-day mortality**. Longitudinal %s trajectories ",
         "were modelled with joint latent class mixed models (JLCM); class membership was linked to ",
         "mortality with piecewise Cox models, landmark dynamic prediction, and piece-wise exponential ",
@@ -90,11 +131,11 @@ trajectory_fcimb_methods_lines <- function(
     "",
     "## Cohort attrition (version F; sole reporting version)",
     paste0(
-      "Starting pools were the COPD D02 extracts with 28-day survival fields ",
+      "Starting pools were the ", .disease, " D02 extracts with 28-day survival fields ",
       "(Figure S1). **Excluded for insufficient ", ix_disp, " trajectory data** is the union of ",
       "two coded filters: (i) fewer than 2 non-missing index days when building `12_", toupper(ix),
       ".RData`; (ii) day-1 index not finite after merge (`trajectory_filter_to_index_cohort`). ",
-      "For WPR this equals MIMIC 50+32=82 and eICU 375+276=651. Analytic samples are the post-filter ",
+      "Analytic samples are the post-filter ",
       "JLCM cohorts. MICE fit on these rows **did not remove additional participants**; older ",
       "attrition labels “After imputation” were misnomers for the trajectory filter. ",
       "**Do not report a parallel ICU-wide stepwise chain (legacy version I) alongside version F.**"
@@ -103,12 +144,14 @@ trajectory_fcimb_methods_lines <- function(
     "## Outcome definition (P0-critical)",
     paste0(
       "- Time zero: ICU admission.\n",
-      "- Event indicator: `death_within_hosp_28days` mapped to `survival_28d`.\n",
-      "- This equals **death within 28 days of admission**, including deaths after hospital ",
-      "discharge within that window. It is **not** identical to `is_hosp_dead` (in-hospital death only).\n",
-      "- Display term: **28-day mortality** (not “in-hospital death”).\n",
-      "- Fine–Gray models treating alive discharge as a competing event are **not reported** when ",
-      "post-discharge deaths within 28 days are counted as events."
+      "- Primary event: admission-anchored **28-day mortality** (extract flag ",
+      "`death_within_hosp_28days` → `survival_28d`), including deaths after hospital discharge ",
+      "within the 28-day window. Not identical to in-hospital death only (`is_hosp_dead`).\n",
+      "- Display term in tables/figures: **28-day mortality** (Figures 5–6 y-axis: ",
+      "HR for 28-day mortality).\n",
+      "- Sensitivity (Figures S4–S6) re-derives the event from timestamps ",
+      "(`dead_time − icu_intime`).\n",
+      "- Fine–Gray competing-risk models for alive discharge are **not** the primary reporting path."
     ),
     "",
     "## Exposure",
@@ -129,16 +172,14 @@ trajectory_fcimb_methods_lines <- function(
         "Candidate clinical covariates were screened on the derivation cohort with univariate Cox ",
         "models (entry P < 0.10), then multicollinearity screening with GVIF (strict threshold = 4; ",
         "loose = 10). The final dual-database locked set for JLCM survival linkage, PAMM, and ",
-        "class–mortality models was **%s**. Lymphocyte percent was unavailable in eICU and was ",
-        "excluded so both databases share an identical adjustment set. PAMM gam terms match this ",
-        "set (no lymphocyte percent). Exposure components were not entered as covariates."
+        "class–mortality models was **%s**. %s"
       ),
-      cov_txt
+      cov_txt, .cov_extra
     ),
     "",
     "## Exposure time grid",
     paste0(
-      "Daily WPR values were taken from ICU hospital-day laboratory panels relative to ICU admission ",
+      "Daily ", ix_disp, " values were taken from ICU hospital-day laboratory panels relative to ICU admission ",
       "(hospital/ICU day 1 through day 28), not calendar dates. JLCM / PAMM used the same day index ",
       "(`time_day` = 1…28)."
     ),
@@ -147,22 +188,32 @@ trajectory_fcimb_methods_lines <- function(
     paste0(
       "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
       "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
-      "searched cut on derivation (locked for validation; WPR cut = 14 days). Dynamic prediction used ",
-      "Weibull landmark models at days 3, 5, 7, and 12; discrimination compared dynamic versus static ",
-      "AUC by landmark day (Figure S2, days 1–14). ",
+      "searched cut on derivation (locked for validation; ", .pw_cut, "). Dynamic prediction used ",
+      "Weibull landmark models at days 3, 5, 7, and 12. Figure S2 compares dynamic versus static ",
+      "time-dependent AUC with percentile 95% bootstrap CIs (B = ", .B_boot, ") and paired permutation tests ",
+      "of the AUC difference (B = ", .B_perm, "; not DeLong; engine `trajectory_weibull_compare` ",
+      "`boot_n` / `perm_n`). ",
       "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
-      "exposure-burden associations. Tables S7–S11 (adjusted piecewise Cox, PAMM exposure-metric Cox, ",
+      "exposure-burden associations; Figures 5–6 y-axis labels report HR for 28-day mortality. ",
+      "Tables S7–S11 (adjusted piecewise Cox, PAMM exposure-metric Cox, ",
       "and class–mortality Cox) were fit on each of the m = 5 completed datasets and combined by ",
       "Rubin's rules; latent class labels were fixed from the JLCM solution on complete dataset #1."
     ),
     "",
+    "## Figure 1 trajectory display",
+    paste0(
+      "Figure 1 shows class-specific mean trajectories only (no individual observation scatter). ",
+      "Panel a = JLCM predictY fitted class means; panel b = LOESS-smoothed class-wise daily observed ",
+      "means after fixed-parameter predictClass assignment."
+    ),
+    "",
     "## Sensitivity: 28-day complete follow-up (Figures S4–S6)",
     paste0(
-      "Primary event uses the extract flag `death_within_hosp_28days` (admission-anchored 28-day ",
-      "mortality, including post-discharge deaths in window). Sensitivity re-derived the event from ",
-      "timestamps: let Δ = dead_time − icu_intime (days); event = 1 if dead_time is observed and ",
-      "0 ≤ Δ ≤ 28, else 0; follow-up time = min(28, Δ) if event = 1, else 28. JLCM / dynpred / PAMM ",
-      "were refit under this complete-follow-up definition (Figures S4–S6)."
+      "Primary event uses admission-anchored 28-day mortality (`death_within_hosp_28days`). ",
+      "Sensitivity re-derived a complete-follow-up 28-day all-cause event from timestamps: ",
+      "let Δ = dead_time − icu_intime (days); event = 1 if dead_time is observed and ",
+      "0 ≤ Δ ≤ 28 (including post-discharge deaths), else 0; follow-up time = min(28, Δ) if event = 1, ",
+      "else 28. JLCM / dynpred / PAMM were refit under this definition (Figures S4–S6)."
     ),
     "",
     "## Imputation",
@@ -234,11 +285,15 @@ trajectory_fcimb_write_methods_software <- function(
     index_lab = "WPR",
     ng = 4L,
     covars = NULL,
-    formula_line = NULL) {
+    formula_line = NULL,
+    disease_lab = NULL,
+    boot_n = 2000L,
+    perm_n = 2000L) {
   sr <- as.character(summary_root %||% "")[1L]
   stopifnot(dir.exists(sr))
   md <- trajectory_fcimb_methods_lines(
-    index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line
+    index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
+    disease_lab = disease_lab, boot_n = boot_n, perm_n = perm_n
   )
   writeLines(md, file.path(sr, "Methods_statistical_analysis.md"), useBytes = TRUE)
   writeLines(
@@ -280,6 +335,11 @@ trajectory_fcimb_write_midterm_report <- function(
       sprintf("%s（见 Methods）", ix_disp)
     }
   }
+  .pop <- if (ix %in% c("Sodium", "eGFR")) {
+    "急性心衰（AHF）ICU 患者（发现集 MIMIC-IV；外验 eICU）"
+  } else {
+    "COPD ICU 患者（发现集 MIMIC-IV；外验 eICU）"
+  }
   info <- file.path(sr, "项目信息-中期.md")
   .info_lines <- c(
     sprintf("客户: %s", client),
@@ -287,7 +347,7 @@ trajectory_fcimb_write_midterm_report <- function(
     sprintf("结局: %s", outcome_lab),
     sprintf("报告标题: %s轨迹类别与%s的关联分析", ix_disp, outcome_lab),
     "标题副题: 中期分析结果",
-    sprintf("研究人群: COPD ICU 患者（发现集 MIMIC-IV；外验 eICU）"),
+    sprintf("研究人群: %s", .pop),
     sprintf("分析方法: %s（主分析 %d 类）", methods_lab, as.integer(ng)[1L]),
     sprintf("数据集: %s", database),
     "类型: 中期分析结果",
@@ -581,11 +641,12 @@ trajectory_fcimb_write_midterm_report <- function(
       title = "研究背景与方法摘要",
       intro = list(
         sprintf(
-          "本研究在 COPD ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 %s 纵向轨迹类别与入院锚定 28 天死亡（含出院后）的关联。",
+          "本研究在 %s ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 %s 纵向轨迹类别与入院锚定 28 天死亡（含出院后）的关联。",
+          if (ix %in% c("Sodium", "eGFR")) "急性心衰（AHF）" else "COPD",
           ix_disp
         ),
         sprintf(
-          "轨迹用 JLCM，主分析锁定 %d 类；类别—死亡用分段 Cox、landmark 动态预测与 PAMM。双库共用调整集：CHARLSON、Age、RDW、Neutrophil count。暴露成分不进调整模型。非人工智能预测模型。",
+          "轨迹用 JLCM，主分析锁定 %d 类；类别—死亡用分段 Cox、landmark 动态预测与 PAMM。双库共用调整集见 Methods。暴露成分不进调整模型。非人工智能预测模型。",
           ng_i
         ),
         "计算公式为："
@@ -610,7 +671,11 @@ trajectory_fcimb_write_midterm_report <- function(
       list(缩写词 = "SMD", 对应英文 = "Standardized Mean Difference", 对应中文 = "标准化均数差", 单位 = ""),
       list(缩写词 = "MIMIC", 对应英文 = "Medical Information Mart for Intensive Care", 对应中文 = "重症监护医学信息集市", 单位 = ""),
       list(缩写词 = "eICU", 对应英文 = "eICU Collaborative Research Database", 对应中文 = "eICU 协作研究数据库", 单位 = ""),
-      list(缩写词 = "COPD", 对应英文 = "Chronic Obstructive Pulmonary Disease", 对应中文 = "慢性阻塞性肺疾病", 单位 = ""),
+      if (ix %in% c("Sodium", "eGFR")) {
+        list(缩写词 = "AHF", 对应英文 = "Acute Heart Failure", 对应中文 = "急性心力衰竭", 单位 = "")
+      } else {
+        list(缩写词 = "COPD", 对应英文 = "Chronic Obstructive Pulmonary Disease", 对应中文 = "慢性阻塞性肺疾病", 单位 = "")
+      },
       list(缩写词 = "CHARLSON", 对应英文 = "Charlson Comorbidity Index", 对应中文 = "Charlson 共病指数", 单位 = "分"),
       list(缩写词 = "RDW", 对应英文 = "Red Cell Distribution Width", 对应中文 = "红细胞分布宽度", 单位 = "%"),
       list(缩写词 = "NE", 对应英文 = "Not Estimable", 对应中文 = "不可估计", 单位 = "")
@@ -691,7 +756,7 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     summary_root,
     index_lab = "WPR",
     ng = 4L,
-    covars = c("CHARLSON", "Age", "RDW", "NeutrophilCount"),
+    covars = NULL,
     client = "天涯",
     no_date = TRUE,
     write_midterm = TRUE,
@@ -704,6 +769,14 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     eng <- "/mnt/e/01block/01Block-new-Final"
   }
   Sys.setenv(MEDICAL_BLOCKS_ROOT = eng)
+  .ix0 <- as.character(index_lab %||% "WPR")[1L]
+  if (is.null(covars) || !length(covars)) {
+    covars <- if (.ix0 %in% c("Sodium", "eGFR")) {
+      c("APSIII", "CHARLSON", "Weight", "HR")
+    } else {
+      c("CHARLSON", "Age", "RDW", "NeutrophilCount")
+    }
+  }
   for (f in c(
     "R/utils.R", "R/pub_delivery_prune.R", "R/pub_figure_export.R",
     "R/pub_xlsx_surgical.R", "R/pub_xlsx_force_times.R"
@@ -724,7 +797,7 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     )
   }
 
-  # 2) 展示 scrub（禁下划线 + Times）
+  # 2) 展示 scrub（禁下划线 + Times + 小数位口径）
   scrub <- list()
   if (exists("pub_delivery_scrub_display", mode = "function")) {
     scrub <- tryCatch(
@@ -733,12 +806,25 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     )
   }
 
-  # 3) Methods + software
+  # 3) Methods + software（含文献对齐小数位声明）
   meth <- trajectory_fcimb_write_methods_software(
     sr, index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line
   )
 
-  # 4) 中期
+  # 4) 同步 Data/ + 项目信息.md（全项目白名单；用户 2026-12）
+  assets <- list()
+  if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+    # summary_all / summary_results → 课题根
+    .proj <- dirname(sr)
+    if (basename(.proj) %in% c("by_index", "by_unit")) .proj <- dirname(.proj)
+    if (grepl("【success】|【failed】", basename(.proj))) .proj <- dirname(dirname(.proj))
+    assets <- tryCatch(
+      pub_delivery_ensure_project_assets(sr, project_root = .proj),
+      error = function(e) list(error = conditionMessage(e))
+    )
+  }
+
+  # 5) 中期
   mid <- NULL
   if (isTRUE(write_midterm)) {
     mid <- tryCatch(
@@ -752,7 +838,7 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     )
   }
 
-  # 5) 白名单 prune（中期后再剪一次）
+  # 6) 白名单 prune（中期后再剪一次；保留 Figures/Tables/Methods/中期/Data/项目信息）
   pruned <- NULL
   if (exists("pub_prune_delivery_root", mode = "function")) {
     pruned <- tryCatch(
@@ -765,6 +851,7 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     summary_root = normalizePath(sr, winslash = "/", mustWork = FALSE),
     scrub = scrub,
     methods = meth,
+    assets = assets,
     midterm = mid,
     pruned = pruned
   ))

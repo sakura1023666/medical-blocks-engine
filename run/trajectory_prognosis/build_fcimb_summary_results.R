@@ -144,15 +144,22 @@ src_dyn_e  <- .find1(
   file.path(eicu_f, sprintf("Figure 4-eICU. Dynamic prediction of %s trajectory.pdf", ix)),
   prefer = sprintf("eicu.*Figure_Dynpred_%s|eicu.*Dynamic prediction of %s|Figure 4-eICU|eicu.*Figure Dynpred %s", ix, ix, ix)
 )
+# list.files(pattern=) 只匹配 basename；PAMM 优先显式 step 路径，避免 prefer 跨库误取
 src_pamm_m <- .find1(
   file.path(mimic_f, "Figure 5-MIMIC. PAMM time-varying association.pdf"),
   file.path(mimic_f, sprintf("Figure PAMM %s fcimb panels.pdf", ix)),
-  prefer = sprintf("mimic.*Figure PAMM|mimic.*PAMM.*fcimb|Figure_PAMM_%s", ix)
+  file.path(index_root, "mimic/step25_trajectory_pamm/Figures",
+            sprintf("Figure PAMM %s fcimb panels.pdf", ix)),
+  file.path(index_root, "mimic/step22_trajectory_pamm/Figures",
+            sprintf("Figure PAMM %s fcimb panels.pdf", ix))
 )
 src_pamm_e <- .find1(
   file.path(eicu_f, "Figure 6-eICU. PAMM time-varying association.pdf"),
   file.path(eicu_f, sprintf("Figure PAMM %s fcimb panels.pdf", ix)),
-  prefer = "eicu.*Figure PAMM|eicu.*PAMM.*fcimb"
+  file.path(index_root, "eicu/step25_trajectory_pamm/Figures",
+            sprintf("Figure PAMM %s fcimb panels.pdf", ix)),
+  file.path(index_root, "eicu/step23_trajectory_pamm/Figures",
+            sprintf("Figure PAMM %s fcimb panels.pdf", ix))
 )
 src_ind    <- .find1(file.path(mimic_f, "Figure 4-MIMIC. Individual dynamic prediction.pdf"),
                      prefer = "Individual dynamic prediction")

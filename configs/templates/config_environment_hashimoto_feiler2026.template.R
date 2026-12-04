@@ -296,14 +296,21 @@ config <- list(
     min_select_vocs = 4L,
     auto_iter       = FALSE,
     min_iter_candidate = 100L,
-    max_iter_candidate = 2000L,
+    max_iter_candidate = 10000L,
     iter_candidate_step = 500L,
-    iter            = 1000L,
+    nchains         = 1L,
+    # 对齐 Feiler §2.8：10,000 iterations + varsel→PIP
+    iter            = 10000L,
     covariates      = NULL,
     family     = "binomial",
     varsel     = TRUE
   ),
-  bkmr_analysis = list(pip_threshold = 0.5),
+  bkmr_analysis = list(
+    pip_threshold = 0.5,
+    qs_overall = seq(0.25, 0.75, by = 0.05),
+    qs_diff = c(0.25, 0.75),
+    q_fixed = c(0.25, 0.5, 0.75)
+  ),
 
   rcs_nhanes = list(
     index_var       = NULL,
@@ -314,7 +321,8 @@ config <- list(
     histper         = 25L
   ),
 
-  qgcomp_environment = list(q = 4L, covariates = NULL),
+  # 对齐 Feiler §2.7：deciles (q=10) + 1000 bootstrap
+  qgcomp_environment = list(q = 10L, B = 1000L, covariates = NULL),
 
   subgroup_environment_or = list(
     stratify_col = "Gender",

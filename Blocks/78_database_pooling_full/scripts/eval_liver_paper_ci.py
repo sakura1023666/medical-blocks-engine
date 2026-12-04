@@ -122,7 +122,7 @@ def _stay_frame(mort: pd.DataFrame, los: pd.DataFrame | None):
         l = los.copy()
         l["stay"] = l["patientids"].astype(str)
         alive = l[l["label"].notna()].copy()
-        # survivor MAPE uses hours where mortality label==0 if present
+        # MAPE among true ICU survivors (mortality label == 0), not predicted survivors
         if "y_mort" in alive.columns:
             alive = alive[alive["y_mort"] == 0]
         alive["abs_pct"] = (alive["pred_los"] - alive["label"]).abs() / alive["label"].clip(

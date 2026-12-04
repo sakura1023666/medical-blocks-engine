@@ -60,6 +60,60 @@ DICT = [
 ]
 
 
+def scrub_integer_dot_zero(s: str) -> str:
+    """Strip fake decimals on integer counts / trimmed desc (pub_digits).
+
+    Examples:
+      11879.0 (58.1) → 11,879 (58.1)
+      2922.0 (57.0)  → 2,922 (57)
+      67.0 [56.0, 79.0] → 67 [56, 79]
+    Leaves true decimals (1.380, 58.1, 0.008) untouched.
+    """
+
+    def _comma_int(num: str) -> str:
+        try:
+            return f"{int(num):,}"
+        except Exception:
+            return num
+
+    out = s
+    # n (%) counts: N.0 (
+    out = re.sub(
+        r"(?<![\d.])(\d+)\.0(\s*\()",
+        lambda m: f"{_comma_int(m.group(1))}{m.group(2)}",
+        out,
+    )
+    # exact .0 percentages inside (...)
+    out = re.sub(
+        r"(\()\s*(\d+)\.0(\s*\))",
+        lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}",
+        out,
+    )
+    # median [IQR] / mean (SD) style integers written as *.0
+    out = re.sub(r"(?<![\d.])(\d+)\.0(?=\s*[\[,\])])", r"\1", out)
+    out = re.sub(r"(?<![\d.])(\d+)\.0(?=\s*,\s*)", r"\1", out)
+    return out
+
+
+# 展示层禁内部结局码 / 分层模板句（与 R pipeline_scrub_pub_internal_tokens 同口径）
+INTERNAL_TOKEN_RES = [
+    re.compile(r"(?i)\s*\(\s*stratum\s+variable\s+omitted\s+when\s+stratified\s*\)\.?\s*"),
+    re.compile(r"(?i)\s*stratum\s+variable\s+omitted\s+when\s+stratified\.?\s*"),
+    re.compile(r"(?i)\s*\(\s*stratify(?:ing)?\s+variable\s+omitted\s+within(?:\s+its\s+own)?\s+strata\s*\)\.?\s*"),
+    re.compile(r"(?i)\s*\(\s*stratification\s+variable\s+omitted\s+within\s+each\s+stratum\s*\)\.?\s*"),
+    re.compile(r"(?i)\s*\(\s*(DN|fustatus|Disease[_ ]Group|analysis[_ ]group|Group)\s*\)"),
+    re.compile(r"(?i)\s*[–—\-]\s*(DN|fustatus)\b"),
+]
+
+
+def scrub_internal_tokens(s: str) -> str:
+    out = s
+    for rx in INTERNAL_TOKEN_RES:
+        out = rx.sub(" ", out)
+    out = re.sub(r"\s{2,}", " ", out).strip()
+    return out
+
+
 def scrub_text(s: str) -> str:
     out = s
     for zh, en in DICT:
@@ -72,6 +126,10 @@ def scrub_text(s: str) -> str:
         out = re.sub(r"\s{2,}", " ", out).strip()
         if not out:
             out = "[Chinese text removed]"
+    out = scrub_internal_tokens(out)
+    out2 = scrub_integer_dot_zero(out)
+    if out2 != out:
+        out = out2
     return out
 
 

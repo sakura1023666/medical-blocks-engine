@@ -1202,6 +1202,19 @@ ml_finalize_index_summary_results <- function(index_root,
       }
     )
   }
+  ## 全项目默认：Data/ + 项目信息.md 进 summary_results
+  if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+    .ix_root <- dirname(sum_root)
+    .proj_root <- dirname(dirname(.ix_root))
+    tryCatch(
+      pub_delivery_ensure_project_assets(sum_root, project_root = .proj_root),
+      error = function(e) {
+        if (requireNamespace("cli", quietly = TRUE)) {
+          cli::cli_alert_warning("summary_results project assets: {e$message}")
+        }
+      }
+    )
+  }
   if (exists("pub_prune_delivery_root", mode = "function")) {
     tryCatch(
       pub_prune_delivery_root(

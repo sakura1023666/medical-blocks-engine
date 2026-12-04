@@ -161,6 +161,23 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
   }
   if (!isTRUE(und_scan$ok)) n_fail <- n_fail + as.integer(und_scan$n_bad %||% 1L)
 
+  ## 禁内部结局码 (DN) / 分层模板句 → STRUCT_FAIL / P0
+  if (nzchar(eng) && !exists("pub_qc_scan_internal_display", mode = "function")) {
+    p_int <- file.path(eng, "R/pub_qc_internal_display.R")
+    if (file.exists(p_int)) try(source(p_int, local = FALSE), silent = TRUE)
+  }
+  int_scan <- list(ok = TRUE, n_bad = 0L, hits = data.frame())
+  if (exists("pub_qc_scan_internal_display", mode = "function")) {
+    int_scan <- tryCatch(
+      pub_qc_scan_internal_display(project_root),
+      error = function(e) list(ok = FALSE, n_bad = 1L, hits = data.frame(
+        path = NA_character_, file = "scan_error", token = e$message, source = "error",
+        stringsAsFactors = FALSE
+      ))
+    )
+  }
+  if (!isTRUE(int_scan$ok)) n_fail <- n_fail + as.integer(int_scan$n_bad %||% 1L)
+
   ## Times 系字体门控（Helvetica/Arial/sans → STRUCT_FAIL / P0）
   font_scan <- list(ok = TRUE, n_bad = 0L, hits = data.frame())
   if (exists("pub_qc_scan_fonts", mode = "function")) {
@@ -190,6 +207,7 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
     paste0("- Figures 根数：", length(fig_roots), "；结构失败：", n_fail),
     paste0("- 表数字格式门控：", if (isTRUE(digits_scan$ok)) "PASS" else paste0("FAIL (n=", digits_scan$n_bad %||% "?", ")")),
     paste0("- 展示禁下划线门控：", if (isTRUE(und_scan$ok)) "PASS" else paste0("FAIL (n=", und_scan$n_bad %||% "?", ")")),
+    paste0("- 禁内部结局码/分层模板句：", if (isTRUE(int_scan$ok)) "PASS" else paste0("FAIL (n=", int_scan$n_bad %||% "?", ")")),
     paste0("- 发表字体 Times 门控：", if (isTRUE(font_scan$ok)) "PASS" else paste0("FAIL (n=", font_scan$n_bad %||% "?", ")")),
     "",
     "## Layer A — pdf + image_information（默认不要求 png/tiff）",
@@ -256,6 +274,35 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
   } else {
     lines <- c(lines, "- 结论：**FAIL / P0**", "")
     ht <- und_scan$hits
+    if (is.data.frame(ht) && nrow(ht)) {
+      for (i in seq_len(min(40L, nrow(ht)))) {
+        lines <- c(
+          lines,
+          paste0("  - [`", ht$source[i], "`] `", ht$file[i], "`: `", ht$token[i], "`")
+        )
+      }
+      if (nrow(ht) > 40L) {
+        lines <- c(lines, paste0("  - … 另有 ", nrow(ht) - 40L, " 处"))
+      }
+    }
+    lines <- c(lines, "")
+  }
+
+  lines <- c(
+    lines,
+    "## Layer A3b — 禁内部结局码 / 分层模板句（pub_qc_internal_display）",
+    "",
+    "- 规则：与 `pub_no_underscore_display` 同级；实现：`R/pub_qc_internal_display.R` + `pipeline_scrub_pub_internal_tokens`",
+    "- 扫描范围：交付 `Tables/*.xlsx`、`Figures/pdf/*.pdf`、`Figures/image_information/*.md`",
+    "- 禁止：`(DN)` / `(fustatus)` / `(Disease_Group)`；`stratum variable omitted when stratified`",
+    "- 命中 → **FAIL / P0**（须重导图/表或 `pub_delivery_scrub_*`）",
+    ""
+  )
+  if (isTRUE(int_scan$ok)) {
+    lines <- c(lines, "- 结论：**PASS**（未检出内部结局码/分层模板句）", "")
+  } else {
+    lines <- c(lines, "- 结论：**FAIL / P0**", "")
+    ht <- int_scan$hits
     if (is.data.frame(ht) && nrow(ht)) {
       for (i in seq_len(min(40L, nrow(ht)))) {
         lines <- c(

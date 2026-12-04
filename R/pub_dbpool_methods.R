@@ -13,27 +13,35 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
     dbs <- trimws(unlist(strsplit(dbs, "[,;|]")))
   }
   db_lab <- paste(dbs, collapse = ", ")
-  # BlendedLoS / ULN paper CI path uses patient-level bootstrap 10,000 (eval_liver_paper_ci).
-  n_boot <- suppressWarnings(as.integer(
-    proj$n_boot %||% Sys.getenv("ICUAKI_N_BOOT", unset = Sys.getenv("DBPOOL_N_BOOT", unset = "10000"))
-  )[1L])
-  if (!is.finite(n_boot) || n_boot < 1L) n_boot <- 10000L
-
   kind <- tolower(as.character(
     proj$kind %||% Sys.getenv("DBPOOL_KIND", unset = "")
   )[1L])
   is_icuaaki <- grepl("icuaaki|icu.?aki|kdigo", kind) ||
     grepl("ICU-AKI|KDIGO|DN=1", cohort, ignore.case = TRUE)
 
+  # ICUAKI CI packs were scored with n_boot=2000 (CI_methods.json); ULN/EASL default 10,000.
+  # Do not invent 10k footnotes for ICUAKI when cells were never re-bootstrapped at 10k.
+  default_boot <- if (isTRUE(is_icuaaki)) "2000" else "10000"
+  n_boot <- suppressWarnings(as.integer(
+    proj$n_boot %||% Sys.getenv(
+      "ICUAKI_N_BOOT",
+      unset = Sys.getenv("DBPOOL_N_BOOT", unset = default_boot)
+    )
+  )[1L])
+  if (!is.finite(n_boot) || n_boot < 1L) {
+    n_boot <- if (isTRUE(is_icuaaki)) 2000L else 10000L
+  }
+
   default_feat <- if (isTRUE(is_icuaaki)) {
     paste0(
       "Candidate predictors followed prior published multi-database ICU mortality and ",
       "length-of-stay modelling inventories: bedside vitals, common laboratories, selected ",
-      "medications, and static age/sex/height/weight (respiratory waveform channels off unless ",
-      "explicitly enabled). Creatinine and urine output were excluded because they enter the ",
-      "KDIGO AKI definition. Blood glucose was analysed in mmol/L and haemoglobin in g/dL after ",
-      "cross-database units harmonisation. No additional data-driven feature hunting was used ",
-      "beyond this literature-aligned inventory and the leakage exclusions above."
+      "medications, and static age/sex/height/weight (respiratory waveform channels off). ",
+      "Creatinine and urine output were excluded because they enter the KDIGO AKI definition. ",
+      "Blood glucose was analysed in mmol/L and haemoglobin in g/dL after cross-database units ",
+      "harmonisation. The variable-level inventory (hourly tensor channels + static covariates) ",
+      "is Table S9. No additional data-driven feature hunting was used beyond this ",
+      "literature-aligned inventory and the leakage exclusions above."
     )
   } else {
     paste0(
@@ -48,6 +56,41 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
   feature_set <- as.character(
     proj$feature_set %||% Sys.getenv("DBPOOL_FEATURE_SET", unset = default_feat)
   )[1L]
+
+  attrition_note <- as.character(
+    proj$attrition_note %||% Sys.getenv("DBPOOL_ATTRITION_NOTE", unset = "")
+  )[1L]
+  if (!nzchar(attrition_note) && isTRUE(is_icuaaki)) {
+    attrition_note <- paste0(
+      "Extraction DN=1 totalled 65,449 stays (AmsterdamUMC 4,006; MIMIC-IV 29,605; ",
+      "eICU 29,579; HiRID 2,259). The analytic Table 1 cohort is 65,346 stays after two ",
+      "documented assembly filters (assemble counts log): (i) DN=1 IDs absent from the ",
+      "BlendedICU ready label table (HiRID 61; eICU 3); (ii) ready-labelled stays lacking an ",
+      "hourly tensor parquet (AmsterdamUMC 4; MIMIC-IV 3; eICU 32). Absolute drop 103/65,449 ",
+      "(<0.2%); direction of any selection bias is uncertain and is acknowledged in Limitations."
+    )
+  }
+
+  equaln_note <- as.character(
+    proj$equaln_note %||% Sys.getenv("DBPOOL_EQUALN_NOTE", unset = "")
+  )[1L]
+  if (!nzchar(equaln_note) && isTRUE(is_icuaaki)) {
+    equaln_note <- paste0(
+      "Architecture comparison (Table S2) used a four-database equal-n run with ",
+      "per-database stay cap = 1,540 (HiRID training-split size; seed 974), so each ",
+      "database contributed at most 1,540 stays—not 6,087 per database. The metrics file ",
+      "training headcount (e.g. 6,087) is the total after min-LoS / hour-5 eligibility ",
+      "across all four databases (≈1,540 × 4 before that filter)."
+    )
+  } else if (!nzchar(equaln_note)) {
+    equaln_note <- paste0(
+      "Architecture comparison (Table S2) used a single equal-n training run: each database ",
+      "was capped at a shared per-database stay limit (seed 974) before percentage sampling; ",
+      "the metrics file training headcount is the total post-filter training size across ",
+      "databases, not the per-database cap and not 4 × that cap when a smaller database ",
+      "cannot fill the cap."
+    )
+  }
 
   model <- as.character(proj$model %||% "Temporal Pointwise Convolution (TPC) multitask network")[1L]
   split <- as.character(proj$split %||% "patient-level 70%/15%/15% (fixed seed 974)")[1L]
@@ -126,8 +169,9 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
       "PhysioNet Credentialed Health Data Use Agreement; credentialed raw tables are not ",
       "redistributed. Analytic N for the primary pack is reported in Table 1 (patients and ICU stays ",
       "by database); Figure 1 is a study-pipeline schematic and does not redraw a CONSORT-style ",
-      "per-database attrition cascade. Predictor inventory is summarised under Feature selection ",
-      "(Table S9)."
+      "per-database attrition cascade. ",
+      if (nzchar(attrition_note)) paste0(attrition_note, " ") else "",
+      "Predictor inventory is summarised under Feature selection (Table S9)."
     ),
     uln_first_lines,
     "",
@@ -135,36 +179,37 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
     paste0(
       "Time zero (t0) was ICU admission (hour index 0 on the BlendedICU hourly timeline). ",
       "The first ", t0_hours,
-      " hours after admission provided context only; the multitask model emitted hourly ",
-      "predictions from hour ", t0_hours,
-      " onward through the end of the observed ICU stay (sequence truncated by stay length). ",
-      "No hospital-ward hours after ICU discharge entered the prediction window."
+      " hours after admission were an observation / context window only (records accumulate); ",
+      "the multitask model emitted hourly predictions from hour ", t0_hours,
+      " through ICU discharge (sequence truncated by stay length; no post-ICU ward hours). ",
+      "Stay-level mortality risk for AUROC/AUPRC was the mean of eligible hourly mortality ",
+      "probabilities from hour ", t0_hours, " to discharge. RLoS MAPE used the mean absolute ",
+      "percentage error over the same eligible hours among true ICU survivors (mortality label = 0)."
     ),
     "",
     "## Preprocessing",
     paste0(
-      "Continuous time-series values were clipped to a priori physiological ranges transcribed ",
-      "from the reference multi-database ICU modelling protocol supplementary table (MOESM1-style ",
-      "bounds), then scaled with training-set 5th/95th percentiles to [−1, 1] between quantiles and ",
-      "clipped to [−4, 4] after scaling. Some transcribed lower bounds are non-physiological ",
-      "(e.g. negative BUN or GCS total); they were applied as published in that reference table and ",
-      "are reported transparently in Table S1. Hard clipping can pin medians to the bound when the ",
-      "unclipped cohort median lies outside the interval (notable for lactate, creatinine, platelets, ",
-      "urine output). Table S1 “N clipped” counts post-normalisation outliers (|scaled| > 4), not ",
-      "hard-clip rewrite counts; Before/After medians reflect the hard clip. Missingness used ",
-      "forward-fill with observation masks (values + masks channels; MNAR here means missingness ",
-      "handled by mask indicators rather than a formal MNAR likelihood model). Quantiles were ",
-      "fitted on the training split only and reused for validation and test."
+      "Pipeline order (code = text): (1) clip raw continuous values to a priori physiological ",
+      "ranges transcribed from the reference multi-database ICU modelling supplementary table ",
+      "(MOESM1-style bounds in Table S1 “Normal physiological range”); (2) fit training-set ",
+      "5th/95th percentiles on the physio-clipped train split only; (3) scale to [−1, 1] between ",
+      "q5/q95; (4) clip scaled values to [−4, 4]; (5) forward-fill with observation masks ",
+      "(values + masks channels). Some transcribed lower bounds are non-physiological ",
+      "(e.g. negative BUN or GCS total); they were applied as published in that reference table ",
+      "and are reported transparently in Table S1. Hard clipping can pin medians to the bound when ",
+      "the unclipped cohort median lies outside the interval. Table S1 “N clipped” counts ",
+      "post-normalisation outliers (|scaled| > 4 on the q5/q95 scale), not hard-clip rewrite ",
+      "counts; Before/After medians reflect the hard physiological clip on the original scale. ",
+      "Quantiles were reused unchanged for validation and test."
     ),
     "",
     "## Model and endpoints",
     paste0(
       "The primary architecture was a ", model, " predicting, at each eligible hour, ",
-      "(i) ICU mortality risk and (ii) remaining ICU length of stay (RLoS) among stays that ",
-      "did not die in the ICU. TPC was pre-specified as the primary architecture following prior ",
-      "published multi-database ICU modelling work; Table S2 architecture screens are descriptive ",
-      "(single equal-n run; LSTM/Transformer may lead individual cells without overturning TPC ",
-      "as primary). ",
+      "(i) ICU mortality risk and (ii) remaining ICU length of stay (RLoS). TPC was pre-specified ",
+      "as the primary architecture following prior published multi-database ICU modelling work; ",
+      "Table S2 architecture screens are descriptive (single equal-n run; LSTM/Transformer may ",
+      "lead individual cells without overturning TPC as primary). ",
       "ICU mortality was the BlendedICU stay-level mortality label used consistently in Table 1 ",
       "and in model targets (not hospital-wide mortality after ICU discharge). ",
       "Source databases may encode death with different raw discharge-status fields before ",
@@ -173,16 +218,17 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
       "that limitation. ",
       "RLoS labels were dynamic remaining ICU stay: true ICU length of stay (days) minus elapsed ",
       "time since t0, clamped to [0, ", max_los, "] days (max LoS = ", max_los,
-      "). Deaths were excluded from RLoS loss and MAPE. ",
+      "). MAPE for RLoS was computed among true ICU survivors (mortality label = 0); deaths were ",
+      "excluded from RLoS loss and from MAPE. ",
       "RLoS is therefore remaining ICU duration, not remaining hospital length of stay. ",
-      "Data were split at the patient (uniquepid) level with fixed seed 974: within each training ",
-      "database, test and validation each took int(0.15 × n_persons) persons and the remainder ",
-      "formed the training set (so Amsterdam 624 persons → test 93 + val 93 + train 438, not ",
-      "round(0.70 × 624)). eICU and HiRID were held out as test-only for the four-strategy matrix. ",
-      "Main training strategies were: (1) AmsterdamUMC alone; (2) MIMIC-IV alone; ",
-      "(3) transfer learning (pretrain on MIMIC-IV, fine-tune on AmsterdamUMC); ",
+      "Data were split at the patient (uniquepid) level with fixed seed 974: within each database ",
+      "used for training folds, test and validation each took int(0.15 × n_persons) persons and ",
+      "the remainder formed the training set. For the four-strategy matrix, eICU and HiRID were ",
+      "held out as test-only. Main training strategies were: (1) AmsterdamUMC alone; (2) MIMIC-IV ",
+      "alone; (3) transfer learning (pretrain on MIMIC-IV, fine-tune on AmsterdamUMC); ",
       "(4) pooling AmsterdamUMC with MIMIC-IV. Held-out generalization used eICU and HiRID ",
       "unless a strategy explicitly trained on all four databases (equal-n architecture benchmark). ",
+      equaln_note, " ",
       transfer_note
     ),
     "",
@@ -211,10 +257,7 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
       "but different baselines and must not be cross-read: Table 3 / S4 / S6 / S8 Mcomposite uses ",
       "Amsterdam-alone on Amsterdam as (AUROC₀, MAPE₀); Figure 2 / S1–S3 Mscan uses the largest ",
       "training-size point on that scan as the baseline (endpoint = 1.000 by construction). ",
-      "Architecture comparison (Table S2) used a single equal-n training run: each database was ",
-      "capped at the Amsterdam training person count (438) before BlendedLoS inclusion filters ",
-      "(e.g. min LoS); the metrics file n_train is the post-filter training headcount (e.g. 1,713), ",
-      "not 4 × 438 stays. Validation is reported separately by source database; the best value ",
+      equaln_note, " Validation is reported separately by source database; the best value ",
       "per row is highlighted (lowest MAPE; highest AUROC)."
     ),
     "",
@@ -243,12 +286,21 @@ pub_dbpool_methods_statistical_lines <- function(config = list()) {
       "two-decimal MAPE; counts use thousands separators; P values use <0.001 / >0.999 caps."
     ),
     "",
-    "## Limitations (clip bounds and schematic Figure 1)",
+    "## Limitations (clip bounds, assembly drop, and schematic Figure 1)",
     paste0(
       "Physiological clip bounds follow the reference MOESM1 transcription, including bounds that ",
       "are not clinically realistic at the lower end; heavy clipping for some laboratories compresses ",
-      "information and is disclosed in Table S1. Figure 1 does not enumerate per-database raw→gate→final ",
-      "attrition counts; those denominators are carried by Table 1 and the Methods N statements above."
+      "information and is disclosed in Table S1. ",
+      if (isTRUE(is_icuaaki)) {
+        paste0(
+          "The 103-stay DN=1→analytic drop (<0.2%) reflects missing BlendedICU ready labels or ",
+          "missing hourly tensors; selection-bias direction is uncertain. "
+        )
+      } else {
+        ""
+      },
+      "Figure 1 does not enumerate per-database raw→gate→final attrition counts; those ",
+      "denominators are carried by Table 1 and the Methods N statements above."
     ),
     "",
     "## Software",

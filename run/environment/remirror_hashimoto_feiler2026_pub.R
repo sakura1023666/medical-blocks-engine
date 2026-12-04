@@ -154,7 +154,7 @@ if (!is.null(forest_df) && nrow(forest_df)) {
     geom_point(size = 2.2, color = "#223D6C") +
     scale_x_log10() +
     labs(
-      title = "Individual toxicants and Hashimoto (DN)",
+      title = "Individual toxicants and Hashimoto",
       subtitle = "Survey-weighted logistic, Model 2; continuous exposure",
       x = "OR (95% CI)", y = NULL
     ) +
@@ -177,7 +177,7 @@ if (file.exists(boot_cp)) {
   fitb <- pack$fit
   p2 <- plot(fitb, suppressprint = TRUE) +
     labs(
-      title = "Quantile g-computation mixture and Hashimoto (DN)",
+      title = "Quantile g-computation mixture and Hashimoto",
       x = "Joint exposure quantile", y = "Predicted risk of Hashimoto (Y)"
     ) +
     theme_classic(base_family = ff) +

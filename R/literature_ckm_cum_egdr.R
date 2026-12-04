@@ -88,7 +88,18 @@ ckm_stroke_harmonize_columns <- function(df) {
       lab <- c("1" = "Illiterate", "2" = "Primary", "3" = "Middle", "4" = "High+")
       df$Education <- factor(lab[as.character(vnum)], levels = unname(lab))
     } else {
-      df$Education <- factor(as.character(df$Education))
+      vc <- trimws(as.character(df$Education))
+      vc[!is.na(vc) & !nzchar(vc)] <- "Unknown"
+      df$Education <- factor(vc)
+    }
+  } else if ("Education" %in% names(df) && is.factor(df$Education)) {
+    # ELSA 等库已有字符水平时，空字符串水平改 Unknown，避免 Table1 首行无标签
+    xc <- as.character(df$Education)
+    blank <- !is.na(xc) & !nzchar(trimws(xc))
+    if (any(blank)) {
+      xc[blank] <- "Unknown"
+      lev <- unique(c(levels(df$Education)[nzchar(trimws(levels(df$Education)))], "Unknown"))
+      df$Education <- factor(xc, levels = lev)
     }
   }
   for (bc in c("Smoke", "Drink")) {

@@ -376,7 +376,7 @@ pub_xlsx_scrub_chinese_dir <- function(tab_dir) {
   invisible(list(n = length(files), results = out))
 }
 
-#' image_information 展示层禁下划线（不改章节标题结构）
+#' image_information 展示层禁下划线 + 内部结局码/分层模板句（不改章节标题结构）
 pub_delivery_scrub_image_information <- function(delivery_root) {
   delivery_root <- as.character(delivery_root %||% "")[1L]
   imd <- file.path(delivery_root, "Figures", "image_information")
@@ -390,12 +390,34 @@ pub_delivery_scrub_image_information <- function(delivery_root) {
     t1 <- gsub("P linear", "P_linear", t1, fixed = TRUE)
     t1 <- gsub("P nonlinear", "P_nonlinear", t1, fixed = TRUE)
     t1 <- gsub("P overall", "P_overall", t1, fixed = TRUE)
+    if (exists("pipeline_scrub_pub_internal_tokens", mode = "function")) {
+      t1 <- pipeline_scrub_pub_internal_tokens(t1)
+    }
     if (!identical(t0, t1)) {
       writeLines(t1, f, useBytes = TRUE)
       n <- n + 1L
     }
   }
   invisible(list(n = n, dir = imd))
+}
+
+#' 交付 PDF 展示层：剔除 (DN) / stratum omitted 等（PyMuPDF 红action）
+pub_delivery_scrub_pdf_display <- function(delivery_root, root = NULL) {
+  delivery_root <- as.character(delivery_root %||% "")[1L]
+  pdf_dir <- file.path(delivery_root, "Figures", "pdf")
+  if (!dir.exists(pdf_dir)) pdf_dir <- file.path(delivery_root, "Figures")
+  if (!dir.exists(pdf_dir)) return(invisible(list(n = 0L)))
+  eng <- as.character(root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
+  if (!nzchar(eng)) eng <- getwd()
+  py_script <- file.path(eng, "python", "pub_pdf_scrub_display.py")
+  py <- Sys.which("python3")
+  if (!nzchar(py)) py <- Sys.which("python")
+  if (!nzchar(py) || !file.exists(py_script)) {
+    return(invisible(list(n = 0L, skipped = TRUE)))
+  }
+  cmd <- paste(shQuote(py), shQuote(py_script), "--dir", shQuote(pdf_dir))
+  out <- tryCatch(system(cmd, intern = TRUE), error = function(e) conditionMessage(e))
+  invisible(list(n = sum(grepl("scrubbed|TOTAL_REDACTIONS", out)), log = out, dir = pdf_dir))
 }
 
 #' 交付面一键展示层 scrub（下划线 + 中文表 + image_information）
@@ -458,6 +480,10 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
     cjk <- if (dir.exists(tab)) pub_xlsx_scrub_chinese_dir(tab) else list(n = 0L)
   }
   im <- pub_delivery_scrub_image_information(delivery_root)
+  pdf_scrub <- tryCatch(
+    pub_delivery_scrub_pdf_display(delivery_root, root = root),
+    error = function(e) list(n = 0L, error = e$message)
+  )
   # Times New Roman is applied inside python/pub_xlsx_scrub_display.py on every
   # successful scrub pass. If python scrub failed, fall back to times-only CLI.
   times <- list(n = 0L)
@@ -555,15 +581,36 @@ pub_delivery_ensure_project_assets <- function(delivery_root, project_root = NUL
     info_cands <- c(info_cands, extra)
   }
   info_cands <- unique(info_cands[file.exists(info_cands)])
+  ## 优先带「客户:」结构化字段的稿；裸「项目说明」仅作兜底
+  .info_is_structured <- function(p) {
+    if (!file.exists(p)) return(FALSE)
+    head <- paste(utils::head(readLines(p, warn = FALSE, n = 40L), 40L), collapse = "\n")
+    grepl("(^|\n)\\s*客户\\s*[:：]", head)
+  }
+  if (length(info_cands)) {
+    struct <- vapply(info_cands, .info_is_structured, logical(1L))
+    if (any(struct)) info_cands <- c(info_cands[struct], info_cands[!struct])
+  }
   if (length(info_cands)) {
     dst_info <- file.path(delivery_root, "项目信息.md")
-    tryCatch({
-      file.copy(info_cands[[1L]], dst_info, overwrite = TRUE)
-      info_ok <- file.exists(dst_info)
+    ## 交付根已有结构化项目信息时不覆盖（避免被 34 目录裸说明冲掉）
+    skip_copy <- isTRUE(.info_is_structured(dst_info)) &&
+      !isTRUE(.info_is_structured(info_cands[[1L]]))
+    if (!skip_copy) {
+      tryCatch({
+        file.copy(info_cands[[1L]], dst_info, overwrite = TRUE)
+        info_ok <- file.exists(dst_info)
+        info_path <- dst_info
+      }, error = function(e) NULL)
+      if (isTRUE(info_ok) && requireNamespace("cli", quietly = TRUE)) {
+        cli::cli_alert_info("交付 项目信息.md 已同步自 {info_cands[[1L]]}")
+      }
+    } else {
+      info_ok <- TRUE
       info_path <- dst_info
-    }, error = function(e) NULL)
-    if (isTRUE(info_ok) && requireNamespace("cli", quietly = TRUE)) {
-      cli::cli_alert_info("交付 项目信息.md 已同步自 {info_cands[[1L]]}")
+      if (requireNamespace("cli", quietly = TRUE)) {
+        cli::cli_alert_info("交付 项目信息.md 已存在结构化稿，跳过裸说明覆盖")
+      }
     }
   } else {
     ## 无现成文件时，写一份最小项目信息（可后续手工改）

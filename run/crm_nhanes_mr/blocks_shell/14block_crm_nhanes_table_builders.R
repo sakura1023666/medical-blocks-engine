@@ -1301,7 +1301,7 @@ crm70_build_table_s6_subgroup_or <- function(...) {
     "CRM conditions: Cardiac, Renal, and Metabolic conditions. SUA: Serum uric acid.",
     paste0(
       "Model 2: Adjusted for age, sex, race, education, BMI, hypertension, smoking status, ",
-      "poverty (PIR) and triglyceride (stratification variable omitted within each stratum)."
+      "poverty (PIR) and triglyceride."
     ),
     paste0(
       "Aligned with Han et al. 2025 JAHA supplement Table S9. ",
@@ -1585,7 +1585,7 @@ crm70_build_table_s7_subgroup_hr <- function(...) {
     ),
     paste0(
       "Model 2: Adjusted for age, sex, race, education, poverty (PIR), BMI, hypertension, ",
-      "smoking status, eGFR and triglyceride (stratification variable omitted within each stratum)."
+      "smoking status, eGFR and triglyceride."
     ),
     "Aligned with Han et al. 2025 JAHA supplement Table S11 (columns: 0 CRM vs ≥1 CRM)."
   )

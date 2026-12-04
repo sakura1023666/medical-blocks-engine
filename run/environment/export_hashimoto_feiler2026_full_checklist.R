@@ -57,7 +57,7 @@ write_md <- function(stem, face, ctx_lines) {
       face,
       "",
       "## 分析上下文",
-      paste0("- 暴露 / 结局：环境毒物 → ", disease, "（DN）"),
+      paste0("- 暴露 / 结局：环境毒物 → ", disease),
       "- 样本：TEST_ONLY 对照子样（非发表）；Age+Sex 危险方向探测",
       "- 文献角色：Feiler Environ Res 2026 / mmc1 一对一对齐",
       ctx_lines
@@ -158,7 +158,7 @@ for (p in s2_cand) {
   }
 }
 
-# ── Figure 2：父系加和（Feiler Fig.2 位 = 第二抗体 → 本课题 parent-sum）──────
+# ── 父系加和：单结局不占主文 Fig.2（原文第二抗体槽）；只进 Table S4 + Figure S4–S7 ──
 ps_ctx <- read_ctx("environment_parent_sum.rds")
 ps_tab <- ps_ctx$results$parent_sum_assoc_table %||% ps_ctx$results$environment_parent_sum_table
 parent_vars <- ps_ctx$results$parent_sum_vars %||% grep("^Sum_", names(dat), value = TRUE)
@@ -198,25 +198,7 @@ if (is.data.frame(ps_tab) && nrow(ps_tab)) {
     ps_tab$Exposure <- disp(ps_tab[[1L]])
   }
   openxlsx::write.xlsx(ps_tab, file.path(tab_dir, "Table S4. Parent-compound sum associations with Hashimoto.xlsx"))
-  plot_df <- ps_tab
-  if (all(c("OR", "CI_low", "CI_high") %in% names(plot_df))) {
-    plot_df$Exposure <- factor(plot_df$Exposure, levels = rev(unique(plot_df$Exposure)))
-    p2 <- ggplot(plot_df, aes(x = OR, y = Exposure)) +
-      geom_vline(xintercept = 1, linetype = 2, color = "grey50") +
-      geom_errorbarh(aes(xmin = CI_low, xmax = CI_high), height = 0.2) +
-      geom_point(size = 2.2, color = "#2C7BB6") +
-      scale_x_log10() +
-      labs(title = "Grouped parent-compound exposures and Hashimoto",
-           x = "OR (95% CI) per log2 doubling", y = NULL) +
-      theme_bw(base_family = ff) +
-      theme(plot.title = element_text(face = "bold"))
-    save_gg(p2, file.path(fig_dir, "Figure 2. Grouped parent-compound exposures and Hashimoto.pdf"), 7.2, max(3.5, 0.45 * nrow(plot_df) + 1.5))
-    write_md(
-      "Figure 2. Grouped parent-compound exposures and Hashimoto",
-      "父系/功能加和暴露与桥本关联森林图（对应 Feiler 主文 Fig.2 第二抗体位）。",
-      "- Grouping：parent-compound sums"
-    )
-  }
+  # 不再写出主文 Figure 2 父系拼图；单结局主文 Fig.2 = qgcomp（原文 Fig.3）
 }
 
 # parent-sum small forests → Figure S4–S8
@@ -233,7 +215,7 @@ if (is.data.frame(ps_tab) && nrow(ps_tab) && all(c("OR", "CI_low", "CI_high") %i
       labs(title = paste("Parent sum:", disp(one$Exposure)), x = "OR (95% CI)", y = NULL) +
       theme_bw(base_family = ff)
     save_gg(p, file.path(fig_dir, sn), 6.5, 2.8)
-    write_md(sub("\\.pdf$", "", sn), paste0("父系加和 ", disp(one$Exposure), " → DN（Feiler Fig.S", 3 + i, " 位）。"), "- Grouping：parent sum")
+    write_md(sub("\\.pdf$", "", sn), paste0("父系加和 ", disp(one$Exposure), " → Hashimoto（Feiler Fig.S", 3 + i, " 位）。"), "- Grouping：parent sum")
   }
 }
 
@@ -335,16 +317,13 @@ plot_qg_msm <- function(fit, title) {
     theme_bw(base_family = ff)
 }
 
-# overall Fig3（Feiler Fig.3 = qgcomp；勿覆盖已写好的父系 Fig.2）
-message("qgcomp overall ...")
+# overall Figure 2（单结局：原文 Fig.3 qgcomp → 本课题 Fig.2）
+message("qgcomp overall → Figure 2 ...")
 fit_all <- fit_qg_boot(dat, expnms, B = 200L)
 boot_cp <- file.path(ckpt, "qgcomp_boot_feiler_fig2.rds")
 if (file.exists(boot_cp)) {
   fit_all <- tryCatch(readRDS(boot_cp), error = function(e) fit_all)
 }
-fig2_parent <- file.path(fig_dir, "Figure 2. Grouped parent-compound exposures and Hashimoto.pdf")
-fig2_bak <- file.path(fig_dir, "_bak_Figure2_parent.pdf")
-if (file.exists(fig2_parent)) file.copy(fig2_parent, fig2_bak, overwrite = TRUE)
 if (file.exists(file.path(root, "run/environment/rebuild_hashimoto_fig2_qgcomp_msm.R"))) {
   message("Running rebuild_hashimoto_fig2_qgcomp_msm.R for MSM plot...")
   tryCatch(
@@ -352,22 +331,16 @@ if (file.exists(file.path(root, "run/environment/rebuild_hashimoto_fig2_qgcomp_m
             stdout = TRUE, stderr = TRUE),
     error = function(e) message("fig2 rebuild: ", e$message)
   )
-  old2 <- file.path(fig_dir, "Figure 2. qgcomp mixture and Hashimoto.pdf")
-  new3 <- file.path(fig_dir, "Figure 3. qgcomp mixture and Hashimoto.pdf")
-  if (file.exists(old2)) {
-    file.rename(old2, new3)
-  }
-  # restore parent Fig2 if rebuild clobbered the filename slot
-  if (file.exists(fig2_bak) && !file.exists(fig2_parent)) {
-    file.copy(fig2_bak, fig2_parent, overwrite = TRUE)
-  }
-  unlink(fig2_bak)
 }
-if (!file.exists(file.path(fig_dir, "Figure 3. qgcomp mixture and Hashimoto.pdf"))) {
-  p3 <- plot_qg_msm(fit_all, "qgcomp mixture and Hashimoto")
-  save_gg(p3, file.path(fig_dir, "Figure 3. qgcomp mixture and Hashimoto.pdf"), 7.2, 4.8)
+if (!file.exists(file.path(fig_dir, "Figure 2. qgcomp mixture and Hashimoto.pdf"))) {
+  p2 <- plot_qg_msm(fit_all, "qgcomp mixture and Hashimoto")
+  save_gg(p2, file.path(fig_dir, "Figure 2. qgcomp mixture and Hashimoto.pdf"), 7.2, 4.8)
 }
-write_md("Figure 3. qgcomp mixture and Hashimoto", "Quantile g-computation MSM（Feiler Fig.3）。", "- Grouping：qgcomp joint quantile")
+write_md(
+  "Figure 2. qgcomp mixture and Hashimoto",
+  "Quantile g-computation MSM（原文 Feiler Fig.3 → 本课题 Fig.2，单结局单面板）。",
+  "- Grouping：qgcomp joint quantile"
+)
 
 # Table S5
 s5 <- data.frame(
@@ -434,13 +407,17 @@ if (!is.na(race_col)) {
 
 # also export weights as extra unlabeled? Feiler has weights inside Table S5; optional file kept as S9b only if needed — skip to avoid wrong numbers.
 
-# ── BKMR Fig4 / S11–S17 / Table S6–S7 ──────────────────────────────────────
+# ── BKMR Figure 3（原文 Fig.4）/ S11–S17 / Table S6–S7 ────────────────────────
 bk <- read_ctx("bkmr_analysis.rds")
 bk_fit_ctx <- read_ctx("bkmr_fit.rds")
 if (!is.null(bk$results$risks_overall)) {
-  p4 <- .bkmr38_plot_overall(bk$results$risks_overall, disease_name = disease)
-  save_gg(p4, file.path(fig_dir, "Figure 4. BKMR overall mixture and Hashimoto.pdf"), 6.5, 4.5)
-  write_md("Figure 4. BKMR overall mixture and Hashimoto", "BKMR 总体混合物效应（Feiler Fig.4）。", "- Grouping：BKMR overall")
+  p3 <- .bkmr38_plot_overall(bk$results$risks_overall, disease_name = disease)
+  save_gg(p3, file.path(fig_dir, "Figure 3. BKMR overall mixture and Hashimoto.pdf"), 6.5, 4.5)
+  write_md(
+    "Figure 3. BKMR overall mixture and Hashimoto",
+    "BKMR 总体混合物效应（原文 Feiler Fig.4 → 本课题 Fig.3）。",
+    "- Grouping：BKMR overall"
+  )
 }
 if (!is.null(bk$results$risks_singvar)) {
   p_s11a <- .bkmr38_plot_singvar(bk$results$risks_singvar)
@@ -607,10 +584,9 @@ if (!length(s8_files)) {
 
 # ── checklist manifest ─────────────────────────────────────────────────────
 need_figs <- c(
-  "Figure 1. Individual exposures and Hashimoto.pdf",
-  "Figure 2. Grouped parent-compound exposures and Hashimoto.pdf",
-  "Figure 3. qgcomp mixture and Hashimoto.pdf",
-  "Figure 4. BKMR overall mixture and Hashimoto.pdf",
+  "Figure 1. Individual creatinine-adjusted toxicants and Hashimoto.pdf",
+  "Figure 2. qgcomp mixture and Hashimoto.pdf", # 原文 Fig.3
+  "Figure 3. BKMR overall mixture and Hashimoto.pdf", # 原文 Fig.4
   "Figure S1. Participant flowchart.pdf",
   "Figure S2. Correlation of Environmental Toxicants.pdf",
   "Figure S3. DAG Adjustment.pdf",

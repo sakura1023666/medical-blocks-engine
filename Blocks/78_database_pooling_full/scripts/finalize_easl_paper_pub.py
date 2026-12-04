@@ -1159,7 +1159,7 @@ def make_fig1(out: Path, store: dict):
         ("4  Preprocess + patient split", "Phys clip, ffill+mask, q5–q95; seed 974 (15/15/rest)", "#f6dfd4"),
         ("5  TPC multitask model", "Hourly ICU mortality + remaining ICU LoS (RLoS, cap 10 d)", "#e8dff5"),
         ("6  Internal then external test", "AUROC, AUPRC, MAPE; four strategies in panel B", "#e6e4f4"),
-        ("7  Hourly clinical outputs", "ICU death probability; RLoS if predicted alive", "#f7f3ea"),
+        ("7  Hourly clinical outputs", "ICU death probability; RLoS (MAPE on true survivors)", "#f7f3ea"),
     ]
     box_w, box_h, x0, top, gap = 8.75, 0.86, 0.6, 8.25, 0.16
     for i, (title, sub, face) in enumerate(steps):

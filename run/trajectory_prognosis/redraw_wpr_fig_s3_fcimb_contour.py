@@ -12,14 +12,19 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+import argparse
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--index", default="WPR")
+_ap.add_argument("--proj", default="/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
+_args = _ap.parse_args()
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import colors
 from matplotlib.ticker import MultipleLocator
 
-PROJ = Path("/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
-IX_ROOT = PROJ / "by_index/【success】WPR"
+PROJ = Path(_args.proj)
+IX_ROOT = PROJ / f"by_index/【success】{_args.index}"
 OUT_PDF = (
     IX_ROOT
     / "summary_results/Figures/pdf"
@@ -46,14 +51,14 @@ NEW_MISS_MD = (
 
 GAM_CANDS = {
     "mimic": [
-        IX_ROOT / "mimic/step22_trajectory_pamm/Tables/PAMM/PAMM_gam_WPR.rds",
-        IX_ROOT / "mimic/step25_trajectory_pamm/Tables/PAMM/PAMM_gam_WPR.rds",
-        IX_ROOT / "mimic/Tables/PAMM/PAMM_gam_WPR.rds",
+        IX_ROOT / f"mimic/step22_trajectory_pamm/Tables/PAMM/PAMM_gam_{_args.index}.rds",
+        IX_ROOT / f"mimic/step25_trajectory_pamm/Tables/PAMM/PAMM_gam_{_args.index}.rds",
+        IX_ROOT / f"mimic/Tables/PAMM/PAMM_gam_{_args.index}.rds",
     ],
     "eicu": [
-        IX_ROOT / "eicu/step23_trajectory_pamm/Tables/PAMM/PAMM_gam_WPR.rds",
-        IX_ROOT / "eicu/step25_trajectory_pamm/Tables/PAMM/PAMM_gam_WPR.rds",
-        IX_ROOT / "eicu/Tables/PAMM/PAMM_gam_WPR.rds",
+        IX_ROOT / f"eicu/step23_trajectory_pamm/Tables/PAMM/PAMM_gam_{_args.index}.rds",
+        IX_ROOT / f"eicu/step25_trajectory_pamm/Tables/PAMM/PAMM_gam_{_args.index}.rds",
+        IX_ROOT / f"eicu/Tables/PAMM/PAMM_gam_{_args.index}.rds",
     ],
 }
 

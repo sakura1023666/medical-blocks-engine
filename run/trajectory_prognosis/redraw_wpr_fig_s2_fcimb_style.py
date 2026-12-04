@@ -12,24 +12,30 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import argparse
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--index", default="WPR")
+_ap.add_argument("--proj", default="/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
+_args = _ap.parse_args()
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-PROJ = Path("/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
-IX_ROOT = PROJ / "by_index/【success】WPR"
+PROJ = Path(_args.proj)
+IX_ROOT = PROJ / f"by_index/【success】{_args.index}"
 # 优先库级 Tables（完整 1–14）；summary CSV 可被 prune，勿排第一
 MIMIC_CSV = [
-    IX_ROOT / "mimic/Tables/Table_Weibull_Dynamic_Compare_WPR.csv",
-    IX_ROOT / "mimic/Tables/_archive/Table_Weibull_Dynamic_Compare_WPR.csv",
-    IX_ROOT / "mimic/step21_trajectory_weibull_compare/Tables/Table_Weibull_Dynamic_Compare_WPR.csv",
-    IX_ROOT / "summary_results/Tables/Table_Weibull_Dynamic_Compare_WPR_MIMIC.csv",
+    IX_ROOT / f"mimic/Tables/Table_Weibull_Dynamic_Compare_{_args.index}.csv",
+    IX_ROOT / f"mimic/Tables/_archive/Table_Weibull_Dynamic_Compare_{_args.index}.csv",
+    IX_ROOT / f"mimic/step21_trajectory_weibull_compare/Tables/Table_Weibull_Dynamic_Compare_{_args.index}.csv",
+    IX_ROOT / f"summary_results/Tables/Table_Weibull_Dynamic_Compare_{_args.index}_MIMIC.csv",
 ]
 EICU_CSV = [
-    IX_ROOT / "eicu/Tables/Table_Weibull_Dynamic_Compare_WPR.csv",
-    IX_ROOT / "eicu/Tables/_archive/Table_Weibull_Dynamic_Compare_WPR.csv",
-    IX_ROOT / "eicu/step21_trajectory_weibull_compare/Tables/Table_Weibull_Dynamic_Compare_WPR.csv",
-    IX_ROOT / "summary_results/Tables/Table_Weibull_Dynamic_Compare_WPR_eICU.csv",
+    IX_ROOT / f"eicu/Tables/Table_Weibull_Dynamic_Compare_{_args.index}.csv",
+    IX_ROOT / f"eicu/Tables/_archive/Table_Weibull_Dynamic_Compare_{_args.index}.csv",
+    IX_ROOT / f"eicu/step21_trajectory_weibull_compare/Tables/Table_Weibull_Dynamic_Compare_{_args.index}.csv",
+    IX_ROOT / f"summary_results/Tables/Table_Weibull_Dynamic_Compare_{_args.index}_eICU.csv",
 ]
 OUT_PDF = (
     IX_ROOT
@@ -178,7 +184,13 @@ def _row_line(df: pd.DataFrame) -> str:
 
 def main() -> None:
     df_m, path_m = _load_first(MIMIC_CSV)
-    df_e, path_e = _load_first(EICU_CSV)
+    try:
+        df_e, path_e = _load_first(EICU_CSV)
+        has_e = True
+    except FileNotFoundError:
+        df_e, path_e = df_m, path_m
+        has_e = False
+        print("WARN: eICU Weibull CSV missing; Figure S2 panel b omitted (derivation-only)")
 
     OUT_PDF.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
@@ -198,11 +210,25 @@ def main() -> None:
             "axes.unicode_minus": False,
         }
     )
-    fig, axes = plt.subplots(2, 1, figsize=(7.2, 9.0), dpi=150, sharex=False)
-    fig.patch.set_facecolor("white")
-    _panel(axes[0], df_m, letter="a")
-    _panel(axes[1], df_e, letter="b")
-    fig.tight_layout(h_pad=2.2)
+    if has_e:
+        fig, axes = plt.subplots(2, 1, figsize=(7.2, 9.0), dpi=150, sharex=False)
+        fig.patch.set_facecolor("white")
+        _panel(axes[0], df_m, letter="a")
+        _panel(axes[1], df_e, letter="b")
+        fig.tight_layout(h_pad=2.2)
+        panel_b_line = f"- **面板 b（eICU-CRD validation）**：{_row_line(df_e)}"
+        n_b = int(df_e.loc[df_e["auc_dyn"].notna(), "n_landmark"].iloc[0])
+        data_line = f"- 数据：a←{path_m.name}；b←{path_e.name}"
+        db_line = "- 数据库：MIMIC-IV（derivation）+ eICU-CRD（external validation）"
+    else:
+        fig, ax = plt.subplots(1, 1, figsize=(7.2, 4.6), dpi=150)
+        fig.patch.set_facecolor("white")
+        _panel(ax, df_m, letter="a")
+        fig.tight_layout()
+        panel_b_line = "- **面板 b**：未收获（eICU Weibull dynamic-compare CSV 缺失）"
+        n_b = "NA"
+        data_line = f"- 数据：a←{path_m.name}；b←未收获"
+        db_line = "- 数据库：MIMIC-IV（derivation）；eICU 面板缺 CSV"
     fig.savefig(OUT_PDF, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
@@ -212,32 +238,32 @@ def main() -> None:
             "",
             "## 图面说明",
             "",
-            "上下双面板折线图（对齐 fcimb 文献 Supplementary Figure 2）：两面板均为 Time-dependent AUC；",
+            "折线图（对齐 fcimb 文献 Supplementary Figure 2）：Time-dependent AUC；",
             "橙线=动态预测（JLCM landmark dynpred），蓝线=静态预测（Weibull）。",
             "误差棒=95% bootstrap CI；点上方=配对 permutation P（Dynamic vs Static）。",
             "",
             "### 图上标注",
             "",
             f"- **面板 a（MIMIC-IV derivation）**：{_row_line(df_m)}",
-            f"- **面板 b（eICU-CRD validation）**：{_row_line(df_e)}",
-            "- X 轴 Days 1–14（与文献同窗；Day1–2 经早 landmark 历史补点解锁 ns(df=2) dynpred）；Y 轴 0.4–1.0。",
+            panel_b_line,
+            "- X 轴 Days；Y 轴 AUC。",
             "",
             "## 分析上下文",
             "",
-            "- 暴露：WPR 轨迹（JLCM ng=4；外验固定发现集参数与 MIMIC 协变量）",
-            "- 结局：28 天院内死亡",
+            f"- 暴露：{_args.index} 轨迹（JLCM；外验固定发现集参数）",
+            "- 结局：28-day mortality",
             f"- 样本量：面板 a 首个可估 landmark n={int(df_m.loc[df_m['auc_dyn'].notna(), 'n_landmark'].iloc[0])}；"
-            f"面板 b 首个可估 landmark n={int(df_e.loc[df_e['auc_dyn'].notna(), 'n_landmark'].iloc[0])}",
-            f"- 数据：a←{path_m.name}；b←{path_e.name}",
-            "- 数据库：MIMIC-IV（derivation）+ eICU-CRD（external validation）",
-            "- 是否拼图：否（上下双面板）",
+            f"面板 b n={n_b}",
+            data_line,
+            db_line,
+            "- 是否拼图：否（上下双面板或仅 derivation）",
             "",
         ]
     )
     OUT_MD.write_text(md, encoding="utf-8")
     print(f"OK → {OUT_PDF}")
     print(f"  a MIMIC: {path_m}")
-    print(f"  b eICU:  {path_e}")
+    print(f"  b eICU:  {path_e if has_e else 'MISSING'}")
 
 
 if __name__ == "__main__":

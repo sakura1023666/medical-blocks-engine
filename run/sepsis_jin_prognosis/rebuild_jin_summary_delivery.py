@@ -487,6 +487,24 @@ def rebuild(project: Path, index: str, primary_db: str = "MIMIC") -> None:
 
     print("DONE", sr, flush=True)
 
+    # 引擎级收口：禁下划线/Times scrub + Data/项目信息 + Methods + prune
+    fin = ENGINE / "run" / "sepsis_jin_prognosis" / "finalize_jin_index_delivery.R"
+    if fin.exists():
+        env = dict(**__import__("os").environ)
+        env["MEDICAL_BLOCKS_ROOT"] = str(ENGINE)
+        subprocess.check_call(
+            [
+                "Rscript",
+                str(fin),
+                "--project",
+                str(project),
+                "--index",
+                index,
+            ],
+            env=env,
+        )
+        print("finalize_jin_index_delivery OK", flush=True)
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
