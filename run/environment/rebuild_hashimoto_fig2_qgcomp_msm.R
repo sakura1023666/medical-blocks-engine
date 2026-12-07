@@ -28,8 +28,10 @@ ff <- resolve_plot_font_family("Times New Roman")
 )
 study <- .study_cand[file.exists(.study_cand)][1L]
 if (!nzchar(study %||% "")) stop("study root not found")
-ckpt <- file.path(study, "checkpoints/_shared/main")
-rs <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026/Results_Summary")
+side_ck <- Sys.getenv("HASHIMOTO_SIDE_CKPT", unset = "")
+side_rs <- Sys.getenv("HASHIMOTO_SIDE_RS", unset = "")
+ckpt <- if (nzchar(side_ck)) side_ck else file.path(study, "checkpoints/_shared/main")
+rs <- if (nzchar(side_rs)) side_rs else file.path(study, "by_unit/Hashimoto_Env_Feiler2026/Results_Summary")
 fig_dir <- file.path(rs, "Figures/pdf")
 md_dir <- file.path(rs, "Figures/image_information")
 tab_dir <- file.path(rs, "Tables")
@@ -157,7 +159,7 @@ p <- p +
   labs(
     title = "Quantile g-computation mixture and Hashimoto",
     subtitle = sprintf(
-      "Adjusted for %s; q=%d deciles; B=%d bootstrap (Feiler).",
+      "Adjusted for %s; q=%d deciles; B=%d bootstrap.",
       paste(covars_lab, collapse = ", "), q, B
     ),
     caption = sprintf(
@@ -230,8 +232,8 @@ md2 <- c(
   "",
   "## 图面说明",
   "",
-  "Quantile g-computation（bootstrap）MSM 拟合图，版式对齐 Feiler Environ Res 2026 Fig.3：横轴 Joint exposure quantile，纵轴结局模型线性预测（本课题为 Hashimoto 的 log-odds），含 MSM fit、model confidence band、pointwise 95% CI。",
-  sprintf("单结局单面板（原文 A/B 为两抗体；本课题仅 Hashimoto，对应原文 Fig.3 → 本课题 Fig.2）。q=%d（十分位）、B=%d、调整 %s。", q, B, paste(covars_lab, collapse = ", ")),
+  "Quantile g-computation（bootstrap）MSM 拟合图：横轴 Joint exposure quantile，纵轴 Odds (Hashimoto)，含 MSM fit、model confidence band、pointwise 95% CI。",
+  sprintf("单结局单面板。q=%d（十分位）、B=%d、调整 %s。", q, B, paste(covars_lab, collapse = ", ")),
   {
     .psi <- as.numeric(fit$psi)[1L]
     .lo <- as.numeric(fit$ci)[1L]

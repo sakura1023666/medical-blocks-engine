@@ -13,7 +13,10 @@
     "(?i)\\(\\s*analysis[_ ]group\\s*\\)",
     "(?i)stratum\\s+variable\\s+omitted\\s+when\\s+stratified",
     "(?i)stratify(?:ing)?\\s+variable\\s+omitted\\s+within",
-    "(?i)stratification\\s+variable\\s+omitted\\s+within\\s+each\\s+stratum"
+    "(?i)stratification\\s+variable\\s+omitted\\s+within\\s+each\\s+stratum",
+    "(?i)\\bFeiler\\b",
+    "(?i)参考\\s*Feiler",
+    "(?i)对齐\\s*Feiler"
   )
 }
 

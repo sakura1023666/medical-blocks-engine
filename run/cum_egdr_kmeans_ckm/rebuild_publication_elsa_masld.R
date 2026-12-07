@@ -378,6 +378,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     table_footnotes = c(
       sprintf("Values are mean (SD) or n (%%). P from Kruskal-Wallis / chi-square across Class 1\u2013%d.", as.integer(.k_use)),
       "Percentages use the non-missing denominator for that variable.",
+      "Age is age at Wave 4 (risk-origin covariates). Eligibility required Age \u2265 50 years at Wave 2.",
       class_disp$footnote,
       sprintf("Analytic N = %s (ELSA Waves 2\u21924 exposure; Wave 6 incident MASLD).", format(n_all, big.mark = ",")),
       "Section order: Demographics; Vital signs and laboratory tests; Comorbidities; Exposure."
@@ -462,7 +463,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     file.path(tab_dir, sprintf("Table S1. Cox associations of %s patterns and cumulative %s with MASLD.xlsx", ix_lab, ix_lab)),
     sprintf("Table S1. Cox regression for associations between %s change patterns, cumulative %s, and incident MASLD", ix_lab, ix_lab),
     c(
-      "HR (95% CI). Follow-up is a fixed Wave 4 to Wave 6 interval (4 years) in the main Cox tables, so this is an interval check of a binary outcome rather than continuous-time survival. Figure S1 uses interview-month follow-up.",
+      "HR (95% CI). Follow-up is a fixed Wave 4 to Wave 6 interval (4 years) for Table S1 and Figure S1 (same futime=4); this is an interval check of a binary outcome rather than continuous-time survival.",
       "Model 1: unadjusted. Hazard ratios are printed to 3 decimals.",
       paste0("Model 2: adjusted for ", paste(models$Model2, collapse = ", "), "."),
       paste0(
@@ -652,91 +653,56 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   )
 
   # ---- Figures ----
-  message("  Figure 1 (index-specific ELSA flowchart)...")
+  message("  Figure 1 (data-driven ELSA MASLD flowchart; refuse hardcoded 11050)...")
   ckm_stroke_kill_fig2_splits(fig_dir)
   n_all <- nrow(data)
-  # Age ≥ 50 口径（与 config$data_clean$age_filter / ingest 一致）
-  n_w68 <- 6614L
-  n_age50 <- 6550L
-  e_age <- as.integer(n_w68 - n_age50) # 64
-  n_after_op <- 6069L # Age≥50 ∩ cohort_final（共享层 ingest）
-  e_op <- as.integer(n_age50 - n_after_op)
-  ex_ids <- character(0)
-  if (identical(toupper(ix_lab), "WWI")) ex_ids <- c("119705")
-  e_outlier <- length(ex_ids)
-  n_index_complete <- as.integer(n_all + e_outlier)
-  e_incomplete <- as.integer(n_after_op - n_index_complete)
-  if (e_incomplete < 0L) e_incomplete <- 0L
-  excl2 <- paste0(
-    "Excluded sequentially:\n",
-    "Age < 50 years\n(n=%s)\n",
-    "Prevalent MASLD / missing status\n(Wave 4–6; n=%s)\n",
-    sprintf("Incomplete two-wave %s data\n(n=%%s)\n", ix_lab)
-  )
-  attr_list <- list(
-    n0 = 11050L, e1 = 4436L, n1 = n_w68,
-    e2 = e_age, e3 = e_op, e4 = e_incomplete, n_final = as.integer(n_all)
-  )
-  steps_remain <- c(11050L, n_w68, n_age50, n_after_op, n_index_complete, as.integer(n_all))
-  steps_excl <- c(NA_integer_, 4436L, e_age, e_op, e_incomplete, e_outlier)
-  step_labs <- c(
-    "ELSA Wave 2 (2004) participants",
-    "Present in Waves 4 and 6",
-    "Age \u2265 50 years",
-    "No prevalent MASLD; Wave 6 status available",
-    sprintf("Complete two-wave %s", ix_lab),
-    sprintf("%s analytic cohort", ix_lab)
-  )
-  excl_labs <- c(
-    NA_character_,
-    "Missing Wave 4 or Wave 6 interview",
-    "Age < 50 years",
-    "Prevalent MASLD / missing status (Wave 4–6)",
-    sprintf("Incomplete two-wave %s data", ix_lab),
-    if (e_outlier > 0L) "Extreme Wave 2 outlier" else NA_character_
-  )
-  if (e_outlier > 0L) {
-    excl2 <- paste0(excl2, "Extreme Wave 2 outlier\n(n=%s)")
-    attr_list$e5 <- as.integer(e_outlier)
-    note1 <- sprintf(
-      "Note: inclusion Age \u2265 50; final analytic N=%s for %s. One pre-specified extreme Wave 2 value was excluded. The participant identifier is not shown.",
-      format(n_all, big.mark = ","), ix_lab
+  .data_dir <- file.path(.proj, "data")
+  .att_csv <- file.path(.data_dir, "elsa_masld_attrition_pool.csv")
+  .w2004 <- {
+    cand <- c(
+      file.path(.data_dir, "from_34_ELSA", "ELSA-MASLD-wave2004-\u5168\u4f53\u4eba\u7fa4_9432.csv"),
+      file.path(sr, "Data", "from_34_ELSA", "ELSA-MASLD-wave2004-\u5168\u4f53\u4eba\u7fa4_9432.csv")
     )
-  } else {
-    steps_remain <- steps_remain[1:5]
-    steps_excl <- steps_excl[1:5]
-    step_labs <- step_labs[1:5]
-    excl_labs <- excl_labs[1:5]
-    note1 <- sprintf(
-      "Note: inclusion Age \u2265 50; final analytic N=%s for %s (ELSA Waves 2-4 exposure; Wave 6 incident MASLD).",
-      format(n_all, big.mark = ","), ix_lab
-    )
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) hit[[1L]] else NA_character_
   }
+  .fig1 <- ckm_stroke_elsa_masld_fig1_attrition(
+    attrition_pool_csv = .att_csv,
+    wave2004_csv = .w2004,
+    n_analytic = as.integer(n_all),
+    index_lab = ix_lab,
+    min_age = 50L
+  )
+  attr_list <- .fig1$attrition
+  steps_remain <- .fig1$steps_remain
+  steps_excl <- .fig1$steps_excl
+  step_labs <- .fig1$step_labs
+  excl_labs <- .fig1$excl_labs
   ckm_stroke_fig1_flowchart(
     file.path(fig_dir, "Figure 1. Inclusion exclusion flowchart.pdf"),
     attrition = attr_list,
     class_n = n_by_class,
-    cohort_lab = "ELSA Wave 2 (2004) participants",
-    excl1_lab = "Excluded: missing Wave 4 or\nWave 6 interview (n=%s)",
-    eligible_lab = "Present in Waves 4 and 6\n(n=%s)",
-    excl2_lab = excl2,
-    note = note1,
-    width = 8.8, height = 7.6
+    cohort_lab = .fig1$cohort_lab,
+    excl1_lab = .fig1$excl1_lab,
+    eligible_lab = .fig1$eligible_lab,
+    excl2_lab = .fig1$excl2_lab,
+    note = NULL,
+    width = 8.8, height = 8.2
   )
   .internal <- file.path(pp$summary, "_internal")
   dir.create(.internal, recursive = TRUE, showWarnings = FALSE)
-  utils::write.csv(
-    data.frame(
-      step = paste0("N", c(0L, seq_along(steps_remain[-1L]))),
-      label = step_labs,
-      n_remain = steps_remain,
-      n_exclude = steps_excl,
-      exclude_label = excl_labs,
-      stringsAsFactors = FALSE
-    ),
-    file.path(.internal, "Flowchart_attrition.csv"),
-    row.names = FALSE
+  .flow_df <- data.frame(
+    step = paste0("N", c(0L, seq_along(steps_remain[-1L]))),
+    label = step_labs,
+    n_remain = steps_remain,
+    n_exclude = steps_excl,
+    exclude_label = excl_labs,
+    stringsAsFactors = FALSE
   )
+  utils::write.csv(.flow_df, file.path(.internal, "Flowchart_attrition.csv"), row.names = FALSE)
+  # 交付可核：同步到 Data/（finalize 会 prune _internal）
+  dir.create(file.path(sr, "Data"), recursive = TRUE, showWarnings = FALSE)
+  utils::write.csv(.flow_df, file.path(sr, "Data", "Flowchart_attrition.csv"), row.names = FALSE)
 
   message("  Figure 2...")
   ckm_stroke_fig2_abc(
@@ -969,8 +935,8 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     "## \u56fe\u9762\u8bf4\u660e",
     "三面板合并图：",
     sprintf("- A：肘部法则（WCSS vs k，虚线标 k=%d）", .k_use),
-    sprintf("- B：%s Wave4 vs Wave6 散点 + 各类凸包着色云", ix_lab),
-    sprintf("- C：%d 类 mean\u00b1SE %s 轨迹（Wave4\u2192Wave6）", .k_use, ix_lab),
+    sprintf("- B：%s Wave 2 vs Wave 4 散点 + 各类凸包着色云", ix_lab),
+    sprintf("- C：%d 类 mean\u00b1SE %s 轨迹（Wave 2\u2192Wave 4）", .k_use, ix_lab),
     "",
     "### \u56fe\u4e0a\u6807\u6ce8",
     sprintf("- A：chosen k = %d", .k_use),
@@ -979,7 +945,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     "## \u5206\u6790\u4e0a\u4e0b\u6587",
     sprintf("暴露：%s 轨迹类别（k-means, k=%d）。结局：MASLD。样本量 N=%s（ELSA）。", ix_lab, .k_use, format(n_all, big.mark = ",")),
     class_disp$footnote,
-    "数据库：ELSA。"
+    "数据库：ELSA。暴露波次 Wave 2 (2004) + Wave 4 (2008)。"
   ), fig2_md)
 
   .ckm_rcs_p <- function(p, nm) {
@@ -989,10 +955,16 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     pv <- as.numeric(v)[1L]
     if (pv < 0.001) "<0.001" else sprintf("%.3f", pv)
   }
+  .ckm_rcs_p_phrase <- function(lab, p, nm) {
+    s <- .ckm_rcs_p(p, nm)
+    if (identical(s, "未收获")) return(paste0(lab, " = 未收获"))
+    if (grepl("^[<>]", s)) paste(lab, s) else paste0(lab, " = ", s)
+  }
   fig3_md <- file.path(
     fig_dir, "image_information",
     sprintf("Figure 3. RCS of cumulative %s and MASLD.md", ix_lab)
   )
+  .nl3 <- ckm_stroke_rcs_nonlinear_narrative(list(p3a, p3b, p3c))
   writeLines(c(
     sprintf("# Figure 3. RCS of cumulative %s and MASLD", ix_lab),
     "",
@@ -1001,17 +973,23 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     "- A：Overall",
     "- B：BMI < 30",
     "- C：Age \u2265 60",
-    "三块面板的非线性检验都不显著，主叙述跟全分析集的总体关联，B 和 C 是分层稳健性。",
-    sprintf("- A Overall：P for overall = %s；P for non-linearity = %s；Ref. point = %s",
-            .ckm_rcs_p(p3a, "rcs_p_overall"), .ckm_rcs_p(p3a, "rcs_p_nonlin"), .ckm_rcs_p(p3a, "rcs_ref")),
-    sprintf("- B BMI < 30：P for overall = %s；P for non-linearity = %s；Ref. point = %s",
-            .ckm_rcs_p(p3b, "rcs_p_overall"), .ckm_rcs_p(p3b, "rcs_p_nonlin"), .ckm_rcs_p(p3b, "rcs_ref")),
-    sprintf("- C Age ≥ 60：P for overall = %s；P for non-linearity = %s；Ref. point = %s",
-            .ckm_rcs_p(p3c, "rcs_p_overall"), .ckm_rcs_p(p3c, "rcs_p_nonlin"), .ckm_rcs_p(p3c, "rcs_ref")),
+    .nl3,
+    sprintf("- A Overall：%s；%s；Ref. point = %s",
+            .ckm_rcs_p_phrase("P for overall", p3a, "rcs_p_overall"),
+            .ckm_rcs_p_phrase("P for non-linearity", p3a, "rcs_p_nonlin"),
+            .ckm_rcs_p(p3a, "rcs_ref")),
+    sprintf("- B BMI < 30：%s；%s；Ref. point = %s",
+            .ckm_rcs_p_phrase("P for overall", p3b, "rcs_p_overall"),
+            .ckm_rcs_p_phrase("P for non-linearity", p3b, "rcs_p_nonlin"),
+            .ckm_rcs_p(p3b, "rcs_ref")),
+    sprintf("- C Age ≥ 60：%s；%s；Ref. point = %s",
+            .ckm_rcs_p_phrase("P for overall", p3c, "rcs_p_overall"),
+            .ckm_rcs_p_phrase("P for non-linearity", p3c, "rcs_p_nonlin"),
+            .ckm_rcs_p(p3c, "rcs_ref")),
     "",
     "## \u5206\u6790\u4e0a\u4e0b\u6587",
     sprintf(
-      "暴露：累计 %s。结局：新发MASLD。纳入年龄至少 50 岁。Model 3 = %s。N=%s。数据库：ELSA。面板 A 为全分析集，B 为 BMI < 30，C 为年龄至少 60 岁。",
+      "暴露：累计 %s。结局：新发MASLD。纳入年龄至少 50 岁（Wave 2）。Model 3 = %s。N=%s。数据库：ELSA。面板 A 为全分析集，B 为 BMI < 30，C 为年龄至少 60 岁。",
       ix_lab, paste(covars, collapse = ", "), format(n_all, big.mark = ",")
     )
   ), fig3_md)
@@ -1020,22 +998,29 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     fig_dir, "image_information",
     sprintf("Figure S1. RCS cumulative %s Cox HR.md", ix_lab)
   )
+  .nl_s1 <- ckm_stroke_rcs_nonlinear_narrative(list(pS1a, pS1b, pS1c))
   writeLines(c(
     sprintf("# Figure S1. RCS cumulative %s Cox HR", ix_lab),
     "",
     "## \u56fe\u9762\u8bf4\u660e",
-    "面板同 Fig3（Overall | BMI < 30 | Age \u2265 60）；Cox HR；futime = Wave 4\u2192Wave 6 固定 4 年区间（与 Table S1 一致）。",
-    "三块面板的非线性检验都不显著。主叙述跟全分析集的总体关联。",
-    sprintf("- A Overall：P for overall = %s；P for non-linearity = %s；Ref. point = %s",
-            .ckm_rcs_p(pS1a, "rcs_p_overall"), .ckm_rcs_p(pS1a, "rcs_p_nonlin"), .ckm_rcs_p(pS1a, "rcs_ref")),
-    sprintf("- B BMI < 30：P for overall = %s；P for non-linearity = %s；Ref. point = %s",
-            .ckm_rcs_p(pS1b, "rcs_p_overall"), .ckm_rcs_p(pS1b, "rcs_p_nonlin"), .ckm_rcs_p(pS1b, "rcs_ref")),
-    sprintf("- C Age ≥ 60：P for overall = %s；P for non-linearity = %s；Ref. point = %s",
-            .ckm_rcs_p(pS1c, "rcs_p_overall"), .ckm_rcs_p(pS1c, "rcs_p_nonlin"), .ckm_rcs_p(pS1c, "rcs_ref")),
+    "面板同 Fig3（Overall | BMI < 30 | Age \u2265 60）；Cox HR；futime = Wave 4\u2192Wave 6 固定 4 年区间（与 Table S1 一致；非访视月随访）。",
+    .nl_s1,
+    sprintf("- A Overall：%s；%s；Ref. point = %s",
+            .ckm_rcs_p_phrase("P for overall", pS1a, "rcs_p_overall"),
+            .ckm_rcs_p_phrase("P for non-linearity", pS1a, "rcs_p_nonlin"),
+            .ckm_rcs_p(pS1a, "rcs_ref")),
+    sprintf("- B BMI < 30：%s；%s；Ref. point = %s",
+            .ckm_rcs_p_phrase("P for overall", pS1b, "rcs_p_overall"),
+            .ckm_rcs_p_phrase("P for non-linearity", pS1b, "rcs_p_nonlin"),
+            .ckm_rcs_p(pS1b, "rcs_ref")),
+    sprintf("- C Age ≥ 60：%s；%s；Ref. point = %s",
+            .ckm_rcs_p_phrase("P for overall", pS1c, "rcs_p_overall"),
+            .ckm_rcs_p_phrase("P for non-linearity", pS1c, "rcs_p_nonlin"),
+            .ckm_rcs_p(pS1c, "rcs_ref")),
     "",
     "## \u5206\u6790\u4e0a\u4e0b\u6587",
     sprintf(
-      "Model 3 = %s。N=%s（访视月可用子集）。纳入年龄至少 50 岁。ELSA。面板 A 为全分析集，B 为 BMI < 30，C 为年龄至少 60 岁。",
+      "Model 3 = %s。N=%s（固定 4 年区间分析集，与 Table S1 同口径）。纳入年龄至少 50 岁（Wave 2）。ELSA。面板 A 为全分析集，B 为 BMI < 30，C 为年龄至少 60 岁。",
       paste(covars, collapse = ", "), format(nrow(data_s1), big.mark = ",")
     )
   ), fig_s1_md)
@@ -1156,6 +1141,73 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
       NULL
     }
   )
+
+  # P0-5：分析脚本进交付 Data/（白名单保留；禁止只放 workspace）
+  message("  Data/analysis_scripts ...")
+  .as_dir <- file.path(sr, "Data", "analysis_scripts")
+  dir.create(.as_dir, recursive = TRUE, showWarnings = FALSE)
+  .script_srcs <- c(
+    file.path(root, "run/cum_egdr_kmeans_ckm/prepare_elsa_masld_cum_kmeans_wide.R"),
+    file.path(root, "run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R"),
+    file.path(root, "R/cum_egdr_kmeans_pub.R"),
+    file.path(root, "R/literature_ckm_cum_egdr.R")
+  )
+  for (.ss in .script_srcs) {
+    if (file.exists(.ss)) {
+      file.copy(.ss, file.path(.as_dir, basename(.ss)), overwrite = TRUE)
+    }
+  }
+  # finalize 会从课题 data/ 重同步 Data/，须在收口后再写回可核纳排链
+  if (exists(".flow_df", inherits = FALSE) && is.data.frame(.flow_df)) {
+    utils::write.csv(.flow_df, file.path(sr, "Data", "Flowchart_attrition.csv"), row.names = FALSE)
+  } else if (file.exists(file.path(.internal, "Flowchart_attrition.csv"))) {
+    file.copy(
+      file.path(.internal, "Flowchart_attrition.csv"),
+      file.path(sr, "Data", "Flowchart_attrition.csv"),
+      overwrite = TRUE
+    )
+  }
+  writeLines(
+    c(
+      "# ELSA MASLD cum\u00d7k-means analysis scripts",
+      "",
+      "Delivery copies of the scripts that build the analytic wide table and publication pack.",
+      "",
+      "| File | Role |",
+      "|---|---|",
+      "| `prepare_elsa_masld_cum_kmeans_wide.R` | Wave 2/4/6 assemble + `elsa_masld_attrition_pool.csv` |",
+      "| `rebuild_publication_elsa_masld.R` | Tables/Figures/Methods/midterm rebuild entry |",
+      "| `cum_egdr_kmeans_pub.R` | Engine pub helpers (Fig1 attrition, RCS, Methods) |",
+      "| `literature_ckm_cum_egdr.R` | Harmonize / model sets / exposure components |",
+      "",
+      "Fig1 denominators must come from `elsa_masld_attrition_pool.csv` + Wave 2004 CSV (n=9,432).",
+      "Do not hard-code 11,050 as Wave 2 — that is Wave 2008 row count.",
+      "Age eligibility = Wave 2; Table 1 Age = Wave 4.",
+      "Cox / Figure S1 futime = fixed 4-year Wave 4\u2013Wave 6 interval."
+    ),
+    file.path(.as_dir, "README.md")
+  )
+  # midterm 后再 prune 一次，避免中期旁路文件进根；保留 Data/
+  if (exists("pub_prune_delivery_root", mode = "function")) {
+    try(pub_prune_delivery_root(sr), silent = TRUE)
+  } else if (exists("ckm_stroke_finalize_summary_delivery", mode = "function")) {
+    try(
+      ckm_stroke_finalize_summary_delivery(
+        summary_root = sr,
+        index_lab = ix_lab,
+        n_analytic = n_all,
+        model2_covars = locked_m2,
+        model3_covars = locked_m3,
+        min_age = 50L,
+        database = "ELSA",
+        outcome_lab = "incident MASLD",
+        k_clusters = .k_use,
+        elsa_wave_scheme = "masld",
+        prune = TRUE
+      ),
+      silent = TRUE
+    )
+  }
 
   message(
     "  DONE ", index,

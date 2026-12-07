@@ -25,6 +25,9 @@ PATTERNS = [
     re.compile(r"(?i)\(\s*fustatus\s*\)"),
     re.compile(r"(?i)\(\s*Disease[_ ]Group\s*\)"),
     re.compile(r"(?i)\(\s*analysis[_ ]group\s*\)"),
+    re.compile(r"(?i)Feiler-aligned:"),
+    re.compile(r"(?i)\(\s*Feiler\s*\)\.?"),
+    re.compile(r"(?i)\bFeiler\b"),
 ]
 
 

@@ -15,8 +15,10 @@ suppressPackageStartupMessages({
 root <- "/mnt/e/01block/01Block-new-Final"
 study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
 unit <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026")
-ckpt <- file.path(study, "checkpoints/_shared/main")
-rs <- file.path(unit, "Results_Summary")
+side_ck <- Sys.getenv("HASHIMOTO_SIDE_CKPT", unset = "")
+side_rs <- Sys.getenv("HASHIMOTO_SIDE_RS", unset = "")
+ckpt <- if (nzchar(side_ck)) side_ck else file.path(study, "checkpoints/_shared/main")
+rs <- if (nzchar(side_rs)) side_rs else file.path(unit, "Results_Summary")
 tab_dir <- file.path(rs, "Tables")
 fig_dir <- file.path(rs, "Figures/pdf")
 md_dir <- file.path(rs, "Figures/image_information")
@@ -59,7 +61,6 @@ write_md <- function(stem, face, ctx_lines) {
       "## 分析上下文",
       paste0("- 暴露 / 结局：环境毒物 → ", disease),
       "- 样本：TEST_ONLY 对照子样（非发表）；Age+Sex 危险方向探测",
-      "- 文献角色：Feiler Environ Res 2026 / mmc1 一对一对齐",
       ctx_lines
     ),
     file.path(md_dir, paste0(stem, ".md"))
@@ -141,7 +142,7 @@ if (file.exists(file.path(rs, "Figures/pdf/Figure 1. Individual exposures and Ha
 }
 write_md(
   "Figure 1. Individual exposures and Hashimoto",
-  "三栏森林图：Overall | By Sex | By Ethnicity；log2 暴露倍增 OR；调整 Age+Gender+UV→VIF 协变量。对应 Feiler Fig.1。",
+  "三栏森林图：Overall | By Sex | By Ethnicity；log2 暴露倍增 OR；调整 Age+Gender+UV→VIF 协变量。",
   "- Grouping：individual toxicants"
 )
 
@@ -215,7 +216,7 @@ if (is.data.frame(ps_tab) && nrow(ps_tab) && all(c("OR", "CI_low", "CI_high") %i
       labs(title = paste("Parent sum:", disp(one$Exposure)), x = "OR (95% CI)", y = NULL) +
       theme_bw(base_family = ff)
     save_gg(p, file.path(fig_dir, sn), 6.5, 2.8)
-    write_md(sub("\\.pdf$", "", sn), paste0("父系加和 ", disp(one$Exposure), " → Hashimoto（Feiler Fig.S", 3 + i, " 位）。"), "- Grouping：parent sum")
+    write_md(sub("\\.pdf$", "", sn), paste0("父系加和 ", disp(one$Exposure), " → Hashimoto。"), "- Grouping：parent sum")
   }
 }
 
@@ -229,7 +230,7 @@ if (!file.exists(file.path(fig_dir, "Figure S1. Participant flowchart.pdf"))) {
   cand <- list.files(unit, pattern = "Flowchart.*\\.pdf$", recursive = TRUE, full.names = TRUE)
   if (length(cand)) copy_as(cand[[1L]], file.path(fig_dir, "Figure S1. Participant flowchart.pdf"))
 }
-write_md("Figure S1. Participant flowchart", "纳排流程图（Feiler Fig.S1）。含 TEST_ONLY 对照子样一步。", "- Grouping：attrition")
+write_md("Figure S1. Participant flowchart", "纳排流程图。含 TEST_ONLY 对照子样一步。", "- Grouping：attrition")
 
 # ── Figure S2 / Table S3 correlation ──────────────────────────────────────────
 vc <- read_ctx("voc_correlation.rds")
@@ -250,12 +251,12 @@ if (length(fig_s2_src)) {
 if (!is.null(cm)) {
   openxlsx::write.xlsx(as.data.frame(cm), file.path(tab_dir, "Table S3. Correlation among Environmental Toxicants.xlsx"))
 }
-write_md("Figure S2. Correlation of Environmental Toxicants", "入模毒物相关热图（Feiler Fig.S2）。", "- Grouping：Spearman/Pearson correlation")
+write_md("Figure S2. Correlation of Environmental Toxicants", "入模毒物相关热图。", "- Grouping：Spearman/Pearson correlation")
 
 # ── Figure S3 DAG ────────────────────────────────────────────────────────────
 dag_src <- list.files(file.path(unit, "_shared"), pattern = "DAG.*\\.pdf$", recursive = TRUE, full.names = TRUE)
 if (length(dag_src)) copy_as(dag_src[[1L]], file.path(fig_dir, "Figure S3. DAG Adjustment.pdf"))
-write_md("Figure S3. DAG Adjustment", "暴露–桥本–协变量 DAG（Feiler Fig.S3）。", "- Grouping：DAG")
+write_md("Figure S3. DAG Adjustment", "暴露–桥本–协变量 DAG。", "- Grouping：DAG")
 
 # ── Table S1 exposure distribution ─────────────────────────────────────────
 ec_src <- list.files(file.path(unit, "_shared"), pattern = "Environment Characteristics.*\\.xlsx$", recursive = TRUE, full.names = TRUE)
@@ -338,7 +339,7 @@ if (!file.exists(file.path(fig_dir, "Figure 2. qgcomp mixture and Hashimoto.pdf"
 }
 write_md(
   "Figure 2. qgcomp mixture and Hashimoto",
-  "Quantile g-computation MSM（原文 Feiler Fig.3 → 本课题 Fig.2，单结局单面板）。",
+  "Quantile g-computation MSM（本课题 Fig.2，单结局单面板）。",
   "- Grouping：qgcomp joint quantile"
 )
 
@@ -373,7 +374,7 @@ if (length(sex_plots)) {
     p_s9 <- sex_plots[[1L]]
   }
   save_gg(p_s9, file.path(fig_dir, "Figure S9. qgcomp mixture stratified by sex.pdf"), 10, 4.5)
-  write_md("Figure S9. qgcomp mixture stratified by sex", "qgcomp 按性别分层（Feiler Fig.S9）。", "- Grouping：sex")
+  write_md("Figure S9. qgcomp mixture stratified by sex", "qgcomp 按性别分层。", "- Grouping：sex")
 }
 
 # Figure S10 race-stratified qgcomp
@@ -402,7 +403,7 @@ if (!is.na(race_col)) {
     p_s10 <- race_plots[[1L]]
   }
   save_gg(p_s10, file.path(fig_dir, "Figure S10. qgcomp mixture stratified by race ethnicity.pdf"), 12, 4.2)
-  write_md("Figure S10. qgcomp mixture stratified by race ethnicity", "qgcomp 按种族分层（Feiler Fig.S10）。", "- Grouping：race/ethnicity")
+  write_md("Figure S10. qgcomp mixture stratified by race ethnicity", "qgcomp 按种族分层。", "- Grouping：race/ethnicity")
 }
 
 # also export weights as extra unlabeled? Feiler has weights inside Table S5; optional file kept as S9b only if needed — skip to avoid wrong numbers.
@@ -415,7 +416,7 @@ if (!is.null(bk$results$risks_overall)) {
   save_gg(p3, file.path(fig_dir, "Figure 3. BKMR overall mixture and Hashimoto.pdf"), 6.5, 4.5)
   write_md(
     "Figure 3. BKMR overall mixture and Hashimoto",
-    "BKMR 总体混合物效应（原文 Feiler Fig.4 → 本课题 Fig.3）。",
+    "BKMR 总体混合物效应（本课题 Fig.3）。",
     "- Grouping：BKMR overall"
   )
 }
@@ -427,8 +428,8 @@ if (!is.null(bk$results$pred_resp_univar)) {
   p_s11b <- .bkmr38_plot_doseresponse(bk$results$pred_resp_univar)
   save_gg(p_s11b, file.path(fig_dir, "Figure S12. BKMR predictor-response functions.pdf"), 9, 7)
   # Feiler S11 combines both; also write combined label note on S11 md
-  write_md("Figure S11. BKMR single-predictor risk estimates", "BKMR 单暴露风险（Feiler Fig.S11 单变量位）。", "- Grouping：BKMR singvar")
-  write_md("Figure S12. BKMR predictor-response functions", "BKMR 剂量反应（Feiler Fig.S11/S12 位；单结局 DN）。", "- Grouping：BKMR dose-response")
+  write_md("Figure S11. BKMR single-predictor risk estimates", "BKMR 单暴露风险（单变量位）。", "- Grouping：BKMR singvar")
+  write_md("Figure S12. BKMR predictor-response functions", "BKMR 剂量反应。", "- Grouping：BKMR dose-response")
 }
 if (!is.null(bk$results$bkmr_pip_table)) {
   openxlsx::write.xlsx(bk$results$bkmr_pip_table,
@@ -438,7 +439,7 @@ if (!is.null(bk$results$bkmr_pip_table)) {
 rhat <- bk$results$bkmr_rhat %||% bk_fit_ctx$results$bkmr_rhat
 if (is.null(rhat)) {
   openxlsx::write.xlsx(
-    data.frame(Note = "Rhat not exported by fit; BKMR exploratory (Feiler Table S7 role).", stringsAsFactors = FALSE),
+    data.frame(Note = "Rhat not exported by fit; BKMR exploratory .", stringsAsFactors = FALSE),
     file.path(tab_dir, "Table S7. BKMR convergence diagnostics.xlsx")
   )
 } else {
@@ -471,7 +472,7 @@ run_stratum_bkmr <- function(sub, expnms, label, iter = 400L) {
   list(label = label, overall = overall, sing = sing, dose = dose)
 }
 
-message("BKMR stratified (TEST lighter iter=200) for Feiler S13–S17 ...")
+message("BKMR stratified (TEST lighter iter=200) for S13–S17 ...")
 strata_fits <- list()
 for (lv in sex_lv) {
   sub <- dat[as.character(dat[[sex_col]]) == lv, , drop = FALSE]
@@ -500,7 +501,7 @@ if (length(sex_overall_plots)) {
     Reduce(`+`, sex_overall_plots) + patchwork::plot_layout(ncol = 2)
   } else sex_overall_plots[[1L]]
   save_gg(p, file.path(fig_dir, "Figure S13. BKMR overall mixture stratified by sex.pdf"), 10, 4.5)
-  write_md("Figure S13. BKMR overall mixture stratified by sex", "BKMR 总体效应按性别（Feiler Fig.S12 位）。", "- Grouping：BKMR×sex")
+  write_md("Figure S13. BKMR overall mixture stratified by sex", "BKMR 总体效应按性别。", "- Grouping：BKMR×sex")
 }
 
 # S14 singvar by sex
@@ -515,7 +516,7 @@ if (length(sex_sing)) {
     Reduce(`+`, sex_sing) + patchwork::plot_layout(ncol = 2)
   } else sex_sing[[1L]]
   save_gg(p, file.path(fig_dir, "Figure S14. BKMR single-predictor stratified by sex.pdf"), 10, 5)
-  write_md("Figure S14. BKMR single-predictor stratified by sex", "BKMR 单暴露按性别（Feiler Fig.S13 位）。", "- Grouping：BKMR singvar×sex")
+  write_md("Figure S14. BKMR single-predictor stratified by sex", "BKMR 单暴露按性别。", "- Grouping：BKMR singvar×sex")
 }
 
 # S15 dose by sex (Feiler S14 tetanus slot → DN dose by sex)
@@ -530,7 +531,7 @@ if (length(sex_dose)) {
     Reduce(`+`, sex_dose) + patchwork::plot_layout(ncol = 1)
   } else sex_dose[[1L]]
   save_gg(p, file.path(fig_dir, "Figure S15. BKMR dose-response stratified by sex.pdf"), 9, 10)
-  write_md("Figure S15. BKMR dose-response stratified by sex", "BKMR 剂量反应按性别（Feiler Fig.S14 位，单结局 DN）。", "- Grouping：BKMR dose×sex")
+  write_md("Figure S15. BKMR dose-response stratified by sex", "BKMR 剂量反应按性别。", "- Grouping：BKMR dose×sex")
 }
 
 # S16 overall by race (Feiler S15)
@@ -545,7 +546,7 @@ if (length(race_overall)) {
     Reduce(`+`, race_overall) + patchwork::plot_layout(ncol = 3)
   } else race_overall[[1L]]
   save_gg(p, file.path(fig_dir, "Figure S16. BKMR overall mixture stratified by race ethnicity.pdf"), 12, 4)
-  write_md("Figure S16. BKMR overall mixture stratified by race ethnicity", "BKMR 总体按种族（Feiler Fig.S15 位）。", "- Grouping：BKMR×race")
+  write_md("Figure S16. BKMR overall mixture stratified by race ethnicity", "BKMR 总体按种族。", "- Grouping：BKMR×race")
 }
 
 # S17 singvar+dose by race (Feiler S16+S17 merged into one file with two pages stacked via patchwork)
@@ -561,7 +562,7 @@ if (length(race_sing)) {
     Reduce(`+`, race_sing) + patchwork::plot_layout(ncol = 3)
   } else race_sing[[1L]]
   save_gg(p, file.path(fig_dir, "Figure S17. BKMR single-predictor stratified by race ethnicity.pdf"), 12, 5)
-  write_md("Figure S17. BKMR single-predictor stratified by race ethnicity", "BKMR 单暴露按种族（Feiler Fig.S16/S17 位合并为单结局）。", "- Grouping：BKMR singvar×race")
+  write_md("Figure S17. BKMR single-predictor stratified by race ethnicity", "BKMR 单暴露按种族（合并为单结局）。", "- Grouping：BKMR singvar×race")
 }
 # If Feiler requires separate S16 dose-by-race file number already used — write companion as S17b? 
 # Keep strict S1–S17 count: S12=dose overall already; ensure S8 exists.
@@ -579,7 +580,7 @@ if (!length(s8_files)) {
   if (!file.exists(csv1)) csv1 <- file.path(rs, "Tables/_internal_Fig1_log2_OR_per_doubling.csv")
   p <- ggplot() + annotate("text", 0.5, 0.5, label = "Figure S8: see parent-sum / ethnicity panels in Fig1") + theme_void()
   save_gg(p, file.path(fig_dir, "Figure S8. Individual exposures by race ethnicity.pdf"), 6, 3)
-  write_md("Figure S8. Individual exposures by race ethnicity", "种族分层单暴露（Feiler Fig.S8 加和位不足时的种族补充；内容与 Fig1 右栏同源）。", "- Grouping：race")
+  write_md("Figure S8. Individual exposures by race ethnicity", "种族分层单暴露（加和位不足时的种族补充；内容与 Fig1 右栏同源）。", "- Grouping：race")
 }
 
 # ── checklist manifest ─────────────────────────────────────────────────────
@@ -658,7 +659,12 @@ manifest <- data.frame(
   present = c(fig_ok2, tab_ok),
   stringsAsFactors = FALSE
 )
-write.csv(manifest, file.path(rs, "Feiler2026_full_checklist_manifest.csv"), row.names = FALSE)
+dir.create(file.path(rs, "_delivery_workspace", "curate_meta"), recursive = TRUE, showWarnings = FALSE)
+write.csv(
+  manifest,
+  file.path(rs, "_delivery_workspace", "curate_meta", "full_checklist_manifest.csv"),
+  row.names = FALSE
+)
 message("Checklist: ", sum(manifest$present), "/", nrow(manifest), " present")
 print(manifest[!manifest$present, , drop = FALSE])
 

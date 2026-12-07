@@ -34,9 +34,12 @@ ff <- resolve_plot_font_family("Times New Roman")
 study <- .study_cand[file.exists(.study_cand)][1L]
 if (!nzchar(study %||% "")) stop("study root not found")
 unit <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026")
-ckpt <- file.path(study, "checkpoints/_shared/main")
-rs_fig <- file.path(unit, "Results_Summary/Figures/pdf")
-rs_tab <- file.path(unit, "Results_Summary/Tables")
+side_ck <- Sys.getenv("HASHIMOTO_SIDE_CKPT", unset = "")
+side_rs <- Sys.getenv("HASHIMOTO_SIDE_RS", unset = "")
+ckpt <- if (nzchar(side_ck)) side_ck else file.path(study, "checkpoints/_shared/main")
+rs_root <- if (nzchar(side_rs)) side_rs else file.path(unit, "Results_Summary")
+rs_fig <- file.path(rs_root, "Figures/pdf")
+rs_tab <- file.path(rs_root, "Tables")
 code_path <- file.path(study, "data/RawData/Envrioment_code.RData")
 base_path <- file.path(study, "data/RawData/D01_baseline_NHANES_1125_1159.RData")
 cycle_lab <- "2011-2012"
@@ -392,7 +395,7 @@ message("wrote ", out, " n_voc=", length(ord), " n_points=", nrow(plot_df))
 print(utils::head(res_o[order(res_o$P), c("Exposure", "OR", "CI_low", "CI_high", "P", "q")], 15))
 
 # image_information（与 PDF 同源）
-md_dir <- file.path(unit, "Results_Summary", "Figures", "image_information")
+md_dir <- file.path(rs_root, "Figures", "image_information")
 dir.create(md_dir, recursive = TRUE, showWarnings = FALSE)
 unlink(file.path(md_dir, "Figure 1. Individual exposures and Hashimoto.md"))
 top5 <- utils::head(res_o[order(res_o$P), , drop = FALSE], 5)
@@ -408,7 +411,7 @@ md1 <- c(
   "",
   "## 图面说明",
   "",
-  "三栏森林图（对齐 Feiler Environ Res 2026 Fig.1 版式）：左 Overall（绿）、中 By Sex（Female 粉 / Male 青，dodge）、右 By Ethnicity（White 蓝 / Black 粉红 / Hispanic 绿，dodge）。",
+  "三栏森林图：左 Overall（绿）、中 By Sex（Female 粉 / Male 青，dodge）、右 By Ethnicity（White 蓝 / Black 粉红 / Hispanic 绿，dodge）。",
   "横轴为调查加权 logistic 的 **OR（95% CI）per doubling**（暴露取肌酐校正后 log2）；虚线 OR=1。",
   paste0(
     "协变量（lean Model 2）：",

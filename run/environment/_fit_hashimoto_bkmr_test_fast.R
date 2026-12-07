@@ -11,7 +11,13 @@ suppressPackageStartupMessages(library(bkmr))
 )
 study <- .study_cand[file.exists(.study_cand)][1L]
 if (!nzchar(study %||% "")) stop("study root not found")
-ckpt <- file.path(study, "checkpoints/_shared/main")
+side_ck <- Sys.getenv("HASHIMOTO_SIDE_CKPT", unset = "")
+ptr <- Sys.getenv("HASHIMOTO_SIDE_CKPT_FILE", unset = "")
+if (!nzchar(side_ck) && nzchar(ptr) && file.exists(ptr)) {
+  side_ck <- trimws(readLines(ptr, n = 1L, warn = FALSE))
+}
+ckpt <- if (nzchar(side_ck)) side_ck else file.path(study, "checkpoints/_shared/main")
+message("BKMR ckpt=", ckpt)
 
 pick <- NULL
 for (nm in c("step14_remove_outliers.rds", "remove_outliers.rds",

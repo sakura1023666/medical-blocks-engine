@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Rewrite non-serif PDF text to Times New Roman (delivery figures).
+
+Skips Figure 1 flowcharts (often laid out in Illustrator; do not reflow).
+Vector drawings are kept. Text spans are redacted and rewritten in Times
+New Roman at the original size, shrunk only if the string would exceed the box.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+SKIP_RE = re.compile(r"^Figure\s+1\b", re.I)
+ALREADY = re.compile(
+    r"TimesNewRoman|Times New Roman|LiberationSerif|NimbusRom|DejaVuSerif|NimbusRoman",
+    re.I,
+)
+
+
+def _should_skip(path: Path) -> bool:
+    return bool(SKIP_RE.search(path.name))
+
+
+def force_times(path: Path) -> int:
+    import fitz
+
+    if _should_skip(path):
+        print(f"skip-fig1 {path.name}")
+        return 0
+    doc = fitz.open(path)
+    n = 0
+    fontfile = None
+    for cand in (
+        "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+    ):
+        if Path(cand).is_file():
+            fontfile = cand
+            break
+    # fc-list name "Times New Roman" may live elsewhere
+    if fontfile is None:
+        import subprocess
+
+        try:
+            out = subprocess.check_output(
+                ["fc-list", "Times New Roman", "file"], text=True
+            )
+            for line in out.splitlines():
+                fp = line.split(":", 1)[0].strip()
+                if fp.lower().endswith((".ttf", ".otf")) and Path(fp).is_file():
+                    fontfile = fp
+                    break
+        except Exception:
+            fontfile = None
+    if not fontfile:
+        print(f"SKIP {path.name}: Times New Roman font file not found", file=sys.stderr)
+        doc.close()
+        return 0
+
+    tfont = fitz.Font(fontfile=fontfile)
+    for page in doc:
+        spans = []
+        d = page.get_text("dict")
+        for block in d.get("blocks", []):
+            if block.get("type") != 0:
+                continue
+            for line in block.get("lines", []):
+                for s in line.get("spans", []):
+                    font = s.get("font") or ""
+                    text_raw = s.get("text") or ""
+                    if not text_raw:
+                        continue
+                    if ALREADY.search(font) and "_" not in text_raw:
+                        continue
+                    s = dict(s)
+                    s["text"] = text_raw.replace("_", " ")
+                    spans.append(s)
+        if not spans:
+            continue
+        for s in spans:
+            page.add_redact_annot(fitz.Rect(s["bbox"]), fill=(1, 1, 1))
+        page.apply_redactions(images=0, graphics=0)
+        for s in spans:
+            rect = fitz.Rect(s["bbox"])
+            text = s.get("text") or ""
+            size = float(s.get("size") or 8)
+            color = s.get("color") or 0
+            if isinstance(color, int):
+                rgb = (
+                    ((color >> 16) & 255) / 255,
+                    ((color >> 8) & 255) / 255,
+                    (color & 255) / 255,
+                )
+            else:
+                rgb = (0, 0, 0)
+            # shrink to fit the original box
+            tw = tfont.text_length(text, fontsize=size)
+            if tw > rect.width and tw > 0 and rect.width > 1:
+                size = max(4.0, size * (rect.width / tw) * 0.98)
+            page.insert_font(fontname="TNR", fontfile=fontfile)
+            page.insert_text(
+                (rect.x0, rect.y1 - 0.5),
+                text,
+                fontname="TNR",
+                fontfile=fontfile,
+                fontsize=size,
+                color=rgb,
+            )
+            n += 1
+    if n:
+        tmp = path.with_suffix(".times.tmp.pdf")
+        doc.save(tmp, garbage=4, deflate=True)
+        doc.close()
+        tmp.replace(path)
+        print(f"times {path.name}: {n} spans")
+    else:
+        doc.close()
+        print(f"ok {path.name}: 0")
+    return n
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paths", nargs="*")
+    ap.add_argument("--dir", default=None)
+    args = ap.parse_args()
+    files: list[Path] = []
+    if args.dir:
+        files.extend(sorted(Path(args.dir).glob("*.pdf")))
+    files.extend(Path(p) for p in args.paths)
+    if not files:
+        print("no pdf", file=sys.stderr)
+        return 1
+    total = 0
+    for f in files:
+        if f.is_file():
+            total += force_times(f)
+    print(f"TOTAL_SPANS\t{total}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

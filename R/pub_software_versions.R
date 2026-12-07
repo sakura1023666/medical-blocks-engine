@@ -154,6 +154,17 @@ pub_write_software_versions <- function(index_root, project_root = NULL, config 
       exclude <- unique(c(exclude, "survival", "survminer", "cmprsk", "mediation"))
       extra <- unique(c(extra, "forestploter", "glmnet", "pROC", "car"))
     }
+    ## 发病 / 横断面关联：不列未使用的 Cox、竞争风险、LASSO、mediation 包；补 survey
+    is_incidence <- identical(st, "incidence") || identical(mk, "incidence")
+    if (isTRUE(is_incidence) && !isTRUE(is_tcf) && !isTRUE(is_ml_inc)) {
+      blocks <- as.character((config$pipeline %||% list())$blocks %||% character(0))
+      drop_inc <- c("survival", "survminer", "cmprsk", "mediation")
+      if (!any(grepl("lasso|glmnet", blocks, ignore.case = TRUE))) {
+        drop_inc <- c(drop_inc, "glmnet")
+      }
+      exclude <- unique(c(exclude, drop_inc))
+      extra <- unique(c(extra, "forestploter", "pROC", "car", "survey"))
+    }
     ## ML 分类器 / SHAP / Shiny：必须登记版本（防 Methods_software_versions 只剩 15 包）
     is_ml_kind <- identical(mk, "ml") ||
       !is.null(config$ml_batch) ||

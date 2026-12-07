@@ -21,9 +21,21 @@ from matplotlib.font_manager import FontProperties, findfont
 from matplotlib.patches import FancyArrowPatch, Rectangle
 from openpyxl import load_workbook
 
-PROJ = Path(
-    "/mnt/g/02block_result/63_SSD/LPA_Network_Mediaton_42214160/by_index/main_full_sample"
-)
+import os
+import sys
+
+def _resolve_proj() -> Path:
+    for i, a in enumerate(sys.argv):
+        if a == "--project" and i + 1 < len(sys.argv):
+            return Path(sys.argv[i + 1]).resolve()
+    env = os.environ.get("SSD_PROJECT_ROOT", "").strip()
+    if env:
+        return Path(env).resolve()
+    return Path(
+        "/mnt/g/02block_result/63_SSD/LPA_Network_Mediaton_42214160/by_index/main_full_sample"
+    )
+
+PROJ = _resolve_proj()
 OUT_PDF = PROJ / "summary_results/Figures/pdf/Figure 4. Mediation path diagram.pdf"
 OUT_MD = PROJ / "summary_results/Figures/image_information/Figure 4. Mediation path diagram.md"
 WS = PROJ / "summary_results_delivery_workspace"

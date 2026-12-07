@@ -181,6 +181,7 @@ config <- list(
   ),
 
   # 预声明调整集（Q4）：人口学；情绪共变（PHQ9/GAD7）默认不进主中介，敏感性另开
+  # 分离单中介（Table 6 主文）；真平行联合 SEM 见 parallel_path_sem
   parallel_competing_mediation = list(
     exposure = "PHQ15",
     mediators = c("SSD12", "Whiteley8"),
@@ -189,6 +190,26 @@ config <- list(
     sims = 5000L,
     seed = 1234L,
     compare_indirect = TRUE
+  ),
+
+  # 真平行路径 SEM（两中介同进结局；S1 Panel A / S6 敏感性同源）
+  parallel_path_sem = list(
+    exposure = "PHQ15",
+    mediators = c("SSD12", "Whiteley8"),
+    outcome = "WHODAS",
+    covariates = c("age", "sex_f"),
+    sex_col = "sex",
+    estimator = "MLR",
+    run_fiml = TRUE,
+    run_mice = TRUE,
+    mice_m = 5L,
+    mice_maxit = 10L,
+    mice_seed = 42L,
+    run_product_boot = TRUE,
+    boot_B = 2000L,
+    boot_seed = 1234L,
+    class_col = "LCA_class",
+    drop_na_class = TRUE
   ),
 
   complex_network_profile_batch = list(
@@ -246,7 +267,11 @@ pipeline <- list(
     "baseline_multiclass",
     "sem_cfa_discriminant",
     "parallel_competing_mediation",
+    "parallel_path_sem",
     "complex_network_profile_batch",
+    "complex_network_lca_panels",
+    "complex_network_centrality_panels",
+    "latent_profile_domain_profiles",
     "clinical_threshold_dca",
     "correlation"
   ),

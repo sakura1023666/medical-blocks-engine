@@ -215,14 +215,21 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
     "the study outcome"
   }
   ## 必须用「当前指标」；禁止默认 index_vars[[1]]（批量首项如 TCBI 会污染 UA_CR Methods）
-  exposure <- as.character(
-    proj$index_var %||% proj$exposure_var %||% proj$exposure %||%
-      (cfg$`_current_index` %||% character(0))[1L] %||%
-      (cfg$survival %||% list())$index_var %||%
-      mb$index_vars[[1L]] %||% cfg$index$vars[[1L]] %||%
-      (cfg$index$only %||% character(0))[1L] %||%
-      "the primary exposure index"
-  )[1L]
+  .pick_chr <- function(...) {
+    for (x in list(...)) {
+      x <- as.character(x %||% "")[1L]
+      if (nzchar(x) && !identical(tolower(trimws(x)), "na")) return(x)
+    }
+    ""
+  }
+  exposure <- .pick_chr(
+    proj$index_var, proj$exposure_var, proj$exposure,
+    (cfg$`_current_index` %||% character(0))[1L],
+    (cfg$survival %||% list())$index_var,
+    mb$index_vars[[1L]], cfg$index$vars[[1L]],
+    (cfg$index$only %||% character(0))[1L]
+  )
+  if (!nzchar(exposure)) exposure <- "the primary exposure index"
   if (exists("pipeline_display_label", mode = "function") &&
       nzchar(exposure) && !identical(exposure, "the primary exposure index")) {
     exposure <- as.character(pipeline_display_label(exposure))[1L]
@@ -258,8 +265,8 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
   mi_maxit <- suppressWarnings(as.integer((cfg$imputation %||% list())$max_iter %||%
     (cfg$imputation %||% list())$maxit %||% NA_integer_)[1L])
   outcome_in_mice <- (cfg$imputation %||% list())$outcome_in_mice
-  outcome_mice_note <- if (is.null(outcome_in_mice)) {
-    "Whether the outcome entered the imputation predictor matrix followed the study imputation block defaults. "
+  outcome_mice_note <- if (is.null(outcome_in_mice) || isFALSE(outcome_in_mice)) {
+    "The outcome column was held out of the imputation data and reattached afterwards, so it was not imputed and did not enter the predictor matrix. "
   } else if (isTRUE(outcome_in_mice)) {
     "The binary outcome was included in the imputation predictor matrix. "
   } else {
@@ -346,7 +353,10 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
       if (nzchar(weight_formula)) {
         paste0("Survey weights were constructed as: ", weight_formula, ". ")
       } else {
-        ""
+        paste0(
+          "The weight column was used as stored in the source extract. ",
+          "A cycle-scaling formula was not recorded in the study configuration and is not stated here. "
+        )
       },
       "Weighted percentages are paired with design-based tests as stated in table footnotes."
     )
@@ -356,7 +366,12 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
   mi <- cfg$imputation %||% list()
   m <- suppressWarnings(as.integer(mi$m %||% 5L)[1L])
   if (!is.finite(m) || m < 1L) m <- 5L
-  rubin <- isTRUE(mi$rubin_pool %||% TRUE)
+  ## m=1 不是多重插补；未显式打开 rubin_pool 时，只有 m≥2 才写 Rubin
+  rubin <- if (is.null(mi$rubin_pool)) {
+    is.finite(m) && m >= 2L
+  } else {
+    isTRUE(mi$rubin_pool) && is.finite(m) && m >= 2L
+  }
   fit_on <- tolower(trimws(as.character(mi$fit_on %||% "all")[1L]))
   pipe_blocks <- as.character((cfg$pipeline %||% list())$blocks %||% character(0))
   ## 若调用方把 pipeline 放在外层，finalize 时也可从 config$`_pipeline_blocks` 传入
@@ -382,6 +397,18 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
   }
   mi_note <- if (identical(as.character(mi$method %||% ""), "none")) {
     "Analyses used complete cases without multiple imputation."
+  } else if (is.finite(m) && m < 2L) {
+    paste0(
+      "Missing covariates were imputed once by chained equations ",
+      "(method = ", as.character(mi$method %||% "cart")[1L],
+      "; m = 1",
+      if (is.finite(mi_maxit)) paste0("; maxit = ", mi_maxit) else "",
+      if (is.finite(mi_seed)) paste0("; seed = ", mi_seed) else "",
+      "). ",
+      "This was a single completed dataset, not multiple imputation, and estimates were not pooled with Rubin's rules. ",
+      outcome_mice_note,
+      "Descriptive tables, regression models, RCS plots, and subgroup forests all used that same completed dataset."
+    )
   } else {
     paste0(
       "Missing covariates were handled with multiple imputation by chained equations ",
@@ -399,7 +426,7 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
           "Logistic / survey-weighted regression estimates were pooled across imputations with Rubin's rules. "
         }
       } else {
-        ""
+        "Regression tables used the first completed dataset rather than Rubin's rules. "
       },
       if (isTRUE(include_ml_section)) {
         "Operational steps (feature selection, KM/RCS/SHAP plots, descriptive tables) used the first completed dataset."
@@ -542,11 +569,18 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
     )
   } else {
     design_line <- paste0(
-      if (isTRUE(has_dual_db)) {
+      if (isTRUE(has_dual_db) && identical(split_mode, "dev_internal_ext")) {
         paste0(
           "This was a dual-database cross-sectional analysis of ", disease,
           " with development/internal validation in ", db_disp,
           " and external validation in ", sec_disp, "."
+        )
+      } else if (isTRUE(has_dual_db)) {
+        paste0(
+          "This was a dual-database cross-sectional analysis of ", disease,
+          " in parallel cohorts from ", db_disp, " and ", sec_disp,
+          ". Both cohorts used the same exposure and outcome coding. ",
+          sec_disp, " was not a held-out test of a model fitted in ", db_disp, "."
         )
       } else {
         paste0("This was a cross-sectional analysis of ", disease, " in ", db_disp, ".")
@@ -563,15 +597,26 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
     exposure_line <- paste0(
       "The primary exposure was ", exposure,
       if (nzchar(formula_txt)) {
-        paste0(" with formula ", formula_txt, ". ")
+        paste0(". The index was calculated as ", formula_txt, ". ")
+      } else if (isFALSE((cfg$index %||% list())$enable)) {
+        paste0(
+          " as the precomputed value stored in the source analytic table. ",
+          "This pipeline did not recompute the score, so no algebraic formula is stated. "
+        )
       } else {
-        " (composite index as defined in the study configuration). "
+        ". "
       },
       "The exposure entered models as a continuous variable and as quantiles with cut-points ",
       "aligned to the main regression table; the lowest quantile was the reference. ",
       "Tests for trend used the numeric quantile score. ",
       if (nzchar(outcome_def)) {
         outcome_def
+      } else if (isTRUE(is_incidence)) {
+        paste0(
+          "The binary outcome was prevalent ", disease,
+          " versus no ", disease,
+          " as coded in the source table. This was a cross-sectional contrast, not a follow-up incidence analysis."
+        )
       } else {
         paste0("The binary outcome was ", disease, ".")
       }
@@ -588,7 +633,12 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
       "Subgroup forests estimated the highest-versus-lowest quantile contrast within strata ",
       "on the full analytic sample (forest N = stratum totals). ",
       "Mediation total effects need not equal Table 2 highest-quantile ORs when exposure coding differs ",
-      "(continuous vs quantile); footnotes state the shared adjustment set when applicable."
+      "(continuous vs quantile); footnotes state the shared adjustment set when applicable.",
+      if (isFALSE((cfg$index %||% list())$enable)) {
+        " Variables named as score components on the inclusion flowchart were not interpreted as mediators of the score."
+      } else {
+        ""
+      }
     )
     ml_line <- if (isTRUE(include_ml_section)) {
       paste0(
@@ -1131,11 +1181,16 @@ ml_finalize_index_summary_results <- function(index_root,
           car = "Variance inflation factors"
         )
       } else {
-        c(
-          mice = "Multiple imputation (m=5; Rubin pool for regression)",
+        mi_m <- suppressWarnings(as.integer((config$imputation %||% list())$m %||% 5L)[1L])
+        mice_lab <- if (is.finite(mi_m) && mi_m < 2L) {
+          "Single imputation by chained equations (m=1; one completed dataset)"
+        } else {
+          "Multiple imputation (Rubin pool for regression when m >= 2)"
+        }
+        roles_inc <- c(
+          mice = mice_lab,
           survey = "NHANES complex survey design",
           rms = "Restricted cubic splines",
-          glmnet = "LASSO / elastic net",
           pROC = "ROC / AUC / DeLong",
           forestploter = "Subgroup forest plots",
           ggplot2 = "Publication figures",
@@ -1143,6 +1198,11 @@ ml_finalize_index_summary_results <- function(index_root,
           openxlsx = "SCI three-line tables",
           car = "Variance inflation factors"
         )
+        pipe_blocks <- as.character((config$pipeline %||% list())$blocks %||% character(0))
+        if (any(grepl("lasso|glmnet", pipe_blocks, ignore.case = TRUE))) {
+          roles_inc <- c(roles_inc, glmnet = "LASSO / elastic net")
+        }
+        roles_inc
       }
       ## 非 NHANES 课题去掉 survey 角色
       db <- toupper(as.character((config$project %||% list())$database %||% "")[1L])

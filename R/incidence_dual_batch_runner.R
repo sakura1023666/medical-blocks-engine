@@ -3077,6 +3077,8 @@ incidence_batch_curate_ml_pub_figures_dir <- function(figures_dir, cfg = list())
     identical(as.character(cfg$pub_figure_scheme %||% ""), "ml_dual_dev_ext") ||
     identical(as.character(cfg$pub_figures$scheme %||% ""), "ml_dual_standard") ||
     identical(as.character(cfg$pub_figures$scheme %||% ""), "ml_dual_dev_ext")
+  ## 发病 / 预后关联图不是 ML 定稿：禁止在这里删 ROC、箱线、中介，或把亚组改号成 Figure 5
+  if (!isTRUE(.is_ml_pub)) return(invisible(0L))
   omit_s2 <- !isFALSE(cfg$omit_figure_s2 %||% cfg$ml_batch$omit_figure_s2 %||%
                         cfg$incidence_batch$omit_figure_s2 %||% .is_ml_pub)
   if (omit_s2) {

@@ -20,6 +20,12 @@ alwaysApply: true
 | 按指标锁定全文调整集 | `config$cum_egdr_kmeans$force_adjust_by_index` → `ckm_stroke_model_sets` / rebuild |
 | 引擎级中期（客户名可配；可关日期） | `ckm_stroke_write_midterm_report`（rebuild 末自动；默认 `midterm_client=故墙`，`midterm_no_date=TRUE` → 封面无分析日期） |
 | Fig1 底部分叉按实际 k | `ckm_stroke_fig1_flowchart`（只画 n>0 的 Class；k=3 不留 Class4） |
+| ELSA MASLD Fig1 数据驱动 | `ckm_stroke_elsa_masld_fig1_attrition`（`attrition_pool`+Wave2004=9432；**禁硬编码 11050**） |
+| RCS 非线性叙事跟图面 P | `ckm_stroke_rcs_nonlinear_narrative`（禁写死「都不显著」） |
+| 百分比一位小数（含 `.0`） | `ckm_stroke_n_pct` + `pub_xlsx_scrub_display` **禁剥** `(n.0)`、裸 `(n)`→`(n.0)` |
+| RCS P 标注禁 `= <` | `ckm_stroke_rcs_one_panel` → `P for overall <0.001` |
+| 森林图面字形 | `≥` / `kg/m²` / en-dash / `95% CI`（禁 ASCII 降级） |
+| 表脚禁引擎腔句 | `ref_reason` 不含 empirically / a priori |
 | rebuild 末结构 QC | `rebuild_publication_elsa_osteoporosis.R` → `pub_qc_run_after_project`（`MEDICAL_BLOCKS_AUTO_PUB_QC=0` 可关） |
 | Table1 章节加粗 | `ckm_stroke_style_table1_xlsx` |
 | RCS：P/Ref 在 subtitle+caption（防 collision FAIL） | `ckm_stroke_rcs_one_panel` |
@@ -61,7 +67,7 @@ alwaysApply: true
 2b. **类别 Table2 全 NE（参照类 0 事件 / 分离）**：连续已显著时，引擎自动换 k（**优先 k=2**，再 3/4）并重锚定类别，直到类别 OR 可估；`model1_cascade_fix_class_ne=TRUE`（默认）。pipeline_unit 须含 `model1_scheme_cascade`。
 2c. **分位最高档 Model1 NS**：连续+类别已过门但三分位（或当前 `n_quantile`）最高 vs 最低仍 NS 时，固定 k，按 `model1_cascade_n_quantile`（默认 **3→4→2→5**）自动重切分位并锁定首个 Model1 显著方案；全试仍 NS 则**保留基线分位**（不因分位 NS 把指标打成 failed）。`model1_cascade_fix_quantile_ns=TRUE`（默认）。
 3. **发表定稿走 rebuild**：workers 产出是草稿；定稿 Tables/Figures/Methods/软件版本以 rebuild / redraw 末尾 `ckm_stroke_finalize_summary_delivery` 为准。
-4. **Fig3 默认口径**：RCS 3 knots；面板 Overall \| BMI&lt;30 \| Age≥60；S1 可用访视月 futime。
+4. **Fig3 默认口径**：RCS 3 knots；面板 Overall \| BMI&lt;30 \| Age≥60。**ELSA MASLD**：Table S1 / Fig S1 与主 Cox 同为固定 4 年区间（禁 interview-month 半句）；骨质疏松方案若另有月随访须图注/脚注写实，不得与 MASLD 串台。
 5. **tmp / 课题 scripts 热修用完即删**；可复用逻辑必须回写 `Blocks/76/`（各块只经 `00common_ckm_helpers.R` 加载）+ `R/literature_ckm_cum_egdr.R` / `R/cum_egdr_kmeans_pub.R` + 薄 `run/cum_egdr_kmeans_ckm/`；禁止 `_archive/` / `/tmp` 堆方法。
 6. **`summary_results` 交付白名单（全项目同口径）**：根目录只留 `Figures/`、`Tables/`、`Methods_statistical_analysis.md`、`Methods_software_versions.txt`、`*中期*.pdf`。`code/`、`README`、`_internal`、`reports`、`_raster_audit` 等 prune 到同级 `*_delivery_workspace/`。禁止再交「仅 Figures+Tables」半成品。
 7. **展示层**：表/图/image_information **禁止编程下划线**；字体 **Times New Roman**（finalize 强制 `pub_delivery_scrub_display`；QC Layer A3/A4）。
@@ -74,7 +80,8 @@ alwaysApply: true
 - [ ] 交付根有 `Methods_statistical_analysis.md` + `Methods_software_versions.txt`；Table2 脚注含 Software 行
 - [ ] 交付根无 README/code/_internal/reports（已 prune）
 - [ ] Fig3/S1 collision 无 `FIX BEFORE DELIVERY`（P/Ref 在区外）
-- [ ] 发表 Tables 无 `Flowchart_attrition.csv` / `*_forest_rows.csv`（应在 `_internal`）
+- [ ] 发表 Tables 无 `Flowchart_attrition.csv` / `*_forest_rows.csv`（应在 `_internal`；MASLD 可核副本可放 `Data/Flowchart_attrition.csv`）
+- [ ] **MASLD**：Fig1 n0=Wave2004 行数（禁 11050）；Methods Age=Wave2；RCS md 跟图面非线性 P；Cox/S1=固定 4 年
 - [ ] 未复活 `_archive/` 或 `tmp/` 一次性脚本
 - [ ] Nature P0 清零后出中期 PDF，再 prune 一次
 

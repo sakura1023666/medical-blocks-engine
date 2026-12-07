@@ -379,7 +379,7 @@ for (f in list.files(fig_dir, pattern = "\\.pdf$")) {
   stem <- sub("\\.pdf$", "", f)
   write_md(
     stem,
-    paste0("交付图：", stem, "。角色对齐 Feiler Environ Res 2026 → 桥本 DN 键对照。"),
+    paste0("交付图：", stem, "。"),
     "暴露：尿液校正环境毒物；结局：桥本 DN；数据库：NHANES；权重 new Weight=WTSA2YR/C（2011-2012 尿 VOC/PAH/砷/金属 subsample A）。"
   )
 }

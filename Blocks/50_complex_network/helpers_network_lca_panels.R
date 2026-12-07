@@ -60,10 +60,7 @@ for (k in ks) {
   message(tag, " n=", fit$n, " edges_ok=", !is.null(fit$adj))
 }
 
-avg_lay <- tryCatch(
-  qgraph::averageLayout(layouts_in, layout = "spring"),
-  error = function(e) NULL
-)
+# deliberately NOT averageLayout — each class gets its own spring layout
 
 out_pdf <- file.path(proj, "summary_results/Figures/pdf")
 out_md <- file.path(proj, "summary_results/Figures/image_information")
@@ -79,9 +76,16 @@ if (file.exists(old2)) {
   unlink(old2)
 }
 
-out_fig2 <- file.path(out_pdf, "Figure 2. Network by LCA class.pdf")
-grDevices::cairo_pdf(out_fig2, width = 11, height = 3.9, family = ff)
-par(mfrow = c(1, length(tags)), family = ff, mar = c(1, 1, 2.5, 1))
+# Two-line bottom captions (paper-like; not 3-line wraps)
+.cap_lines <- list(
+  C1 = c("C1: Low Disability \u2013", "Mild Symptom Burden Group"),
+  C2 = c("C2: Moderate Disability \u2013", "Elevated Distress Group"),
+  C3 = c("C3: High Disability \u2013", "Severe Symptom Burden Group")
+)
+
+out_fig2_tmp <- tempfile(fileext = ".pdf")
+grDevices::cairo_pdf(out_fig2_tmp, width = 11, height = 4.4, family = ff)
+par(mfrow = c(1, length(tags)), family = ff, mar = c(3.6, 0.6, 2.4, 0.6))
 for (tag in tags) {
   adj <- ads[[tag]]
   n <- ns[[tag]]
@@ -95,18 +99,26 @@ for (tag in tags) {
   qgraph::qgraph(
     adj,
     labels = labs,
-    layout = if (!is.null(avg_lay)) avg_lay else "spring",
+    layout = "spring",
     theme = "colorblind",
     title = paste0(tag, " (n = ", format(n, big.mark = ","), ")"),
     title.cex = 1.15,
     label.cex = 0.9,
     vsize = 9
   )
+  cap <- .cap_lines[[tag]]
+  if (is.null(cap)) cap <- c(tag, "")
+  mtext(cap[[1]], side = 1, line = 1.15, cex = 0.95, font = 2, family = ff)
+  mtext(cap[[2]], side = 1, line = 2.35, cex = 0.95, font = 2, family = ff)
 }
 grDevices::dev.off()
+out_fig2 <- file.path(out_pdf, "Figure 2. Network by LCA class.pdf")
+ok <- file.copy(out_fig2_tmp, out_fig2, overwrite = TRUE)
+if (!isTRUE(ok)) stop("copy Fig2 failed: ", out_fig2)
+unlink(out_fig2_tmp)
 message("wrote ", out_fig2)
 
-# Keep/update single-class detail panels as Figure 3–5
+# Single-class detail panels as Figure S1–S3 (main Fig 3 = centrality; see redraw_fig3_*)
 for (idx in seq_along(tags)) {
   tag <- tags[[idx]]
   adj <- ads[[tag]]
@@ -114,19 +126,22 @@ for (idx in seq_along(tags)) {
   if (is.null(adj)) next
   labs <- unname(lab_map[colnames(adj)])
   labs[is.na(labs)] <- colnames(adj)
-  fp <- file.path(out_pdf, sprintf("Figure %d. Network %s.pdf", idx + 2L, tag))
-  grDevices::cairo_pdf(fp, width = 6, height = 6, family = ff)
+  fp <- file.path(out_pdf, sprintf("Figure S%d. Network %s.pdf", idx, tag))
+  tpdf <- tempfile(fileext = ".pdf")
+  grDevices::cairo_pdf(tpdf, width = 6, height = 6, family = ff)
   par(family = ff, mar = c(1, 1, 2.2, 1))
   qgraph::qgraph(
     adj,
     labels = labs,
-    layout = if (!is.null(avg_lay)) avg_lay else "spring",
+    layout = "spring",
     theme = "colorblind",
     title = paste0(tag, " (n = ", format(n, big.mark = ","), ")"),
     label.cex = 0.95,
     vsize = 10
   )
   grDevices::dev.off()
+  file.copy(tpdf, fp, overwrite = TRUE)
+  unlink(tpdf)
 }
 
 # Overall as Figure S or keep numbered after networks — put as Figure 2a archived; write Overall as unnumbered archive
@@ -140,7 +155,7 @@ if (!is.null(fit_o$adj)) {
   qgraph::qgraph(
     fit_o$adj,
     labels = labs,
-    layout = if (!is.null(avg_lay)) avg_lay else "spring",
+    layout = "spring",
     theme = "colorblind",
     title = paste0("Overall (n = ", format(fit_o$n, big.mark = ","), ")"),
     label.cex = 0.95,
@@ -159,7 +174,10 @@ writeLines(c(
     "按 LCA 三类（C1/C2/C3）分层的 EBICglasso 心理网络三栏拼图。",
     "节点为 7 个量表总分：PHQ-15、SSS-8、SSD-12、Whiteley-8、WHO-DAS、PHQ-9、GAD-7。",
     "角色对齐参考文献 Fig2（按潜剖面分网）；原文为条目节点，本图为量表总分节点。",
-    "三类共用 averageLayout 便于对照。"
+    "每栏独立 spring 布局（非 averageLayout）。",
+    "图下两行标注：C1 Low Disability – Mild Symptom Burden Group；",
+    "C2 Moderate Disability – Elevated Distress Group；",
+    "C3 High Disability – Severe Symptom Burden Group。"
   ),
   "",
   "## 分析上下文",
@@ -167,6 +185,7 @@ writeLines(c(
   "- 分层: polytomous LCA K=3（DAS1–12）",
   paste0("- 各类 n: ", n_str),
   "- 节点: 7 个量表总分",
+  "- 布局: independent spring per class",
   "- 估计: EBICglasso, gamma=0.5",
   "- 数据库: Hospital outpatient",
   ""
@@ -179,30 +198,27 @@ unlink(file.path(out_md, "Figure 2. Network Overall.md"))
 methods <- file.path(proj, "summary_results/Methods_statistical_analysis.md")
 if (file.exists(methods)) {
   txt <- paste(readLines(methods, warn = FALSE), collapse = "\n")
-  if (!grepl("three class-specific networks|Network by LCA class", txt)) {
+  net_sentence <- paste0(
+    "EBICglasso networks (qgraph; γ = 0.5) were estimated within each LCA class (C1–C3) ",
+    "using seven scale totals (PHQ-15, SSS-8, SSD-12, Whiteley-8, WHO-DAS, PHQ-9, GAD-7). ",
+    "Figure 2 presents the three class-specific networks side-by-side with independent spring layouts ",
+    "(role-aligned with the index paper's profile-stratified Figure 2; nodes are scale totals, not items). ",
+    "Case-drop bootstrap summarized correlation stability (CS) for strength."
+  )
+  if (grepl("shared average layout", txt)) {
+    txt <- gsub("shared average layout", "independent spring layouts", txt, fixed = TRUE)
+    writeLines(txt, methods)
+    message("Methods: averageLayout → independent spring")
+  } else if (!grepl("independent spring layouts|Network by LCA class", txt)) {
     txt <- sub(
       "EBICglasso networks \\(bootnet/qgraph; γ = 0.5\\) were estimated overall and within LCA classes using scale totals \\(PHQ-15, SSS-8, SSD-12, Whiteley-8, WHO-DAS, PHQ-9, GAD-7\\)\\. Case-drop bootstrap \\(nBoots = 200\\) summarized correlation stability \\(CS\\) for strength\\. Strata below the configured minimum n were skipped for formal network reporting\\.",
-      paste0(
-        "EBICglasso networks (qgraph; γ = 0.5) were estimated within each LCA class (C1–C3) ",
-        "using seven scale totals (PHQ-15, SSS-8, SSD-12, Whiteley-8, WHO-DAS, PHQ-9, GAD-7). ",
-        "Figure 2 presents the three class-specific networks side-by-side with a shared average layout ",
-        "(role-aligned with the index paper's profile-stratified Figure 2; nodes are scale totals, not items). ",
-        "Case-drop bootstrap summarized correlation stability (CS) for strength."
-      ),
+      net_sentence,
       txt
     )
-    # fallback shorter replace of Psychological networks section body
-    if (!grepl("shared average layout", txt)) {
+    if (!grepl("independent spring layouts", txt)) {
       txt <- sub(
         "(## Psychological networks\\n\\n)([^#]+)",
-        paste0(
-          "\\1",
-          "EBICglasso networks (qgraph; γ = 0.5) were estimated within each LCA class (C1–C3) ",
-          "using seven scale totals (PHQ-15, SSS-8, SSD-12, Whiteley-8, WHO-DAS, PHQ-9, GAD-7). ",
-          "Figure 2 presents the three class-specific networks side-by-side with a shared average layout ",
-          "(role-aligned with the index paper's profile-stratified Figure 2; nodes are scale totals, not items). ",
-          "Case-drop bootstrap summarized correlation stability (CS) for strength.\n\n"
-        ),
+        paste0("\\1", net_sentence, "\n\n"),
         txt
       )
     }

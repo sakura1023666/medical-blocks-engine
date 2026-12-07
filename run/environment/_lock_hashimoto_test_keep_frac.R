@@ -12,7 +12,15 @@ stopifnot(is.finite(kf), kf > 0, kf <= 1)
 suppressPackageStartupMessages(library(survey))
 `%||%` <- function(a, b) if (is.null(a) || (length(a) == 1L && is.na(a))) b else a
 
-study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+study <- {
+  cands <- c(
+    "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383",
+    "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+  )
+  hit <- cands[file.exists(cands)][1L]
+  if (is.na(hit)) stop("study root not found")
+  hit
+}
 data_dir <- file.path(study, "data")
 ckpt <- file.path(study, "checkpoints/_shared/main")
 out_keep <- file.path(data_dir, "TEST_ONLY_control_subsample_bkmr_keep_ids.txt")
@@ -71,9 +79,14 @@ wts <- weight_sets[[wn]]
 
 voc <- grep("^URX", names(d), value = TRUE)
 voc <- setdiff(voc, c("URXUCR", "URXUcrea", "URXCREAT", "URXUMA", "URXU_SG", "URXHEM", "URXPHE"))
+# 与 assemble 检出率门控对齐：硬丢 AC/AS5；detect_gt_min >= 0.25
+voc <- setdiff(voc, c("URXUAC", "URXUAS5"))
 voc <- voc[vapply(voc, function(v) {
   x <- suppressWarnings(as.numeric(as.character(d[[v]])))
-  mean(is.finite(x)) >= 0.5
+  ok <- is.finite(x)
+  if (mean(ok) < 0.5 || sum(ok) < 30L) return(FALSE)
+  mn <- min(x[ok])
+  mean(x[ok] > mn + 1e-12) >= 0.25
 }, logical(1L))]
 
 age <- suppressWarnings(as.numeric(as.character(d$Age)))

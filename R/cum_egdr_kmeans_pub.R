@@ -113,13 +113,13 @@ ckm_stroke_pick_ref_class <- function(
     if (identical(direction, "higher_better")) {
       ref_cl <- names(which.max(means))[1L]
       reason <- sprintf(
-        "reference = highest %s mean class (%s, mean=%.3f); association direction estimated empirically (not assumed a priori)",
+        "reference = highest %s mean class (%s, mean=%.3f)",
         .t1_lab, ref_cl, as.numeric(means[[ref_cl]])
       )
     } else {
       ref_cl <- names(which.min(means))[1L]
       reason <- sprintf(
-        "reference = lowest %s mean class (%s, mean=%.3f); association direction estimated empirically (not assumed a priori)",
+        "reference = lowest %s mean class (%s, mean=%.3f)",
         .t1_lab, ref_cl, as.numeric(means[[ref_cl]])
       )
     }
@@ -432,8 +432,11 @@ ckm_stroke_write_forest_image_md <- function(
   stopifnot(is.data.frame(rows), nrow(rows) > 0L)
   ix <- as.character(index_lab %||% "index")[1L]
   dir.create(dirname(md_path), recursive = TRUE, showWarnings = FALSE)
-  eff_col <- intersect(c(paste0(effect_lab, " (95%CI)"), paste0(effect_lab, "(95%CI)"),
-                         "HR (95%CI)", "OR (95%CI)"), names(rows))[1L]
+  eff_col <- intersect(c(
+    paste0(effect_lab, " (95% CI)"), paste0(effect_lab, " (95%CI)"),
+    paste0(effect_lab, "(95% CI)"), paste0(effect_lab, "(95%CI)"),
+    "HR (95% CI)", "OR (95% CI)", "HR (95%CI)", "OR (95%CI)"
+  ), names(rows))[1L]
   if (is.na(eff_col) || !nzchar(eff_col)) {
     eff_col <- names(rows)[grepl("95%\\s*CI", names(rows), ignore.case = TRUE)][1L]
   }
@@ -1794,7 +1797,7 @@ ckm_stroke_build_table_s2_long <- function(
     pint <- ckm_stroke_lrt_pint(data_sg, class_col, sg$var, cov, is_hr = TRUE, outcome = outcome)
     rows[[length(rows) + 1L]] <- data.frame(
       Subgroup = sg$label, Variable = "", N = "", `Events, n (%)` = "",
-      `HR (95%CI)` = "", `P value` = "", `P for interaction` = ckm_stroke_fmt_p(pint),
+      `HR (95% CI)` = "", `P value` = "", `P for interaction` = ckm_stroke_fmt_p(pint),
       check.names = FALSE, stringsAsFactors = FALSE
     )
     levs <- levels(factor(data_sg[[sg$var]]))
@@ -1806,7 +1809,7 @@ ckm_stroke_build_table_s2_long <- function(
       rows[[length(rows) + 1L]] <- data.frame(
         Subgroup = lv, Variable = "", N = as.character(nrow(dsub)),
         `Events, n (%)` = ckm_stroke_events_cell(dsub[[outcome]]),
-        `HR (95%CI)` = "", `P value` = "", `P for interaction` = "",
+        `HR (95% CI)` = "", `P value` = "", `P for interaction` = "",
         check.names = FALSE, stringsAsFactors = FALSE
       )
       dsub[[class_col]] <- .ckm_relevel_class_safe(dsub[[class_col]], cmap$ref_semantic)
@@ -1833,7 +1836,7 @@ ckm_stroke_build_table_s2_long <- function(
           # 展示层用 "Class 1" 等；禁止 class1 / 去空格小写（禁下划线同类问题）
           Subgroup = "", Variable = paste0("  ", as.character(cl)[1L]),
           N = as.character(n), `Events, n (%)` = ev,
-          `HR (95%CI)` = hr_cell, `P value` = p_cell, `P for interaction` = "",
+          `HR (95% CI)` = hr_cell, `P value` = p_cell, `P for interaction` = "",
           check.names = FALSE, stringsAsFactors = FALSE
         )
       }
@@ -2219,6 +2222,145 @@ ckm_stroke_fig1_flowchart <- function(
 }
 
 # -----------------------------------------------------------------------------
+# ELSA MASLD Fig1：从 attrition_pool + Wave2004 底数驱动（禁止硬编码 11050=2008）
+# -----------------------------------------------------------------------------
+ckm_stroke_elsa_masld_fig1_attrition <- function(
+    attrition_pool_csv,
+    wave2004_csv = NULL,
+    n_analytic = NULL,
+    index_lab = "index",
+    min_age = 50L) {
+  if (!file.exists(attrition_pool_csv)) {
+    stop("MASLD attrition pool missing: ", attrition_pool_csv, call. = FALSE)
+  }
+  att <- utils::read.csv(attrition_pool_csv, stringsAsFactors = FALSE)
+  need <- c("ex_E1", "in3", "ex_E2", "ex_E3", "ex_E4", "cohort_final")
+  miss <- setdiff(need, names(att))
+  if (length(miss)) {
+    stop("attrition_pool missing columns: ", paste(miss, collapse = ", "), call. = FALSE)
+  }
+  n_age50 <- nrow(att)
+  n0 <- NA_integer_
+  if (!is.null(wave2004_csv) && nzchar(as.character(wave2004_csv)[1L]) &&
+      file.exists(as.character(wave2004_csv)[1L])) {
+    w2 <- utils::read.csv(as.character(wave2004_csv)[1L], stringsAsFactors = FALSE)
+    n0 <- as.integer(nrow(w2))
+  }
+  if (!is.finite(n0) || n0 < n_age50) {
+    # 文件名 token …_9432.csv 兜底（禁止误用 11050=Wave 2008）
+    bn <- if (!is.null(wave2004_csv)) basename(as.character(wave2004_csv)[1L]) else ""
+    tok <- suppressWarnings(as.integer(sub(".*_([0-9]+)\\.csv$", "\\1", bn)))
+    if (is.finite(tok) && tok >= n_age50) n0 <- tok
+  }
+  if (!is.finite(n0) || n0 < n_age50) {
+    stop(
+      "Cannot resolve Wave 2 (2004) n0 from wave2004 CSV (got ",
+      n0, "; age>=", min_age, " pool=", n_age50,
+      "). Refusing osteoporosis-style hardcoded 11050.",
+      call. = FALSE
+    )
+  }
+  if (identical(as.integer(n0), 11050L)) {
+    stop(
+      "Wave 2 (2004) n0 resolved to 11050 — that is the Wave 2008 file size. ",
+      "Pass ELSA-MASLD-wave2004-全体人群_9432.csv.",
+      call. = FALSE
+    )
+  }
+  e_age <- as.integer(n0 - n_age50)
+  if (e_age < 0L) e_age <- 0L
+  e_fu <- as.integer(sum(as.integer(att$ex_E1) == 1L, na.rm = TRUE))
+  n_fu <- as.integer(sum(as.integer(att$in3) == 1L, na.rm = TRUE))
+  e_prev <- as.integer(sum(as.integer(att$ex_E2) == 1L, na.rm = TRUE))
+  n_free <- as.integer(sum(as.integer(att$in3) == 1L & as.integer(att$ex_E2) == 0L, na.rm = TRUE))
+  e_out <- as.integer(sum(as.integer(att$ex_E3) == 1L, na.rm = TRUE))
+  n_out <- as.integer(sum(
+    as.integer(att$in3) == 1L & as.integer(att$ex_E2) == 0L & as.integer(att$ex_E3) == 0L,
+    na.rm = TRUE
+  ))
+  n_fin <- as.integer(n_analytic %||% sum(as.integer(att$cohort_final) == 1L, na.rm = TRUE))
+  if (!is.finite(n_fin) || n_fin < 1L) {
+    n_fin <- as.integer(sum(as.integer(att$cohort_final) == 1L, na.rm = TRUE))
+  }
+  e_incomplete <- as.integer(n_out - n_fin)
+  if (e_incomplete < 0L) e_incomplete <- 0L
+
+  ix <- as.character(index_lab %||% "index")[1L]
+  age_lab <- sprintf("Age < %d years at Wave 2", as.integer(min_age)[1L])
+  steps_remain <- c(n0, n_age50, n_fu, n_free, n_out, n_fin)
+  steps_excl <- c(NA_integer_, e_age, e_fu, e_prev, e_out, e_incomplete)
+  step_labs <- c(
+    "ELSA Wave 2 (2004) participants",
+    sprintf("Age \u2265 %d years at Wave 2", as.integer(min_age)[1L]),
+    "Present in Waves 4 and 6",
+    "No MASLD at Wave 4 (judgable)",
+    "Wave 6 MASLD status available",
+    sprintf("%s analytic cohort", ix)
+  )
+  excl_labs <- c(
+    NA_character_,
+    age_lab,
+    "Missing Wave 4 or Wave 6 interview",
+    "Prevalent MASLD / status unavailable at Wave 4",
+    "Wave 6 MASLD status unavailable",
+    sprintf("Incomplete two-wave %s / BMI", ix)
+  )
+  excl2_lab <- paste0(
+    "Excluded sequentially:\n",
+    "Missing Wave 4 or Wave 6\ninterview (n=%s)\n",
+    "Prevalent MASLD / unavailable\nat Wave 4 (n=%s)\n",
+    "Wave 6 MASLD status\nunavailable (n=%s)\n",
+    sprintf("Incomplete two-wave %s / BMI\n(n=%%s)", ix)
+  )
+  attr_list <- list(
+    n0 = n0, e1 = e_age, n1 = n_age50,
+    e2 = e_fu, e3 = e_prev, e4 = e_out, e5 = e_incomplete,
+    n_final = n_fin
+  )
+  list(
+    attrition = attr_list,
+    steps_remain = steps_remain,
+    steps_excl = steps_excl,
+    step_labs = step_labs,
+    excl_labs = excl_labs,
+    cohort_lab = "ELSA Wave 2 (2004) participants",
+    excl1_lab = sprintf("Excluded: %s\n(n=%%s)", age_lab),
+    eligible_lab = sprintf("Age \u2265 %d years at Wave 2\n(n=%%s)", as.integer(min_age)[1L]),
+    excl2_lab = excl2_lab,
+    note = NULL
+  )
+}
+
+#' RCS image_information 非线性一句：必须跟图面 P for non-linearity，禁止写死「都不显著」
+ckm_stroke_rcs_nonlinear_narrative <- function(panels, alpha = 0.05) {
+  ps <- vapply(panels, function(p) {
+    v <- attr(p, "rcs_p_nonlin")
+    if (is.null(v) || !is.finite(as.numeric(v)[1L])) return(NA_real_)
+    as.numeric(v)[1L]
+  }, numeric(1))
+  n <- length(ps)
+  n_sig <- sum(is.finite(ps) & ps < as.numeric(alpha)[1L], na.rm = TRUE)
+  n_fin <- sum(is.finite(ps))
+  if (n_fin < 1L) {
+    return("非线性检验 P 值未收获；不得编造显著/不显著判语。")
+  }
+  if (n_sig == n_fin) {
+    return(paste0(
+      "三块面板的非线性检验均显著（P for non-linearity < ",
+      format(alpha, trim = TRUE),
+      "）；剂量\u2013反应曲线呈弯曲。主叙述仍以全分析集总体关联为主，B/C 为分层稳健性。"
+    ))
+  }
+  if (n_sig == 0L) {
+    return("三块面板的非线性检验都不显著，主叙述跟全分析集的总体关联，B 和 C 是分层稳健性。")
+  }
+  sprintf(
+    "非线性检验在 %d/%d 块面板显著（P for non-linearity < %s）；主叙述跟全分析集总体关联，B/C 为分层稳健性。",
+    n_sig, n_fin, format(alpha, trim = TRUE)
+  )
+}
+
+# -----------------------------------------------------------------------------
 # RCS panel (Fig3 / S1)
 # -----------------------------------------------------------------------------
 ckm_stroke_rcs_one_panel <- function(
@@ -2278,6 +2420,11 @@ ckm_stroke_rcs_one_panel <- function(
     if (is.na(p)) return("NA")
     if (p < 0.001) "<0.001" else sprintf("%.3f", p)
   }
+  # 禁止 "P for overall = <0.001"（= 与 < 混排）；阈值词开头改用空格衔接
+  .fmtp_annot <- function(lab, p) {
+    s <- .fmtp(p)
+    if (grepl("^[<>]", s)) paste(lab, s) else paste0(lab, " = ", s)
+  }
   xname <- names(pp)[1]
   # 仅截横轴到中央分位；纵轴用 coord 裁切，禁止把点估计压成地板线
   pp <- pp[is.finite(pp[[xname]]) & pp[[xname]] >= x_lim[1] & pp[[xname]] <= x_lim[2], , drop = FALSE]
@@ -2293,7 +2440,11 @@ ckm_stroke_rcs_one_panel <- function(
   # 直方图高度映射到 log 轴可视高度
   h_df$ymin <- or_lo
   h_df$ymax <- or_lo * (or_hi / or_lo)^(0.20 * h_df$count / max(h_df$count, 1))
-  annot_lab <- sprintf("P for overall = %s\nP for non-linearity = %s", .fmtp(p_overall), .fmtp(p_nonlin))
+  annot_lab <- paste(
+    .fmtp_annot("P for overall", p_overall),
+    .fmtp_annot("P for non-linearity", p_nonlin),
+    sep = "\n"
+  )
   # P / Ref 放 subtitle+caption（绘图区外），避免与 vline/曲线 text-stroke FAIL
   p_rcs <- ggplot2::ggplot() +
     ggplot2::geom_rect(data = h_df, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
@@ -2462,7 +2613,7 @@ ckm_stroke_forest_free_stats <- function(
   sub_specs <- list(
     list(var = "Age_Group", label = "Age, years", drop = "Age"),
     list(var = "Gender", label = "Gender", drop = "Gender"),
-    list(var = "BMI_Group", label = "BMI, kg/m2", drop = "BMI"),
+    list(var = "BMI_Group", label = "BMI, kg/m\u00b2", drop = "BMI"),
     list(var = "Education", label = "Education", drop = "Education"),
     list(var = "Smoke_ne", label = "Smoke", drop = "Smoke"),
     list(var = "Drink_ne", label = "Drink", drop = "Drink"),
@@ -2472,7 +2623,7 @@ ckm_stroke_forest_free_stats <- function(
     list(var = "Dyslipidemia", label = "Dyslipidemia", drop = "Dyslipidemia")
   )
   sub_specs <- Filter(function(s) s$var %in% names(data), sub_specs)
-  effect_lab <- if (is_hr) "HR (95%CI)" else "OR (95%CI)"
+  effect_lab <- if (is_hr) "HR (95% CI)" else "OR (95% CI)"
   .pool_hit <- function(rows, cov, interaction = NULL) {
     if (is.null(imp)) return(NULL)
     sm <- .ckm_mice_pool_expo(imp, data, rows, expo, cov, is_hr, outcome, interaction)
@@ -2610,23 +2761,23 @@ ckm_stroke_forest_free_stats <- function(
   rownames(plot_df) <- NULL
   if (!nrow(plot_df)) stop("empty forest rows")
 
-  # 展示层：去掉易触发 CID / texttrace 合并的 Unicode（碰撞审计假阳性根因）
-  .ckm_forest_ascii <- function(x) {
+  # 发表交付保留 ≥ / ² / en-dash（客户图面卫生 P0）；grid 绘制已不依赖 forestploter texttrace
+  # 仅规范化 ASCII 兼容写法 → 正式字形；禁止再把 Unicode 压成 >= / kg/m2 / 连字符
+  .ckm_forest_pub_glyphs <- function(x) {
     x <- as.character(x %||% "")
-    x <- gsub("\u2265", ">=", x, fixed = TRUE)
-    x <- gsub("\u2264", "<=", x, fixed = TRUE)
-    x <- gsub("\u00b2", "2", x, fixed = TRUE)
-    x <- gsub("\u2013", "-", x, fixed = TRUE)
-    x <- gsub("\u2014", "-", x, fixed = TRUE)
-    x <- gsub("\u00d7", "x", x, fixed = TRUE)
+    x <- gsub(">=", "\u2265", x, fixed = TRUE)
+    x <- gsub("<=", "\u2264", x, fixed = TRUE)
+    x <- gsub("kg/m2", "kg/m\u00b2", x, fixed = TRUE)
+    x <- gsub("95%CI", "95% CI", x, fixed = TRUE)
+    x <- gsub("([0-9])-([0-9])", "\\1\u2013\\2", x)
     x
   }
   for (cn in names(plot_df)) {
     if (is.character(plot_df[[cn]]) || is.factor(plot_df[[cn]])) {
-      plot_df[[cn]] <- .ckm_forest_ascii(plot_df[[cn]])
+      plot_df[[cn]] <- .ckm_forest_pub_glyphs(plot_df[[cn]])
     }
   }
-  effect_lab <- .ckm_forest_ascii(effect_lab)
+  effect_lab <- .ckm_forest_pub_glyphs(effect_lab)
 
   est <- as.numeric(plot_df$`Point Estimate`)
   lo <- as.numeric(plot_df$Lower)
@@ -2693,7 +2844,7 @@ ckm_stroke_forest_free_stats <- function(
       as.character(expo_lab)[1L], sd_x
     )
   }
-  sd_note <- .ckm_forest_ascii(as.character(sd_note))
+  sd_note <- .ckm_forest_pub_glyphs(as.character(sd_note))
 
   # 逐格 grid 绘制（禁止 forestploter 整列 texttrace 膨胀 → collision FAIL）
   ckm_stroke_forest_draw_grid_pdf(
@@ -2982,7 +3133,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
   }
   cohort_para <- if (is_elsa && is_masld) {
     sprintf(
-      "Adults aged at least %s years at Wave 4 were eligible. Participants required Wave 2, Wave 4, and Wave 6 interviews. Incident MASLD was defined as Wave 6 DN = 1 among participants with Wave 4 DN = 0; Wave 2 DN was not used as an exclusion flag. The final analytic sample for %s comprised N = %s after requiring complete Wave 2 and Wave 4 exposure values.",
+      "Adults aged at least %s years at Wave 2 (2004) were eligible; Table 1 Age is reported at Wave 4 (risk-origin covariates). Participants required Wave 2, Wave 4, and Wave 6 interviews. Incident MASLD was defined as Wave 6 DN = 1 among participants with Wave 4 DN = 0; Wave 2 DN was not used as an exclusion flag. The final analytic sample for %s comprised N = %s after requiring complete Wave 2 and Wave 4 exposure values.",
       as.integer(min_age)[1L], ix, n_txt
     )
   } else if (is_elsa) {
@@ -3410,12 +3561,35 @@ ckm_stroke_finalize_summary_delivery <- function(
     res <- pub_prune_delivery_root(sr, keep_raster = FALSE)
     moved <- res$moved %||% character(0)
   }
-  # 白名单：根目录只留 Figures/Tables/Methods_*.md|txt/*中期*.pdf
-  # （prune 已执行；此处再断言，失败只警告不阻断）
+  # 同步 Data/ + 项目信息.md（34 提取原始数据与课题说明；全项目交付白名单）
+  .proj_guess <- tryCatch({
+    cand <- normalizePath(sr, winslash = "/", mustWork = FALSE)
+    out <- NA_character_
+    for (i in seq_len(4L)) {
+      cand <- dirname(cand)
+      if (dir.exists(file.path(cand, "data")) || dir.exists(file.path(cand, "Data")) ||
+          file.exists(file.path(cand, "项目信息.md"))) {
+        out <- cand
+        break
+      }
+    }
+    out
+  }, error = function(e) NA_character_)
+  if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+    try(
+      pub_delivery_ensure_project_assets(
+        sr,
+        project_root = if (!is.na(.proj_guess)) .proj_guess else NULL
+      ),
+      silent = TRUE
+    )
+  }
+  # 白名单：Figures/Tables/Methods_*/中期 PDF + Data/ + 项目信息.md
   if (isTRUE(prune)) {
     allow_root <- c(
-      "Figures", "Tables",
-      "Methods_statistical_analysis.md", "Methods_software_versions.txt"
+      "Figures", "Tables", "Data", "Shiny", "ShinyApp",
+      "Methods_statistical_analysis.md", "Methods_software_versions.txt",
+      "项目信息.md"
     )
     left <- list.files(sr, all.files = FALSE, no.. = TRUE)
     bad <- setdiff(left, c(allow_root, left[grepl("\u4e2d\u671f", left)]))

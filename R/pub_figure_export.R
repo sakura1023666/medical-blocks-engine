@@ -169,7 +169,11 @@ pub_figure_drop_raster_dirs <- function(figures_dir) {
   dbs <- .pub_figure_db_labels(meta)
   if (!length(dbs)) return("")
   if (isTRUE(meta$combined) && length(dbs) >= 2L) {
-    return(sprintf("（%s 左右拼图）", paste(dbs, collapse = " 与 ")))
+    stem <- as.character(meta$stem %||% "")[1L]
+    stacked <- grepl("RCS", stem, ignore.case = TRUE) ||
+      identical(tolower(as.character(meta$panel_layout %||% "")[1L]), "stack")
+    word <- if (isTRUE(stacked)) "上下拼图" else "左右拼图"
+    return(sprintf("（%s %s）", paste(dbs, collapse = " 与 "), word))
   }
   sprintf("（%s）", paste(dbs, collapse = "、"))
 }
@@ -1089,7 +1093,7 @@ pub_figure_harvest_findings <- function(figures_dir, meta = list()) {
   } else {
     "暴露与结局"
   }
-  cohort <- .pub_figure_cohort_clause(meta)
+  cohort <- .pub_figure_cohort_clause(modifyList(meta, list(stem = s)))
   dbs <- .pub_figure_db_labels(meta)
   panel_note <- if (isTRUE(meta$combined) && length(dbs) >= 2L) {
     paste0(
@@ -1162,7 +1166,7 @@ pub_figure_harvest_findings <- function(figures_dir, meta = list()) {
     if (nzchar(panel_note)) lines <- c(lines, panel_note, "")
     attr_lines <- .pub_figure_attrition_lines(meta)
     if (length(attr_lines)) {
-      lines <- c(lines, "各库逐步人数（来自与图1同一来源的 Flowchart_attrition.csv，相邻步差额为本步排除人数）：", "", attr_lines)
+      lines <- c(lines, "各库逐步人数（相邻步差额为本步排除人数）：", "", attr_lines)
     } else {
       lines <- c(lines, "未找到纳排 CSV（`Flowchart_attrition*.csv`），无法逐条列出排除人数；请核对 Tables 目录。", "")
     }
@@ -1375,12 +1379,20 @@ pub_figure_harvest_findings <- function(figures_dir, meta = list()) {
   }
 
   if (grepl("\\bROC\\b", s, ignore.case = TRUE)) {
+    multi <- grepl("Multivariable|多变量|joint", s, ignore.case = TRUE)
     lines <- c(
       lines,
-      sprintf(
-        "本图为多变量 ROC 曲线%s：用 %s 联合临床/VIF 协变量拟合预测概率，评估对 %s 的判别能力；对角线为无信息参考线（AUC=0.5）。注意：协变量集可与 Table 2 剪枝后的短名单不同，以完整 VIF/临床集为主。",
-        cohort, if (nzchar(exp)) exp else "指标", of_out
-      ),
+      if (isTRUE(multi)) {
+        sprintf(
+          "本图为多变量 ROC 曲线%s：用 %s 联合临床协变量拟合预测概率，评估对 %s 的判别能力；对角线为无信息参考线（AUC=0.5）。",
+          cohort, if (nzchar(exp)) exp else "指标", of_out
+        )
+      } else {
+        sprintf(
+          "本图为 %s 单独的 ROC 曲线%s：横轴为 1−特异度，纵轴为灵敏度；曲线只使用该暴露，不加入回归协变量。对角线为无信息参考线（AUC=0.5）。",
+          if (nzchar(exp)) exp else "暴露", cohort
+        )
+      },
       ""
     )
     if (nzchar(panel_note)) lines <- c(lines, panel_note, "")
@@ -1593,7 +1605,7 @@ pub_figure_harvest_findings <- function(figures_dir, meta = list()) {
   out_raw <- as.character(meta$outcome %||% "")[1L]
   out <- .pub_figure_plain_term(out_raw, "outcome")
   if (!nzchar(out)) out <- out_raw
-  cohort <- .pub_figure_cohort_clause(meta)
+  cohort <- .pub_figure_cohort_clause(modifyList(meta, list(stem = s)))
   exp_out <- if (nzchar(exp) && nzchar(out)) sprintf("%s 与 %s", exp, out) else if (nzchar(exp)) exp else out
   find <- .pub_figure_findings_summary(meta, "other")
   if (nzchar(caption) && nzchar(find)) return(sprintf("%s：%s%s。", caption, find, cohort))
@@ -1746,10 +1758,11 @@ pub_figure_refresh_image_information <- function(figures_dir, meta = list(), con
         }
       }
     }
+    want_raster <- isTRUE(config$pub_figures$export_png) || isTRUE(config$pub_figures$export_tiff)
     pub_figure_write_image_md(
       md_path, stem, meta = local_meta,
       tech = list(),
-      raster_ok = isTRUE(png_ok && tiff_ok)
+      raster_ok = if (!want_raster) TRUE else isTRUE(png_ok && tiff_ok)
     )
     md_files <- c(md_files, md_path)
     readme_rows[[length(readme_rows) + 1L]] <- data.frame(
@@ -2489,8 +2502,9 @@ export_pub_figures <- function(figures_dir, meta = list(), config = list(),
     }
     dest_pdf <- file.path(dirs[["pdf"]], paste0(stem, ".pdf"))
     file.copy(pdf_src, dest_pdf, overwrite = TRUE)
-    # PDF-only 交付也必须限幅/堆叠，不能只在栅格化路径里 normalize（否则 bad_pdf_geometry 永过不了）
-    tryCatch(
+    # Figure 1 流程图常为 Illustrator 定稿，收口时不重写页面
+    is_fig1_keep <- grepl("^Figure\\s*1\\b", stem, ignore.case = TRUE)
+    if (!is_fig1_keep) tryCatch(
       pub_figure_normalize_pdf(
         dest_pdf,
         max_edge_in = cfg$max_edge_in,
@@ -2575,7 +2589,8 @@ export_pub_figures <- function(figures_dir, meta = list(), config = list(),
     }
     dest_pdf <- file.path(dirs[["pdf"]], paste0(stem, ".pdf"))
     file.copy(fp, dest_pdf, overwrite = TRUE)
-    tryCatch(
+    is_fig1_keep <- grepl("^Figure\\s*1\\b", stem, ignore.case = TRUE)
+    if (!is_fig1_keep) tryCatch(
       pub_figure_normalize_pdf(
         dest_pdf,
         max_edge_in = cfg$max_edge_in,

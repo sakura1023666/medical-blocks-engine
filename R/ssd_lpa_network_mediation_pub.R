@@ -2,6 +2,10 @@
 #  SSD LPA / network / mediation 发表收口（引擎级）
 #
 #  挂点：run/ssd_lpa_network_mediation/finalize_ssd_summary_delivery.R
+#  表/图 rebuild 脚本：R/ssd_lpa_network_mediation/
+#  xlsx Excel 可打开清洗：R/pub_xlsx_tools/xlsx_sanitize_excel_openable.py
+#  真平行 SEM 拟合：Blocks/20_mediation/20block_parallel_path_sem.R
+#
 #  每次跑完本课题 summary_results 必须：
 #    1) 展示层禁下划线 + Times New Roman（pub_delivery_scrub_display）
 #    2) 小数位对齐寄望文献 Ma 2026 Acta Psychologica（见 ssd_pub_digits）

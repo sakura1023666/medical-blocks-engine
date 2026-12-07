@@ -93,27 +93,40 @@
   paste(parts, collapse = "\u3001")
 }
 
-# ── 辅助：总体联合效应图（修复 Bug 2：ph → pch）────────────────────────────
+# ── 辅助：总体联合效应图（与 bkmr OverallRiskSummaries 原文版式一致：点+竖误差线）
 .bkmr38_plot_overall <- function(risks_overall, disease_name = "") {
-  with(risks_overall, {
-    y_lo <- min(est - 1.96 * sd, na.rm = TRUE)
-    y_hi <- max(est + 1.96 * sd, na.rm = TRUE)
-    graphics::plot(
-      quantile, est,
-      pch  = 19,         # 修复 Bug 2：原代码为 ph = 19（无效参数）
-      ylim = c(y_lo, y_hi),
-      axes = FALSE,
-      ylab = "Mean difference",
-      xlab = "Joint quantile",
-      main = if (nzchar(disease_name)) paste0("Overall effect (", disease_name, ")") else "Overall joint effect"
+  df <- as.data.frame(risks_overall)
+  if (!nrow(df) || !all(c("quantile", "est", "sd") %in% names(df))) {
+    stop("risks_overall must have quantile/est/sd")
+  }
+  df$lo <- df$est - 1.96 * df$sd
+  df$hi <- df$est + 1.96 * df$sd
+  ff <- if (exists("resolve_plot_font_family", mode = "function")) {
+    resolve_plot_font_family("Times New Roman")
+  } else {
+    "serif"
+  }
+  ggplot2::ggplot(df, ggplot2::aes(x = .data$quantile, y = .data$est)) +
+    ggplot2::geom_hline(yintercept = 0, linetype = 2, color = "grey50") +
+    ggplot2::geom_pointrange(
+      ggplot2::aes(ymin = .data$lo, ymax = .data$hi),
+      size = 0.35, fatten = 2.2, linewidth = 0.55
+    ) +
+    ggplot2::labs(
+      x = "quantile",
+      y = "est",
+      title = if (nzchar(disease_name %||% "")) {
+        paste0("Overall effect (", disease_name, ")")
+      } else {
+        NULL
+      }
+    ) +
+    ggplot2::theme_bw(base_family = ff) +
+    ggplot2::theme(
+      text = ggplot2::element_text(family = ff),
+      panel.grid.minor = ggplot2::element_blank(),
+      plot.title = ggplot2::element_text(family = ff, face = "bold", size = 11)
     )
-    graphics::segments(x0 = quantile, x1 = quantile,
-                       y0 = est - 1.96 * sd, y1 = est + 1.96 * sd)
-    graphics::abline(h = 0, lty = 2, col = "grey60")
-    graphics::axis(1)
-    graphics::axis(2)
-    graphics::box(bty = "l")
-  })
 }
 
 # ── 辅助：单变量效应 ggplot ──────────────────────────────────────────────────

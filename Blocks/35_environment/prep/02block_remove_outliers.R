@@ -110,6 +110,16 @@ block_remove_outliers <- function(ctx, ...) {
     cli::cli_alert_info(
       "remove_outliers: cols_source={cols_source}，用分析暴露 {length(cols)} 列: {paste(cols, collapse = ', ')}"
     )
+    # 门禁通过集为空时禁止回退到「全部 URX」做并集 IQR（会把分析集剔成 0）
+    if (!length(cols) && cols_source %in% c(
+      "clinical_gate", "select_vocs_clinical_gate", "gate", "analysis", "select_vocs"
+    )) {
+      cli::cli_alert_warning(
+        "remove_outliers: cols_source={cols_source} 但 select_vocs 为空，跳过 IQR（保留当前分析帧）。"
+      )
+      ctx$results$remove_outliers_skipped_empty_gate <- TRUE
+      return(ctx)
+    }
   }
   if (!length(cols)) {
     env_cfg <- cfg$environment %||% list()

@@ -2137,11 +2137,12 @@ pipeline_scrub_pub_text <- function(x) {
   pipeline_scrub_pub_internal_tokens(pipeline_display_no_underscore(as.character(x)))
 }
 
-#' 发表展示层：剔除内部结局列名 / 分层模板残留（全项目）
+#' 发表展示层：剔除内部结局列名 / 分层模板残留 / 索引文献指名（全项目）
 #'
 #' 禁止出现在图题、表题、脚注、image_information 的常见泄漏：
 #' - 括号内原始结局码：`(DN)` / `(fustatus)` / `(Disease_Group)` 等
 #' - 分层模板句：`stratum variable omitted when stratified`
+#' - 索引文献指名：`(Feiler)` / `Feiler-aligned` / `对齐 Feiler…` / `参考 Feiler`
 #' 数据列名与 checkpoint 不受影响；仅展示字符串。
 pipeline_scrub_pub_internal_tokens <- function(x) {
   if (is.null(x)) return(x)
@@ -2188,6 +2189,31 @@ pipeline_scrub_pub_internal_tokens <- function(x) {
     out,
     perl = TRUE
   )
+  # 索引文献指名（交付图/表/图注禁止出现 Feiler / 参考 Feiler）
+  out <- gsub("(?i)\\s*Feiler-aligned:\\s*", "", out, perl = TRUE)
+  out <- gsub("(?i)\\s*\\(\\s*Feiler\\s*\\)\\.?", "", out, perl = TRUE)
+  out <- gsub("(?i)\\s*（\\s*Feiler\\s*）\\.?", "", out, perl = TRUE)
+  out <- gsub(
+    "(?i)\\s*[（(]?\\s*对齐\\s*Feiler(?:\\s+Environ\\s+Res\\s+2026)?(?:\\s+Fig\\.?\\s*[0-9A-Za-z.]+)?(?:\\s+版式)?\\s*[）)]?",
+    "",
+    out,
+    perl = TRUE
+  )
+  out <- gsub(
+    "(?i)\\s*[（(]?\\s*对齐\\s*Feiler\\s+Methods[^）)\\n]*[）)]?",
+    "",
+    out,
+    perl = TRUE
+  )
+  out <- gsub("(?i)\\s*参考\\s*Feiler[^\\n；;。.]*", "", out, perl = TRUE)
+  out <- gsub("(?i)^\\s*Feiler\\s+Fig\\.?\\s*[0-9A-Za-z.]*\\s*[：:]?\\s*", "", out, perl = TRUE)
+  out <- gsub("(?i)\\s*Feiler\\s+Fig\\.?\\s*[0-9A-Za-z.]*\\s*位?\\s*[：:]?\\s*", "", out, perl = TRUE)
+  out <- gsub("(?i)\\s*Feiler\\s+Environ\\s+Res\\s+2026[^\\n]*", "", out, perl = TRUE)
+  out <- gsub("(?i)\\s*Feiler\\s+Table\\s+S?[0-9A-Za-z.]*\\s*role\\.?", "", out, perl = TRUE)
+  out <- gsub("(?i)\\s*\\(\\s*Feiler\\s+Table\\s+S?[0-9A-Za-z.]*\\s*role\\s*\\)\\.?", "", out, perl = TRUE)
+  out <- gsub("(?i)^\\s*-\\s*文献角色：.*$", "", out, perl = TRUE)
+  out <- gsub("(?i)^\\s*-\\s*Grouping：见\\s*Feiler.*$", "", out, perl = TRUE)
+  out <- gsub("(?i)\\bFeiler\\b", "", out, perl = TRUE)
   out <- gsub("\\s{2,}", " ", out)
   # 清理脚注末尾多余标点（如 ", ."）
   out <- gsub(",\\s*\\.", ".", out)

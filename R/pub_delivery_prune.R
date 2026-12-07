@@ -470,6 +470,15 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
         cli::cli_alert_info("三线表强制闸门: {n_tl} 张 xlsx 已对齐 booktabs 三线")
       }
     }
+    ## 文件名里的编程下划线与单元格同一口径：下划线改空格
+    xls <- list.files(tab, pattern = "\\.xlsx$", full.names = TRUE, ignore.case = TRUE)
+    for (f in xls) {
+      bn <- basename(f)
+      new_bn <- gsub("_", " ", bn, fixed = TRUE)
+      if (!identical(bn, new_bn) && !file.exists(file.path(tab, new_bn))) {
+        file.rename(f, file.path(tab, new_bn))
+      }
+    }
   }
   u <- list(n = 0L)
   cjk <- list(n = 0L)
@@ -484,6 +493,23 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
     pub_delivery_scrub_pdf_display(delivery_root, root = root),
     error = function(e) list(n = 0L, error = e$message)
   )
+  ## 图面字体：非 Figure 1 的交付 PDF 文本改为 Times New Roman（Fig1 排版不动）
+  pdf_times <- tryCatch({
+    eng <- as.character(root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
+    if (!nzchar(eng)) eng <- getwd()
+    py <- Sys.which("python3")
+    if (!nzchar(py)) py <- Sys.which("python")
+    py_script <- file.path(eng, "python", "pub_pdf_force_times.py")
+    pdf_dir <- file.path(delivery_root, "Figures", "pdf")
+    if (!dir.exists(pdf_dir)) pdf_dir <- file.path(delivery_root, "Figures")
+    if (nzchar(py) && file.exists(py_script) && dir.exists(pdf_dir)) {
+      cmd <- paste(shQuote(py), shQuote(py_script), "--dir", shQuote(pdf_dir))
+      out <- system(cmd, intern = TRUE)
+      list(n = sum(grepl("^times ", out)), log = out)
+    } else {
+      list(n = 0L, skipped = TRUE)
+    }
+  }, error = function(e) list(n = 0L, error = e$message))
   # Times New Roman is applied inside python/pub_xlsx_scrub_display.py on every
   # successful scrub pass. If python scrub failed, fall back to times-only CLI.
   times <- list(n = 0L)
@@ -510,7 +536,7 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
   }
   invisible(list(
     python = py_res, underscore = u, chinese = cjk,
-    image_information = im, times = times
+    image_information = im, times = times, pdf_times = pdf_times
   ))
 }
 

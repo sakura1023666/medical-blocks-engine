@@ -1,8 +1,11 @@
 ###############################################################################
-#  parallel_competing_mediation — 双平行中介 + 间接效应差（bootstrap）
+#  parallel_competing_mediation — 分离单中介路径 + ACME 差（主文 Table 6 口径）
 #
 #  register_block: "parallel_competing_mediation"
-#  方法目录: Blocks/20_mediation/（接着 13 排号）
+#  方法目录: Blocks/20_mediation/
+#
+#  重要：本块对每个中介分别拟合 X→M→Y（mediation::mediate 或 product bootstrap），
+#  并非「两中介同进结局方程」的联合 SEM。真平行 SEM 请用 parallel_path_sem。
 #
 #  默认连续结局（lm + mediation::mediate boot）；二项结局设 outcome_family="binomial"
 #
@@ -213,5 +216,5 @@ block_parallel_competing_mediation <- function(ctx, ...) {
 register_block(
   "parallel_competing_mediation",
   block_parallel_competing_mediation,
-  "平行竞争中介与间接效应差"
+  "分离单中介中介分析与 ACME 差（非联合 SEM；联合见 parallel_path_sem）"
 )

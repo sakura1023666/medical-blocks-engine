@@ -30,6 +30,18 @@ from pathlib import Path
 import fitz  # PyMuPDF
 import openpyxl
 
+
+def esc(s) -> str:
+    """HTML-escape display text; first unescape so literal ``&lt;0.001`` in xlsx
+    does not become ``&amp;lt;0.001`` / midterm PDF garbage ``&lt;0.001``.
+    """
+    if s is None:
+        return ""
+    t = str(s)
+    if "&" in t:
+        t = html.unescape(t)
+    return html.escape(t)
+
 # 部分交付 xlsx 引用了包内不存在的 drawing,openpyxl 解析嵌入图片时 KeyError。
 # 报告不需要嵌入图片,直接禁用图片/图表解析(须补丁 excel 模块的直接绑定名)。
 import openpyxl.reader.excel as _ap_excel
@@ -248,7 +260,7 @@ def grid_to_html_table(path: Path, table_id: str, suppress_caption: bool = False
     grid, merges = read_sheet(path)
     caps, body = split_caption(grid, merges)
     if not body:
-        return f'<p class="warn">[空表] {html.escape(path.name)}</p>'
+        return f'<p class="warn">[空表] {esc(path.name)}</p>'
     # 2026-11 新版式(三线表闸门标注放在开头):caps 里 Table 开头行=标题,
     # 其余长文本=表注。表注统一渲染在表格下方(fullnote),中文报告惯例、内容零丢失。
     title_caps = [c for c in caps if TITLE_RE.match(c)]
@@ -283,15 +295,15 @@ def grid_to_html_table(path: Path, table_id: str, suppress_caption: bool = False
             if rs > 1:
                 attrs += f' rowspan="{rs}"'
         cls = ' class="rowhead"' if (not in_head and c == 0 and v != "") else ""
-        return f"<{tag}{attrs}{cls}>{html.escape(v)}</{tag}>"
+        return f"<{tag}{attrs}{cls}>{esc(v)}</{tag}>"
 
     parts = []
     if not suppress_caption:
         for ci, cap in enumerate(title_caps):
             if ci == 0:
-                parts.append(f"<caption>{html.escape(cap)}</caption>")
+                parts.append(f"<caption>{esc(cap)}</caption>")
             else:
-                parts.append(f'<caption class="sub">{html.escape(cap)}</caption>')
+                parts.append(f'<caption class="sub">{esc(cap)}</caption>')
 
     parts.append("<thead>")
     for r in range(nhead):
@@ -313,14 +325,14 @@ def grid_to_html_table(path: Path, table_id: str, suppress_caption: bool = False
 
     for r in range(nhead, len(body)):
         if r >= note_start:
-            parts.append(f'<tr><td class="fullnote" colspan="{ncols}">{html.escape(body[r][0])}</td></tr>')
+            parts.append(f'<tr><td class="fullnote" colspan="{ncols}">{esc(body[r][0])}</td></tr>')
         else:
             parts.append("<tr>" + "".join(cell_tag(r, c, False) for c in range(ncols) if (r, c) not in covered) + "</tr>")
     parts.append("</tbody>")
 
     size_cls = "tw" if ncols <= 8 else ("tm" if ncols <= 12 else "twide")
     notes_html = "".join(
-        f'<p class="table-note">{html.escape(t)}</p>' for t in note_caps)
+        f'<p class="table-note">{esc(t)}</p>' for t in note_caps)
     return (f'<table id="{table_id}" class="data {size_cls}">' + "".join(parts)
             + "</table>" + notes_html)
 
@@ -583,7 +595,7 @@ def build_cover_alice(info: dict, ym: str) -> str:
         ("数据来源：", info.get("数据集", "")), ("研究结局：", outcome),
     ]
     info_items = "".join(
-        f'<p><span class="lbl">{html.escape(k)}</span>{html.escape(v)}</p>'
+        f'<p><span class="lbl">{esc(k)}</span>{esc(v)}</p>'
         for k, v in pairs if v
     )
     # 数据来源行:"MIMIC 数据库、eICU 数据库" → "基于MIMIC与eICU公共数据库"
@@ -598,31 +610,31 @@ def build_cover_alice(info: dict, ym: str) -> str:
                 datasrc = "基于" + "与".join(parts) + "公共数据库"
     typ = info.get("类型", "中期分析结果") or "中期分析结果"
     # 2026-09-09:类型填"无"(或 - / —)时封面不渲染副标题行(标题副题已含"中期分析结果"等字样,避免重复)
-    sub_p = "" if typ in ("无", "-", "—") else f'<p class="cover-subtitle">{html.escape(typ)}</p>'
+    sub_p = "" if typ in ("无", "-", "—") else f'<p class="cover-subtitle">{esc(typ)}</p>'
     # 封面标题可用 项目信息-中期.md 的 报告标题/标题副题 覆盖(横断面之外设计,如队列研究)
     title1 = info.get("报告标题") or f"{exposure}与{outcome}的"
     phrase = info.get("标题副题") or "横断面相关性分析"
-    cust_suffix = "–" + html.escape(customer) if customer else ""
+    cust_suffix = "–" + esc(customer) if customer else ""
     # 2026-09-09(326):标题副题填"无/-/—"= 取消主标题第二行,客户名缀主标题末行,
     # 类型值并入数据来源行尾(如"基于MIMIC-IV v3.1公共数据库–中期分析结果"),独立副标题行不再渲染。
     phrase_sup = phrase in ("无", "-", "—")
     if phrase_sup:
-        title_html = f'<h1>{html.escape(title1)}{cust_suffix}</h1>'
+        title_html = f'<h1>{esc(title1)}{cust_suffix}</h1>'
         sub_p = ""
         if datasrc and typ not in ("无", "-", "—"):
             datasrc = f"{datasrc}–{typ}"
     else:
-        title_html = f'<h1>{html.escape(title1)}</h1><h1>{html.escape(phrase)}{cust_suffix}</h1>'
+        title_html = f'<h1>{esc(title1)}</h1><h1>{esc(phrase)}{cust_suffix}</h1>'
     date_row = (
         ""
         if (not ym) or str(ym).strip() in ("无", "-", "—", "无日期", "none", "None", "NA")
-        else f'<p><span class="lbl">分析日期：</span>{html.escape(ym)}</p>'
+        else f'<p><span class="lbl">分析日期：</span>{esc(ym)}</p>'
     )
     return (
         f'<div class="cover">'
         f'{title_html}'
         f'{sub_p}'
-        f'<p class="datasrc">{html.escape(datasrc)}</p>'
+        f'<p class="datasrc">{esc(datasrc)}</p>'
         f'<div class="info-list">{info_items}{date_row}</div>'
         f'<div class="bottom-note">'
         f'<p class="disclaimer">本报告为中期分析结果，包含主要统计分析内容及图表。</p>'
@@ -637,7 +649,7 @@ def build_toc(chapters: list, ch_pages: dict = None, sec_pages: dict = None) -> 
     rows = []
     for ci, ch in enumerate(chapters):
         chap_num = ci + 1
-        title = html.escape(ch["title"])
+        title = esc(ch["title"])
         pg = ch_pages.get(chap_num, "") if ch_pages else ""
         rows.append(
             f'<tr class="toc-chapter">'
@@ -646,7 +658,7 @@ def build_toc(chapters: list, ch_pages: dict = None, sec_pages: dict = None) -> 
             f'<td class="td-pg">{pg}</td></tr>'
         )
         for si, sec in enumerate(ch.get("sections", [])):
-            sec_title = html.escape(sec.get("title", ""))
+            sec_title = esc(sec.get("title", ""))
             spg = (sec_pages or {}).get((chap_num, si + 1), "")
             rows.append(
                 f'<tr class="toc-section">'
@@ -668,14 +680,14 @@ def index_items_html(items: list, tbl_no: int, caption: str) -> str:
         else:
             vals = ([str(v) for v in it] + ["", "", ""])[:3]
         tds = "".join(
-            (f'<td class="rowhead">{html.escape(v)}</td>' if i == 0 else f"<td>{html.escape(v)}</td>")
+            (f'<td class="rowhead">{esc(v)}</td>' if i == 0 else f"<td>{esc(v)}</td>")
             for i, v in enumerate(vals)
         )
         rows.append(f"<tr>{tds}</tr>")
     thead = "<thead><tr>" + "".join(f"<th>{h}</th>" for h in head) + "</tr></thead>"
     return (
         f'<div class="block">'
-        f'<p class="tbl-caption">表{tbl_no}: {html.escape(caption)}</p>'
+        f'<p class="tbl-caption">表{tbl_no}: {esc(caption)}</p>'
         f'<table class="data tw idx">{thead}<tbody>{"".join(rows)}</tbody></table>'
         f'</div>'
     )
@@ -692,7 +704,7 @@ def build_abbreviations_block(abbrevs: list) -> str:
             vals = [str(it.get(k, "")) for k in ABBREV_KEYS]
         else:
             vals = ([str(v) for v in it] + ["", "", "", ""])[:4]
-        rows.append("<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in vals) + "</tr>")
+        rows.append("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in vals) + "</tr>")
     thead = "<thead><tr>" + "".join(f"<th>{h}</th>" for h in ABBREV_KEYS) + "</tr></thead>"
     cols = ('<colgroup><col style="width:13%"><col style="width:42%">'
             '<col style="width:29%"><col style="width:16%"></colgroup>')
@@ -707,7 +719,7 @@ def formula_paras(obj: dict) -> list:
     fs = obj.get("formula", [])
     if isinstance(fs, str):
         fs = [fs]
-    return [f'<p class="formula">{html.escape(x)}</p>' for x in fs]
+    return [f'<p class="formula">{esc(x)}</p>' for x in fs]
 
 
 def intro_paras(raw) -> list:
@@ -770,11 +782,11 @@ def build_chapter_blocks(content: dict, pngs: dict, proj: Path, all_tables: list
         html_parts = []
         html_parts.append(
             f'<div class="chapter keep-with-next"><span class="pgmark">[ch{chap_num}]</span>'
-            f'{chap_num}&ensp;{html.escape(ch["title"])}</div>'
+            f'{chap_num}&ensp;{esc(ch["title"])}</div>'
         )
 
         for p in intro_paras(ch.get("intro")):
-            html_parts.append(f"<p>{html.escape(p)}</p>")
+            html_parts.append(f"<p>{esc(p)}</p>")
         html_parts.extend(formula_paras(ch))
         # 章内按节切块:宽表节(ncols>8)与其前后窄节分属横/竖版,避免混合章里宽表被挤进竖版页
         # (章标题/引言并入首节的朝向;无节的章单独成 portrait 块)
@@ -801,11 +813,11 @@ def build_chapter_blocks(content: dict, pngs: dict, proj: Path, all_tables: list
             if sec_title:
                 html_parts.append(
                     f'<h3 class="keep-with-next"><span class="pgmark">[sc{chap_num}.{si+1}]</span>'
-                    f'{chap_num}.{si+1}&ensp;{html.escape(sec_title)}</h3>'
+                    f'{chap_num}.{si+1}&ensp;{esc(sec_title)}</h3>'
                 )
 
             for p in intro_paras(sec.get("intro")):
-                html_parts.append(f'<p class="section-intro">{html.escape(p)}</p>')
+                html_parts.append(f'<p class="section-intro">{esc(p)}</p>')
             html_parts.extend(formula_paras(sec))
 
             if tbl_html:
@@ -826,14 +838,14 @@ def build_chapter_blocks(content: dict, pngs: dict, proj: Path, all_tables: list
                     # 图+图题+注释包成不可分块,防止 Chrome 把图题/注释甩到下页
                     html_parts.append('<div class="figblock">')
                     html_parts.append(f'<figure><img src="{_img_src(png)}"></figure>')
-                    html_parts.append(f'<p class="fig-caption">图{fig_no}: {html.escape(cap)}</p>')
+                    html_parts.append(f'<p class="fig-caption">图{fig_no}: {esc(cap)}</p>')
                     fig_open = True
 
             annotation = sec.get("annotation", "")
             if isinstance(annotation, list):
                 annotation = "".join(annotation)
             if annotation:
-                html_parts.append(f'<p class="annotation">注释：{html.escape(annotation)}</p>')
+                html_parts.append(f'<p class="annotation">注释：{esc(annotation)}</p>')
 
             if fig_open:
                 html_parts.append("</div>")
@@ -846,7 +858,7 @@ def build_chapter_blocks(content: dict, pngs: dict, proj: Path, all_tables: list
 
 def figure_block(fig_path: Path, png_path: Path, summary_html: str) -> str:
     return (
-        f'<p class="fig-title">{html.escape(fig_path.stem)}</p>'
+        f'<p class="fig-title">{esc(fig_path.stem)}</p>'
         f'<figure><img src="{_img_src(png_path)}"></figure>'
         f'<div class="summary">{summary_html}</div>'
     )
@@ -855,7 +867,7 @@ def figure_block(fig_path: Path, png_path: Path, summary_html: str) -> str:
 def table_block(html_table: str, summary_html: str, title: str, breakable: bool) -> str:
     # 表自带 caption(标题行)时不再额外显示标题/文件名,避免重复;无 caption 才用文件名兜底
     cls = "block breakable" if breakable else "block"
-    head = f'<p class="tbl-caption">{html.escape(title)}</p>' if title else ""
+    head = f'<p class="tbl-caption">{esc(title)}</p>' if title else ""
     return (
         f'<div class="{cls}">{head}{html_table}'
         f'<div class="summary">{summary_html}</div></div>'
@@ -1135,10 +1147,10 @@ def cmd_build(args):
             vals = content.get(key) or []
             if isinstance(vals, str):
                 vals = [vals]
-            return "".join(f"<p>{html.escape(v)}</p>" for v in vals)
+            return "".join(f"<p>{esc(v)}</p>" for v in vals)
 
         def summ_html(name):
-            return "".join(f"<p>{html.escape(v)}</p>" for v in ([summaries[name]] if isinstance(summaries[name], str) else summaries[name]))
+            return "".join(f"<p>{esc(v)}</p>" for v in ([summaries[name]] if isinstance(summaries[name], str) else summaries[name]))
 
         customer = customer_label(info)
         today = date.today().strftime("%Y-%m-%d")
@@ -1200,7 +1212,7 @@ def cmd_build(args):
         else:
             # 旧样式:封面 + 4 大板块
             meta_rows = "".join(
-                f'<tr><td class="k">{html.escape(k)}</td><td>{html.escape(v)}</td></tr>'
+                f'<tr><td class="k">{esc(k)}</td><td>{esc(v)}</td></tr>'
                 for k, v in [
                     ("客户", customer), ("暴露指标", info.get("暴露指标", "")),
                     ("结局", info.get("结局", "")), ("分析方法", info.get("分析方法", "")),
@@ -1208,7 +1220,7 @@ def cmd_build(args):
                 ])
             cover = (
                 f'<div class="cover"><h1>中期分析结果报告</h1>'
-                f'<p class="sub-title">{html.escape(info.get("暴露指标", ""))} 与 {html.escape(info.get("结局", ""))} 的关联性分析</p>'
+                f'<p class="sub-title">{esc(info.get("暴露指标", ""))} 与 {esc(info.get("结局", ""))} 的关联性分析</p>'
                 f'<table class="meta-table">{meta_rows}</table>'
                 f'<p class="date">报告日期:{today}</p></div>'
                 f'<h2>一、项目信息与解读</h2>{para_html("project_intro")}'
@@ -1226,7 +1238,7 @@ def cmd_build(args):
             for p in main_f:
                 blocks.append(("portrait", figure_block(p, pngs[p.name], summ_html(p.name))))
 
-            supp_head = '<h2>四、补充材料</h2>' + (f'<p>{html.escape(content["supplement_intro"])}</p>' if content.get("supplement_intro") else "")
+            supp_head = '<h2>四、补充材料</h2>' + (f'<p>{esc(content["supplement_intro"])}</p>' if content.get("supplement_intro") else "")
             first_supp = True
             for p in supp_t:
                 tbl, ncols, nrows, caps, _ = analyze_table(p)

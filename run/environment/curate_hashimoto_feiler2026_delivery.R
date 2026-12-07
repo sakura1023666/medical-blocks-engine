@@ -10,7 +10,8 @@
 root <- "/mnt/e/01block/01Block-new-Final"
 study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
 unit <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026")
-rs <- file.path(unit, "Results_Summary")
+side_rs <- Sys.getenv("HASHIMOTO_SIDE_RS", unset = "")
+rs <- if (nzchar(side_rs)) side_rs else file.path(unit, "Results_Summary")
 fig_dir <- file.path(rs, "Figures/pdf")
 md_dir <- file.path(rs, "Figures/image_information")
 tab_dir <- file.path(rs, "Tables")
@@ -323,36 +324,36 @@ if (file.exists(internal_csv)) {
   file.copy(internal_csv, file.path(tab_dir, "_internal", basename(internal_csv)), overwrite = TRUE)
 }
 
-# 4) image_information（仅白名单）
+# 4) image_information（仅白名单；客户面禁止写 Feiler / 参考 Feiler）
 role_md <- list(
   "Figure 1. Individual creatinine-adjusted toxicants and Hashimoto" =
-    "Feiler Fig.1 位：单毒物 log2 倍增加权 logistic OR；Overall | Sex | Ethnicity。",
+    "单毒物 log2 倍增加权 logistic OR；Overall | Sex | Ethnicity。",
   "Figure 2. qgcomp mixture and Hashimoto" =
-    "Feiler 主文 Fig.3 位（单结局顺延为本课题 Fig.2）：quantile g-computation 混合物 MSM，单面板。",
+    "Quantile g-computation 混合物 MSM，单面板。",
   "Figure 3. BKMR overall mixture and Hashimoto" =
-    "Feiler 主文 Fig.4 位（单结局顺延为本课题 Fig.3）：BKMR 总体混合物效应。",
-  "Figure S1. Participant flowchart" = "Feiler Fig.S1：纳排流程图。",
-  "Figure S2. Correlation among environmental toxicants" = "Feiler Fig.S2：入模毒物相关热图。",
-  "Figure S3. DAG of toxicants, Hashimoto, and covariates" = "Feiler Fig.S3：DAG。",
-  "Figure S4. Parent-sum arsenics speciated and Hashimoto" = "Feiler Fig.S4 位：砷类加和。",
-  "Figure S5. Parent-sum metals and Hashimoto" = "Feiler Fig.S5 位：金属加和。",
-  "Figure S6. Parent-sum polycyclic aromatic hydrocarbons and Hashimoto" = "Feiler Fig.S6 位：PAH 加和。",
-  "Figure S7. Parent-sum volatile organic compound metabolites and Hashimoto" = "Feiler Fig.S7 位：VOC 代谢物加和。",
-  "Figure S9. qgcomp mixture stratified by sex" = "Feiler Fig.S9：qgcomp 按性别分层。",
-  "Figure S10. qgcomp mixture stratified by race ethnicity" = "Feiler Fig.S10：qgcomp 按种族分层。",
+    "BKMR 总体混合物效应。",
+  "Figure S1. Participant flowchart" = "纳排流程图。",
+  "Figure S2. Correlation among environmental toxicants" = "入模毒物相关热图。",
+  "Figure S3. DAG of toxicants, Hashimoto, and covariates" = "DAG。",
+  "Figure S4. Parent-sum arsenics speciated and Hashimoto" = "砷类加和。",
+  "Figure S5. Parent-sum metals and Hashimoto" = "金属加和。",
+  "Figure S6. Parent-sum polycyclic aromatic hydrocarbons and Hashimoto" = "PAH 加和。",
+  "Figure S7. Parent-sum volatile organic compound metabolites and Hashimoto" = "VOC 代谢物加和。",
+  "Figure S9. qgcomp mixture stratified by sex" = "qgcomp 按性别分层。",
+  "Figure S10. qgcomp mixture stratified by race ethnicity" = "qgcomp 按种族分层。",
   "Figure S11. BKMR single-predictor and dose-response (overall)" =
-    "Feiler Fig.S11：BKMR 单暴露风险 + 剂量反应（总体）。",
-  "Figure S12. BKMR overall mixture stratified by sex" = "Feiler Fig.S12：BKMR overall 按性别。",
+    "BKMR 单暴露风险 + 剂量反应（总体）。",
+  "Figure S12. BKMR overall mixture stratified by sex" = "BKMR overall 按性别。",
   "Figure S13. BKMR single-predictor and dose-response stratified by sex" =
-    "Feiler Fig.S13：BKMR 单暴露/剂量反应按性别（合并原 S13/S14 双抗体位）。",
-  "Figure S15. BKMR overall mixture stratified by race ethnicity" = "Feiler Fig.S15：BKMR overall 按种族。",
+    "BKMR 单暴露/剂量反应按性别。",
+  "Figure S15. BKMR overall mixture stratified by race ethnicity" = "BKMR overall 按种族。",
   "Figure S16. BKMR single-predictor and dose-response stratified by race ethnicity" =
-    "Feiler Fig.S16：BKMR 单暴露/剂量反应按种族（合并原 S16/S17 双抗体位）。"
+    "BKMR 单暴露/剂量反应按种族。"
 )
 
 for (pdf in list.files(fig_dir, pattern = "\\.pdf$", full.names = TRUE)) {
   stem <- sub("\\.pdf$", "", basename(pdf))
-  face <- role_md[[stem]] %||% paste0("Feiler 对齐交付：", stem)
+  face <- role_md[[stem]] %||% paste0("交付图：", stem)
   writeLines(
     c(
       paste0("# ", stem),
@@ -363,8 +364,7 @@ for (pdf in list.files(fig_dir, pattern = "\\.pdf$", full.names = TRUE)) {
       "## 分析上下文",
       "- 暴露 / 结局：环境毒物（尿肌酐校正）→ Hashimoto",
       "- 样本：TEST_ONLY 对照子样（非发表）",
-      "- 文献角色：Feiler Environ Res 2026 主文 + mmc1 一对一对齐（单结局改写）",
-      "- Grouping：见 Feiler 对应图号",
+      "- Grouping：见各图题",
       "- 数据库：NHANES 2011–2012；权重 new_Weight=WTSA2YR/C"
     ),
     file.path(md_dir, paste0(stem, ".md"))
@@ -385,15 +385,16 @@ manifest <- rbind(
   data.frame(item = feiler_tabs, type = "Table",
              present = feiler_tabs %in% have_tab, stringsAsFactors = FALSE)
 )
-# 标注故意省略
+# 标注故意省略（内部 README；不进客户交付根）
 omit <- c(
   "Figure S8 (5th parent-sum class): only 4 parent-sum families available",
-  "Figure S14 / S17: Feiler second-antibody slots merged into S13 / S16 for single DN outcome"
+  "Figure S14 / S17: second-antibody slots merged into S13 / S16 for single outcome"
 )
-utils::write.csv(manifest, file.path(rs, "Feiler2026_delivery_manifest.csv"), row.names = FALSE)
+dir.create(file.path(archive, "curate_meta"), recursive = TRUE, showWarnings = FALSE)
+utils::write.csv(manifest, file.path(archive, "curate_meta", "delivery_manifest.csv"), row.names = FALSE)
 writeLines(
   c(
-    "Feiler Environ Res 2026 → Hashimoto delivery (curated)",
+    "Hashimoto environment delivery (curated)",
     paste0("time: ", stamp),
     paste0("archive: ", archive),
     "",
@@ -405,8 +406,12 @@ writeLines(
     "Missing:",
     if (any(!manifest$present)) paste0("- ", manifest$item[!manifest$present]) else "- (none)"
   ),
-  file.path(rs, "Feiler2026_delivery_README.txt")
+  file.path(archive, "curate_meta", "delivery_README.txt")
 )
+# 若历史把 Feiler* 写进交付根，挪走
+for (legacy in list.files(rs, pattern = "(?i)^Feiler", full.names = TRUE)) {
+  file.rename(legacy, file.path(archive, "curate_meta", basename(legacy)))
+}
 
 # scrub underscores / times on tables
 if (exists("pub_delivery_scrub_display", mode = "function")) {

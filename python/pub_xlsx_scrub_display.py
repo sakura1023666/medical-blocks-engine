@@ -3,6 +3,11 @@
 
 - underscores -> spaces; strip/replace CJK
 - force Times New Roman on all cell/style fonts (pub_times_new_roman)
+- publication digits (same contract as R/utils.R pub_format_* / pub_digits_consistency):
+  OR/HR/beta/VIF and their CIs: 3 decimal places (trailing zeros kept)
+  P: 3 decimal places; P<0.001 -> <0.001; P>0.999 -> >0.999; bare 0 is not a P
+  percentages in n (%): 1 decimal place
+  integer counts stored as N.0 / N.00: integer with thousands separator
 
 Preserves styles via openpyxl after stripping dangling drawings.
 Usage:
@@ -13,11 +18,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import html
 import re
 import sys
 from pathlib import Path
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+# Literal HTML entities dumped into cells (e.g. "&lt;0.001") → real "<0.001"
+ENTITY_RE = re.compile(r"&(?:lt|gt|amp|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});", re.I)
 
 # Longest-first phrase map (Chinese -> English)
 DICT = [
@@ -61,11 +69,15 @@ DICT = [
 
 
 def scrub_integer_dot_zero(s: str) -> str:
-    """Strip fake decimals on integer counts / trimmed desc (pub_digits).
+    """Strip fake decimals on integer *counts* only; keep percentage one decimal.
+
+    pub_digits: percentages are fixed 1 decimal (incl. trailing 0) → ``48 (100.0)``.
+    Never strip ``(57.0)`` / ``(0.0)`` — that was a P0 regression vs step04 §4.
 
     Examples:
       11879.0 (58.1) → 11,879 (58.1)
-      2922.0 (57.0)  → 2,922 (57)
+      2922.0 (57.0)  → 2,922 (57.0)   # pct keeps .0
+      48 (100)       → 48 (100.0)      # restore bare integer pct
       67.0 [56.0, 79.0] → 67 [56, 79]
     Leaves true decimals (1.380, 58.1, 0.008) untouched.
     """
@@ -76,22 +88,53 @@ def scrub_integer_dot_zero(s: str) -> str:
         except Exception:
             return num
 
+    def _big_int(m: re.Match) -> str:
+        # Leave OR/HR values such as 1.000 untouched; strip only count-scale *.00
+        if int(m.group(1)) < 10:
+            return m.group(0)
+        return _comma_int(m.group(1))
+
     out = s
-    # n (%) counts: N.0 (
+    # n (%) counts: N.0 (  → N (
     out = re.sub(
-        r"(?<![\d.])(\d+)\.0(\s*\()",
-        lambda m: f"{_comma_int(m.group(1))}{m.group(2)}",
+        r"(?<![\d.])(\d+)\.0+(\s*\()",
+        lambda m: m.group(0) if int(m.group(1)) < 10 else f"{_comma_int(m.group(1))}{m.group(2)}",
         out,
     )
-    # exact .0 percentages inside (...)
+    # Restore bare integer percentages: "48 (100)" / "4 (8)" → one decimal
+    # Only when BOTH outer count and inner pct are integers (not OR/HR 1.189 (...))
     out = re.sub(
-        r"(\()\s*(\d+)\.0(\s*\))",
-        lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}",
+        r"(?<![\d.])(\d{1,7}(?:,\d{3})*)\s*\((\d{1,3})\)(?!\s*\.\d)",
+        lambda m: f"{m.group(1)} ({m.group(2)}.0)",
         out,
     )
-    # median [IQR] / mean (SD) style integers written as *.0
-    out = re.sub(r"(?<![\d.])(\d+)\.0(?=\s*[\[,\])])", r"\1", out)
-    out = re.sub(r"(?<![\d.])(\d+)\.0(?=\s*,\s*)", r"\1", out)
+    # median [IQR] integers as *.0 — before [ , ] ; NEVER before ) (that is n (%) pct)
+    out = re.sub(
+        r"(?<![\d.])(\d+)\.0+(?=\s*[\[\],])",
+        lambda m: m.group(0) if int(m.group(1)) < 10 else _big_int(m),
+        out,
+    )
+    # 7985(25.0%) -> 7,985(25.0%) when the count has no thousands separator
+    out = re.sub(
+        r"(?<![\d.,])(\d{4,})(\()",
+        lambda m: f"{int(m.group(1)):,}{m.group(2)}",
+        out,
+    )
+    # percentages: one decimal (60.21% -> 60.2%; bare (51.71%) too)
+    def _pct1(m: re.Match) -> str:
+        try:
+            return f"{float(m.group(1)):.1f}%"
+        except Exception:
+            return m.group(0)
+
+    out = re.sub(r"(?<![\d.])(\d+\.\d+)%", _pct1, out)
+    # 1,342(25%) -> 1,342(25.0%). Do not touch 95% CI headings.
+    out = re.sub(
+        r"(?<![\d.])(\d{1,3}(?:,\d{3})*)\((\d{1,3})%\)",
+        lambda m: f"{m.group(1)}({int(m.group(2))}.0%)",
+        out,
+    )
+    out = out.replace("95.0%CI", "95% CI").replace("95.0% CI", "95% CI")
     return out
 
 
@@ -103,6 +146,13 @@ INTERNAL_TOKEN_RES = [
     re.compile(r"(?i)\s*\(\s*stratification\s+variable\s+omitted\s+within\s+each\s+stratum\s*\)\.?\s*"),
     re.compile(r"(?i)\s*\(\s*(DN|fustatus|Disease[_ ]Group|analysis[_ ]group|Group)\s*\)"),
     re.compile(r"(?i)\s*[–—\-]\s*(DN|fustatus)\b"),
+    re.compile(r"(?i)\s*Feiler-aligned:\s*"),
+    re.compile(r"(?i)\s*\(\s*Feiler\s*\)\.?"),
+    re.compile(r"(?i)\s*（\s*Feiler\s*）\.?"),
+    re.compile(r"(?i)\s*\(\s*Feiler\s+Table\s+S?[0-9A-Za-z.]*\s*role\s*\)\.?"),
+    re.compile(r"(?i)\bFeiler\b"),
+    re.compile(r"(?i)参考\s*Feiler"),
+    re.compile(r"(?i)对齐\s*Feiler"),
 ]
 
 
@@ -116,6 +166,9 @@ def scrub_internal_tokens(s: str) -> str:
 
 def scrub_text(s: str) -> str:
     out = s
+    # Midterm / Excel: cells sometimes store literal "&lt;0.001" (double-escaped XML)
+    if "&" in out and ENTITY_RE.search(out):
+        out = html.unescape(out)
     for zh, en in DICT:
         if zh in out:
             out = out.replace(zh, en)
@@ -203,6 +256,199 @@ def force_times_fonts(wb) -> int:
     return changed
 
 
+def _fmt_est(x: float, digits: int = 3) -> str:
+    return f"{x:.{digits}f}"
+
+
+def _fmt_p(token: str) -> str:
+    s = token.strip()
+    if re.fullmatch(r"<\s*0\.001", s, flags=re.I):
+        return "<0.001"
+    if re.fullmatch(r">\s*0\.999", s, flags=re.I):
+        return ">0.999"
+    s2 = re.sub(r"^[Pp]\s*[<=>]\s*", "", s).strip()
+    try:
+        v = float(s2)
+    except Exception:
+        return token
+    if v < 0.001:
+        return "<0.001"
+    if v > 0.999:
+        return ">0.999"
+    return f"{v:.3f}"
+
+
+def _fmt_num_token(token: str, kind: str) -> str:
+    t = token.strip()
+    if kind == "p" or re.fullmatch(r"[Pp]?\s*[<=>]?\s*0(?:\.0+)?", t):
+        if kind == "p" or re.fullmatch(r"0(?:\.0+)?", t):
+            return _fmt_p(t)
+    try:
+        v = float(t.replace(",", ""))
+    except Exception:
+        return token
+    if kind == "p":
+        return _fmt_p(t)
+    if kind in {"est", "vif", "ci"}:
+        return _fmt_est(v, 3)
+    return token
+
+
+def _column_kind(header_blob: str) -> str:
+    h = header_blob.lower()
+    if re.search(r"\bvif\b", h):
+        return "vif"
+    if re.search(r"p[- ]?value|\bp\b", h) and not re.search(r"\bor\b|95", h):
+        return "p"
+    if re.search(r"95\s*%?\s*ci|confidence", h):
+        return "ci"
+    if re.search(r"\bor\b|beta|β|estimate|indirect|direct|proportion", h):
+        return "est"
+    return ""
+
+
+def _header_map(ws) -> dict[int, str]:
+    kinds: dict[int, str] = {}
+    max_r = min(8, ws.max_row or 1)
+    for col in range(1, (ws.max_column or 1) + 1):
+        bits = []
+        for row in range(1, max_r + 1):
+            v = ws.cell(row, col).value
+            if isinstance(v, str) and v.strip():
+                bits.append(v)
+        kinds[col] = _column_kind(" ".join(bits))
+    return kinds
+
+
+def _scrub_effect_patterns(s: str) -> str:
+    """Packed effect cells: OR (lo, hi), lo-hi, and mediation 'est [lo-hi] p'."""
+
+    def _lead(m: re.Match) -> str:
+        try:
+            return _fmt_est(float(m.group(1)), 3)
+        except Exception:
+            return m.group(0)
+
+    s = re.sub(r"^(-?\d+(?:\.\d+)?)(?=\s)", _lead, s)
+
+    def _ci_pair(a: str, b: str) -> str:
+        try:
+            return f"{_fmt_est(float(a), 3)}, {_fmt_est(float(b), 3)}"
+        except Exception:
+            return f"{a}, {b}"
+
+    def _paren_ci(m: re.Match) -> str:
+        return "(" + _ci_pair(m.group(1), m.group(2)) + ")"
+
+    out = re.sub(
+        r"\(\s*(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)\s*\)",
+        _paren_ci,
+        s,
+    )
+
+    def _dash_ci(m: re.Match) -> str:
+        try:
+            return f"{_fmt_est(float(m.group(1)), 3)}-{_fmt_est(float(m.group(2)), 3)}"
+        except Exception:
+            return m.group(0)
+
+    out = re.sub(
+        r"(?<![\d.])(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)(?![\d.])",
+        _dash_ci,
+        out,
+    )
+
+    def _brack(m: re.Match) -> str:
+        try:
+            return (
+                f"{_fmt_est(float(m.group(1)), 3)} "
+                f"[{_fmt_est(float(m.group(2)), 3)}, {_fmt_est(float(m.group(3)), 3)}] "
+                f"{_fmt_p(m.group(4))}"
+            )
+        except Exception:
+            return m.group(0)
+
+    out = re.sub(
+        r"(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\[\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*(?:[-–—,，]|\s+to\s+)\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\]\s+([<>]?\s*(?:\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|0\.001))",
+        _brack,
+        out,
+    )
+
+    def _p_inline(m: re.Match) -> str:
+        return m.group(1) + _fmt_p(m.group(2))
+
+    out = re.sub(r"([Pp]\s*[<=>]?\s*)([<>]?\d+(?:\.\d+)?)", _p_inline, out)
+    return out
+
+
+def reconcile_false_quartile_percents(ws) -> int:
+    """If a column prints the same 25% beside unequal counts, use the count share.
+
+    Equal counts (true quartile n) are left at 25.0%. Unequal counts with a
+    copied 25% are not a weighted percentage; they are rewritten from the counts.
+    """
+    pat = re.compile(r"^([\d,]+)\((25(?:\.0)?)%\)$")
+    by_col: dict[int, list] = {}
+    for row in ws.iter_rows():
+        for cell in row:
+            if not isinstance(cell.value, str):
+                continue
+            m = pat.match(cell.value.strip())
+            if not m:
+                continue
+            by_col.setdefault(cell.column, []).append(
+                (cell, int(m.group(1).replace(",", "")))
+            )
+    n = 0
+    changed = False
+    for items in by_col.values():
+        counts = [c for _, c in items]
+        if len(counts) < 3 or len(set(counts)) == 1:
+            continue
+        total = sum(counts)
+        if total <= 0:
+            continue
+        for cell, c in items:
+            cell.value = f"{c:,}({100.0 * c / total:.1f}%)"
+            n += 1
+            changed = True
+    if changed:
+        for row in range(ws.max_row or 1, 0, -1):
+            v = ws.cell(row, 1).value
+            if isinstance(v, str) and v.strip():
+                note = " Quartile percentages are the unweighted share of the counts shown in that cell."
+                if "unweighted share" not in v:
+                    ws.cell(row, 1).value = v.rstrip() + note
+                    n += 1
+                break
+    return n
+
+
+def _format_cell_value(v, kind: str):
+    if isinstance(v, bool) or v is None:
+        return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if kind == "p":
+            return _fmt_p(str(v))
+        if kind in {"est", "vif", "ci"}:
+            return _fmt_est(float(v), 3)
+        return v
+    if not isinstance(v, str):
+        return v
+    s = v.strip()
+    if not s or kind not in {"est", "vif", "ci", "p"}:
+        if re.search(r"[Pp]\s*[<=>]|\[\s*-?\d", s):
+            return _scrub_effect_patterns(s)
+        return v
+    if kind == "p":
+        if re.fullmatch(r"[<>]?\s*\d+(?:\.\d+)?|[Pp]\s*[<=>]?\s*[<>]?\s*\d+(?:\.\d+)?", s):
+            return _fmt_p(s)
+        return _scrub_effect_patterns(s)
+    if re.fullmatch(r"-?\d+(?:\.\d+)?", s):
+        return _fmt_num_token(s, kind)
+    return _scrub_effect_patterns(s)
+
+
 def scrub_file(path: Path, *, times_only: bool = False) -> tuple[int, int]:
     from openpyxl import load_workbook
 
@@ -211,15 +457,22 @@ def scrub_file(path: Path, *, times_only: bool = False) -> tuple[int, int]:
     n_text = 0
     if not times_only:
         for ws in wb.worksheets:
+            kinds = _header_map(ws)
             for row in ws.iter_rows():
                 for cell in row:
                     v = cell.value
-                    if not isinstance(v, str):
+                    kind = kinds.get(cell.column, "")
+                    v2 = _format_cell_value(v, kind)
+                    if not isinstance(v2, str):
+                        if v2 != v:
+                            cell.value = v2
+                            n_text += 1
                         continue
-                    s1 = scrub_text(v)
+                    s1 = scrub_text(v2)
                     if s1 != v:
                         cell.value = s1
                         n_text += 1
+            n_text += reconcile_false_quartile_percents(ws)
             # sheet title
             if "_" in (ws.title or "") or CJK_RE.search(ws.title or ""):
                 ws.title = scrub_text(ws.title)[:31]

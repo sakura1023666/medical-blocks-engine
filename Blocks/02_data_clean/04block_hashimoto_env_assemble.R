@@ -359,6 +359,108 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
     cli::cli_alert_info("toxin_col_missing_threshold 未启用，跳过按列缺失剔除")
   }
 
+  # Step5c: 检出率门槛（原始浓度，肌酐校正前）
+  # detect = 有限值中严格大于该列最小值（NHANES LOD/√2 填充值代理）的比例。
+  # 极低检出列经肌酐校正后会变成「常数/肌酐」假暴露，禁止进相关/混合物。
+  det_thr_raw <- bl$toxin_min_detect_rate
+  det_thr <- if (is.null(det_thr_raw) || isFALSE(det_thr_raw) ||
+                  (length(det_thr_raw) == 1L && (is.na(det_thr_raw) ||
+                    identical(as.character(det_thr_raw)[1L], "")))) {
+    NA_real_
+  } else {
+    suppressWarnings(as.numeric(det_thr_raw)[1L])
+  }
+  hard_drop <- unique(as.character(bl$toxin_hard_drop_vars %||% character(0)))
+  hard_drop <- hard_drop[nzchar(hard_drop)]
+  # 默认硬丢：砷胆碱 / 砷酸（双未检出 → 肌酐校正假共线）
+  if (isTRUE(bl$toxin_drop_arsenic_lod_artifacts %||% TRUE)) {
+    hard_drop <- unique(c(hard_drop, "URXUAC", "URXUAS5"))
+  }
+  detect_stats <- NULL
+  dropped_detect <- character(0)
+  if (length(voc_columns)) {
+    detect_rate <- vapply(
+      voc_columns,
+      function(nm) {
+        x <- suppressWarnings(as.numeric(as.character(d[[nm]])))
+        ok <- is.finite(x)
+        if (sum(ok) < 30L) return(0)
+        mn <- min(x[ok])
+        mean(x[ok] > mn + 1e-12)
+      },
+      numeric(1)
+    )
+    detect_stats <- data.frame(
+      Variable = voc_columns,
+      Detect_gt_min = as.numeric(detect_rate[voc_columns]),
+      stringsAsFactors = FALSE
+    )
+    drop_hard <- intersect(voc_columns, hard_drop)
+    drop_low <- if (is.finite(det_thr) && det_thr > 0 && det_thr < 1) {
+      voc_columns[is.finite(detect_rate) & detect_rate < det_thr]
+    } else {
+      character(0)
+    }
+    dropped_detect <- unique(c(drop_hard, drop_low))
+    if (length(dropped_detect)) {
+      voc_columns <- setdiff(voc_columns, dropped_detect)
+      urine_keep <- intersect(urine_keep, voc_columns)
+      serum_keep <- intersect(serum_keep, voc_columns)
+      cli::cli_alert_info(
+        "毒物检出率门控: 剔除 {length(dropped_detect)} 列（hard={length(drop_hard)}, detect<{if (is.finite(det_thr)) round(100*det_thr,1) else NA}%={length(setdiff(drop_low, drop_hard))}），保留 {length(voc_columns)}"
+      )
+      attr_rows[[length(attr_rows) + 1L]] <- .hea04_attrition_row(
+        sprintf(
+          "Toxin detect-rate kept (n_cols=%d; min_detect=%s)",
+          length(voc_columns),
+          if (is.finite(det_thr)) paste0(round(100 * det_thr, 1), "%") else "off"
+        ),
+        n4, n4,
+        sprintf(
+          "Dropped %d low-detect/hard-drop toxin columns",
+          length(dropped_detect)
+        )
+      )
+    } else if (is.finite(det_thr)) {
+      cli::cli_alert_info(
+        "毒物检出率门控 (>= {round(100 * det_thr, 1)}%): 无列被剔，保留 {length(voc_columns)}"
+      )
+    }
+  }
+
+  # 可选：把仍保留的砷物种合成 Sum_As_speciated（供 parent-sum / 探索；个体低检出已剔除）
+  as_members <- unique(as.character(
+    bl$toxin_arsenic_sum_members %||%
+      c("URXUAS3", "URXUAB", "URXUMMA", "URXUDMA", "URXUAC", "URXUAS5")
+  ))
+  as_members <- intersect(as_members, names(d))
+  as_keep_for_sum <- setdiff(as_members, dropped_detect %||% character(0))
+  # 合成只用通过检出门槛的成员；若硬丢 AC/AS5，不把它们加进和
+  as_keep_for_sum <- intersect(as_keep_for_sum, voc_columns)
+  if (isTRUE(bl$toxin_merge_arsenic_sum %||% TRUE) && length(as_keep_for_sum) >= 2L) {
+    mat <- vapply(
+      as_keep_for_sum,
+      function(nm) suppressWarnings(as.numeric(as.character(d[[nm]]))),
+      numeric(nrow(d))
+    )
+    if (is.null(dim(mat))) {
+      mat <- matrix(mat, nrow = nrow(d), ncol = length(as_keep_for_sum))
+    }
+    # 行内至少 1 个有限值才求和；全 NA → NA
+    row_ok <- rowSums(is.finite(mat)) > 0
+    sum_as <- rowSums(mat, na.rm = TRUE)
+    sum_as[!row_ok] <- NA_real_
+    sum_nm <- as.character(bl$toxin_arsenic_sum_name %||% "Sum_As_speciated")[1L]
+    d[[sum_nm]] <- sum_as
+    if (!sum_nm %in% voc_columns) {
+      voc_columns <- c(voc_columns, sum_nm)
+      urine_keep <- c(urine_keep, sum_nm)
+    }
+    cli::cli_alert_success(
+      "砷物种合并: {sum_nm} = sum({paste(as_keep_for_sum, collapse='+')})"
+    )
+  }
+
   # 可选：按人删。threshold 有限且未点名列时 → 默认用「列缺失筛后」的全部 voc_columns（Dong/Feiler 1/3 口径）
   thr_raw <- bl$toxin_row_missing_threshold
   row_miss_thr <- if (is.null(thr_raw) || isFALSE(thr_raw) ||
@@ -527,6 +629,9 @@ block_hashimoto_env_assemble <- function(ctx, ...) {
     n             = nrow(d),
     n_voc         = length(voc_columns),
     dropped_toxin_cols = dropped_cols,
+    dropped_detect_cols = dropped_detect,
+    toxin_detect_stats = detect_stats,
+    toxin_min_detect_rate = det_thr,
     toxin_col_missing_threshold = col_miss_thr,
     weight_col    = wt_col_use,
     weight_cycles = cycles,
