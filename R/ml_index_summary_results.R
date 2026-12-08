@@ -401,10 +401,10 @@ ml_index_methods_statistical_lines <- function(config = NULL) {
     paste0(
       "Missing covariates were imputed once by chained equations ",
       "(method = ", as.character(mi$method %||% "cart")[1L],
-      "; m = 1",
       if (is.finite(mi_maxit)) paste0("; maxit = ", mi_maxit) else "",
       if (is.finite(mi_seed)) paste0("; seed = ", mi_seed) else "",
       "). ",
+      # 图注/展示层勿写 m=1；方法学只写 single completed dataset
       "This was a single completed dataset, not multiple imputation, and estimates were not pooled with Rubin's rules. ",
       outcome_mice_note,
       "Descriptive tables, regression models, RCS plots, and subgroup forests all used that same completed dataset."
@@ -1183,7 +1183,7 @@ ml_finalize_index_summary_results <- function(index_root,
       } else {
         mi_m <- suppressWarnings(as.integer((config$imputation %||% list())$m %||% 5L)[1L])
         mice_lab <- if (is.finite(mi_m) && mi_m < 2L) {
-          "Single imputation by chained equations (m=1; one completed dataset)"
+          "Single imputation by chained equations (one completed dataset)"
         } else {
           "Multiple imputation (Rubin pool for regression when m >= 2)"
         }

@@ -23,10 +23,17 @@ study <- {
 }
 data_dir <- file.path(study, "data")
 ckpt <- file.path(study, "checkpoints/_shared/main")
-out_keep <- file.path(data_dir, "TEST_ONLY_control_subsample_bkmr_keep_ids.txt")
-out_drop <- file.path(data_dir, "TEST_ONLY_control_subsample_bkmr_drop_control_ids.txt")
-out_meta <- file.path(data_dir, "TEST_ONLY_control_subsample_bkmr_meta.csv")
-out_readme <- file.path(data_dir, "TEST_ONLY_README_bkmr.txt")
+# 并行路：HASHIMOTO_KEEP_SUFFIX=laneB 或第 3 参 → 写独立 keep 文件，不覆盖主路
+.keep_sfx <- {
+  a3 <- if (length(args) >= 3L) trimws(as.character(args[[3L]])) else ""
+  env <- trimws(Sys.getenv("HASHIMOTO_KEEP_SUFFIX", unset = ""))
+  s <- if (nzchar(a3)) a3 else env
+  if (!nzchar(s)) "" else paste0("_", gsub("[^A-Za-z0-9_]+", "_", s))
+}
+out_keep <- file.path(data_dir, paste0("TEST_ONLY_control_subsample_bkmr_keep_ids", .keep_sfx, ".txt"))
+out_drop <- file.path(data_dir, paste0("TEST_ONLY_control_subsample_bkmr_drop_control_ids", .keep_sfx, ".txt"))
+out_meta <- file.path(data_dir, paste0("TEST_ONLY_control_subsample_bkmr_meta", .keep_sfx, ".csv"))
+out_readme <- file.path(data_dir, paste0("TEST_ONLY_README_bkmr", .keep_sfx, ".txt"))
 
 load_full <- function() {
   cands <- c(

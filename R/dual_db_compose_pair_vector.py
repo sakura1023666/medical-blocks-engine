@@ -18,6 +18,80 @@ def _page_wh(page) -> tuple[float, float]:
     return float(box.width), float(box.height)
 
 
+def _crop_pdf_to_content(path: str, pad_pt: float = 12.0) -> str:
+    """Trim mediabox to ink bounds; ignore full-page white backgrounds.
+
+    forestploter often paints a page-sized rect, so naive drawing bbox
+    never crops. Prefer text blocks + non-covering strokes/fills.
+    """
+    import os
+    import tempfile
+
+    try:
+        import fitz  # PyMuPDF
+    except Exception:
+        return path
+    doc = fitz.open(path)
+    if not doc.page_count:
+        doc.close()
+        return path
+    page = doc[0]
+    pw, ph = float(page.rect.width), float(page.rect.height)
+    page_area = pw * ph
+    xs0, ys0, xs1, ys1 = [], [], [], []
+
+    for b in page.get_text("blocks") or []:
+        if len(b) >= 4:
+            xs0.append(b[0]); ys0.append(b[1]); xs1.append(b[2]); ys1.append(b[3])
+
+    try:
+        drawings = page.get_drawings() or []
+    except Exception:
+        drawings = []
+    for d in drawings:
+        r = d.get("rect")
+        if r is None:
+            continue
+        area = float(abs(r.x1 - r.x0) * abs(r.y1 - r.y0))
+        # Skip near-full-page fills (background / band paint)
+        if area >= 0.85 * page_area:
+            continue
+        # Skip very large pale fills that are layout bands spanning almost full width
+        if abs(r.x1 - r.x0) >= 0.92 * pw and area >= 0.15 * page_area:
+            continue
+        xs0.append(r.x0); ys0.append(r.y0); xs1.append(r.x1); ys1.append(r.y1)
+
+    for img in page.get_images(full=True) or []:
+        try:
+            for r in page.get_image_rects(img[0]):
+                xs0.append(r.x0); ys0.append(r.y0); xs1.append(r.x1); ys1.append(r.y1)
+        except Exception:
+            pass
+
+    if not xs0:
+        doc.close()
+        return path
+    rect = fitz.Rect(
+        max(0, min(xs0) - pad_pt),
+        max(0, min(ys0) - pad_pt),
+        min(pw, max(xs1) + pad_pt),
+        min(ph, max(ys1) + pad_pt),
+    )
+    crop_area = float(rect.width * rect.height)
+    if rect.width < 20 or rect.height < 20 or crop_area >= 0.95 * page_area:
+        doc.close()
+        return path
+    out = fitz.open()
+    new_page = out.new_page(width=rect.width, height=rect.height)
+    new_page.show_pdf_page(new_page.rect, doc, 0, clip=rect)
+    fd, tmp = tempfile.mkstemp(suffix=".crop.pdf")
+    os.close(fd)
+    out.save(tmp, garbage=4, deflate=True)
+    out.close()
+    doc.close()
+    return tmp
+
+
 def _label_overlay_pdf(
     width: float,
     height: float,
@@ -128,7 +202,12 @@ def compose(
     gap_pt: float = 18.0,
     font_size: float = 14.0,
     center: bool = True,
+    crop_content: bool = False,
+    max_width_in: float = 22.0,
 ) -> None:
+    if crop_content:
+        path_a = _crop_pdf_to_content(path_a)
+        path_b = _crop_pdf_to_content(path_b)
     ra, rb = PdfReader(path_a), PdfReader(path_b)
     if not ra.pages or not rb.pages:
         raise SystemExit("empty PDF page")
@@ -174,8 +253,9 @@ def compose(
         content_h = label_h_pt + panel_h
         total_w = content_w + 2 * margin_pt
         total_h = content_h + 2 * margin_pt
-        # Cap extreme width (~22 in)
-        max_w = 22 * 72.0
+        # Cap extreme width; dual forests need ~22in or row text becomes unreadable
+        # (18in hard-cap crushed OAScore 2026-12). Non-forest callers may pass 18.
+        max_w = float(max_width_in or 22.0) * 72.0
         if total_w > max_w:
             sc = max_w / total_w
             sa *= sc
@@ -183,10 +263,13 @@ def compose(
             a_w *= sc
             b_w *= sc
             gap_pt *= sc
+            margin_pt *= sc
+            label_h_pt *= sc
+            font_size *= sc
             panel_h *= sc
             content_w = a_w + b_w + gap_pt
             content_h = label_h_pt + panel_h
-            total_w = max_w
+            total_w = content_w + 2 * margin_pt
             total_h = content_h + 2 * margin_pt
         page = PageObject.create_blank_page(width=total_w, height=total_h)
         # 水平/垂直居中内容块
@@ -235,6 +318,18 @@ def main() -> None:
     p.add_argument("--font-size", type=float, default=14.0)
     p.add_argument("--center", action="store_true", default=True)
     p.add_argument("--no-center", action="store_true", default=False)
+    p.add_argument(
+        "--crop-content",
+        action="store_true",
+        default=False,
+        help="Trim each source page to text/drawing bounds before compose",
+    )
+    p.add_argument(
+        "--max-width-in",
+        type=float,
+        default=22.0,
+        help="Side-layout max page width in inches before uniform downscale (default 22)",
+    )
     args = p.parse_args()
     compose(
         args.a,
@@ -248,6 +343,8 @@ def main() -> None:
         gap_pt=args.gap_pt,
         font_size=args.font_size,
         center=not bool(args.no_center),
+        crop_content=bool(args.crop_content),
+        max_width_in=float(args.max_width_in),
     )
 
 

@@ -95,23 +95,54 @@ def scrub_integer_dot_zero(s: str) -> str:
         return _comma_int(m.group(1))
 
     out = s
-    # n (%) counts: N.0 (  → N (
+    # CRITICAL: lookbehind must exclude comma. American thousands "14,030.00 (" would
+    # otherwise match the trailing group "030.00 (" → "30 (" → mangled "14,30 (…)"
+    # (OAScore Table1 P0, 2026-12). Same for 2,027 → 2,27 / 17,069 → 17,69.
+    _not_num = r"(?<![\d.,])"
+
+    # n (%) counts: N.0 (  → N (  ; also accept already-comma'd integers
     out = re.sub(
-        r"(?<![\d.])(\d+)\.0+(\s*\()",
-        lambda m: m.group(0) if int(m.group(1)) < 10 else f"{_comma_int(m.group(1))}{m.group(2)}",
+        _not_num + r"(\d{1,3}(?:,\d{3})+|\d+)\.0+(\s*\()",
+        lambda m: (
+            m.group(0)
+            if int(m.group(1).replace(",", "")) < 10
+            else f"{_comma_int(m.group(1).replace(',', ''))}{m.group(2)}"
+        ),
         out,
     )
     # Restore bare integer percentages: "48 (100)" / "4 (8)" → one decimal
     # Only when BOTH outer count and inner pct are integers (not OR/HR 1.189 (...))
     out = re.sub(
-        r"(?<![\d.])(\d{1,7}(?:,\d{3})*)\s*\((\d{1,3})\)(?!\s*\.\d)",
+        _not_num + r"(\d{1,7}(?:,\d{3})*)\s*\((\d{1,3})\)(?!\s*\.\d)",
         lambda m: f"{m.group(1)} ({m.group(2)}.0)",
         out,
     )
     # median [IQR] integers as *.0 — before [ , ] ; NEVER before ) (that is n (%) pct)
     out = re.sub(
-        r"(?<![\d.])(\d+)\.0+(?=\s*[\[\],])",
+        _not_num + r"(\d+)\.0+(?=\s*[\[\],])",
         lambda m: m.group(0) if int(m.group(1)) < 10 else _big_int(m),
+        out,
+    )
+
+    def _trim_desc(num: str) -> str:
+        """Table1 descriptive: max 3 dp, strip trailing zeros (pub_digits desc_trim)."""
+        try:
+            v = float(num.replace(",", ""))
+        except Exception:
+            return num
+        if abs(v - round(v)) < 1e-12 and abs(v) >= 10:
+            return _comma_int(str(int(round(v))))
+        if abs(v - round(v)) < 1e-12:
+            return str(int(round(v)))
+        s = f"{v:.3f}".rstrip("0").rstrip(".")
+        return s
+
+    # median (Q1, Q3): 69 (61, 75.00) → 69 (61, 75); 27.50 (24.40, 31.40) → 27.5 (24.4, 31.4)
+    out = re.sub(
+        r"(?<![\d.])(\d+(?:\.\d+)?)\s*\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)",
+        lambda m: (
+            f"{_trim_desc(m.group(1))} ({_trim_desc(m.group(2))}, {_trim_desc(m.group(3))})"
+        ),
         out,
     )
     # 7985(25.0%) -> 7,985(25.0%) when the count has no thousands separator
@@ -262,11 +293,18 @@ def _fmt_est(x: float, digits: int = 3) -> str:
 
 def _fmt_p(token: str) -> str:
     s = token.strip()
-    if re.fullmatch(r"<\s*0\.001", s, flags=re.I):
+    # Keep inequality before stripping "P =" / "P <" prefixes
+    # (old xlsx often stores "P < 0.001"; stripping "<" then rounding yields fake "0.001")
+    if re.search(r"<\s*0\.001\b", s, flags=re.I) or re.fullmatch(
+        r"(?:[Pp]\s*)?<\s*0\.001", s, flags=re.I
+    ):
         return "<0.001"
-    if re.fullmatch(r">\s*0\.999", s, flags=re.I):
+    if re.search(r">\s*0\.999\b", s, flags=re.I) or re.fullmatch(
+        r"(?:[Pp]\s*)?>\s*0\.999", s, flags=re.I
+    ):
         return ">0.999"
     s2 = re.sub(r"^[Pp]\s*[<=>]\s*", "", s).strip()
+    s2 = re.sub(r"^[<>]\s*", "", s2).strip()
     try:
         v = float(s2)
     except Exception:
@@ -275,7 +313,16 @@ def _fmt_p(token: str) -> str:
         return "<0.001"
     if v > 0.999:
         return ">0.999"
+    # Exact 0.001 from a floored export of P<0.001 — publish as <0.001
+    if abs(v - 0.001) < 1e-12:
+        return "<0.001"
     return f"{v:.3f}"
+
+
+_P_TOKEN_RE = re.compile(
+    r"[<>]?\s*\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|"
+    r"[Pp]\s*[<=>]?\s*[<>]?\s*\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+)
 
 
 def _fmt_num_token(token: str, kind: str) -> str:
@@ -298,7 +345,12 @@ def _column_kind(header_blob: str) -> str:
     h = header_blob.lower()
     if re.search(r"\bvif\b", h):
         return "vif"
-    if re.search(r"p[- ]?value|\bp\b", h) and not re.search(r"\bor\b|95", h):
+    # Prefer explicit P-value header over accidental "95" digits in later cells
+    if re.search(r"\bp[- ]?value\b|\bp\s*value\b", h):
+        return "p"
+    if re.search(r"(?<![0-9])\bp\b(?![0-9])", h) and not re.search(
+        r"\bor\b|95\s*%?\s*ci", h
+    ):
         return "p"
     if re.search(r"95\s*%?\s*ci|confidence", h):
         return "ci"
@@ -309,12 +361,18 @@ def _column_kind(header_blob: str) -> str:
 
 def _header_map(ws) -> dict[int, str]:
     kinds: dict[int, str] = {}
-    max_r = min(8, ws.max_row or 1)
+    # Only title/header rows — never mix data cells (P=0.24395… falsely hits "95")
+    max_r = min(4, ws.max_row or 1)
     for col in range(1, (ws.max_column or 1) + 1):
         bits = []
         for row in range(1, max_r + 1):
             v = ws.cell(row, col).value
             if isinstance(v, str) and v.strip():
+                # skip pure numeric / scientific tokens in header scan
+                if re.fullmatch(r"[<>]?\s*-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", v.strip()):
+                    continue
+                if re.fullmatch(r"\([^)]*\)", v.strip()) and re.search(r"\d", v):
+                    continue
                 bits.append(v)
         kinds[col] = _column_kind(" ".join(bits))
     return kinds
@@ -377,7 +435,8 @@ def _scrub_effect_patterns(s: str) -> str:
     def _p_inline(m: re.Match) -> str:
         return m.group(1) + _fmt_p(m.group(2))
 
-    out = re.sub(r"([Pp]\s*[<=>]?\s*)([<>]?\d+(?:\.\d+)?)", _p_inline, out)
+    # Require =/< /> so "p 0.1 screen" / "p 0.05" thresholds are not rewritten as 0.100
+    out = re.sub(r"([Pp]\s*[<=>]\s*)([<>]?\d+(?:\.\d+)?)", _p_inline, out)
     return out
 
 
@@ -441,7 +500,10 @@ def _format_cell_value(v, kind: str):
             return _scrub_effect_patterns(s)
         return v
     if kind == "p":
-        if re.fullmatch(r"[<>]?\s*\d+(?:\.\d+)?|[Pp]\s*[<=>]?\s*[<>]?\s*\d+(?:\.\d+)?", s):
+        if _P_TOKEN_RE.fullmatch(s):
+            return _fmt_p(s)
+        # Bare scientific P left in association tables
+        if re.fullmatch(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", s):
             return _fmt_p(s)
         return _scrub_effect_patterns(s)
     if re.fullmatch(r"-?\d+(?:\.\d+)?", s):

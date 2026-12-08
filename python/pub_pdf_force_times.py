@@ -12,7 +12,14 @@ import re
 import sys
 from pathlib import Path
 
-SKIP_RE = re.compile(r"^Figure\s+1\b", re.I)
+# Skip layout-fragile figures: flowchart, subgroup forests, boxplots, ROC.
+# force_times redact/rewrite can wipe forest CI glyphs and shrink y-axis titles
+# to ~2–3 pt (OAScore 2026-12). Prefer source fonts / R re-render for these.
+SKIP_RE = re.compile(
+    r"^Figure\s+1\b|Subgroup(\s*Forest)?|Subgroup\s*analyses|"
+    r"Boxplot|ROC(\s*curve)?|path\s*diagram|Mediation\s*path",
+    re.I,
+)
 ALREADY = re.compile(
     r"TimesNewRoman|Times New Roman|LiberationSerif|NimbusRom|DejaVuSerif|NimbusRoman",
     re.I,
@@ -95,10 +102,10 @@ def force_times(path: Path) -> int:
                 )
             else:
                 rgb = (0, 0, 0)
-            # shrink to fit the original box
+            # shrink to fit the original box, but never below readable floor
             tw = tfont.text_length(text, fontsize=size)
             if tw > rect.width and tw > 0 and rect.width > 1:
-                size = max(4.0, size * (rect.width / tw) * 0.98)
+                size = max(8.0, size * (rect.width / tw) * 0.98)
             page.insert_font(fontname="TNR", fontfile=fontfile)
             page.insert_text(
                 (rect.x0, rect.y1 - 0.5),
@@ -110,10 +117,26 @@ def force_times(path: Path) -> int:
             )
             n += 1
     if n:
-        tmp = path.with_suffix(".times.tmp.pdf")
-        doc.save(tmp, garbage=4, deflate=True)
-        doc.close()
-        tmp.replace(path)
+        import os
+        import tempfile
+
+        fd, tmp_s = tempfile.mkstemp(suffix=".times.pdf")
+        os.close(fd)
+        tmp = Path(tmp_s)
+        try:
+            doc.save(tmp, garbage=4, deflate=True)
+            doc.close()
+            tmp.replace(path)
+        except Exception:
+            # Cross-device replace: copy then unlink
+            import shutil
+
+            shutil.copy2(tmp, path)
+            try:
+                tmp.unlink()
+            except Exception:
+                pass
+            doc.close()
         print(f"times {path.name}: {n} spans")
     else:
         doc.close()

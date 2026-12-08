@@ -106,27 +106,17 @@
   } else {
     "serif"
   }
+  # Feiler Fig.4 观感：theme_gray + quantile/est；标题不进图面（人数写 image_information）
   ggplot2::ggplot(df, ggplot2::aes(x = .data$quantile, y = .data$est)) +
-    ggplot2::geom_hline(yintercept = 0, linetype = 2, color = "grey50") +
-    ggplot2::geom_pointrange(
+    ggplot2::geom_hline(yintercept = 0, linetype = 2, colour = "grey40", linewidth = 0.4) +
+    ggplot2::geom_errorbar(
       ggplot2::aes(ymin = .data$lo, ymax = .data$hi),
-      size = 0.35, fatten = 2.2, linewidth = 0.55
+      width = 0.015, linewidth = 0.45
     ) +
-    ggplot2::labs(
-      x = "quantile",
-      y = "est",
-      title = if (nzchar(disease_name %||% "")) {
-        paste0("Overall effect (", disease_name, ")")
-      } else {
-        NULL
-      }
-    ) +
-    ggplot2::theme_bw(base_family = ff) +
-    ggplot2::theme(
-      text = ggplot2::element_text(family = ff),
-      panel.grid.minor = ggplot2::element_blank(),
-      plot.title = ggplot2::element_text(family = ff, face = "bold", size = 11)
-    )
+    ggplot2::geom_point(size = 2.2, shape = 16) +
+    ggplot2::labs(x = "quantile", y = "est") +
+    ggplot2::theme_gray(base_size = 12) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }
 
 # ── 辅助：单变量效应 ggplot ──────────────────────────────────────────────────

@@ -505,14 +505,18 @@
     "--label-b", as.character(label_b %||% "B.")[1L],
     "--font-size", as.character(font_size)
   )
-  # Forest: 标签带加高，避免 A/B 压到表头；四周等边距居中
-  if (grepl("Subgroup\\s*Forest", basename(out_path), ignore.case = TRUE)) {
+  # Forest: 裁掉源页大留白后再拼；紧边距；勿 force_times（OAScore 2026-12）
+  # 裁后长边常 ≤18in；勿再垫空白到 22in
+  if (grepl("Subgroup(\\s*Forest)?|Subgroup\\s*analyses", basename(out_path), ignore.case = TRUE)) {
     args <- c(
       args,
-      "--margin-pt", "28",
-      "--gap-pt", "16",
-      "--label-h-pt", "32",
-      "--font-size", "13"
+      "--margin-pt", "6",
+      "--gap-pt", "8",
+      "--label-h-pt", "16",
+      "--font-size", "11",
+      "--no-center",
+      "--crop-content",
+      "--max-width-in", "18"
     )
   }
 

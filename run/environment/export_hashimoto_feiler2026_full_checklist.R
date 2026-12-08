@@ -12,13 +12,27 @@ suppressPackageStartupMessages({
   library(qgcomp)
 })
 
-root <- "/mnt/e/01block/01Block-new-Final"
-study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+`%||%` <- function(a, b) if (is.null(a) || (length(a) == 1L && is.na(a))) b else a
+.root_cand <- c(
+  Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""),
+  "E:/01block/01Block-new-Final",
+  "/mnt/e/01block/01Block-new-Final"
+)
+.root_cand <- unique(.root_cand[nzchar(.root_cand)])
+root <- .root_cand[file.exists(file.path(.root_cand, "R/utils.R"))][1L]
+if (!nzchar(root %||% "")) stop("Cannot locate MEDICAL_BLOCKS_ROOT")
+.study_cand <- c(
+  "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383",
+  "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+)
+study <- .study_cand[file.exists(.study_cand)][1L]
+if (!nzchar(study %||% "")) stop("study root not found")
 unit <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026")
 side_ck <- Sys.getenv("HASHIMOTO_SIDE_CKPT", unset = "")
 side_rs <- Sys.getenv("HASHIMOTO_SIDE_RS", unset = "")
 ckpt <- if (nzchar(side_ck)) side_ck else file.path(study, "checkpoints/_shared/main")
 rs <- if (nzchar(side_rs)) side_rs else file.path(unit, "Results_Summary")
+message("export root=", root, " study=", study, " ckpt=", ckpt, " rs=", rs)
 tab_dir <- file.path(rs, "Tables")
 fig_dir <- file.path(rs, "Figures/pdf")
 md_dir <- file.path(rs, "Figures/image_information")
@@ -232,26 +246,55 @@ if (!file.exists(file.path(fig_dir, "Figure S1. Participant flowchart.pdf"))) {
 }
 write_md("Figure S1. Participant flowchart", "纳排流程图。含 TEST_ONLY 对照子样一步。", "- Grouping：attrition")
 
-# ── Figure S2 / Table S3 correlation ──────────────────────────────────────────
+# ── Figure S2 / Table S3 correlation（只用当前 select_vocs，禁止抄旧 URXUAC/AS5）──
 vc <- read_ctx("voc_correlation.rds")
-cm <- vc$results$voc_cor_matrix %||% vc$results$correlation_matrix
-fig_s2_src <- list.files(file.path(unit, "_shared"), pattern = "Correlation.*\\.pdf$", recursive = TRUE, full.names = TRUE)
-if (length(fig_s2_src)) {
-  copy_as(fig_s2_src[[1L]], file.path(fig_dir, "Figure S2. Correlation of Environmental Toxicants.pdf"))
-} else if (is.matrix(cm) || is.data.frame(cm)) {
-  cm_df <- as.data.frame(as.table(as.matrix(cm)))
+bk_for_cor <- read_ctx("bkmr_analysis.rds")
+cm <- NULL
+if (!is.null(vc)) {
+  cm <- vc$results$voc_corr_matrix %||% vc$results$voc_cor_matrix %||% vc$results$correlation_matrix
+}
+if (is.null(cm) && !is.null(bk_for_cor)) {
+  cm <- bk_for_cor$results$voc_corr_matrix %||% bk_for_cor$results$voc_cor_matrix
+}
+# 强制按当前入模 VOC 重算，避免旧相关矩阵残留
+if (length(voc) >= 2L) {
+  Zc <- as.matrix(dat[, voc, drop = FALSE])
+  storage.mode(Zc) <- "double"
+  cm <- stats::cor(Zc, use = "pairwise.complete.obs", method = "spearman")
+}
+s2_stem <- "Figure S2. Correlation among environmental toxicants"
+if (is.matrix(cm) || is.data.frame(cm)) {
+  cm_m <- as.matrix(cm)
+  cm_df <- as.data.frame(as.table(cm_m))
   names(cm_df) <- c("Var1", "Var2", "rho")
   p <- ggplot(cm_df, aes(Var1, Var2, fill = rho)) +
     geom_tile() + scale_fill_gradient2(limits = c(-1, 1)) +
     theme_bw(base_family = ff) +
-    theme(axis.text.x = element_text(angle = 90, hjust = 1, size = 6),
-          axis.text.y = element_text(size = 6), axis.title = element_blank())
-  save_gg(p, file.path(fig_dir, "Figure S2. Correlation of Environmental Toxicants.pdf"), 8, 7)
+    theme(axis.text.x = element_text(angle = 90, hjust = 1, size = 7),
+          axis.text.y = element_text(size = 7), axis.title = element_blank())
+  save_gg(p, file.path(fig_dir, paste0(s2_stem, ".pdf")), 7, 6)
+  openxlsx::write.xlsx(as.data.frame(cm_m),
+                       file.path(tab_dir, "Table S3. Correlation among environmental toxicants.xlsx"))
+  pair_lines <- character(0)
+  for (i in seq_len(nrow(cm_m))) {
+    for (j in seq_len(i)) {
+      pair_lines <- c(pair_lines, sprintf("- %s vs %s = %.2f",
+                                          rownames(cm_m)[i], colnames(cm_m)[j], cm_m[i, j]))
+    }
+  }
+  write_md(
+    s2_stem,
+    paste0("变量：", paste(voc, collapse = ", "), "；n=", nrow(dat), "。\n",
+           paste(pair_lines, collapse = "\n")),
+    c(
+      paste0("- 样本量：n=", format(nrow(dat), big.mark = ",")),
+      paste0("- 暴露：", paste(voc, collapse = ", ")),
+      "- Grouping：Spearman correlation on creatinine-adjusted concentrations"
+    )
+  )
+} else {
+  write_md(s2_stem, "入模毒物相关热图（矩阵未收获）。", "- Grouping：Spearman/Pearson correlation")
 }
-if (!is.null(cm)) {
-  openxlsx::write.xlsx(as.data.frame(cm), file.path(tab_dir, "Table S3. Correlation among Environmental Toxicants.xlsx"))
-}
-write_md("Figure S2. Correlation of Environmental Toxicants", "入模毒物相关热图。", "- Grouping：Spearman/Pearson correlation")
 
 # ── Figure S3 DAG ────────────────────────────────────────────────────────────
 dag_src <- list.files(file.path(unit, "_shared"), pattern = "DAG.*\\.pdf$", recursive = TRUE, full.names = TRUE)
@@ -414,10 +457,30 @@ bk_fit_ctx <- read_ctx("bkmr_fit.rds")
 if (!is.null(bk$results$risks_overall)) {
   p3 <- .bkmr38_plot_overall(bk$results$risks_overall, disease_name = disease)
   save_gg(p3, file.path(fig_dir, "Figure 3. BKMR overall mixture and Hashimoto.pdf"), 6.5, 4.5)
+  ro_df <- as.data.frame(bk$results$risks_overall)
+  hi <- ro_df[which.max(ro_df$quantile), , drop = FALSE]
+  lo95 <- as.numeric(hi$est) - 1.96 * as.numeric(hi$sd)
+  hi95 <- as.numeric(hi$est) + 1.96 * as.numeric(hi$sd)
+  voc_bk <- bk$results$bkmr_select_vocs %||% voc
+  n_bk <- length(bk$results$bkmr_y %||% integer())
+  if (!n_bk) n_bk <- nrow(dat)
   write_md(
     "Figure 3. BKMR overall mixture and Hashimoto",
-    "BKMR 总体混合物效应（本课题 Fig.3）。",
-    "- Grouping：BKMR overall"
+    paste0(
+      "BKMR OverallRiskSummaries：横轴 joint exposure quantile，纵轴 est（相对中位暴露的均值差）；",
+      "点为点估计，竖线为 95% 区间（est ± 1.96·sd）。\n",
+      "参数：iter=10000，varsel=TRUE；n=", n_bk,
+      "；VOC=", paste(voc_bk, collapse = ", "),
+      "；协变量 lean Model2（Age+Gender+Antihypertensive+Lipid）。\n",
+      sprintf("高分位 q=%.2f：est=%.3f（95%% CI %.3f–%.3f）。",
+              hi$quantile, hi$est, lo95, hi95)
+    ),
+    c(
+      paste0("- 暴露：", paste(voc_bk, collapse = ", ")),
+      paste0("- 样本量：n=", format(n_bk, big.mark = ",")),
+      sprintf("- 最高分位 lo95=%.3f", lo95),
+      "- Grouping：BKMR overall"
+    )
   )
 }
 if (!is.null(bk$results$risks_singvar)) {
@@ -472,13 +535,16 @@ run_stratum_bkmr <- function(sub, expnms, label, iter = 400L) {
   list(label = label, overall = overall, sing = sing, dose = dose)
 }
 
-message("BKMR stratified (TEST lighter iter=200) for S13–S17 ...")
+skip_stratum <- identical(toupper(Sys.getenv("HASHIMOTO_SKIP_STRATUM_BKMR", unset = "0")), "1") ||
+  identical(tolower(Sys.getenv("HASHIMOTO_SKIP_STRATUM_BKMR", unset = "0")), "true")
+message("BKMR stratified (TEST lighter iter=200) for S13–S17 ... skip=", skip_stratum)
 strata_fits <- list()
 for (lv in sex_lv) {
+  if (skip_stratum) break
   sub <- dat[as.character(dat[[sex_col]]) == lv, , drop = FALSE]
   strata_fits[[paste0("sex_", lv)]] <- run_stratum_bkmr(sub, expnms, lv, iter = 200L)
 }
-if (!is.null(dat$.race3)) {
+if (!skip_stratum && !is.null(dat$.race3)) {
   for (lv in c("White", "Black", "Hispanic")) {
     sub <- dat[!is.na(dat$.race3) & dat$.race3 == lv, , drop = FALSE]
     strata_fits[[paste0("race_", lv)]] <- run_stratum_bkmr(sub, expnms, lv, iter = 200L)

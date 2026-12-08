@@ -162,6 +162,131 @@ on.exit({
   }
 }, add = TRUE)
 
+## 发病关联：禁止 ML 图 curate 删箱线/ROC；脚本侧再强制拼齐补充图
+config$omit_figure_s2 <- FALSE
+config$omit_figure_s1 <- FALSE
 sum_root <- ml_finalize_index_summary_results(index_root, config = config)
+
+## 从各库 Figures 补齐箱线 / ROC / 中介（若 finalize 仍缺）；亚组错号 Figure 5 → Figure 3
+.pdf_dir <- file.path(sum_root, "Figures", "pdf")
+dir.create(.pdf_dir, recursive = TRUE, showWarnings = FALSE)
+.src_fig <- function(db, pattern) {
+  hits <- list.files(
+    file.path(index_root, db, "Figures"),
+    pattern = pattern, full.names = TRUE, ignore.case = TRUE
+  )
+  if (length(hits)) hits[[1L]] else NA_character_
+}
+.compose_or_copy <- function(nh, hrs, dest, layout = "side") {
+  if (!nzchar(nh) || !file.exists(nh)) return(invisible(FALSE))
+  if (nzchar(hrs) && file.exists(hrs) &&
+      exists(".dual_db_compose_pair_pdf", mode = "function")) {
+    tryCatch(
+      .dual_db_compose_pair_pdf(
+        nh, hrs, dest, layout = layout,
+        label_a = "A. NHANES", label_b = "B. HRS"
+      ),
+      error = function(e) {
+        file.copy(nh, dest, overwrite = TRUE)
+        dest
+      }
+    )
+  } else {
+    file.copy(nh, dest, overwrite = TRUE)
+  }
+  invisible(file.exists(dest))
+}
+## 亚组：始终从各库原图矢量左右重拼（禁止沿用被压扁/错号的 Figure 5）
+## 禁止对森林图做 force_times 改写（会擦掉 CI 点、压坏版面；OAScore 2026-12）
+.fig5 <- list.files(.pdf_dir, pattern = "^Figure\\s*5\\.?\\s*Subgroup", full.names = TRUE)
+if (length(.fig5)) unlink(.fig5)
+.fig3_dest <- file.path(
+  .pdf_dir, "Figure 3. Subgroup forest analyses of OAScore z (Quartile).pdf"
+)
+.nh_sg <- .src_fig("NHANES", "Figure 3-.*Subgroup|Weighted Subgroup")
+.hrs_sg <- .src_fig("HRS", "Figure 3-.*Subgroup|Subgroup Forest")
+if (nzchar(.nh_sg) && nzchar(.hrs_sg) &&
+    exists(".dual_db_compose_pair_pdf", mode = "function")) {
+  tryCatch(
+    .dual_db_compose_pair_pdf(
+      .nh_sg, .hrs_sg, .fig3_dest,
+      layout = "side",
+      label_a = "A. NHANES", label_b = "B. HRS"
+    ),
+    error = function(e) cli::cli_alert_warning("亚组重拼失败: {e$message}")
+  )
+}
+## S1/S2：始终从各库原图重拼，再放大纵轴标题（禁残留被压扁的轴标）
+.s1_dest <- file.path(.pdf_dir, "Figure S1. Boxplot of OAScore z by disease group.pdf")
+.s2_dest <- file.path(.pdf_dir, "Figure S2. ROC curve for OAScore z.pdf")
+.compose_or_copy(
+  .src_fig("NHANES", "Boxplot"),
+  .src_fig("HRS", "Boxplot"),
+  .s1_dest
+)
+.compose_or_copy(
+  .src_fig("NHANES", "ROC"),
+  .src_fig("HRS", "ROC"),
+  .s2_dest
+)
+.axis_py <- file.path(engine, "python", "pub_pdf_enlarge_axis_titles.py")
+if (file.exists(.axis_py) && nzchar(Sys.which("python3"))) {
+  for (.ax in c(.s1_dest, .s2_dest)) {
+    if (!file.exists(.ax)) next
+    tryCatch(
+      system2(
+        Sys.which("python3"),
+        c(
+          .axis_py, "--pdf", .ax,
+          "--min-pt", "14", "--h-min-pt", "11",
+          "--titles", "OAScore z,Sensitivity"
+        ),
+        stdout = TRUE, stderr = TRUE
+      ),
+      error = function(e) NULL
+    )
+  }
+}
+## 本课题交付不保留中介 / 实验室关联（图+表同撤；OAScore 2026-12 用户确认）
+.med_drop <- unique(c(
+  list.files(
+    .pdf_dir,
+    pattern = "path[[:space:]]*diagram|Mediation[[:space:]]*path|mediation",
+    full.names = TRUE, ignore.case = TRUE
+  ),
+  list.files(
+    file.path(sum_root, "Figures", "image_information"),
+    pattern = "path[[:space:]]*diagram|Mediation[[:space:]]*path|mediation",
+    full.names = TRUE, ignore.case = TRUE
+  ),
+  list.files(
+    file.path(sum_root, "Tables"),
+    pattern = "mediation|laboratory indicators|associations?.+laboratory",
+    full.names = TRUE, ignore.case = TRUE
+  )
+))
+if (length(.med_drop)) {
+  unlink(.med_drop)
+  cli::cli_alert_info("已撤出中介/实验室关联交付物 {length(.med_drop)} 个")
+}
+## 撤表后压连续 S 号（S10/S11 → S7/S8）并同步表内标题
+if (exists("incidence_batch_compact_supp_s_numbers", mode = "function")) {
+  tryCatch(
+    incidence_batch_compact_supp_s_numbers(file.path(sum_root, "Tables"), cfg = list()),
+    error = function(e) cli::cli_alert_warning("附表压号失败: {e$message}")
+  )
+}
+if (exists("pub_sync_xlsx_a1_titles_to_filenames", mode = "function")) {
+  tryCatch(
+    pub_sync_xlsx_a1_titles_to_filenames(file.path(sum_root, "Tables")),
+    error = function(e) NULL
+  )
+}
+if (exists("pub_delivery_scrub_display", mode = "function")) {
+  pub_delivery_scrub_display(sum_root, root = engine)
+}
+if (exists("pub_prune_delivery_root", mode = "function")) {
+  pub_prune_delivery_root(sum_root)
+}
 cli::cli_alert_success("summary_results={.file {sum_root}}")
 cat(sum_root, "\n")

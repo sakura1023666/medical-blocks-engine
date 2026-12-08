@@ -203,6 +203,11 @@
   ang_b <- vangle(ox - mx, oy - my)
   ang_d <- vangle(ox - ex, oy - ey)
   arw <- arrow(length = unit(0.24, "cm"), type = "closed")
+  # 节点字用深色：浅马卡龙底 + 白字在部分 PDF 设备上几乎看不见（OAScore 2026-12）
+  .node_fill_x <- as.character(colors$exposure %||% "#F6C1B1")[1L]
+  .node_fill_m <- as.character(colors$mediator %||% "#D7C6E6")[1L]
+  .node_fill_y <- as.character(colors$outcome %||% "#B7D3E8")[1L]
+  .node_txt <- "gray15"
 
   plt <- ggplot() +
     coord_cartesian(xlim = x_lim, ylim = y_lim, expand = FALSE, clip = "off") +
@@ -226,16 +231,16 @@
     annotate("text", x = cent_x, y = cent_y, label = lbl_pm,
              hjust = 0.5, vjust = 0.5, size = 3.75, lineheight = 1.35,
              family = font_family, fontface = "bold", color = "gray25") +
-    annotate("label", x = ex, y = ey, label = lab3[1L], fill = colors$exposure,
-             colour = "white", family = font_family, fontface = "bold", size = 4.55,
+    annotate("label", x = ex, y = ey, label = lab3[1L], fill = .node_fill_x,
+             colour = .node_txt, family = font_family, fontface = "bold", size = 4.55,
              linewidth = 0, label.r = grid::unit(0.45, "lines"),
              label.padding = grid::unit(0.62, "lines")) +
-    annotate("label", x = mx, y = my, label = lab3[2L], fill = colors$mediator,
-             colour = "white", family = font_family, fontface = "bold", size = 4.55,
+    annotate("label", x = mx, y = my, label = lab3[2L], fill = .node_fill_m,
+             colour = .node_txt, family = font_family, fontface = "bold", size = 4.55,
              linewidth = 0, label.r = grid::unit(0.45, "lines"),
              label.padding = grid::unit(0.62, "lines")) +
-    annotate("label", x = ox, y = oy, label = lab3[3L], fill = colors$outcome,
-             colour = "white", family = font_family, fontface = "bold", size = 4.55,
+    annotate("label", x = ox, y = oy, label = lab3[3L], fill = .node_fill_y,
+             colour = .node_txt, family = font_family, fontface = "bold", size = 4.55,
              linewidth = 0, label.r = grid::unit(0.45, "lines"),
              label.padding = grid::unit(0.62, "lines")) +
     annotate("segment", x = as1[1], y = as1[2], xend = ae1[1], yend = ae1[2],

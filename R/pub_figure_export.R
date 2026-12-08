@@ -2503,11 +2503,20 @@ export_pub_figures <- function(figures_dir, meta = list(), config = list(),
     dest_pdf <- file.path(dirs[["pdf"]], paste0(stem, ".pdf"))
     file.copy(pdf_src, dest_pdf, overwrite = TRUE)
     # Figure 1 流程图常为 Illustrator 定稿，收口时不重写页面
+    # 双库亚组森林左右拼后常 >11in；压到 11in 会把字挤没（OAScore 已踩）
     is_fig1_keep <- grepl("^Figure\\s*1\\b", stem, ignore.case = TRUE)
+    is_dual_forest <- grepl(
+      "Subgroup(\\s*Forest)?|Subgroup\\s*analyses", stem, ignore.case = TRUE
+    ) && !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA)\\.", stem, ignore.case = TRUE)
+    edge_i <- suppressWarnings(as.numeric(cfg$max_edge_in %||% 11)[1L])
+    if (!is.finite(edge_i) || edge_i < 4) edge_i <- 11
+    if (isTRUE(is_dual_forest)) {
+      edge_i <- max(edge_i, suppressWarnings(as.numeric(cfg$dual_forest_max_edge_in %||% 22)[1L]), na.rm = TRUE)
+    }
     if (!is_fig1_keep) tryCatch(
       pub_figure_normalize_pdf(
         dest_pdf,
-        max_edge_in = cfg$max_edge_in,
+        max_edge_in = edge_i,
         stack_pages = isTRUE(cfg$stack_multipage),
         root_hint = root_hint
       ),
@@ -2590,10 +2599,18 @@ export_pub_figures <- function(figures_dir, meta = list(), config = list(),
     dest_pdf <- file.path(dirs[["pdf"]], paste0(stem, ".pdf"))
     file.copy(fp, dest_pdf, overwrite = TRUE)
     is_fig1_keep <- grepl("^Figure\\s*1\\b", stem, ignore.case = TRUE)
+    is_dual_forest <- grepl(
+      "Subgroup(\\s*Forest)?|Subgroup\\s*analyses", stem, ignore.case = TRUE
+    ) && !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA)\\.", stem, ignore.case = TRUE)
+    edge_i <- suppressWarnings(as.numeric(cfg$max_edge_in %||% 11)[1L])
+    if (!is.finite(edge_i) || edge_i < 4) edge_i <- 11
+    if (isTRUE(is_dual_forest)) {
+      edge_i <- max(edge_i, suppressWarnings(as.numeric(cfg$dual_forest_max_edge_in %||% 22)[1L]), na.rm = TRUE)
+    }
     if (!is_fig1_keep) tryCatch(
       pub_figure_normalize_pdf(
         dest_pdf,
-        max_edge_in = cfg$max_edge_in,
+        max_edge_in = edge_i,
         stack_pages = isTRUE(cfg$stack_multipage),
         root_hint = root_hint
       ),
@@ -2807,13 +2824,23 @@ pub_figure_formats_status <- function(figures_dir, require_dpi = 600L,
       if (!is.null(geo)) {
         pages <- as.integer(geo$pages %||% 1L)[1L]
         edge <- as.numeric(geo$max_edge_in %||% 0)[1L]
-        # 允许多页仅当页数=1；超大页长边 > max_edge_in + 0.25in 容差
+        edge_lim <- max_edge_in
+        # 双库亚组森林左右拼常近 22in；压到 11/18in 会挤没字（OAScore 2026-12）
+        if (grepl("Subgroup(\\s*Forest)?|Subgroup\\s*analyses", st, ignore.case = TRUE) &&
+            !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA)\\.", st, ignore.case = TRUE)) {
+          edge_lim <- max(
+            edge_lim,
+            suppressWarnings(as.numeric(cfg$dual_forest_max_edge_in %||% 22)[1L]),
+            na.rm = TRUE
+          )
+        }
+        # 允许多页仅当页数=1；超大页长边 > edge_lim + 0.25in 容差
         if (is.finite(pages) && pages > 1L) {
           bad_geom <- c(bad_geom, paste0(st, " (pages=", pages, ")"))
-        } else if (is.finite(edge) && edge > max_edge_in + 0.25) {
+        } else if (is.finite(edge) && edge > edge_lim + 0.25) {
           bad_geom <- c(
             bad_geom,
-            sprintf("%s (max_edge=%.2fin>%.2f)", st, edge, max_edge_in)
+            sprintf("%s (max_edge=%.2fin>%.2f)", st, edge, edge_lim)
           )
         }
       }

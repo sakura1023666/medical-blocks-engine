@@ -16,10 +16,13 @@
   hits <- character(0)
   for (cand in c(
     file.path(project_root, "summary_results", "Tables"),
-    file.path(project_root, "summary_result", "Tables"),
-    file.path(project_root, "Tables")
+    file.path(project_root, "summary_result", "Tables")
   )) {
     if (dir.exists(cand)) hits <- c(hits, normalizePath(cand, winslash = "/", mustWork = FALSE))
+  }
+  ## 有定稿 summary_* 时不扫课题/指标根草稿 Tables（避免 OAScore_z 下划线旧文件假 FAIL）
+  if (!length(hits) && dir.exists(file.path(project_root, "Tables"))) {
+    hits <- c(hits, normalizePath(file.path(project_root, "Tables"), winslash = "/", mustWork = FALSE))
   }
   # by_index/【success】*/summary_results/Tables 与 by_index/【success】*/Tables
   bi <- file.path(project_root, "by_index")

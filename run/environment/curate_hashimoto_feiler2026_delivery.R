@@ -7,11 +7,24 @@
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
-root <- "/mnt/e/01block/01Block-new-Final"
-study <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+.root_cand <- c(
+  Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""),
+  "E:/01block/01Block-new-Final",
+  "/mnt/e/01block/01Block-new-Final"
+)
+.root_cand <- unique(.root_cand[nzchar(.root_cand)])
+root <- .root_cand[file.exists(file.path(.root_cand, "R/utils.R"))][1L]
+if (!nzchar(root %||% "")) stop("Cannot locate MEDICAL_BLOCKS_ROOT")
+.study_cand <- c(
+  "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383",
+  "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
+)
+study <- .study_cand[file.exists(.study_cand)][1L]
+if (!nzchar(study %||% "")) stop("study root not found")
 unit <- file.path(study, "by_unit/Hashimoto_Env_Feiler2026")
 side_rs <- Sys.getenv("HASHIMOTO_SIDE_RS", unset = "")
 rs <- if (nzchar(side_rs)) side_rs else file.path(unit, "Results_Summary")
+message("curate root=", root, " rs=", rs)
 fig_dir <- file.path(rs, "Figures/pdf")
 md_dir <- file.path(rs, "Figures/image_information")
 tab_dir <- file.path(rs, "Tables")
@@ -115,12 +128,13 @@ map_fig <- list(
     file.path(arch_pdf, "Figure 2. qgcomp mixture and Hashimoto.pdf"),
     file.path(arch_pdf, "Figure 3. qgcomp mixture and Hashimoto.pdf")
   ),
+  # 禁止优先抄 _shared 旧 BKMR 图（曾把 n=676 盖掉 n=1183 新导）
   `Figure 3. BKMR overall mixture and Hashimoto.pdf` = c(
-    file.path(shared, "step17_bkmr_analysis/Figures/Figure_BKMR_Overall.pdf"),
-    file.path(shared, "step16_bkmr_analysis/Figures/Figure_BKMR_Overall.pdf"),
     file.path(arch_pdf, "Figure 3. BKMR overall mixture and Hashimoto.pdf"),
+    file.path(fig_dir, "Figure 3. BKMR overall mixture and Hashimoto.pdf"),
     file.path(arch_pdf, "Figure 4. BKMR overall mixture and Hashimoto.pdf"),
-    file.path(arch_pdf, "Figure 4. The combined effect of Environmental Toxicants on Hashimoto risk.pdf")
+    file.path(shared, "step17_bkmr_analysis/Figures/Figure_BKMR_Overall.pdf"),
+    file.path(shared, "step16_bkmr_analysis/Figures/Figure_BKMR_Overall.pdf")
   ),
   `Figure S1. Participant flowchart.pdf` = c(
     file.path(arch_pdf, "Figure S1. Participant flowchart.pdf"),

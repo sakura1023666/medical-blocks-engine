@@ -97,7 +97,15 @@ pub_qc_scan_fonts <- function(project_root, pdf_dirs = NULL) {
     by_index <- file.path(project_root, "by_index")
     if (dir.exists(by_index)) {
       hits <- list.files(by_index, pattern = "^\u3010success\u3011", full.names = TRUE)
-      cands <- c(cands, file.path(hits, "summary_results", "Figures", "pdf"))
+      # 裸名指标目录若已有 summary_results 也扫（未 rename 前交付）
+      bare <- list.dirs(by_index, full.names = TRUE, recursive = FALSE)
+      bare <- bare[!grepl("^\u3010(failed|success)\u3011", basename(bare))]
+      bare <- bare[dir.exists(file.path(bare, "summary_results", "Figures", "pdf"))]
+      cands <- c(
+        cands,
+        file.path(hits, "summary_results", "Figures", "pdf"),
+        file.path(bare, "summary_results", "Figures", "pdf")
+      )
     }
     pdf_dirs <- unique(cands[dir.exists(cands)])
   }

@@ -69,10 +69,16 @@ pub_qc_underscore_tokens <- function(text, allow = NULL) {
   by_index <- file.path(project_root, "by_index")
   if (dir.exists(by_index)) {
     hits <- list.files(by_index, pattern = "^\u3010success\u3011", full.names = TRUE)
+    bare <- list.dirs(by_index, full.names = TRUE, recursive = FALSE)
+    bare <- bare[!grepl("^\u3010(failed|success)\u3011", basename(bare))]
+    bare <- bare[dir.exists(file.path(bare, "summary_results")) |
+                   dir.exists(file.path(bare, "summary_result"))]
     cands <- c(
       cands,
       file.path(hits, "summary_results"),
-      file.path(hits, "summary_result")
+      file.path(hits, "summary_result"),
+      file.path(bare, "summary_results"),
+      file.path(bare, "summary_result")
     )
   }
   hit <- unique(cands[dir.exists(cands)])

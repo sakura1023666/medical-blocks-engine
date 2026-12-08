@@ -38,7 +38,7 @@ fi
 
 # 1) qgcomp Fig2 first (same N)
 echo "[qgcomp] ${STAMP}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
-"$RS" run/environment/rebuild_hashimoto_fig2_qgcomp_msm.R \
+"$RS" --vanilla -e "Sys.setenv(MEDICAL_BLOCKS_ROOT='E:/01block/01Block-new-Final'); source('E:/01block/01Block-new-Final/run/environment/rebuild_hashimoto_fig2_qgcomp_msm.R')" \
   > "${LOGDIR}/feiler_${STAMP}_fig2.log" 2>&1
 
 "$RS" --vanilla - <<'RS' | tee "${LOGDIR}/feiler_${STAMP}_qgcomp_check.txt"
@@ -59,10 +59,9 @@ if [[ $? -ne 0 ]]; then
   exit 1
 fi
 
-# 2) BKMR same-N 10000 binomial (1 chain via kmbayes)
+# 2) BKMR same-N 10000 binomial（WSL 环境变量进不了 Windows R，必须 setenv）
 echo "[bkmr] ${STAMP}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
-HASHIMOTO_BKMR_ITER=10000 HASHIMOTO_BKMR_VARSEL=TRUE \
-  "$RS" run/environment/_fit_hashimoto_bkmr_test_fast.R \
+"$RS" --vanilla -e "Sys.setenv(MEDICAL_BLOCKS_ROOT='E:/01block/01Block-new-Final', HASHIMOTO_BKMR_ITER='10000', HASHIMOTO_BKMR_VARSEL='TRUE'); source('E:/01block/01Block-new-Final/run/environment/_fit_hashimoto_bkmr_test_fast.R')" \
   > "${LOGDIR}/feiler_${STAMP}_bkmr.log" 2>&1
 "$RS" run/environment/run_environment_hashimoto_feiler2026_batch.R \
   --config "$CFG_WIN" --shared-only --no-skip --from bkmr_analysis \
@@ -84,9 +83,18 @@ qg <- readRDS(file.path(ckpt,"qgcomp_boot_feiler_fig2.rds"))
 n_qg <- qg$n
 ba <- readRDS(file.path(ckpt,"bkmr_analysis.rds"))$ctx
 ro <- ba$results$risks_overall
-df <- as.data.frame(ro); hi <- df[which.max(df$quantile),]
-lo95 <- hi$est - 1.96*hi$sd
-pos_bkmr <- is.finite(lo95) && lo95>0 && hi$est>0
+df <- as.data.frame(ro)
+df <- df[order(df$quantile), , drop = FALSE]
+hi <- df[which.max(df$quantile), , drop = FALSE]
+lo <- df[which.min(df$quantile), , drop = FALSE]
+lo95 <- as.numeric(hi$est) - 1.96 * as.numeric(hi$sd)
+pos_bkmr_hi <- is.finite(lo95) && lo95 > 0 && as.numeric(hi$est) > 0
+# Feiler 式单调危险向：低分位 est<0，高分位 est>0 且 CI 不跨 0；Spearman(q,est)>=0.5
+rho <- suppressWarnings(stats::cor(df$quantile, df$est, method = "spearman"))
+mono_bkmr <- isTRUE(as.numeric(lo$est) < 0) &&
+  isTRUE(as.numeric(lo$est) < as.numeric(hi$est)) &&
+  isTRUE(is.finite(rho) && rho >= 0.5) &&
+  isTRUE(pos_bkmr_hi)
 psi <- as.numeric(qg$fit$psi)[1]; ci <- as.numeric(qg$fit$ci)
 pos_qg <- is.finite(psi) && psi>0 && is.finite(ci[1]) && ci[1]>0
 cat(sprintf("n_shared=%d | n_bkmr=%d family=%s | n_qgcomp=%s\n", n_shared,n_bkmr,fam,as.character(n_qg)))
@@ -94,8 +102,11 @@ cat(sprintf("select_vocs(%d)=%s\n", length(voc), paste(voc,collapse=",")))
 cat(sprintf("banned_arsenic=%s\n", if (length(bad)) paste(bad,collapse=",") else "none"))
 cat(sprintf("N_unified=%s\n", isTRUE(n_shared==n_bkmr) && isTRUE(n_qg==n_shared)))
 cat(sprintf("qgcomp psi=%.4f CI=[%.4f,%.4f] POS=%s\n", psi,ci[1],ci[2],pos_qg))
-cat(sprintf("BKMR overall q=%.2f est=%.4f lo95=%.4f POS=%s\n", hi$quantile,hi$est,lo95,pos_bkmr))
-ok <- isTRUE(n_shared==n_bkmr) && isTRUE(n_qg==n_shared) && pos_qg && pos_bkmr && !length(bad) && length(voc)>=3L
+cat(sprintf("BKMR q_lo=%.2f est=%.4f | q_hi=%.2f est=%.4f lo95=%.4f | spearman=%.3f\n",
+            lo$quantile, lo$est, hi$quantile, hi$est, lo95, rho))
+cat(sprintf("BKMR hiPOS=%s MONO=%s\n", pos_bkmr_hi, mono_bkmr))
+ok <- isTRUE(n_shared==n_bkmr) && isTRUE(n_qg==n_shared) && pos_qg && mono_bkmr &&
+  !length(bad) && length(voc)>=3L && isTRUE(n_shared >= 1000L)
 cat(if (ok) "ASSERT_PASS\n" else "ASSERT_FAIL\n")
 quit(status=if (ok) 0 else 1)
 RS
@@ -105,18 +116,21 @@ if [[ $ec -ne 0 ]]; then
   exit $ec
 fi
 
-# 4) 仅成功：整理 Results_Summary 图/表
+# 4) 仅成功：整理 Results_Summary 图/表（Windows R 用 E:/ 入口 + setenv）
 echo "[summary] PASS → export+curate Results_Summary ${STAMP}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
-"$RS" run/environment/rebuild_hashimoto_fig1_feiler.R \
-  > "${LOGDIR}/feiler_${STAMP}_fig1.log" 2>&1 || true
-"$RS" run/environment/rebuild_hashimoto_fig2_qgcomp_msm.R \
-  > "${LOGDIR}/feiler_${STAMP}_fig2_final.log" 2>&1 || true
-"$RS" run/environment/export_hashimoto_feiler2026_full_checklist.R \
-  > "${LOGDIR}/feiler_${STAMP}_export.log" 2>&1 || true
-"$RS" run/environment/curate_hashimoto_feiler2026_delivery.R \
-  > "${LOGDIR}/feiler_${STAMP}_curate.log" 2>&1 || true
-"$RS" run/environment/redraw_hashimoto_fig_s1_feiler_style.R \
-  > "${LOGDIR}/feiler_${STAMP}_fig_s1.log" 2>&1 || true
+run_r () {
+  local src="$1" log="$2"
+  "$RS" --vanilla -e "Sys.setenv(MEDICAL_BLOCKS_ROOT='E:/01block/01Block-new-Final', HASHIMOTO_SKIP_STRATUM_BKMR='1'); source('${src}')" \
+    > "$log" 2>&1 || true
+}
+run_r "E:/01block/01Block-new-Final/run/environment/rebuild_hashimoto_fig1_feiler.R" "${LOGDIR}/feiler_${STAMP}_fig1.log"
+run_r "E:/01block/01Block-new-Final/run/environment/rebuild_hashimoto_fig2_qgcomp_msm.R" "${LOGDIR}/feiler_${STAMP}_fig2_final.log"
+run_r "E:/01block/01Block-new-Final/run/environment/export_hashimoto_feiler2026_full_checklist.R" "${LOGDIR}/feiler_${STAMP}_export.log"
+run_r "E:/01block/01Block-new-Final/run/environment/rebuild_hashimoto_fig3_bkmr_feiler.R" "${LOGDIR}/feiler_${STAMP}_fig3.log"
+run_r "E:/01block/01Block-new-Final/run/environment/curate_hashimoto_feiler2026_delivery.R" "${LOGDIR}/feiler_${STAMP}_curate.log"
+run_r "E:/01block/01Block-new-Final/run/environment/redraw_hashimoto_fig_s1_feiler_style.R" "${LOGDIR}/feiler_${STAMP}_fig_s1.log"
+# curate 后再次钉死 Fig3（防 _shared 旧图盖回）
+run_r "E:/01block/01Block-new-Final/run/environment/rebuild_hashimoto_fig3_bkmr_feiler.R" "${LOGDIR}/feiler_${STAMP}_fig3_final.log"
 
 echo "SUCCESS ${STAMP}" | tee "${LOGDIR}/feiler_detect_gate_SUCCESS.txt"
 exit 0

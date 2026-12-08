@@ -89,8 +89,9 @@ if (isTRUE(need_methods)) {
       "This dual-database prognostic study evaluated the hematocrit-to-hemoglobin ",
       "ratio (", index, ") in adults with sepsis, using MIMIC-IV for development ",
       "and eICU for external validation. Analytic samples followed the inclusion–",
-      "exclusion flowchart (Figure S1). Outcomes were in-hospital, 30-day, and ",
-      "365-day all-cause mortality."
+      "exclusion flowchart (Figure S1). The primary outcome was in-hospital ",
+      "all-cause mortality. Secondary 30- and 365-day horizons were hospital-stay ",
+      "landmark approximations (see Outcomes), not post-discharge vital-status follow-up."
     ),
     "",
     "## Exposure, SOFA strata, and outcomes",
@@ -99,8 +100,14 @@ if (isTRUE(need_methods)) {
       index, " was calculated as hematocrit divided by hemoglobin (same units as ",
       "in the source extracts). Patients were grouped into ", index, " quartiles ",
       "(Q1 = lowest). Combined Index×SOFA strata followed the HHR×SOFA ",
-      "layout (Q1/Q4 crossed with SOFA categories). Follow-up used database-specific ",
-      "time-to-event fields with status indicators for each mortality horizon."
+      "layout (Q1/Q4 crossed with SOFA categories). In-hospital mortality used ",
+      "discharge vital status with hospital survival / length of stay as the time ",
+      "scale. 30- and 365-day endpoints were landmark-coded within the index ",
+      "hospitalization (death during ICU/hospital stay with hospital survival ",
+      "time ≤30 or ≤365 days; time capped at the landmark). They do not represent ",
+      "true post-discharge 30-/365-day mortality; eICU in particular lacks routine ",
+      "post-discharge death dates, so these horizons are hospital-stay landmarks ",
+      "for cross-database comparison."
     ),
     "",
     "## Missing data",
@@ -161,8 +168,9 @@ if (isTRUE(need_methods)) {
       "This dual-database prognostic study evaluated the hematocrit-to-hemoglobin ",
       "ratio (", index, ") in adults with sepsis, using MIMIC-IV for development ",
       "and eICU for external validation. Analytic samples followed the inclusion–",
-      "exclusion flowchart (Figure S1). Outcomes were in-hospital, 30-day, and ",
-      "365-day all-cause mortality."
+      "exclusion flowchart (Figure S1). The primary outcome was in-hospital ",
+      "all-cause mortality. Secondary 30- and 365-day horizons were hospital-stay ",
+      "landmark approximations (see Outcomes), not post-discharge vital-status follow-up."
     ),
     "",
     "## Exposure, SOFA strata, and outcomes",
@@ -171,8 +179,14 @@ if (isTRUE(need_methods)) {
       index, " was calculated as hematocrit divided by hemoglobin (same units as ",
       "in the source extracts). Patients were grouped into ", index, " quartiles ",
       "(Q1 = lowest). Combined Index×SOFA strata followed the HHR×SOFA ",
-      "layout (Q1/Q4 crossed with SOFA categories). Follow-up used database-specific ",
-      "time-to-event fields with status indicators for each mortality horizon."
+      "layout (Q1/Q4 crossed with SOFA categories). In-hospital mortality used ",
+      "discharge vital status with hospital survival / length of stay as the time ",
+      "scale. 30- and 365-day endpoints were landmark-coded within the index ",
+      "hospitalization (death during ICU/hospital stay with hospital survival ",
+      "time ≤30 or ≤365 days; time capped at the landmark). They do not represent ",
+      "true post-discharge 30-/365-day mortality; eICU in particular lacks routine ",
+      "post-discharge death dates, so these horizons are hospital-stay landmarks ",
+      "for cross-database comparison."
     ),
     "",
     "## Missing data",
