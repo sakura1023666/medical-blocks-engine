@@ -68,7 +68,7 @@ DICT = [
 ]
 
 
-def scrub_integer_dot_zero(s: str) -> str:
+def scrub_integer_dot_zero(s: str, *, skip_median_iqr: bool = False) -> str:
     """Strip fake decimals on integer *counts* only; keep percentage one decimal.
 
     pub_digits: percentages are fixed 1 decimal (incl. trailing 0) → ``48 (100.0)``.
@@ -80,6 +80,9 @@ def scrub_integer_dot_zero(s: str) -> str:
       48 (100)       → 48 (100.0)      # restore bare integer pct
       67.0 [56.0, 79.0] → 67 [56, 79]
     Leaves true decimals (1.380, 58.1, 0.008) untouched.
+
+    ``skip_median_iqr=True`` for OR/HR/CI columns: the ``a (b, c)`` median-IQR
+    trim must not rewrite ``1.700 (0.697, 4.147)`` into ``1.7 (0.697, 4.147)``.
     """
 
     def _comma_int(num: str) -> str:
@@ -138,13 +141,15 @@ def scrub_integer_dot_zero(s: str) -> str:
         return s
 
     # median (Q1, Q3): 69 (61, 75.00) → 69 (61, 75); 27.50 (24.40, 31.40) → 27.5 (24.4, 31.4)
-    out = re.sub(
-        r"(?<![\d.])(\d+(?:\.\d+)?)\s*\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)",
-        lambda m: (
-            f"{_trim_desc(m.group(1))} ({_trim_desc(m.group(2))}, {_trim_desc(m.group(3))})"
-        ),
-        out,
-    )
+    # NEVER run on HR/OR packed cells (skip_median_iqr) — same shape as median IQR.
+    if not skip_median_iqr:
+        out = re.sub(
+            r"(?<![\d.])(\d+(?:\.\d+)?)\s*\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)",
+            lambda m: (
+                f"{_trim_desc(m.group(1))} ({_trim_desc(m.group(2))}, {_trim_desc(m.group(3))})"
+            ),
+            out,
+        )
     # 7985(25.0%) -> 7,985(25.0%) when the count has no thousands separator
     out = re.sub(
         r"(?<![\d.,])(\d{4,})(\()",
@@ -195,7 +200,7 @@ def scrub_internal_tokens(s: str) -> str:
     return out
 
 
-def scrub_text(s: str) -> str:
+def scrub_text(s: str, *, skip_desc_trim: bool = False) -> str:
     out = s
     # Midterm / Excel: cells sometimes store literal "&lt;0.001" (double-escaped XML)
     if "&" in out and ENTITY_RE.search(out):
@@ -211,7 +216,7 @@ def scrub_text(s: str) -> str:
         if not out:
             out = "[Chinese text removed]"
     out = scrub_internal_tokens(out)
-    out2 = scrub_integer_dot_zero(out)
+    out2 = scrub_integer_dot_zero(out, skip_median_iqr=bool(skip_desc_trim))
     if out2 != out:
         out = out2
     return out
@@ -349,12 +354,15 @@ def _column_kind(header_blob: str) -> str:
     if re.search(r"\bp[- ]?value\b|\bp\s*value\b", h):
         return "p"
     if re.search(r"(?<![0-9])\bp\b(?![0-9])", h) and not re.search(
-        r"\bor\b|95\s*%?\s*ci", h
+        r"\b(or|hr|rr)\b|95\s*%?\s*ci", h
     ):
         return "p"
+    # Packed HR/OR (95% CI) cells are effect sizes — keep 3dp trailing zeros
+    if re.search(r"\b(hr|or|rr)\b", h) and re.search(r"95\s*%?\s*ci|confidence", h):
+        return "est"
     if re.search(r"95\s*%?\s*ci|confidence", h):
         return "ci"
-    if re.search(r"\bor\b|beta|β|estimate|indirect|direct|proportion", h):
+    if re.search(r"\b(or|hr|rr)\b|beta|β|estimate|indirect|direct|proportion", h):
         return "est"
     return ""
 
@@ -530,7 +538,13 @@ def scrub_file(path: Path, *, times_only: bool = False) -> tuple[int, int]:
                             cell.value = v2
                             n_text += 1
                         continue
-                    s1 = scrub_text(v2)
+                    # est/ci/vif/p: skip median-IQR desc trim (protects HR 1.700)
+                    skip_desc = kind in {"est", "vif", "ci", "p"}
+                    s1 = scrub_text(v2, skip_desc_trim=skip_desc)
+                    if skip_desc and isinstance(s1, str):
+                        s1 = _format_cell_value(s1, kind)
+                        if not isinstance(s1, str):
+                            s1 = v2
                     if s1 != v:
                         cell.value = s1
                         n_text += 1

@@ -331,28 +331,51 @@ cols <- c(
 
 landmark <- .resolve_landmark()
 df_m <- .load_km_df("mimic")
-df_e <- .load_km_df("eicu")
+.has_eicu <- {
+  p_e <- file.path(ck_base, "eicu", "trajectory_km_class.rds")
+  if (!file.exists(p_e)) p_e <- file.path(ck_base, "eicu", "trajectory_jlcm.rds")
+  if (!file.exists(p_e))
+    p_e <- file.path(ck_base, "eicu", "trajectory_lcmm_external_validate.rds")
+  dir.exists(file.path(ix_root, "eicu")) && file.exists(p_e)
+}
 cli::cli_alert_info("landmark cut = {landmark} 天（与 piecewise Cox 最优一致）")
 cli::cli_alert_info("MIMIC n={nrow(df_m)} classes={paste(levels(df_m$class), collapse=',')}")
-cli::cli_alert_info("eICU  n={nrow(df_e)} classes={paste(levels(df_e$class), collapse=',')}")
 
 if (!requireNamespace("patchwork", quietly = TRUE)) stop("需要 patchwork")
 
-parts_m <- .panel_km(df_m, "a")
-parts_e <- .panel_km(df_e, "b")
-# 用 wrap_elements 包一层，避免嵌套 patchwork nrow 冲突
-p <- patchwork::wrap_elements(full = .assemble_cohort(parts_m)) /
-  patchwork::wrap_elements(full = .assemble_cohort(parts_e)) +
-  patchwork::plot_layout(heights = c(1, 1))
+parts_m <- .panel_km(df_m, if (isTRUE(.has_eicu)) "a" else "")
+if (isTRUE(.has_eicu)) {
+  df_e <- .load_km_df("eicu")
+  cli::cli_alert_info("eICU  n={nrow(df_e)} classes={paste(levels(df_e$class), collapse=',')}")
+  parts_e <- .panel_km(df_e, "b")
+  p <- patchwork::wrap_elements(full = .assemble_cohort(parts_m)) /
+    patchwork::wrap_elements(full = .assemble_cohort(parts_e)) +
+    patchwork::plot_layout(heights = c(1, 1))
+  pdf_h <- 10.2
+  panel_note <- "- a = MIMIC-IV 发现集；b = eICU 外验。"
+} else {
+  cli::cli_alert_warning("无 eICU KM checkpoint → Fig2 仅 MIMIC 单面板（mimic-only）")
+  p <- .assemble_cohort(parts_m)
+  pdf_h <- 5.4
+  panel_note <- "- MIMIC-IV 发现集（本课题无外验库）。"
+}
 
 out_pdf <- file.path(
   ix_root, "summary_results/Figures/pdf",
   "Figure 2. Kaplan Meier survival by trajectory class.pdf"
 )
 dir.create(dirname(out_pdf), recursive = TRUE, showWarnings = FALSE)
-grDevices::cairo_pdf(out_pdf, width = 8.2, height = 10.2, family = .font)
+tmp_pdf <- tempfile(fileext = ".pdf")
+ok_dev <- tryCatch({
+  grDevices::cairo_pdf(tmp_pdf, width = 8.2, height = pdf_h, family = .font)
+  TRUE
+}, error = function(e) FALSE)
+if (!isTRUE(ok_dev)) grDevices::pdf(tmp_pdf, width = 8.2, height = pdf_h, family = "serif")
 print(p)
 grDevices::dev.off()
+if (!isTRUE(file.copy(tmp_pdf, out_pdf, overwrite = TRUE)))
+  stop("无法写入 Fig2: ", out_pdf, call. = FALSE)
+unlink(tmp_pdf)
 
 md <- file.path(
   ix_root, "summary_results/Figures/image_information",
@@ -366,11 +389,11 @@ writeLines(c(
   paste0("- 分段点 = piecewise Cox 最优 cut = day ", landmark, "（红字标出）。"),
   "- 左段：ICU 入科后 0–cut 天，全分析集；右段：cut 时仍在险者，条件生存从 100% 重启至 day 28。",
   "- 两段各自标注 log-rank P。",
-  "- a = MIMIC-IV 发现集；b = eICU 外验。",
+  panel_note,
   "- 下方 No. at risk：0 / 7 / 14 / 21 / 28 天。",
   "",
   "## 分析上下文",
-  paste0("暴露 ", ix, "；结局 28 天院内死亡；landmark=", landmark, " 天。")
+  paste0("暴露 ", ix, "；结局 28 天死亡；landmark=", landmark, " 天。")
 ), md)
 
 cli::cli_alert_success("已重画 Fig2 landmark KM → {.file {out_pdf}}")

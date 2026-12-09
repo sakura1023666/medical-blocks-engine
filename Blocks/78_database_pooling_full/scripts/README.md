@@ -31,6 +31,11 @@
 | `run_icuaaki_units_retrain_29.sh` | ICUAKI 单位修正后在 29 重训（新 Output_*_units，旧结果保留） |
 | `prepare_full_icu_blendedlos.py` / `prepare_*_blendedlos.py` | 各病种 BlendedLoS 准备（换病复制改参） |
 | `freeze_liver_*.py` / `prepare_liver_*.py` | 肝相关队列冻结与划分 |
+| `finalize_icuaaki_paper_pub.py` | ICUAKI 定稿；挂 CSA 外验 + RLoS MAE/聚类 AUROC + `dbpool_pub_p0_assert` |
+| `eval_icuaaki_csaaki_external.py` | CSA-AKI 冻权重外验（Table S6–S7 / Fig S1） |
+| `eval_icuaaki_rlos_mae_cluster_auroc.py` | **Table S10/S11 + Figure S2**：存活者 RLoS MAE/分层 + 患者聚类 AUROC（不重训） |
+| `dbpool_pub_p0_assert.py` | ICUAKI/dbpool 交付 P0 硬门控（分母链 / equal-n / hour-5 / MAPE 存活者 / boot 2k / S9 / TPC） |
+| `dbpool_pub_digits.py` | 发表小数位配置（与 `pub_digits_consistency` 对齐） |
 
 上游公开代码：`../upstream/BlendedLoS/`。
 
@@ -42,6 +47,8 @@
 
 示例（运维，非发表）：`weekend_gpu_keeper.sh`、`run_easl_paper_finalize_watch.sh`、`resume_easl_*.sh`、`schedule_uln_four_on_34.sh`、各类 `run_*_train*.sh`。
 
+已归档一次性修理（**禁止**当下课题入口）：`_archive_oneoff/repair_icuaaki_units_p0_gate.py`（逻辑已拆入 assert + Methods + finalize）。
+
 ---
 
 ## C. 已并入引擎、勿在本目录再复制
@@ -49,10 +56,12 @@
 | 能力 | 引擎位置 |
 |---|---|
 | Methods + 软件版本 + 白名单 | `R/pub_dbpool_methods.R` + `run/dbpool/finalize_summary_delivery.R` |
+| ICUAKI RLoS/聚类补充薄入口 | `run/dbpool/run_icuaaki_rlos_cluster_supp.py` |
 | 软件踢 mice/jstable（dbpool） | `run/pub/finalize_delivery_root.R` + `R/pub_software_versions.R` |
 | 禁下划线 + Times xlsx | `python/pub_xlsx_scrub_display.py` |
 | 字体 QC | `R/pub_qc_fonts.R` |
 | 通用 finalize / QC | `run/pub/finalize_delivery_root.R`、`run/pub/run_pub_qc_after_project.R` |
+| ICUAKI S10/S11 复用地图 | `docs/reuse/2026-12-07-icuaaki-rlos-mae-cluster-auroc-reuse-map.md` |
 
 ---
 

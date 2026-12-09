@@ -453,6 +453,7 @@ block_ipw_surv_calibration_roc <- function(ctx, ...) {
     horizon_lab <- sprintf("%s-Day", as.integer(eval_time))
     uno_df <- data.frame(
       Horizon = horizon_lab,
+      # Jin Table S1：C 与 CI 均 2 位（如 0.68 / (0.64, 0.72)）；禁被 pub_normalize 抬到 3 位
       `Uno's concordance index` = if (is.finite(c_est)) sprintf("%.2f", c_est) else "NA",
       `95% CI` = if (is.finite(ci_lo) && is.finite(ci_hi)) {
         sprintf("(%.2f, %.2f)", ci_lo, ci_hi)

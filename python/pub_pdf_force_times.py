@@ -125,18 +125,22 @@ def force_times(path: Path) -> int:
         tmp = Path(tmp_s)
         try:
             doc.save(tmp, garbage=4, deflate=True)
-            doc.close()
+        finally:
+            try:
+                doc.close()
+            except Exception:
+                pass
+        try:
             tmp.replace(path)
-        except Exception:
-            # Cross-device replace: copy then unlink
+        except OSError:
+            # Cross-device (e.g. /tmp → /mnt/g): copy then unlink
             import shutil
 
             shutil.copy2(tmp, path)
-            try:
-                tmp.unlink()
-            except Exception:
-                pass
-            doc.close()
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
         print(f"times {path.name}: {n} spans")
     else:
         doc.close()

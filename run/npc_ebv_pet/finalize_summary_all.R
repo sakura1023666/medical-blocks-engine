@@ -6,7 +6,8 @@
 #
 # 小数位：全项目走 config$pub_digits / pub_digits_consistency（OR/HR/CI=3；AUC=3；P 固定 3 或 nejm）
 # 展示：pub_no_underscore_display + pub_times_new_roman
-# 交付白名单：Figures / Tables / Methods_statistical_analysis.md / Methods_software_versions.txt / *中期*.pdf
+# 交付白名单：Figures / Tables / Methods_statistical_analysis.md / Methods_software_versions.txt /
+#              *中期*.pdf / 项目信息.md / Data/（自课题根 DATA|data|34 提取同步）
 
 args <- commandArgs(trailingOnly = TRUE)
 .get <- function(flag, default = NULL) {
@@ -83,7 +84,7 @@ soft_cfg <- list(
     extra_pkgs = c(
       "survival", "glmnet", "cmprsk", "ggplot2", "patchwork", "openxlsx",
       "dplyr", "scales", "timeROC", "mice", "xgboost", "randomForestSRC",
-      "rms", "pROC", "forestploter", "shapviz"
+      "rms", "pROC", "forestploter", "shapviz", "gbm", "CoxBoost"
     ),
     include_python = FALSE,
     exclude_pkgs = c("mediation", "Boruta", "tableone", "jstable", "Hmisc", "survminer")
@@ -97,9 +98,24 @@ if (exists("pub_write_software_versions", mode = "function")) {
   )
 }
 
+# Data/ + 项目信息.md（课题根 DATA|data；项目信息优先 34/课题根）
+if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+  tryCatch(
+    pub_delivery_ensure_project_assets(all_root, project_root = dirname(all_root)),
+    error = function(e) warning("project assets: ", conditionMessage(e))
+  )
+}
+
+# 小数位/禁下划线/Times 再 scrub 一次（防中期或外科改表后回退）
+if (exists("pub_delivery_scrub_display", mode = "function")) {
+  tryCatch(pub_delivery_scrub_display(all_root, root = eng), error = function(e) warning(e))
+}
+
 if (exists("pub_prune_delivery_root", mode = "function")) {
   pub_prune_delivery_root(all_root, dry_run = FALSE)
 }
 
 cat("FINALIZE_OK ", all_root, "\n", sep = "")
+cat("NOTE: Nature Layer D + midterm PDF are Agent steps after STRUCT_OK; ",
+    "re-run Aiya-NB004 midterm then prune again if midterm refreshed.\n", sep = "")
 invisible(TRUE)

@@ -145,8 +145,11 @@
   vars <- vars[!grepl("mortality|surv_(time|event)|survival_day", vars, ignore.case = TRUE)]
   inc <- ib_cfg$include_vars %||% NULL
   if (!is.null(inc) && length(inc)) {
+    # 发表 Table1 白名单优先：显式 include 的列（如 GCS/OASIS）即使在
+    # pipeline_never_predictor_names 里也保留（never 只管默认海选，不覆盖白名单）
     inc <- as.character(inc)
-    vars <- inc[inc %in% vars]
+    inc <- inc[nzchar(inc)]
+    vars <- inc[inc %in% names(data)]
   }
   if (!length(vars)) {
     stop("iptw_balance: 平衡表变量池为空，请检查 exclude_vars / include_vars。", call. = FALSE)
@@ -442,6 +445,47 @@
   for (col in c("Overall", "Group1", "Group2")) {
     out[[col]] <- gsub("\\(([0-9.]+)%\\)", "(\\1)", out[[col]], perl = TRUE)
   }
+  # Jin 小数位：P=NEJM 可变位；未加权 SMD=2 位；加权 SMD=3 位；人数千分位
+  .fmt_p <- function(x) {
+    x <- suppressWarnings(as.numeric(x))
+    if (!is.finite(x)) return("")
+    if (exists("ipw_jin_format_p", mode = "function")) return(ipw_jin_format_p(x))
+    if (x < 0.001) return("<0.001")
+    if (x <= 0.01) return(sprintf("%.3f", x))
+    sprintf("%.2f", x)
+  }
+  .fmt_smd <- function(x, digits) {
+    x <- suppressWarnings(as.numeric(gsub("<", "", as.character(x))))
+    if (!is.finite(x)) return("")
+    sprintf(paste0("%.", as.integer(digits), "f"), x)
+  }
+  .fmt_n_header <- function(lab) {
+    lab <- as.character(lab)[1L]
+    m <- regexec("N\\s*=\\s*([0-9]+)", lab, perl = TRUE)
+    r <- regmatches(lab, m)[[1]]
+    if (length(r) < 2L) return(lab)
+    n <- suppressWarnings(as.integer(r[[2L]]))
+    if (!is.finite(n)) return(lab)
+    nlab <- if (exists("pub_format_int", mode = "function")) {
+      pub_format_int(n)
+    } else {
+      format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
+    }
+    sub("N\\s*=\\s*[0-9]+", paste0("N=", nlab), lab, perl = TRUE)
+  }
+  p_raw <- out$P
+  for (i in seq_len(nrow(out))) {
+    pv <- suppressWarnings(as.numeric(gsub("[<>]", "", as.character(p_raw[[i]]))))
+    if (is.finite(pv)) out$P[[i]] <- .fmt_p(pv)
+    else if (grepl("^\\s*<\\s*0\\.001", as.character(p_raw[[i]]))) out$P[[i]] <- "<0.001"
+    su <- as.character(out$SMD_Unweighted[[i]])
+    sw <- as.character(out$SMD_Weighted[[i]])
+    if (nzchar(trimws(su))) out$SMD_Unweighted[[i]] <- .fmt_smd(su, 2L)
+    if (nzchar(trimws(sw))) out$SMD_Weighted[[i]] <- .fmt_smd(sw, 3L)
+  }
+  overall_lab <- .fmt_n_header(overall_lab)
+  g1_lab <- .fmt_n_header(g1_lab)
+  g2_lab <- .fmt_n_header(g2_lab)
   names(out) <- c(
     "Characteristic", overall_lab, g1_lab, g2_lab, "P",
     smd_uw_lab, smd_wt_lab
@@ -669,6 +713,30 @@ block_iptw_balance <- function(ctx, ...) {
     stop("iptw_balance: 无分析数据。", call. = FALSE)
   }
   data <- as.data.frame(data)
+
+  # 与 KM/Cox 同口径：剔除 time/event 缺失，避免 Table1 N > Analyzed
+  if (!isFALSE(ib_cfg$drop_incomplete_survival %||% TRUE)) {
+    tvar <- as.character(
+      ib_cfg$time_var %||% cfg$survival$time_var %||%
+        (cfg$ipw_diabetes %||% list())$time_var %||% "surv_time_28d"
+    )[1L]
+    yvar <- as.character(
+      ib_cfg$event_var %||% cfg$survival$event_var %||%
+        (cfg$ipw_diabetes %||% list())$event_var %||% "surv_event_28d"
+    )[1L]
+    keep <- rep(TRUE, nrow(data))
+    if (nzchar(tvar) && tvar %in% names(data)) keep <- keep & !is.na(data[[tvar]])
+    if (nzchar(yvar) && yvar %in% names(data)) keep <- keep & !is.na(data[[yvar]])
+    n_drop <- sum(!keep)
+    if (n_drop > 0L) {
+      data <- data[keep, , drop = FALSE]
+      cli::cli_alert_info(
+        "iptw_balance: dropped incomplete survival (n={n_drop}); Table1/PS n={nrow(data)}"
+      )
+      if (!is.null(ctx$data$imputed)) ctx$data$imputed <- data
+      else ctx$data$cleaned <- data
+    }
+  }
 
   idx_info <- .ib01_ensure_index_group(data, cfg, ctx)
   data <- idx_info$data

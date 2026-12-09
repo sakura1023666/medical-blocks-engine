@@ -20,7 +20,8 @@ alwaysApply: true
 | 按指标锁定全文调整集 | `config$cum_egdr_kmeans$force_adjust_by_index` → `ckm_stroke_model_sets` / rebuild |
 | 引擎级中期（客户名可配；可关日期） | `ckm_stroke_write_midterm_report`（rebuild 末自动；默认 `midterm_client=故墙`，`midterm_no_date=TRUE` → 封面无分析日期） |
 | Fig1 底部分叉按实际 k | `ckm_stroke_fig1_flowchart`（只画 n>0 的 Class；k=3 不留 Class4） |
-| ELSA MASLD Fig1 数据驱动 | `ckm_stroke_elsa_masld_fig1_attrition`（`attrition_pool`+Wave2004=9432；**禁硬编码 11050**） |
+| ELSA MASLD Fig1 数据驱动 | `Blocks/76/00`（`attrition_scheme=elsa_masld`）→ `ckm_stroke_elsa_masld_fig1_attrition` + `ckm_stroke_fig1_flowchart`（pool+Wave2004=9432；**禁硬编码 11050**） |
+| 交付 Data/analysis_scripts | `ckm_stroke_package_delivery_analysis_scripts`（rebuild 挂；禁只拷 workspace） |
 | RCS 非线性叙事跟图面 P | `ckm_stroke_rcs_nonlinear_narrative`（禁写死「都不显著」） |
 | 百分比一位小数（含 `.0`） | `ckm_stroke_n_pct` + `pub_xlsx_scrub_display` **禁剥** `(n.0)`、裸 `(n)`→`(n.0)` |
 | RCS P 标注禁 `= <` | `ckm_stroke_rcs_one_panel` → `P for overall <0.001` |

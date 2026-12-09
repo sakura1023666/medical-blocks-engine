@@ -349,7 +349,8 @@ ml_dual_apply_nhanes_upstream_overrides <- function(config) {
     config$univariate_nhanes %||% list(),
     list(
       sig_cutoff = 0.05,
-      screening_cutoff = 0.1,
+      ## 进 VIF / LASSO 候选的单因素筛：P<0.05（2026-12 引擎统一）
+      screening_cutoff = 0.05,
       pause_enable = FALSE,
       excluded_predictors = unique(c(
         as.character(config$univariate_nhanes$excluded_predictors %||% character(0)),
@@ -645,6 +646,8 @@ ml_dual_apply_prognosis_ml_overrides <- function(config) {
       lambda_choice = "lambda.min",
       lambda_adjust_to_n = TRUE,
       cv_folds = 10L,
+      ## 不强制塞 Age：仅 UV P<screening_cutoff → VIF → LASSO 数据驱动保留
+      force_include = character(0),
       pause_enable = FALSE,
       pause_on_insufficient_candidates = FALSE,
       fig_combined_name = "Figure S2.LASSO-Cox.pdf",
@@ -683,14 +686,28 @@ ml_dual_apply_prognosis_ml_overrides <- function(config) {
     )
   )
 
-  ## 预后单因素默认
+  ## 预后单因素默认：筛入 VIF/LASSO 用 P<0.05；不强制保留 Age
   config$univariate_prognosis <- modifyList(
     config$univariate_prognosis %||% list(),
     list(
       sig_cutoff = 0.05,
-      screening_cutoff = 0.1,
+      screening_cutoff = 0.05,
+      required_predictors = character(0),
       pause_enable = FALSE,
       data_slot = "train"
+    )
+  )
+
+  ## VIF 前两两高相关剔除：|Pearson r|≥0.7 保留单因素 P 更小者（2026-12）
+  config$multicollinearity <- modifyList(
+    config$multicollinearity %||% list(),
+    list(
+      corr_filter = list(
+        enable = TRUE,
+        abs_r = 0.7,
+        method = "pearson",
+        prefer = "uv_p"
+      )
     )
   )
 
@@ -865,7 +882,7 @@ ml_dual_apply_regular_upstream_overrides <- function(config) {
     config$univariate_incidence_binary %||% list(),
     list(
       sig_cutoff = 0.05,
-      screening_cutoff = 0.1,
+      screening_cutoff = 0.05,
       pause_enable = FALSE,
       data_slot = "train"
     )

@@ -48,8 +48,13 @@ cfg_candidates <- c(
   file.path(proj, "config_survival.R"),
   file.path(proj, "config.R"),
   file.path(proj, "config_incidence.R"),
-  file.path(proj, "config_ml.R")
+  file.path(proj, "config_ml.R"),
+  # IPW / 用药方案双库
+  file.path(proj, "config_ipw_pe_alteplase_MIMIC.R"),
+  file.path(proj, "config_ipw_pe_alteplase_eICU.R"),
+  list.files(proj, pattern = "^config_ipw_.*\\.R$", full.names = TRUE)
 )
+cfg_candidates <- unique(cfg_candidates[nzchar(cfg_candidates)])
 for (.cf in cfg_candidates) {
   if (file.exists(.cf)) {
     # 轻量：只抽 pub_figures$max_edge_in，避免整份 dual-batch build
@@ -64,8 +69,12 @@ for (.cf in cfg_candidates) {
       formats_dir = TRUE,
       export_png = FALSE,
       export_tiff = FALSE,
-      max_edge_in = if (is.finite(.me)) .me else 16,
-      require_vector_pdf = TRUE
+      max_edge_in = if (is.finite(.me)) .me else 17,
+      require_vector_pdf = TRUE,
+      allow_raster_pdf_patterns = c(
+        "shiny", "screenshot", "Flowchart", "IPW-weighted", "Subgroup", "STEPP",
+        "propensity score", "Unweighted Kaplan", "Calibration"
+      )
     ))
     break
   }
@@ -73,7 +82,7 @@ for (.cf in cfg_candidates) {
 if (is.null(cfg)) {
   cfg <- list(pub_figures = list(
     formats_dir = TRUE, export_png = FALSE, export_tiff = FALSE,
-    max_edge_in = 16, require_vector_pdf = TRUE
+    max_edge_in = 17, require_vector_pdf = TRUE
   ))
 }
 res <- pub_qc_run_after_project(proj, config = cfg, force = TRUE)

@@ -271,6 +271,14 @@ config <- list(
     pub_digits = list(
       est = 2L, p = 3L, desc = 2L, cutoff = 3L,
       int_big_mark = TRUE, desc_trim = TRUE, p_style = "nejm"
+    ),
+    # 默认成功门控（用户 2026-12）：Fig2 分段前后均显著 + Fig5 s(expo) 显著
+    success_gate = list(
+      enable = TRUE,
+      fig2_both_segments_sig = TRUE,
+      fig5_sexp_sig = TRUE,
+      alpha = 0.05,
+      discovery_db = "mimic"
     )
   ),
 

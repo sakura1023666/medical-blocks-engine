@@ -1,10 +1,8 @@
-# _archive_oneoff — 一次性运维 / 对话热修
+# 一次性脚本归档（禁止当下课题正式入口）
 
-把「只跑过一次、不应成为下一课题入口」的 shell/hotfix 移到这里。  
-发表收口与可复用逻辑必须回写：
+| 文件 | 原用途 | 可复用逻辑已迁至 |
+|---|---|---|
+| `repair_icuaaki_units_p0_gate.py` | ICUAKI units 包 P0 一次性修补 Methods/S2/S9/脚注 | `dbpool_pub_p0_assert.py`、`R/pub_dbpool_methods.R`、`finalize_icuaaki_paper_pub.py`、`rebuild_table_s2_moesm2.py`、`dbpool_feature_inventory.py` |
+| `resume_easl_*.sh` / `weekend_gpu_keeper.sh` 等 | 训练运维 | 运维 shell，非发表入口 |
 
-- `R/pub_dbpool_methods.R`
-- `run/dbpool/finalize_summary_delivery.R`
-- `Blocks/78_database_pooling_full/scripts/` 正式表（见上级 README 的 A 节）
-
-禁止从本目录复制脚本当新课题长期入口。
+新课题：**只改引擎正式脚本**；本目录仅作考古。

@@ -1,5 +1,10 @@
 ###############################################################################
-# rcs_ckm_strata_panels — Fig.3 全体 + CKM0-2 / 3-4 RCS（OR）
+# rcs_ckm_strata_panels — Fig.3 全体 + CKM0-2 / 3-4 RCS（OR）草稿
+# register_block: "rcs_ckm_strata_panels"
+# 定稿：run/.../rebuild_publication*.R → ckm_stroke_rcs_one_panel
+#   + ckm_stroke_rcs_nonlinear_narrative（图 md 非线性句须跟图面 P）
+#   标注禁 "P=<" 混写；P-linear / P-nonlinear 在 subtitle（防 collision）
+# 禁止：课题 scripts 另写 RCS；把「都不显著」写死进 image_information
 ###############################################################################
 
 block_rcs_ckm_strata_panels <- function(ctx, ...) {

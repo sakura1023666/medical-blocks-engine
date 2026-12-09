@@ -1516,6 +1516,9 @@ def main():
     # CSA-AKI supplementary AFTER Methods so domain-shift paragraph is not wiped
     _maybe_append_csaaki_external()
 
+    # RLoS MAE + patient-cluster AUROC (Table S10/S11 + Figure S2); saved predictions only
+    _maybe_append_rlos_cluster_supp()
+
     # Prevent-recurrence P0 gate (chain N / equal-n / clip / hour-5 / MAPE / versions / S9)
     try:
         from dbpool_pub_p0_assert import assert_delivery
@@ -1529,6 +1532,57 @@ def main():
             print("[finalize] DBPOOL_PUB_P0_PASS", flush=True)
     except Exception as e:
         print(f"[finalize] WARN P0 assert skipped: {e}", flush=True)
+
+
+def _maybe_append_rlos_cluster_supp() -> None:
+    """Append Table S10/S11 + Figure S2 from saved predictions (no retrain).
+
+    Skip with ICUAKI_SKIP_RLOS_CLUSTER=1.
+    Standalone: run/dbpool/run_icuaaki_rlos_cluster_supp.py
+    → Blocks/78…/scripts/eval_icuaaki_rlos_mae_cluster_auroc.py
+    """
+    if os.environ.get("ICUAKI_SKIP_RLOS_CLUSTER", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    ):
+        print("[finalize] ICUAKI_SKIP_RLOS_CLUSTER=1 — skip RLoS/cluster supp", flush=True)
+        return
+    script = ENGINE_SCRIPTS / "eval_icuaaki_rlos_mae_cluster_auroc.py"
+    if not script.is_file():
+        print(f"[finalize] WARN missing {script}", flush=True)
+        return
+    cohort = Path(
+        os.environ.get("ICUAKI_COHORT_SOURCE", str(ROOT / "cohort_source"))
+    )
+    if not BLENDED.is_dir():
+        print(f"[finalize] blended missing ({BLENDED}) — skip RLoS/cluster supp", flush=True)
+        return
+    if not cohort.is_dir():
+        print(f"[finalize] cohort_source missing ({cohort}) — skip RLoS/cluster supp", flush=True)
+        return
+    if not MAIN_OUT.is_dir():
+        print(f"[finalize] MAIN_OUT missing ({MAIN_OUT}) — skip RLoS/cluster supp", flush=True)
+        return
+    print("[finalize] appending RLoS MAE + patient-cluster AUROC …", flush=True)
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "--root",
+                str(MAIN_OUT),
+                "--blended",
+                str(BLENDED),
+                "--cohort",
+                str(cohort),
+                "--out",
+                str(PUB),
+            ],
+            check=False,
+        )
+    except Exception as e:
+        print(f"[finalize] WARN RLoS/cluster append failed: {e}", flush=True)
 
 
 def _maybe_append_csaaki_external() -> None:

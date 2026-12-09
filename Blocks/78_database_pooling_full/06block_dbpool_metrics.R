@@ -5,9 +5,11 @@ block_dbpool_metrics <- function(ctx) {
   hits <- list.files(work, pattern = "\\.(csv|json|parquet)$", recursive = TRUE, full.names = TRUE)
   man <- data.frame(path = hits, stringsAsFactors = FALSE)
   utils::write.csv(man, file.path(ctx$output_dir_tables, "Table_Metrics_Artifacts.csv"), row.names = FALSE)
-  note <- c(
+    note <- c(
     "Primary metrics (paper): AUROC + AUPRC (mortality), MAPE (RLoS), Mcomposite",
-    "AUROC CI: DeLong; MAPE/AUPRC CI: bootstrap 10,000 (paper Methods)",
+    "AUROC CI: DeLong (stay-level); MAPE/AUPRC CI: stay-level percentile bootstrap",
+    "n_boot: ICUAKI default 2,000 (ICUAKI_N_BOOT); other dbpool packs often 10,000 — see Methods",
+    "ICUAKI extras: Table S10 RLoS MAE + Table S11 patient-cluster AUROC (eval_icuaaki_rlos_mae_cluster_auroc.py)",
     "Artifacts listed in Table_Metrics_Artifacts.csv; full tables rebuilt in dbpool_pub_tables"
   )
   writeLines(note, file.path(ctx$output_dir_tables, "Methods_metrics.txt"))

@@ -2506,8 +2506,9 @@ export_pub_figures <- function(figures_dir, meta = list(), config = list(),
     # 双库亚组森林左右拼后常 >11in；压到 11in 会把字挤没（OAScore 已踩）
     is_fig1_keep <- grepl("^Figure\\s*1\\b", stem, ignore.case = TRUE)
     is_dual_forest <- grepl(
-      "Subgroup(\\s*Forest)?|Subgroup\\s*analyses", stem, ignore.case = TRUE
-    ) && !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA)\\.", stem, ignore.case = TRUE)
+      "Subgroup(\\s*Forest)?|Subgroup\\s*analyses|Association of .+ with (CRRT|mortality)",
+      stem, ignore.case = TRUE
+    ) && !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA|Amsterdam)\\.", stem, ignore.case = TRUE)
     edge_i <- suppressWarnings(as.numeric(cfg$max_edge_in %||% 11)[1L])
     if (!is.finite(edge_i) || edge_i < 4) edge_i <- 11
     if (isTRUE(is_dual_forest)) {
@@ -2600,8 +2601,9 @@ export_pub_figures <- function(figures_dir, meta = list(), config = list(),
     file.copy(fp, dest_pdf, overwrite = TRUE)
     is_fig1_keep <- grepl("^Figure\\s*1\\b", stem, ignore.case = TRUE)
     is_dual_forest <- grepl(
-      "Subgroup(\\s*Forest)?|Subgroup\\s*analyses", stem, ignore.case = TRUE
-    ) && !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA)\\.", stem, ignore.case = TRUE)
+      "Subgroup(\\s*Forest)?|Subgroup\\s*analyses|Association of .+ with (CRRT|mortality)",
+      stem, ignore.case = TRUE
+    ) && !grepl("-(NHANES|HRS|CHARLS|MIMIC|eICU|ELSA|Amsterdam)\\.", stem, ignore.case = TRUE)
     edge_i <- suppressWarnings(as.numeric(cfg$max_edge_in %||% 11)[1L])
     if (!is.finite(edge_i) || edge_i < 4) edge_i <- 11
     if (isTRUE(is_dual_forest)) {

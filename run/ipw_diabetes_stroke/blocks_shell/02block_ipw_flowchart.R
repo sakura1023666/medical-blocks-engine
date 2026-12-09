@@ -60,44 +60,127 @@
   )
 }
 
-# 基础图形设备绘制 CONSORT 风格流程图（纳入框纵向排列 + 侧向剔除框）
-.if02_draw_flowchart <- function(steps, outfile, title = "Flowchart of patient selection") {
+# CONSORT 按 counts 行序逐步画：include / exclude 交错 → Analyzed → 底部分叉
+# 真实链示例：全 PE → Excluded(非D/E) → Guideline D/E → Excluded(结局缺失) → Analyzed → 暴露分叉
+.if02_draw_flowchart <- function(steps, outfile, title = "Figure 1. CONSORT diagram",
+                                 show_title = TRUE) {
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
-  grDevices::pdf(outfile, width = 8.5, height = max(6, 1.1 * nrow(steps) + 2))
+  steps <- as.data.frame(steps, stringsAsFactors = FALSE)
+  stopifnot(all(c("kind", "label", "n") %in% names(steps)))
+  main <- steps[steps$kind %in% c("include", "exclude"), , drop = FALSE]
+  outc <- steps[steps$kind == "outcome", , drop = FALSE]
+  has_fork <- nrow(outc) >= 2L
+  if (!nrow(main)) stop(".if02_draw_flowchart: no include/exclude steps", call. = FALSE)
+
+  .wrap <- function(lab, width = 44L) paste(strwrap(as.character(lab)[1L], width = width), collapse = "\n")
+  .fmt_n <- function(n) format(as.integer(n), big.mark = ",")
+  .n_lines <- function(txt) length(strsplit(as.character(txt), "\n", fixed = TRUE)[[1L]])
+  .hw_for_text <- function(txt, cex = 0.7, min_hw = 0.16, max_hw = 0.36) {
+    lines <- strsplit(as.character(txt), "\n", fixed = TRUE)[[1L]]
+    nch <- max(nchar(lines), 1L, na.rm = TRUE)
+    hw <- (nch * 0.0092 * (cex / 0.70)) / 2 + 0.022
+    max(min_hw, min(max_hw, hw))
+  }
+
+  # Pre-build box texts in row order (skip exclude with n<=0)
+  boxes <- list()
+  for (i in seq_len(nrow(main))) {
+    kind <- as.character(main$kind[[i]])[1L]
+    lab <- as.character(main$label[[i]])[1L]
+    n <- as.integer(main$n[[i]])[1L]
+    if (identical(kind, "exclude")) {
+      if (!is.finite(n) || n <= 0L) next
+      txt <- .wrap(sprintf("Excluded (N = %s): %s", .fmt_n(n), lab), 42L)
+      boxes[[length(boxes) + 1L]] <- list(kind = "exclude", txt = txt, cex = 0.62)
+    } else {
+      if (grepl("\\([Nn]\\s*=", lab)) {
+        txt <- .wrap(lab, 44L)
+      } else if (grepl("(?i)^analyzed$", lab)) {
+        txt <- sprintf("Analyzed (N = %s)", .fmt_n(n))
+      } else {
+        txt <- paste0(.wrap(lab, 44L), "\n(N = ", .fmt_n(n), ")")
+      }
+      boxes[[length(boxes) + 1L]] <- list(kind = "include", txt = txt, cex = 0.68)
+    }
+  }
+  if (!length(boxes)) stop(".if02_draw_flowchart: no drawable boxes", call. = FALSE)
+
+  hs <- vapply(boxes, function(b) {
+    max(0.028, 0.014 * .n_lines(b$txt) + 0.012)
+  }, numeric(1))
+  gap <- 0.032
+  fork_gap <- 0.048
+  fork_h <- if (has_fork) 0.040 else 0
+  top_pad <- if (isTRUE(show_title) && nzchar(as.character(title)[1L])) 0.05 else 0.012
+  bot_pad <- 0.018
+  # Vertical span of main boxes + connectors + optional fork (npc units)
+  span_main <- sum(2 * hs) + gap * max(0L, length(hs) - 1L)
+  span_fork <- if (has_fork) fork_gap + 2 * fork_h else 0
+  span <- span_main + span_fork
+  # Crop ylim to content so bottom whitespace is only bot_pad (not half a page)
+  y_hi <- 1
+  y_lo <- 1 - top_pad - span - bot_pad
+  pdf_w <- 6.2
+  # Page height ∝ used span (inches); small margins only
+  pdf_h <- 0.42 + span * 7.0
+  pdf_h <- max(4.0, min(pdf_h, 8.2))
+
+  grDevices::pdf(outfile, width = pdf_w, height = pdf_h, useDingbats = FALSE)
   on.exit(grDevices::dev.off(), add = TRUE)
-  op <- graphics::par(mar = c(1, 1, 2.5, 1))
+  top_mar <- if (isTRUE(show_title) && nzchar(as.character(title)[1L])) 1.4 else 0.22
+  op <- graphics::par(mar = c(0.12, 0.35, top_mar, 0.35), family = "serif", xpd = NA)
   on.exit(graphics::par(op), add = TRUE)
   graphics::plot.new()
-  graphics::title(main = title, cex.main = 1.05)
+  graphics::plot.window(xlim = c(0, 1), ylim = c(y_lo, y_hi))
+  if (isTRUE(show_title) && nzchar(as.character(title)[1L])) {
+    graphics::title(main = title, cex.main = 0.88, font.main = 1)
+  }
 
-  n_box <- sum(steps$kind == "include")
-  y_pos <- seq(0.90, 0.10, length.out = max(1L, n_box))
-  box_i <- 0L
-  prev_yc <- NA_real_
+  xc <- 0.50
+  .box <- function(yc, h, txt, cex = 0.78, lwd = 1.0) {
+    hw <- .hw_for_text(txt, cex = cex)
+    graphics::rect(xc - hw, yc - h, xc + hw, yc + h, border = "black", lwd = lwd, col = "white")
+    graphics::text(xc, yc, txt, cex = cex)
+  }
+  .connect_v <- function(y0, y1) {
+    if (!is.finite(y0) || !is.finite(y1) || y0 <= y1 + 0.006) return(invisible(NULL))
+    graphics::arrows(xc, y0, xc, y1, length = 0.09, lwd = 1.05, angle = 25)
+  }
 
-  for (i in seq_len(nrow(steps))) {
-    kind <- steps$kind[i]
-    lab <- steps$label[i]
-    n <- steps$n[i]
-    if (identical(kind, "include")) {
-      box_i <- box_i + 1L
-      yc <- y_pos[box_i]
-      xc <- 0.38
-      graphics::rect(xc - 0.30, yc - 0.055, xc + 0.30, yc + 0.055,
-                     border = "black", lwd = 1.4, col = "white")
-      graphics::text(xc, yc, sprintf("%s\n(n = %s)", lab, format(n, big.mark = ",")), cex = 0.76)
-      if (is.finite(prev_yc)) {
-        graphics::arrows(xc, prev_yc - 0.055, xc, yc + 0.055, length = 0.08, lwd = 1.2)
+  y_cursor <- 1 - top_pad
+  y_prev_bot <- NA_real_
+  y_last_c <- NA_real_
+  h_last <- NA_real_
+  for (i in seq_along(boxes)) {
+    h <- hs[[i]]
+    yc <- y_cursor - h
+    if (is.finite(y_prev_bot)) .connect_v(y_prev_bot, yc + h)
+    .box(yc, h, boxes[[i]]$txt, cex = boxes[[i]]$cex)
+    y_prev_bot <- yc - h
+    y_last_c <- yc
+    h_last <- h
+    y_cursor <- y_prev_bot - gap
+  }
+
+  if (has_fork && is.finite(y_last_c)) {
+    y_bar <- y_last_c - h_last - fork_gap * 0.40
+    yf <- y_bar - fork_gap * 0.28 - fork_h
+    graphics::arrows(xc, y_last_c - h_last, xc, y_bar, length = 0.08, lwd = 1.05, angle = 25)
+    xs <- c(0.28, 0.72)
+    graphics::segments(xs[[1L]], y_bar, xs[[2L]], y_bar, lwd = 1.05)
+    for (j in seq_len(min(2L, nrow(outc)))) {
+      xj <- xs[[j]]
+      graphics::arrows(xj, y_bar, xj, yf + fork_h, length = 0.08, lwd = 1.05, angle = 25)
+      olab <- as.character(outc$label[[j]])[1L]
+      otxt <- if (grepl("\\([Nn]\\s*=", olab)) {
+        .wrap(olab, 20L)
+      } else {
+        paste0(.wrap(olab, 20L), "\n(N = ", .fmt_n(outc$n[[j]]), ")")
       }
-      prev_yc <- yc
-    } else if (identical(kind, "exclude") && is.finite(prev_yc)) {
-      xe <- 0.80
-      ye <- prev_yc - 0.02
-      graphics::rect(xe - 0.18, ye - 0.045, xe + 0.18, ye + 0.045,
-                     border = "grey30", lwd = 1,
-                     col = grDevices::adjustcolor("grey90", 0.8))
-      graphics::text(xe, ye, sprintf("Excluded\n%s\n(n = %s)", lab, format(n, big.mark = ",")), cex = 0.62)
-      graphics::arrows(0.38 + 0.30, prev_yc, xe - 0.18, ye, length = 0.07, lwd = 1)
+      hwj <- .hw_for_text(otxt, cex = 0.66, min_hw = 0.12, max_hw = 0.20)
+      graphics::rect(xj - hwj, yf - fork_h, xj + hwj, yf + fork_h,
+                     border = "black", lwd = 1.0, col = "white")
+      graphics::text(xj, yf, otxt, cex = 0.66)
     }
   }
   invisible(NULL)
@@ -128,9 +211,17 @@ block_ipw_diabetes_flowchart <- function(ctx, ...) {
   tvar <- as.character(ipw_cfg$time_var %||% cfg$survival$time_var %||% "surv_time_28d")[1L]
   yvar <- as.character(ipw_cfg$event_var %||% cfg$survival$event_var %||% "surv_event_28d")[1L]
 
-  exposure_snap <- ctx$results$ipw_diabetes_exposure %||% list()
+  exposure_snap <- ctx$results$ipw_alteplase_exposure %||%
+    ctx$results$ipw_diabetes_exposure %||% list()
+  n_before_drop <- suppressWarnings(as.integer(
+    exposure_snap$n_before_survival_drop %||% exposure_snap$n %||% NA_integer_
+  ))
+  n_dropped_snap <- suppressWarnings(as.integer(
+    exposure_snap$n_dropped_incomplete_survival %||% NA_integer_
+  ))
   n_exposure_stage <- suppressWarnings(as.integer(exposure_snap$n %||% NA_integer_))
   if (!is.finite(n_exposure_stage)) n_exposure_stage <- nrow(data)
+  if (!is.finite(n_before_drop)) n_before_drop <- n_exposure_stage
 
   steps <- data.frame(step = integer(0), kind = character(0), label = character(0),
                       n = integer(0), stringsAsFactors = FALSE)
@@ -141,15 +232,44 @@ block_ipw_diabetes_flowchart <- function(ctx, ...) {
     ))
   }
 
+  # 可选上游纳排（如全 PE → 非 D/E → Guideline D/E），写入 config$ipw_diabetes_flowchart$upstream_steps
+  up <- bl_cfg$upstream_steps %||% bl_cfg$pre_steps %||% NULL
+  if (is.data.frame(up) && nrow(up) > 0L) {
+    for (i in seq_len(nrow(up))) {
+      .add(as.character(up$kind[[i]]), as.character(up$label[[i]]), up$n[[i]])
+    }
+  } else if (is.list(up) && length(up) > 0L) {
+    for (row in up) {
+      .add(
+        as.character(row$kind %||% "include")[1L],
+        as.character(row$label %||% "")[1L],
+        row$n %||% NA_integer_
+      )
+    }
+  }
+
+  has_upstream <- nrow(steps) > 0L
   cohort_lbl <- as.character(bl_cfg$cohort_label %||%
     "Patients with ischemic stroke in MIMIC baseline cohort")[1L]
-  .add("include", cohort_lbl, n_exposure_stage)
+  if (!isTRUE(has_upstream)) {
+    # 无上游链时：起点用剔除生存缺失前的人数（若有）
+    .add("include", cohort_lbl, n_before_drop)
+  } else if (isTRUE(bl_cfg$append_cohort_label %||% FALSE)) {
+    .add("include", cohort_lbl, n_before_drop)
+  }
 
-  n_missing_time <- if (tvar %in% names(data)) sum(is.na(data[[tvar]])) else NA_integer_
-  n_missing_event <- if (yvar %in% names(data)) sum(is.na(data[[yvar]])) else NA_integer_
-  n_missing_outcome <- suppressWarnings(sum(c(n_missing_time, n_missing_event), na.rm = TRUE))
+  n_missing_time <- if (tvar %in% names(data)) sum(is.na(data[[tvar]])) else 0L
+  n_missing_event <- if (yvar %in% names(data)) sum(is.na(data[[yvar]])) else 0L
+  n_missing_outcome <- as.integer(n_missing_time + n_missing_event)
+  # 暴露块已提前 drop 时，当前 data 无 NA；改用快照剔除数画 Fig1
+  if (is.finite(n_dropped_snap) && n_dropped_snap > 0L && n_missing_outcome == 0L) {
+    n_missing_outcome <- n_dropped_snap
+  }
   if (is.finite(n_missing_outcome) && n_missing_outcome > 0L) {
-    .add("exclude", "missing 28-day survival time / status", n_missing_outcome)
+    miss_lab <- as.character(
+      bl_cfg$missing_survival_label %||% "missing 28-day survival time / status"
+    )[1L]
+    .add("exclude", miss_lab, n_missing_outcome)
   }
 
   keep_idx <- rep(TRUE, nrow(data))
@@ -159,28 +279,43 @@ block_ipw_diabetes_flowchart <- function(ctx, ...) {
   n_analytic <- sum(keep_idx)
   # 标签跟暴露走：Alteplase 课题勿残留 Diabetes_HbA1c 文案
   is_alteplase <- grepl("alteplase", exp_var, ignore.case = TRUE)
-  analytic_lbl <- if (is_alteplase) {
-    paste0("Final analytic cohort with ", exp_var, " defined")
-  } else if (identical(exp_var, "Diabetes_HbA1c")) {
-    "Final analytic cohort with Diabetes_HbA1c defined"
-  } else {
-    paste0("Final analytic cohort with ", exp_var, " defined")
-  }
+  analytic_lbl <- as.character(
+    bl_cfg$analytic_label %||%
+      if (is_alteplase) "Analyzed" else if (identical(exp_var, "Diabetes_HbA1c")) {
+        "Final analytic cohort with Diabetes_HbA1c defined"
+      } else {
+        paste0("Final analytic cohort with ", exp_var, " defined")
+      }
+  )[1L]
   .add("include", analytic_lbl, n_analytic)
 
   data_analytic <- data[keep_idx, , drop = FALSE]
+  # 防御：若仍有未剔行，写回 imputed，保证 Fig1 与 Table1/KM 同 N
+  if (n_analytic < nrow(data) && n_analytic > 0L) {
+    if (!is.null(ctx$data$imputed)) ctx$data$imputed <- data_analytic
+    else ctx$data$cleaned <- data_analytic
+    if (!is.null(ctx$data$iptw_weighted) && is.data.frame(ctx$data$iptw_weighted)) {
+      idc <- as.character(cfg$data$id_column %||% "ID")[1L]
+      if (nzchar(idc) && idc %in% names(ctx$data$iptw_weighted) && idc %in% names(data_analytic)) {
+        keep_ids <- as.character(data_analytic[[idc]])
+        ctx$data$iptw_weighted <- ctx$data$iptw_weighted[
+          as.character(ctx$data$iptw_weighted[[idc]]) %in% keep_ids, , drop = FALSE
+        ]
+      }
+    }
+  }
   exp_tab <- if (exp_var %in% names(data_analytic)) {
     table(data_analytic[[exp_var]], useNA = "ifany")
   } else {
     table(character(0))
   }
-  n_diabetic <- as.integer(exp_tab[["1"]] %||% exposure_snap$n_diabetes %||% 0L)
+  n_diabetic <- as.integer(exp_tab[["1"]] %||% exposure_snap$n_diabetes %||% exposure_snap$n_exposed %||% 0L)
   n_nondiabetic <- as.integer(exp_tab[["0"]] %||% max(0L, n_analytic - n_diabetic))
 
   if (is_alteplase) {
     out_labels <- c(
-      paste0(exp_var, " = 1 (yes)"),
-      paste0(exp_var, " = 0 (no)")
+      sprintf("Alteplase (N = %s)", format(n_diabetic, big.mark = ",")),
+      sprintf("No Alteplase (N = %s)", format(n_nondiabetic, big.mark = ","))
     )
   } else if (identical(exp_var, "Diabetes_HbA1c")) {
     out_labels <- c(
@@ -240,7 +375,8 @@ block_ipw_diabetes_flowchart <- function(ctx, ...) {
   }
 
   tryCatch({
-    .if02_draw_flowchart(steps, fig_path, title = paste0("Figure 1. ", fig_caption))
+    # 必须传含 outcome 分叉的 counts（勿只传 steps，否则底部分叉丢失）
+    .if02_draw_flowchart(counts, fig_path, title = paste0("Figure 1. ", fig_caption))
     saved <- file.exists(fig_path) && isTRUE(file.info(fig_path)$size > 10)
   }, error = function(e) {
     cli::cli_alert_warning("流程图绘制失败: {e$message}")

@@ -87,11 +87,29 @@ block_ipw_jin_composite_risk <- function(ctx, ...) {
   )
   data[[out_var]] <- lp_all
   if (!is.null(ctx$data$imputed)) ctx$data$imputed <- data
-  if (!is.null(ctx$data$cleaned)) {
-    ctx$data$cleaned[[out_var]] <- lp_all
-    # 若 cleaned 行数不同则跳过整表替换
-    if (nrow(ctx$data$cleaned) == nrow(data)) ctx$data$cleaned <- data
+  # cleaned/raw 可能仍是剔除前 N：仅在行数一致时回写，禁止 1144→1158 赋值炸管线
+  .write_risk_if_aligned <- function(df) {
+    if (is.null(df) || !is.data.frame(df)) return(df)
+    if (nrow(df) == nrow(data)) {
+      df[[out_var]] <- lp_all
+      return(df)
+    }
+    idc <- as.character(cfg$data$id_column %||% "ID")[1L]
+    if (nzchar(idc) && idc %in% names(df) && idc %in% names(data)) {
+      m <- match(as.character(df[[idc]]), as.character(data[[idc]]))
+      df[[out_var]] <- NA_real_
+      hit <- which(!is.na(m))
+      if (length(hit)) df[[out_var]][hit] <- lp_all[m[hit]]
+      return(df)
+    }
+    cli::cli_alert_warning(
+      "ipw_jin_composite_risk: skip writing {out_var} to mismatched layer (n={nrow(df)} vs analytic {nrow(data)})"
+    )
+    df
   }
+  if (!is.null(ctx$data$cleaned)) ctx$data$cleaned <- .write_risk_if_aligned(ctx$data$cleaned)
+  if (!is.null(ctx$data$mapped)) ctx$data$mapped <- .write_risk_if_aligned(ctx$data$mapped)
+  if (!is.null(ctx$data$raw)) ctx$data$raw <- .write_risk_if_aligned(ctx$data$raw)
 
   coef_tab <- as.data.frame(summary(fit)$coefficients, stringsAsFactors = FALSE)
   coef_tab$term <- rownames(coef_tab)

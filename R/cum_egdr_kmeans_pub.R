@@ -2361,6 +2361,47 @@ ckm_stroke_rcs_nonlinear_narrative <- function(panels, alpha = 0.05) {
 }
 
 # -----------------------------------------------------------------------------
+# Delivery Data/analysis_scripts（白名单 Data/；禁止只放 workspace）
+# 挂点：rebuild_publication_* / Blocks/76/09 ckm_pub_finalize（config 开时）
+# -----------------------------------------------------------------------------
+ckm_stroke_package_delivery_analysis_scripts <- function(
+    summary_root,
+    script_paths,
+    readme_lines = NULL,
+    flowchart_csv = NULL) {
+  sr <- as.character(summary_root)[1L]
+  if (!nzchar(sr)) stop("summary_root required", call. = FALSE)
+  as_dir <- file.path(sr, "Data", "analysis_scripts")
+  dir.create(as_dir, recursive = TRUE, showWarnings = FALSE)
+  copied <- character(0)
+  for (ss in as.character(script_paths %||% character(0))) {
+    if (nzchar(ss) && file.exists(ss)) {
+      ok <- file.copy(ss, file.path(as_dir, basename(ss)), overwrite = TRUE)
+      if (isTRUE(ok)) copied <- c(copied, basename(ss))
+    }
+  }
+  if (!is.null(flowchart_csv) && nzchar(as.character(flowchart_csv)[1L]) &&
+      file.exists(as.character(flowchart_csv)[1L])) {
+    dir.create(file.path(sr, "Data"), recursive = TRUE, showWarnings = FALSE)
+    file.copy(
+      as.character(flowchart_csv)[1L],
+      file.path(sr, "Data", "Flowchart_attrition.csv"),
+      overwrite = TRUE
+    )
+  }
+  if (is.null(readme_lines)) {
+    readme_lines <- c(
+      "# cum\u00d7k-means analysis scripts",
+      "",
+      "Delivery copies of prepare / rebuild / engine helpers used for this index.",
+      "Source of truth remains Blocks/76 + R/; do not edit only these copies."
+    )
+  }
+  writeLines(as.character(readme_lines), file.path(as_dir, "README.md"))
+  invisible(list(dir = as_dir, copied = copied))
+}
+
+# -----------------------------------------------------------------------------
 # RCS panel (Fig3 / S1)
 # -----------------------------------------------------------------------------
 ckm_stroke_rcs_one_panel <- function(

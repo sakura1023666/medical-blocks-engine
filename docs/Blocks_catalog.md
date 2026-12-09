@@ -1,6 +1,6 @@
 # Blocks 选型目录（写 config 用）
 
-> 生成/同步：`python3 scripts/update_blocks_catalog.py`  ·  日期：2026-12-07  ·  register_block 数：617
+> 生成/同步：`python3 scripts/update_blocks_catalog.py`  ·  日期：2026-12-09  ·  register_block 数：617
 
 分工：`docs/block操作手册.md` = 怎么跑研究；本文件 = **选哪个 block / 改哪些 config 键**；`docs/block_catalog/` = 程序员 search_blocks 只读导出（另一套）。
 
@@ -4084,6 +4084,7 @@
 #### `ckm_attrition_flowchart`
 - 路径: `Blocks/76_cum_egdr_kmeans_ckm_full/00block_ckm_attrition_flowchart.R`
 - 用途: ##############################################################################
+- config 节: `config$cum_egdr_kmeans`
 - 回读: `Blocks/76_cum_egdr_kmeans_ckm_full/00block_ckm_attrition_flowchart.R` 文件头注释
 
 #### `ckm_pub_finalize`

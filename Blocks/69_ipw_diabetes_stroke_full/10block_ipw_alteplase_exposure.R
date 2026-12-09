@@ -8,9 +8,13 @@
 #  require_data = ctx$data$imputed %||% ctx$data$cleaned
 #  ipw_alteplase = list(
 #    exposure_var = "Alteplase",
-#    prefer_precomputed = TRUE,   # Task2 宽表已有 Alteplase=0/1 → 只校验
-#    rx_flag_var = "ymtmd",       # prefer_precomputed=FALSE 时：处方列（库特异）
-#    iv_flag_var = NULL,          # prefer_precomputed=FALSE 时：输液列（库特异）
+#    # prefer_precomputed:
+#    #   TRUE / "rx"     → 只用宽表 Alteplase（常=仅处方）
+#    #   "union" / FALSE → 主暴露 = 处方∪输液（优先 Alteplase_union，否则 rx|iv）
+#    prefer_precomputed = "union",
+#    rx_flag_var = "Alteplase_rx",
+#    iv_flag_var = "Alteplase_iv",
+#    drop_incomplete_survival = TRUE,  # 进 UV/IPTW 前剔除 time/event NA
 #    followup_days = 28L,
 #    time_source = "hosp_survival_day",
 #    event_source = "death_within_hosp_28days",
@@ -20,7 +24,7 @@
 #  )
 #
 #  读: imputed/cleaned；写: Alteplase + surv_*；挂 survival / iptw_balance 暴露字段
-#  MAIN 暴露 = prescription OR infusion；rx-only 敏感性由 Task4 config 另开，本块不默认算
+#  MAIN 默认 = prescription OR infusion；仅处方敏感性另开 prefer_precomputed=TRUE
 ###############################################################################
 
 .ipw_alt_as01_flag <- function(x) {
@@ -96,6 +100,25 @@
   list(data = data, time_var = tvar, event_var = yvar)
 }
 
+.ipw_alt_prefer_mode <- function(bl) {
+  raw <- bl$prefer_precomputed %||% "union"
+  if (is.logical(raw)) {
+    return(if (isTRUE(raw)) "rx" else "union")
+  }
+  s <- tolower(trimws(as.character(raw)[1L]))
+  if (!nzchar(s) || s %in% c("false", "0", "no", "union", "rx_or_iv", "or")) {
+    return("union")
+  }
+  if (s %in% c("true", "1", "yes", "rx", "rx_only", "precomputed")) {
+    return("rx")
+  }
+  stop(
+    "PAUSE_FOR_USER_DECISION: ipw_alteplase$prefer_precomputed must be TRUE/'rx' or FALSE/'union'; got: ",
+    as.character(raw)[1L],
+    call. = FALSE
+  )
+}
+
 block_ipw_alteplase_exposure <- function(ctx, ...) {
   cfg <- ctx$config
   bl <- cfg$ipw_alteplase %||% list()
@@ -105,9 +128,10 @@ block_ipw_alteplase_exposure <- function(ctx, ...) {
   }
 
   evar <- as.character(bl$exposure_var %||% "Alteplase")[1L]
-  prefer <- isTRUE(bl$prefer_precomputed %||% TRUE)
+  mode <- .ipw_alt_prefer_mode(bl)
+  exposure_source <- mode
 
-  if (prefer && evar %in% names(data)) {
+  if (identical(mode, "rx") && evar %in% names(data)) {
     raw <- data[[evar]]
     raw_num <- suppressWarnings(as.numeric(raw))
     allowed_chr <- c("0", "1", "Yes", "No", "yes", "no", "Y", "N", "TRUE", "FALSE", "True", "False")
@@ -118,7 +142,7 @@ block_ipw_alteplase_exposure <- function(ctx, ...) {
     )
     if (length(illegal) > 0L) {
       stop(
-        "PAUSE_FOR_USER_DECISION: Alteplase must be in {0,1} (prefer_precomputed); ",
+        "PAUSE_FOR_USER_DECISION: Alteplase must be in {0,1} (prefer_precomputed=rx); ",
         "n_illegal=", length(illegal),
         call. = FALSE
       )
@@ -126,34 +150,81 @@ block_ipw_alteplase_exposure <- function(ctx, ...) {
     flag <- .ipw_alt_as01_flag(raw)
     data[[evar]] <- flag
     cli::cli_alert_info(
-      "ipw_alteplase_exposure: prefer_precomputed — validated {evar} (n1={sum(flag == 1L, na.rm = TRUE)})"
+      "ipw_alteplase_exposure: prefer_precomputed=rx — validated {evar} (n1={sum(flag == 1L, na.rm = TRUE)})"
     )
   } else {
-    rxv <- as.character(bl$rx_flag_var %||% "")[1L]
-    ivv <- as.character(bl$iv_flag_var %||% "")[1L]
-    if (!nzchar(rxv) || !rxv %in% names(data)) {
-      stop(
-        "PAUSE_FOR_USER_DECISION: Alteplase missing and rx_flag_var unavailable: ",
-        rxv, call. = FALSE
+    # MAIN = prescription OR infusion
+    union_col <- as.character(bl$union_flag_var %||% "Alteplase_union")[1L]
+    if (nzchar(union_col) && union_col %in% names(data)) {
+      data[[evar]] <- .ipw_alt_as01_flag(data[[union_col]])
+      exposure_source <- paste0("union_col:", union_col)
+      cli::cli_alert_info(
+        "ipw_alteplase_exposure: {evar} <- {union_col} (n1={sum(data[[evar]] == 1L, na.rm = TRUE)})"
+      )
+    } else {
+      rxv <- as.character(bl$rx_flag_var %||% "Alteplase_rx")[1L]
+      ivv <- as.character(bl$iv_flag_var %||% "Alteplase_iv")[1L]
+      if (!nzchar(rxv) || !rxv %in% names(data)) {
+        stop(
+          "PAUSE_FOR_USER_DECISION: Alteplase_union missing and rx_flag_var unavailable: ",
+          rxv, call. = FALSE
+        )
+      }
+      rx <- .ipw_alt_as01_flag(data[[rxv]])
+      iv <- if (nzchar(ivv) && ivv %in% names(data)) {
+        .ipw_alt_as01_flag(data[[ivv]])
+      } else {
+        rep(0L, nrow(data))
+      }
+      data[[evar]] <- as.integer((!is.na(rx) & rx == 1L) | (!is.na(iv) & iv == 1L))
+      exposure_source <- paste0("rx|iv:", rxv, "|", ivv)
+      cli::cli_alert_info(
+        "ipw_alteplase_exposure: built {evar} = rx({rxv}) OR iv({ivv}) (n1={sum(data[[evar]] == 1L, na.rm = TRUE)})"
       )
     }
-    rx <- .ipw_alt_as01_flag(data[[rxv]])
-    iv <- if (nzchar(ivv) && ivv %in% names(data)) {
-      .ipw_alt_as01_flag(data[[ivv]])
-    } else {
-      rep(0L, nrow(data))
-    }
-    # MAIN = prescription OR infusion
-    data[[evar]] <- as.integer((!is.na(rx) & rx == 1L) | (!is.na(iv) & iv == 1L))
-    cli::cli_alert_info(
-      "ipw_alteplase_exposure: built {evar} = rx({rxv}) OR iv({ivv}) (n1={sum(data[[evar]] == 1L, na.rm = TRUE)})"
-    )
   }
 
   der <- .ipw_alt_derive_28d(data, bl, cfg)
   data <- der$data
   tvar <- der$time_var
   yvar <- der$event_var
+
+  n_before_drop <- nrow(data)
+  n_missing_time <- if (tvar %in% names(data)) sum(is.na(data[[tvar]])) else 0L
+  n_missing_event <- if (yvar %in% names(data)) sum(is.na(data[[yvar]])) else 0L
+  n_dropped_incomplete <- 0L
+  drop_incomplete <- !isFALSE(bl$drop_incomplete_survival %||% TRUE)
+  if (isTRUE(drop_incomplete)) {
+    keep <- rep(TRUE, nrow(data))
+    if (tvar %in% names(data)) keep <- keep & !is.na(data[[tvar]])
+    if (yvar %in% names(data)) keep <- keep & !is.na(data[[yvar]])
+    if (evar %in% names(data)) keep <- keep & !is.na(data[[evar]])
+    n_dropped_incomplete <- as.integer(sum(!keep))
+    if (n_dropped_incomplete > 0L) {
+      data <- data[keep, , drop = FALSE]
+      cli::cli_alert_info(
+        "ipw_alteplase_exposure: dropped incomplete 28d survival (n={n_dropped_incomplete}); analytic n={nrow(data)}"
+      )
+      # 同步其它数据层，避免下游按 cleaned 行数回写炸管线
+      idc <- as.character(cfg$data$id_column %||% "ID")[1L]
+      keep_ids <- if (nzchar(idc) && idc %in% names(data)) as.character(data[[idc]]) else NULL
+      .subset_layer <- function(df) {
+        if (is.null(df) || !is.data.frame(df)) return(df)
+        if (!is.null(keep_ids) && idc %in% names(df)) {
+          return(df[as.character(df[[idc]]) %in% keep_ids, , drop = FALSE])
+        }
+        if (length(keep) == nrow(df)) return(df[keep, , drop = FALSE])
+        df
+      }
+      if (!is.null(ctx$data$cleaned)) ctx$data$cleaned <- .subset_layer(ctx$data$cleaned)
+      if (!is.null(ctx$data$mapped)) ctx$data$mapped <- .subset_layer(ctx$data$mapped)
+      if (!is.null(ctx$data$raw)) ctx$data$raw <- .subset_layer(ctx$data$raw)
+      if (!is.null(ctx$results$mice_row_ids) && !is.null(keep_ids)) {
+        ctx$results$mice_row_ids <- as.character(ctx$results$mice_row_ids)
+        ctx$results$mice_row_ids <- ctx$results$mice_row_ids[ctx$results$mice_row_ids %in% keep_ids]
+      }
+    }
+  }
 
   if (!is.null(ctx$data$imputed)) ctx$data$imputed <- data else ctx$data$cleaned <- data
   ctx$config$survival$time_var  <- tvar
@@ -174,14 +245,26 @@ block_ipw_alteplase_exposure <- function(ctx, ...) {
     }
   }
 
-  ctx$results$ipw_alteplase_exposure <- list(
+  snap <- list(
     n = nrow(data),
+    n_before_survival_drop = n_before_drop,
+    n_dropped_incomplete_survival = n_dropped_incomplete,
+    n_missing_time = as.integer(n_missing_time),
+    n_missing_event = as.integer(n_missing_event),
     n_exposed = sum(data[[evar]] == 1L, na.rm = TRUE),
     n_event = sum(data[[yvar]] == 1L, na.rm = TRUE),
-    prefer_precomputed = prefer,
+    prefer_mode = mode,
+    prefer_precomputed = identical(mode, "rx"),
+    exposure_source = exposure_source,
     exposure_var = evar,
     time_var = tvar,
     event_var = yvar
+  )
+  ctx$results$ipw_alteplase_exposure <- snap
+  # flowchart / 旧块仍读 ipw_diabetes_exposure：同步快照以免 Fig1 丢剔除数
+  ctx$results$ipw_diabetes_exposure <- c(
+    snap,
+    list(n_diabetes = snap$n_exposed)
   )
   ctx
 }

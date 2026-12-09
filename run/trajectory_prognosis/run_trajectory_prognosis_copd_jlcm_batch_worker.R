@@ -221,6 +221,29 @@ tryCatch({
     quit(save = "no", status = 1)
   }
 
+  # 发表成功门控（AP 等课题默认开）：Fig2 两段均显著 + Fig5 s(expo) 显著
+  gate_cfg <- (config_ix$trajectory_pub %||% list())$success_gate %||% list()
+  if (isTRUE(gate_cfg$enable %||% FALSE)) {
+    gate_util <- file.path(root, "R/trajectory_success_gate.R")
+    if (file.exists(gate_util)) source(gate_util, local = FALSE)
+    if (exists("trajectory_success_gate_check", mode = "function")) {
+      g <- tryCatch(
+        trajectory_success_gate_check(result_ctx, ix, config_ix),
+        error = function(e) list(pass = FALSE, reason = paste("门控异常:", conditionMessage(e)))
+      )
+      if (!isTRUE(g$pass)) {
+        msg <- as.character(g$reason %||% "success_gate 未通过")
+        cli::cli_alert_danger("[{ix}] 成功门控未过: {msg}")
+        .write_status("failed", db_results = result_ctx, db_errors = db_errors,
+                      error_message = paste0("SUCCESS_GATE: ", msg))
+        quit(save = "no", status = 1)
+      }
+      cli::cli_alert_success("[{ix}] 成功门控通过: {g$reason %||% 'OK'}")
+    } else {
+      cli::cli_alert_warning("[{ix}] success_gate 已启用但未找到 trajectory_success_gate_check()")
+    }
+  }
+
   .write_status("success", db_results = result_ctx, db_errors = db_errors)
   # 发表图表整理：分库 curate → 双库 finalize（CONSORT / 竖拼 / 共享 cut / 13 图）
   tryCatch({

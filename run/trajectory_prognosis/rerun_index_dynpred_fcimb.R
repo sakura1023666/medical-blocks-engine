@@ -40,6 +40,8 @@ if (!dir.exists(proj) && grepl("^[Gg]:/", proj)) {
 .cfg_cli <- .get("--config", "")
 .cfg_use <- if (nzchar(.cfg_cli) && file.exists(.cfg_cli)) {
   .cfg_cli
+} else if (grepl("41_AP|/AP/|ap_mimic", proj, ignore.case = TRUE)) {
+  "configs/config_trajectory_prognosis_ap_mimic_jlcm_batch.R"
 } else if (grepl("67_AHF|AHF", proj, ignore.case = TRUE)) {
   "configs/config_trajectory_prognosis_ahf_jlcm_batch.R"
 } else {
@@ -300,7 +302,15 @@ config$trajectory$jlcm <- config$trajectory_dynpred$jlcm
 }
 
 .run_one("mimic")
-# 图入队后须 flush：若 .run_one 内已 flush 则 OK；否则补 flush 旧 ckpt
-# （脚本内已含 flush_pub_output_queues）
-.run_one("eicu")
-cli::cli_alert_success("dynpred 双库重跑完成（{ix}: Fig3=MIMIC, Fig4=eICU）")
+.has_eicu <- dir.exists(file.path(out_root, "eicu")) &&
+  file.exists(file.path(proj, "data/eicu", paste0("12_", ix, ".RData")))
+if (!isTRUE(.has_eicu))
+  .has_eicu <- dir.exists(file.path(out_root, "eicu")) &&
+    file.exists(file.path(proj, "Data/eicu", paste0("12_", ix, ".RData")))
+if (isTRUE(.has_eicu)) {
+  .run_one("eicu")
+  cli::cli_alert_success("dynpred 双库重跑完成（{ix}: Fig3=MIMIC, Fig4=eICU）")
+} else {
+  cli::cli_alert_warning("无 eICU → 仅重跑 MIMIC dynpred（Fig3）")
+  cli::cli_alert_success("dynpred MIMIC 重跑完成（{ix}）")
+}

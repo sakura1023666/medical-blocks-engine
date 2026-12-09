@@ -1,6 +1,10 @@
 ###############################################################################
 # ckm_pub_finalize — 每指标独立 summary_results（并行不串台）
+# register_block: "ckm_pub_finalize"
 # 落盘：by_index/【success】<INDEX>/summary_results/{Tables,Figures}
+# 文献版式定稿仍须 rebuild_publication*.R → ckm_stroke_finalize_summary_delivery
+# Data/analysis_scripts 打包：ckm_stroke_package_delivery_analysis_scripts（rebuild 挂）
+# 交付白名单：Figures/Tables/Methods_*/中期/Data/项目信息；禁根级讲解稿 docx
 ###############################################################################
 
 .ckm_pub_index_summary_root <- function(ctx, idx = NULL) {

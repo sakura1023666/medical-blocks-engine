@@ -30,6 +30,10 @@ Rscript run/cum_egdr_kmeans_ckm/rebuild_sa_age_hrs_cancer.R --project <hrs_cance
 | 能力 | 入口 |
 |------|------|
 | Block 统一加载 | `Blocks/76/.../00common_ckm_helpers.R` → `.ckm76_source_helpers` |
+| Fig1 CHARLS / ELSA MASLD | `Blocks/76/00` + `ckm_stroke_elsa_masld_fig1_attrition` / `ckm_stroke_fig1_flowchart` |
+| RCS 非线性图注 | `ckm_stroke_rcs_nonlinear_narrative`（定稿 rebuild，非草稿 06  alone） |
+| 森林发表字形 | `ckm_stroke_forest_free_stats` 内 glyphs |
+| Data/analysis_scripts | `ckm_stroke_package_delivery_analysis_scripts` |
 | 列对齐 + HRS `TC`/`WC` 别名 | `ckm_stroke_harmonize_columns` |
 | Table1 自适应 mean(SD)（禁 0.00） | `ckm_stroke_mean_sd` / `04b` |
 | HbA1c_HDL_C 连续尺度 | `ckm_stroke_cont_unit_delta` → **0.1** |
@@ -39,6 +43,8 @@ Rscript run/cum_egdr_kmeans_ckm/rebuild_sa_age_hrs_cancer.R --project <hrs_cance
 | 交付收口 | `ckm_stroke_finalize_summary_delivery` |
 
 铁律：`.cursor/rules/cum_egdr_kmeans_pub_reuse.mdc` · HRS P1：`cum_kmeans_hrs_pub_p1_gate.mdc`
+
+**本目录只留 prepare / rebuild / batch**；方法进 `Blocks/76` + `R/`。讲解稿 docx 放课题 `reports/`，勿进 `summary_results/` 根。
 
 ## `_archive/`
 

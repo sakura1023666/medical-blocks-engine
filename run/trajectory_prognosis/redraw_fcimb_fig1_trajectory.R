@@ -116,8 +116,83 @@ curve_m <- curve_m %>%
   left_join(n_m %>% select(class_num, lab, n), by = "class_num") %>%
   mutate(class_lab = lab)
 
+# 单库（仅 MIMIC）课题：无 eICU 外验宽表时只交 Fig1a
+.has_eicu <- {
+  wp <- file.path(proj, "data/eicu", paste0("12_", ix, ".RData"))
+  if (!file.exists(wp)) wp <- file.path(proj, "Data/eicu", paste0("12_", ix, ".RData"))
+  dir.exists(file.path(ix_root, "eicu")) && file.exists(wp)
+}
+if (!isTRUE(.has_eicu)) {
+  cli::cli_alert_warning("无 eICU 外验数据 → Fig1 仅 MIMIC 单面板（mimic-only）")
+  .font <- tryCatch(resolve_plot_font_family(), error = function(e) "sans")
+  df <- curve_m %>%
+    mutate(
+      class_lab = factor(class_lab, levels = unique(class_lab[order(class_num)])),
+      col_key = paste("Class", class_num)
+    )
+  p <- ggplot(df, aes(x = time, y = value, color = col_key)) +
+    geom_line(linewidth = 1.15) +
+    scale_color_manual(
+      values = cols[unique(df$col_key)],
+      breaks = paste("Class", sort(unique(df$class_num))),
+      labels = df %>% distinct(class_num, class_lab) %>% arrange(class_num) %>% pull(class_lab),
+      name = NULL
+    ) +
+    scale_x_continuous(breaks = c(0, 7, 14, 21, 28), limits = c(0, cycle)) +
+    labs(x = "Days", y = ix) +
+    theme_classic(base_size = 12, base_family = .font) +
+    theme(
+      legend.position = "right",
+      legend.justification = "center",
+      legend.background = element_rect(fill = "white", color = NA),
+      legend.key.height = grid::unit(0.42, "cm"),
+      legend.text = element_text(size = 9),
+      axis.title = element_text(size = 11),
+      axis.text = element_text(size = 10, color = "black"),
+      plot.margin = margin(8, 8, 6, 8)
+    )
+  out_pdf <- file.path(
+    ix_root, "summary_results/Figures/pdf",
+    sprintf("Figure 1. Trajectory of %s latent classes.pdf", ix)
+  )
+  dir.create(dirname(out_pdf), recursive = TRUE, showWarnings = FALSE)
+  # SMB 并发写 cairo_pdf 易失败：先落本地 tmp 再 copy
+  tmp_pdf <- tempfile(fileext = ".pdf")
+  ok_dev <- tryCatch({
+    grDevices::cairo_pdf(tmp_pdf, width = 8.0, height = 4.2, family = .font)
+    TRUE
+  }, error = function(e) FALSE)
+  if (!isTRUE(ok_dev)) grDevices::pdf(tmp_pdf, width = 8.0, height = 4.2, family = "serif")
+  print(p)
+  grDevices::dev.off()
+  if (!isTRUE(file.copy(tmp_pdf, out_pdf, overwrite = TRUE)))
+    stop("无法写入 Fig1: ", out_pdf, call. = FALSE)
+  unlink(tmp_pdf)
+  out_m <- file.path(ix_root, "mimic/Figures", sprintf("Figure Trajectory %s fcimb-style overlay.pdf", ix))
+  dir.create(dirname(out_m), recursive = TRUE, showWarnings = FALSE)
+  file.copy(out_pdf, out_m, overwrite = TRUE)
+  md <- file.path(
+    ix_root, "summary_results/Figures/image_information",
+    sprintf("Figure 1. Trajectory of %s latent classes.md", ix)
+  )
+  dir.create(dirname(md), recursive = TRUE, showWarnings = FALSE)
+  writeLines(c(
+    sprintf("# Figure 1. Trajectory of %s latent classes", ix),
+    "",
+    "## 图面说明",
+    "对齐文献 Figure 1a：JLCM 潜类别均值轨迹叠图（本课题为 MIMIC 单库，无外验 b 面板）。",
+    sprintf("- MIMIC-IV 发现集，JLCM ng=%d 的 predictY 拟合类别均值曲线；图例含各类 n。", ng),
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；结局 28 天死亡；数据库 MIMIC-IV（derivation only）。", ix)
+  ), md)
+  cli::cli_alert_success("已重画 Fig1（mimic-only）→ {.file {out_pdf}}")
+  quit(save = "no", status = 0)
+}
+
 # ── eICU：m3 predictClass + 观测日均值 ──────────────────────────────────────
 wide_path <- file.path(proj, "data/eicu", paste0("12_", ix, ".RData"))
+if (!file.exists(wide_path)) wide_path <- file.path(proj, "Data/eicu", paste0("12_", ix, ".RData"))
 e_w <- new.env(parent = emptyenv())
 load(wide_path, envir = e_w)
 index_df <- e_w$index_df

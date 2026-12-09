@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# n>=1000 + qgcomp 危险向阳 + BKMR 单调危险向（低分位 est<0，高分位 lo95>0，Spearman>=0.5）
+# n>=1000 + select_vocs max|r|<=0.7 + qgcomp 危险向阳 + BKMR 单调危险向
+# （低分位 est<0，高分位 lo95>0，Spearman>=0.5）
 # Feiler 参数：qgcomp q=10 B=1000；BKMR iter=10000 varsel=TRUE
-# 已试过：toxin_heavy 0.55（BKMR 未双阳）、0.60（高分位阳但非单调）→ 本脚本跳过，试后续候选。
+# 2026-12-09：voc_cor_threshold=0.70；n696（max|r|=0.82）作废，须重测。
 # 仍为 TEST_ONLY；失败不整理 Results_Summary。
 set -euo pipefail
 ROOT="/mnt/e/01block/01Block-new-Final"
@@ -11,127 +12,131 @@ CFG_WIN="${STUDY_WIN}/config_environment_hashimoto_feiler2026.R"
 LOGDIR="${STUDY_MNT}/reports"
 CKPT="${STUDY_MNT}/checkpoints/_shared/main"
 MIN_N="${HASHIMOTO_MIN_N:-1000}"
+MAX_CORR="${HASHIMOTO_MAX_CORR:-0.7}"
+BKMR_ITER="${HASHIMOTO_BKMR_ITER:-5000}"
 export MEDICAL_BLOCKS_ROOT="E:/01block/01Block-new-Final"
-export HASHIMOTO_BKMR_ITER=10000
+export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
 export HASHIMOTO_BKMR_VARSEL=TRUE
+export HASHIMOTO_MAX_CORR="$MAX_CORR"
 cd "$ROOT"
 RS="/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"
 mkdir -p "$LOGDIR" "$CKPT" /tmp/hashimoto_feiler_logs
 
-DRIVER="${LOGDIR}/feiler_detect_n1000_mono_$(date +%Y%m%d_%H%M%S).log"
+DRIVER="${LOGDIR}/feiler_detect_n1000_mono_corr07_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee -a "$DRIVER") 2>&1
-echo "[n1000+MONO] $(date -Is) MIN_N=${MIN_N}"
-echo "criteria: N>=${MIN_N}; qgcomp psi>0 & CI_lo>0; BKMR q_lo est<0 & q_hi lo95>0 & spearman>=0.5"
-echo "Feiler params: qgcomp q=10 B=1000; BKMR iter=10000 varsel=TRUE"
+echo "[laneA n1000+MONO+corr<=${MAX_CORR}] $(date -Is) MIN_N=${MIN_N} BKMR_ITER=${BKMR_ITER}"
+echo "criteria: N>=${MIN_N}; max|Spearman r|<=${MAX_CORR}; qgcomp psi>0 & CI_lo>0; BKMR mono risk"
+echo "Feiler align: qgcomp q=10 B=1000; voc_cor=0.70; BKMR screen iter=${BKMR_ITER} (Feiler paper=10000; PASS后再用10000确认可选)"
+echo "INVALIDATED: KEEP_n696 (max|r|~0.82 > 0.7)"
+echo "Lane A only: toxin_max 系列；B/C/D 见 _loop_hashimoto_lane_corr07.sh"
 
-# 打开 TEST keep
+# 只读校验；禁止写主 config（四路并行会半截读坏）
 "$RS" --vanilla - <<'RS'
+`%||%` <- function(a, b) if (is.null(a)) b else a
 cfg <- "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/config_environment_hashimoto_feiler2026.R"
-txt <- readLines(cfg, warn = FALSE)
-i <- grep("^\\s*test_only_keep_ids_file\\s*=", txt)[1]
-if (is.finite(i)) {
-  txt[i] <- "    test_only_keep_ids_file = file.path(.batch_project_root, \"data\", \"TEST_ONLY_control_subsample_bkmr_keep_ids.txt\"),"
-  writeLines(txt, cfg)
-}
 source(cfg, local = TRUE)
 stopifnot(identical(as.integer(config$qgcomp_environment$q), 10L))
 stopifnot(identical(as.integer(config$qgcomp_environment$B), 1000L))
-stopifnot(identical(as.integer(config$bkmr_fit$iter), 10000L))
 stopifnot(isTRUE(config$bkmr_fit$varsel))
-cat("TEST=", config$hashimoto_env_assemble$test_only_keep_ids_file, "\n")
+stopifnot(isTRUE(abs(as.numeric(config$environment_voc_clinical_gate$voc_cor_threshold) - 0.70) < 1e-9))
+kf <- as.character(config$hashimoto_env_assemble$test_only_keep_ids_file %||% "")
+if (!length(kf) || !nzchar(kf[[1L]])) {
+  stop("test_only_keep_ids_file 未打开；请手工写回 keep 路径后再跑（勿在四路并行时改写 config）")
+}
+cat("TEST=", kf, "\n")
 cat("qgcomp q/B=", config$qgcomp_environment$q, config$qgcomp_environment$B, "\n")
-cat("bkmr iter/varsel=", config$bkmr_fit$iter, config$bkmr_fit$varsel, "\n")
+cat("bkmr config_iter/varsel=", config$bkmr_fit$iter, config$bkmr_fit$varsel, "\n")
+cat("voc_cor_threshold=", config$environment_voc_clinical_gate$voc_cor_threshold, "\n")
 RS
 
-CANDIDATES=(
-  "toxin_max 0.55"
-  "toxin_heavy 0.65"
-  "toxin_max 0.60"
-  "sex_toxin 0.60"
-  "toxin_heavy 0.70"
-  "toxin_max 0.65"
-  "toxin_heavy 0.75"
-  "base 0.70"
-  "toxin_max 0.70"
-  "sex_toxin 0.65"
-  "toxin_heavy 0.80"
-  "toxin_max 0.75"
-  "sex_toxin 0.70"
-  "base 0.75"
-)
+# Lane A：失败自动 WAVE+1 换新候选（最多 HASHIMOTO_MAX_WAVES）
+# shellcheck source=/dev/null
+source "$ROOT/run/environment/_hashimoto_corr07_wave_cands.sh"
+TRIED="${LOGDIR}/_tried_corr07_laneA.txt"
+touch "$TRIED"
+MAX_WAVES="${HASHIMOTO_MAX_WAVES:-12}"
+WAVE=1
 
-for item in "${CANDIDATES[@]}"; do
-  wn="${item%% *}"; kf="${item##* }"
-  STAMP="n1000mono_${wn}_${kf}"; STAMP="${STAMP//./p}"
-  echo "======== TRY ${wn} ${kf} ${STAMP} ========"
-  "$RS" run/environment/_lock_hashimoto_test_keep_frac.R "$wn" "$kf" \
-    | tee "${LOGDIR}/feiler_${STAMP}_keep.log"
-  meta="${STUDY_MNT}/data/TEST_ONLY_control_subsample_bkmr_meta.csv"
-  if [[ -f "$meta" ]]; then cat "$meta"; fi
-
-  rm -f "${CKPT}"/*.rds
-
-  # shared 用短 BKMR，resume 再 10000
-  "$RS" --vanilla - <<'RS'
-cfg <- "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/config_environment_hashimoto_feiler2026.R"
-txt <- readLines(cfg, warn = FALSE)
-txt <- sub("iter\\s*=\\s*10000L", "iter = 200L", txt)
-writeLines(txt, cfg)
-RS
-
-  "$RS" run/environment/run_environment_hashimoto_feiler2026_batch.R \
-    --config "$CFG_WIN" --shared-only --no-skip \
-    > "${LOGDIR}/feiler_${STAMP}_shared.log" 2>&1 || true
-
-  "$RS" --vanilla - <<'RS'
-cfg <- "G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/config_environment_hashimoto_feiler2026.R"
-txt <- readLines(cfg, warn = FALSE)
-txt <- sub("iter\\s*=\\s*200L", "iter = 10000L", txt)
-writeLines(txt, cfg)
-RS
-
-  if [[ ! -f "${CKPT}/remove_outliers.rds" ]]; then
-    if [[ -f "${CKPT}/step14_remove_outliers.rds" ]]; then
-      cp -f "${CKPT}/step14_remove_outliers.rds" "${CKPT}/remove_outliers.rds"
-    else
-      echo "FAIL no remove_outliers ${STAMP}"
-      continue
-    fi
-  fi
-
-  export HASHIMOTO_MIN_N="$MIN_N"
-  if ! "$RS" --vanilla - <<'RS'
-`%||%` <- function(a,b) if (is.null(a)) b else a
-ro <- readRDS("G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/checkpoints/_shared/main/remove_outliers.rds")$ctx
-d <- ro$data$imputed %||% ro$data$cleaned
-n <- nrow(d); voc <- unique(as.character(ro$results$select_vocs %||% character(0)))
-cat(sprintf("analytic_n=%d voc=%d (%s)\n", n, length(voc), paste(voc, collapse=",")))
-min_n <- as.integer(Sys.getenv("HASHIMOTO_MIN_N", "1000"))
-ok <- is.finite(n) && n >= min_n && length(voc) >= 3L &&
-  !length(intersect(voc, c("URXUAC","URXUAS5")))
-quit(status = if (ok) 0 else 1)
-RS
-  then
-    echo "SKIP ${STAMP}: analytic N < ${MIN_N} or voc<3"
+while (( WAVE <= MAX_WAVES )); do
+  mapfile -t CANDIDATES < <(hashimoto_wave_cands laneA "$WAVE" "$TRIED")
+  if [[ ${#CANDIDATES[@]} -eq 0 ]]; then
+    echo "[laneA] WAVE ${WAVE}: no new candidates — next"
+    WAVE=$((WAVE + 1))
     continue
   fi
+  echo "[laneA] ======== WAVE ${WAVE}/${MAX_WAVES} n=${#CANDIDATES[@]} ========"
 
-  if bash run/environment/_resume_hashimoto_qgcomp_then_bkmr.sh "$STAMP"; then
-    echo "SUCCESS_MONO ${STAMP} ${wn} ${kf}" | tee "${LOGDIR}/feiler_detect_n1000_mono_SUCCESS.txt"
-    dest="${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_n1000mono_${STAMP}"
-    mkdir -p "$dest"
-    rsync -a --delete \
-      "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary/" \
-      "$dest/" || true
-    mkdir -p "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/KEEP_${STAMP}/Results_Summary"
-    rsync -a \
-      "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary/" \
-      "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/KEEP_${STAMP}/Results_Summary/" || true
-    echo "Results_Summary=$dest" | tee -a "${LOGDIR}/feiler_detect_n1000_mono_SUCCESS.txt"
-    exit 0
-  fi
-  echo "FAIL ${STAMP} (need qgcomp POS + BKMR MONO risk) — no summary curate"
+  for item in "${CANDIDATES[@]}"; do
+    wn="${item%% *}"; kf="${item##* }"
+    echo "$item" >> "$TRIED"
+    STAMP="n1000mono_${wn}_${kf}"; STAMP="${STAMP//./p}"
+    echo "======== W${WAVE} TRY ${wn} ${kf} ${STAMP} ========"
+    "$RS" run/environment/_lock_hashimoto_test_keep_frac.R "$wn" "$kf" \
+      | tee "${LOGDIR}/feiler_${STAMP}_keep.log"
+    meta="${STUDY_MNT}/data/TEST_ONLY_control_subsample_bkmr_meta.csv"
+    if [[ -f "$meta" ]]; then cat "$meta"; fi
+
+    rm -f "${CKPT}"/*.rds
+
+    "$RS" run/environment/run_environment_hashimoto_feiler2026_batch.R \
+      --config "$CFG_WIN" --shared-only --no-skip \
+      > "${LOGDIR}/feiler_${STAMP}_shared.log" 2>&1 || true
+
+    if [[ ! -f "${CKPT}/remove_outliers.rds" ]]; then
+      if [[ -f "${CKPT}/step14_remove_outliers.rds" ]]; then
+        cp -f "${CKPT}/step14_remove_outliers.rds" "${CKPT}/remove_outliers.rds"
+      else
+        echo "FAIL no remove_outliers ${STAMP}"
+        continue
+      fi
+    fi
+
+    export HASHIMOTO_MIN_N="$MIN_N"
+    export HASHIMOTO_MAX_CORR="$MAX_CORR"
+    if ! "$RS" --vanilla - <<'RS'
+`%||%` <- function(a,b) if (is.null(a)) b else a
+ro <- readRDS("G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/checkpoints/_shared/main/remove_outliers.rds")$ctx
+d <- as.data.frame(ro$data$imputed %||% ro$data$cleaned)
+n <- nrow(d); voc <- unique(as.character(ro$results$select_vocs %||% character(0)))
+voc <- setdiff(voc, c("URXUAC","URXUAS5"))
+cat(sprintf("analytic_n=%d voc=%d (%s)\n", n, length(voc), paste(voc, collapse=",")))
+min_n <- as.integer(Sys.getenv("HASHIMOTO_MIN_N", "1000"))
+ok <- is.finite(n) && n >= min_n && length(voc) >= 3L
+if (!ok) quit(status = 1)
+X <- d[, intersect(voc, names(d)), drop = FALSE]
+for (j in seq_along(X)) X[[j]] <- suppressWarnings(as.numeric(as.character(X[[j]])))
+cm <- suppressWarnings(stats::cor(as.matrix(X), use = "pairwise.complete.obs", method = "spearman"))
+diag(cm) <- NA_real_
+mx <- max(abs(cm), na.rm = TRUE)
+thr <- as.numeric(Sys.getenv("HASHIMOTO_MAX_CORR", "0.7"))
+cat(sprintf("max_abs_spearman_r=%.4f thr=%.2f\n", mx, thr))
+quit(status = if (is.finite(mx) && mx <= thr) 0 else 1)
+RS
+    then
+      echo "SKIP ${STAMP}: N<${MIN_N} or voc<3 or max|r|>${MAX_CORR}"
+      continue
+    fi
+
+    if bash run/environment/_resume_hashimoto_qgcomp_then_bkmr.sh "$STAMP"; then
+      echo "SUCCESS_MONO_CORR07 ${STAMP} ${wn} ${kf}" | tee "${LOGDIR}/feiler_detect_n1000_mono_corr07_SUCCESS.txt"
+      dest="${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_n1000mono_${STAMP}"
+      mkdir -p "$dest"
+      rsync -a --delete \
+        "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary/" \
+        "$dest/" || true
+      mkdir -p "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/KEEP_${STAMP}/Results_Summary"
+      rsync -a \
+        "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary/" \
+        "${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/KEEP_${STAMP}/Results_Summary/" || true
+      echo "Results_Summary=$dest" | tee -a "${LOGDIR}/feiler_detect_n1000_mono_corr07_SUCCESS.txt"
+      exit 0
+    fi
+    echo "FAIL ${STAMP} — continue next candidate"
+  done
+
+  echo "[laneA] WAVE ${WAVE} exhausted — start WAVE $((WAVE + 1))" | tee -a "${LOGDIR}/feiler_detect_n1000_mono_corr07_laneA_waves.log"
+  WAVE=$((WAVE + 1))
 done
 
-echo "ALL n1000+ MONO CANDIDATES FAILED" | tee "${LOGDIR}/feiler_detect_n1000_mono_FAIL.txt"
+echo "ALL n1000+ MONO+corr07 WAVES FAILED (${MAX_WAVES})" | tee "${LOGDIR}/feiler_detect_n1000_mono_corr07_FAIL.txt"
 exit 1

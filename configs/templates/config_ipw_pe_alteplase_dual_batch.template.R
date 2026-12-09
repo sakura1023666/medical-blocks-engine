@@ -7,9 +7,9 @@
 #  决策树: Decisiontree/decision_tree_ipw_pe_alteplase.md
 #  规格: docs/superpowers/specs/2026-10-09-pe-alteplase-ipw-dual-db-design.md
 #
-#  暴露 MAIN：Alteplase = 仅处方（prefer_precomputed；宽表 MIMIC 425 / eICU 70）
-#  敏感性（可选，后开）：Alteplase_union = 处方∪输液
-#  结局：28天全因死亡；STEPP 横轴 = composite_risk；index$enable = FALSE
+#  暴露 MAIN：Alteplase = 处方∪输液（prefer_precomputed="union"；Alteplase_union）
+#  敏感性（可选，后开）：仅处方 prefer_precomputed="rx"
+#  结局：28天全因死亡；进 IPTW 前剔除 surv 缺失；STEPP=composite_risk；index$enable=FALSE
 #
 #  CLI:
 #    Rscript run/ipw_pe_alteplase/run_ipw_pe_alteplase_batch.R \
@@ -132,9 +132,11 @@ config <- list(
   # 主暴露块（替换 ipw_diabetes_exposure）
   ipw_alteplase = list(
     exposure_var = "Alteplase",
-    prefer_precomputed = TRUE,   # 宽表 MAIN = 仅处方；不在此重算并集
-    rx_flag_var = NULL,          # prefer_precomputed=TRUE 时不用
-    iv_flag_var = NULL,
+    prefer_precomputed = "union",
+    union_flag_var = "Alteplase_union",
+    rx_flag_var = "Alteplase_rx",
+    iv_flag_var = "Alteplase_iv",
+    drop_incomplete_survival = TRUE,
     followup_days = 28L,
     time_source = "hosp_survival_day",
     event_source = "death_within_hosp_28days",

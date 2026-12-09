@@ -14,6 +14,7 @@ source("R/pub_figure_export.R")
 source("R/dual_db_combine_figures.R")
 source("R/pub_delivery_prune.R")
 source("R/attrition_log.R")
+source("Blocks/55_competing_risk_full/17block_competing_flowchart.R")
 if (file.exists("R/pub_xlsx_surgical.R")) source("R/pub_xlsx_surgical.R")
 
 proj <- "/mnt/g/02block_result/33_AKI/Competing_risk_CRRT_28d"
@@ -77,12 +78,61 @@ st <- fread(file.path(am_data, "01_静态信息.csv"))
 idcol <- if ("id_admission" %in% names(st)) "id_admission" else names(st)[1]
 st[, id := as.character(get(idcol))]
 st[, Age := .agegroup_mid(agegroup)]
+# Sex kept for Table1 display only — NOT used in Model 2/3 (MIMIC Model2/3 has no Sex)
 st[, Sex := fifelse(tolower(as.character(gender)) %in% c("man", "male", "m"), "Male",
                fifelse(tolower(as.character(gender)) %in% c("vrouw", "female", "f", "woman"), "Female",
                        as.character(gender)))]
 an <- merge(an, unique(st[, .(id, Age, Sex)]), by = "id", all.x = TRUE)
+
+# Day-1 labs for MIMIC-aligned Model3. High-missing cols (>50%, same as MIMIC
+# missing_col_threshold) are dropped before MICE — e.g. GCS ~70%. Sex/Race/
+# Urine Protein omitted (Sex not in MIMIC M2/3; Race/UP unavailable or sparse).
+# Full MICE+Rubin rebuild entry: run/competing_risk/rebuild_amsterdam_mice_aligned.R
+lab0 <- fread(file.path(am_data, "02_检验逐日.csv"))
+lab0[, id := as.character(id)]
+lab0[, d := as.integer(d)]
+lab0 <- lab0[id %in% an$id & d %in% c(0L, 1L) &
+               std %in% c("phosphate", "ldh", "bilirubin_total")]
+lab0[, day := d + 1L]
+.pick_d1 <- function(std_nm, out_nm, unit_scale = 1) {
+  sub <- lab0[std == std_nm]
+  if (!nrow(sub)) return(data.table(id = character(0)))
+  setorder(sub, id, day)
+  one <- sub[, .SD[1L], by = id]
+  out <- one[, .(id, v = as.numeric(vmean) * unit_scale)]
+  setnames(out, "v", out_nm)
+  out
+}
+an <- merge(an, .pick_d1("phosphate", "Phosphate"), by = "id", all.x = TRUE)
+an <- merge(an, .pick_d1("ldh", "LD"), by = "id", all.x = TRUE)
+an <- merge(an, .pick_d1("bilirubin_total", "Bilirubin_Total", 1 / 17.1), by = "id", all.x = TRUE)
+gcs <- fread(file.path(am_data, "09_GCS逐日.csv"))
+gcs[, id := as.character(id)]
+gcs[, d := as.integer(d)]
+gcs <- gcs[id %in% an$id & d %in% c(0L, 1L)]
+gcs[, day := d + 1L]
+setorder(gcs, id, day)
+gcs_w <- dcast(gcs, id + day ~ std, value.var = "smin", fun.aggregate = function(x) as.numeric(x[1]))
+for (nm in c("gcs_eye", "gcs_motor", "gcs_verbal")) if (!nm %in% names(gcs_w)) gcs_w[, (nm) := NA_real_]
+gcs_w[, GCS := as.numeric(gcs_eye) + as.numeric(gcs_motor) + as.numeric(gcs_verbal)]
+setorder(gcs_w, id, day)
+gcs1 <- gcs_w[!is.na(GCS), .SD[1L], by = id][, .(id, GCS)]
+an <- merge(an, gcs1, by = "id", all.x = TRUE)
+
+miss_thr <- 0.5
+cand_m3 <- c("Phosphate", "LD", "Bilirubin_Total", "GCS")
+miss_rate <- sapply(cand_m3, function(v) mean(!is.finite(an[[v]])))
+drop_hi <- names(miss_rate)[miss_rate > miss_thr]
+am_m2 <- "Age"
+am_m3 <- c("Age", setdiff(cand_m3, drop_hi))
 .message("[Amsterdam] analytic n=%d CRRT=%d death=%d cens=%d",
          nrow(an), sum(an$status == 1), sum(an$status == 2), sum(an$status == 0))
+.message("[Amsterdam] miss: %s; drop>%s: %s; Model3=%s",
+         paste(sprintf("%s=%.1f%%", names(miss_rate), 100 * miss_rate), collapse = "; "),
+         paste0(100 * miss_thr, "%"),
+         if (length(drop_hi)) paste(drop_hi, collapse = ",") else "none",
+         paste(am_m3, collapse = "+"))
+.message("NOTE: for MICE m=5 + Rubin publication rebuild, run rebuild_amsterdam_mice_aligned.R")
 
 # ── Daily GAR long: MIMIC window days 1:28; censor at event day ─────────────
 # Extract day index is 0-based; map to ICU day = d+1 to match index_visit_days=1:28.
@@ -179,10 +229,15 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
   if (!requireNamespace("cmprsk", quietly = TRUE)) return(NULL)
   d <- .horizon_dt(dt, horizon)
   d <- d[!is.na(get(expo_col)) & is.finite(time_hzn)]
+  covs_use <- intersect(covs, names(d))
+  if (length(covs_use)) {
+    ok <- complete.cases(as.data.frame(d)[, covs_use, drop = FALSE])
+    d <- d[ok]
+  }
+  if (!nrow(d)) return(NULL)
   d[[expo_col]] <- factor(d[[expo_col]])
+  n_model <- nrow(d)
   # design matrix: expo dummies + covs
-  mm_terms <- c(expo_col, intersect(covs, names(d)))
-  # build numeric cov matrix manually for crr
   Xlist <- list()
   term_map <- character(0)
   for (lv in levels_nonref) {
@@ -190,12 +245,11 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
     Xlist[[nm]] <- as.numeric(d[[expo_col]] == lv)
     term_map <- c(term_map, setNames(lv, nm))
   }
-  for (cv in intersect(covs, names(d))) {
+  for (cv in covs_use) {
     if (is.numeric(d[[cv]])) {
       Xlist[[cv]] <- as.numeric(d[[cv]])
       term_map <- c(term_map, setNames(cv, cv))
     } else {
-      # Sex Female vs Male
       lev <- levels(factor(d[[cv]]))
       if (length(lev) >= 2L) {
         nm <- paste0(cv, lev[2])
@@ -222,7 +276,7 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
       method = "competing", model = model_lab, model_id = model_id,
       horizon = as.integer(horizon), term = as.character(lv), level = as.character(lv),
       HR = as.numeric(ci[i, 1]), HR_low = as.numeric(ci[i, 3]), HR_high = as.numeric(ci[i, 4]),
-      p = as.numeric(coefm[i, "p-value"]),
+      p = as.numeric(coefm[i, "p-value"]), n_model = n_model,
       stringsAsFactors = FALSE
     )
   }
@@ -235,9 +289,16 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
   if (!requireNamespace("survival", quietly = TRUE)) return(NULL)
   d <- .horizon_dt(dt, horizon)
   d <- d[!is.na(get(expo_col)) & is.finite(time_hzn)]
+  covs_use <- intersect(covs, names(d))
+  if (length(covs_use)) {
+    ok <- complete.cases(as.data.frame(d)[, covs_use, drop = FALSE])
+    d <- d[ok]
+  }
+  if (!nrow(d)) return(NULL)
   d[, evt := as.integer(status_hzn == event_code)]
   d[[expo_col]] <- factor(d[[expo_col]])
-  rhs <- paste(c(expo_col, intersect(covs, names(d))), collapse = " + ")
+  n_model <- nrow(d)
+  rhs <- paste(c(expo_col, covs_use), collapse = " + ")
   fit <- tryCatch(
     survival::coxph(as.formula(paste0("Surv(time_hzn, evt) ~ ", rhs)), data = as.data.frame(d)),
     error = function(e) NULL
@@ -254,7 +315,7 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
       method = "standard", model = model_lab, model_id = model_id,
       horizon = as.integer(horizon), term = lv, level = lv,
       HR = as.numeric(ci[rn, 1]), HR_low = as.numeric(ci[rn, 3]), HR_high = as.numeric(ci[rn, 4]),
-      p = as.numeric(cf[rn, "Pr(>|z|)"]),
+      p = as.numeric(cf[rn, "Pr(>|z|)"]), n_model = n_model,
       stringsAsFactors = FALSE
     )
   }
@@ -269,14 +330,21 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
     if (!for_death) {
       out[[length(out) + 1L]] <- .fit_fg_rows(dt, expo_col, nonref, 1L, "Model 1", h)
       out[[length(out) + 1L]] <- .fit_fg_rows(dt, expo_col, nonref, 2L, "Model 2", h, "Age")
-      out[[length(out) + 1L]] <- .fit_fg_rows(dt, expo_col, nonref, 3L, "Model 3", h, c("Age", "Sex"))
+      out[[length(out) + 1L]] <- .fit_fg_rows(dt, expo_col, nonref, 3L, "Model 3", h, am_m3)
     } else {
       # death: Fine-Gray with failcode=2
       for (mid in 1:3) {
-        covs <- list(character(0), "Age", c("Age", "Sex"))[[mid]]
+        covs <- list(character(0), am_m2, am_m3)[[mid]]
         d <- .horizon_dt(dt, h)
         d <- d[!is.na(get(expo_col))]
+        covs_use <- intersect(covs, names(d))
+        if (length(covs_use)) {
+          ok <- complete.cases(as.data.frame(d)[, covs_use, drop = FALSE])
+          d <- d[ok]
+        }
+        if (!nrow(d)) next
         d[[expo_col]] <- factor(d[[expo_col]])
+        n_model <- nrow(d)
         Xlist <- list()
         term_map <- character(0)
         for (lv in nonref) {
@@ -284,7 +352,7 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
           Xlist[[nm]] <- as.numeric(d[[expo_col]] == lv)
           term_map <- c(term_map, setNames(lv, nm))
         }
-        for (cv in intersect(covs, names(d))) {
+        for (cv in covs_use) {
           if (is.numeric(d[[cv]])) {
             Xlist[[cv]] <- as.numeric(d[[cv]])
           } else {
@@ -307,14 +375,14 @@ an <- merge(an, traj_df, by = "id", all.x = TRUE)
             method = "competing", model = paste("Model", mid), model_id = mid,
             horizon = h, term = lv, level = lv,
             HR = as.numeric(ci[i, 1]), HR_low = as.numeric(ci[i, 3]), HR_high = as.numeric(ci[i, 4]),
-            p = as.numeric(coefm[i, "p-value"]), stringsAsFactors = FALSE
+            p = as.numeric(coefm[i, "p-value"]), n_model = n_model, stringsAsFactors = FALSE
           )
         }
       }
       # standard cox death = model 4-6
       out[[length(out) + 1L]] <- .fit_cox_rows(dt, expo_col, nonref, 4L, "Model 4", h, character(0), 2L)
       out[[length(out) + 1L]] <- .fit_cox_rows(dt, expo_col, nonref, 5L, "Model 5", h, "Age", 2L)
-      out[[length(out) + 1L]] <- .fit_cox_rows(dt, expo_col, nonref, 6L, "Model 6", h, c("Age", "Sex"), 2L)
+      out[[length(out) + 1L]] <- .fit_cox_rows(dt, expo_col, nonref, 6L, "Model 6", h, am_m3, 2L)
     }
   }
   rbindlist(out[!vapply(out, is.null, logical(1))], fill = TRUE)
@@ -337,53 +405,40 @@ fwrite(m123_tr, file.path(am_work, "Tables/FG_trajectory_CRRT.csv"))
 fwrite(m123d_tr, file.path(am_work, "Tables/FG_trajectory_death.csv"))
 
 am_fig <- file.path(am_work, "Figures")
-fn_q <- "Model 1: unadjusted; Model 2: Age; Model 3: Age + Sex (Amsterdam external validation)."
+fn_q <- "Model 1: unadjusted; Model 2: Age; Model 3: Age, Phosphate, LD, Bilirubin Total."
 fn_d <- paste0(fn_q, " Competing = Fine-Gray (death); Standard = cause-specific Cox.")
 
-# Fig1 flowchart
+# Fig1 flowchart — same Lai layout as MIMIC (cross-sectional Q + longitudinal traj)
 .message("Fig1 flowchart...")
-pool_n <- nrow(fread(file.path(am_data, "08_纳排判定_分析集.csv")))
-n_g1 <- nrow(fread(file.path(am_data, "08_纳排判定_分析集.csv"))[(gate_G1 == TRUE | gate_G1 == 1L)])
-# rebuild counts from full file
 full <- fread(file.path(am_data, "08_纳排判定_分析集.csv"))
 n0 <- nrow(full)
 n_first <- sum(full$first_stay == TRUE | full$first_stay == 1L)
 n_g1g2 <- sum((full$first_stay == TRUE | full$first_stay == 1L) &
                 (full$gate_G1 == TRUE | full$gate_G1 == 1L) &
                 (full$gate_G2 == TRUE | full$gate_G2 == 1L))
-n_final <- nrow(an)
-attr_rows <- data.frame(
-  step = c("Extracted AKI stays", "First stay", "Gates G1+G2 (GAR computable)", "Analytic cohort"),
-  n = c(n0, n_first, n_g1g2, n_final),
-  exclude_label = c(NA, "Not first stay", "Missing GAR key variables / gate fail", NA),
-  excluded = c(NA, n0 - n_first, n_first - n_g1g2, NA),
-  stringsAsFactors = FALSE
-)
-# fork
-attr_rows$fork_left_label <- NA_character_
-attr_rows$fork_left_n <- NA_real_
-attr_rows$fork_right_label <- NA_character_
-attr_rows$fork_right_n <- NA_real_
-attr_rows$fork_left_label[nrow(attr_rows)] <- "CRRT (28d)"
-attr_rows$fork_left_n[nrow(attr_rows)] <- sum(an$status == 1)
-attr_rows$fork_right_label[nrow(attr_rows)] <- "No CRRT"
-attr_rows$fork_right_n[nrow(attr_rows)] <- sum(an$status != 1)
+cross_tab <- table(an$GAR_quartile)
+long_tab <- table(an$GAR_trajectory)
 fig1 <- file.path(am_fig, sprintf("Figure 1-%s. Flowchart of patient selection.pdf", db_am))
-tryCatch({
-  if (exists("attrition_draw_pdf", mode = "function")) {
-    attrition_draw_pdf(attr_rows, fig1, title = sprintf("Figure 1-%s. Flowchart of patient selection", db_am))
-  } else stop("no attrition_draw_pdf")
-}, error = function(e) {
-  .message("attrition_draw_pdf fallback: %s", conditionMessage(e))
-  .competing_pdf_open(fig1, 8, 10)
-  plot.new()
-  title(main = sprintf("Figure 1-%s. Flowchart", db_am))
-  yy <- seq(0.9, 0.2, length.out = nrow(attr_rows))
-  for (i in seq_len(nrow(attr_rows))) {
-    text(0.5, yy[i], sprintf("%s (n = %s)", attr_rows$step[i], format(attr_rows$n[i], big.mark = ",")), cex = 0.9)
-  }
-  dev.off()
-})
+.competing_flowchart_draw(
+  list(
+    title = sprintf("Figure 1-%s. Flowchart of patient selection", db_am),
+    baseline_label = "Adult patients with AKI in AmsterdamUMCdb (first-stay extract for CRRT competing-risk analysis)",
+    baseline_n = n0,
+    exclude_items = data.frame(
+      label = c("not being the first ICU stay",
+                "missing GAR key variables or failing gates G1/G2"),
+      n = c(n0 - n_first, n_first - n_g1g2),
+      stringsAsFactors = FALSE
+    ),
+    included_n = nrow(an),
+    cross_title = "Cross-sectional analysis",
+    long_title = "Longitudinal analysis",
+    cross_groups = stats::setNames(as.integer(cross_tab), names(cross_tab)),
+    long_groups = stats::setNames(as.integer(long_tab), names(long_tab))
+  ),
+  fig1,
+  title = sprintf("Figure 1-%s. Flowchart of patient selection", db_am)
+)
 
 # Fig2–9
 .message("Fig2 forest quartile CRRT...")
@@ -398,10 +453,10 @@ an_rcs <- as.data.frame(an)
 an_rcs$event_col <- an_rcs$status
 .competing_pub_rcs_grid(
   an_rcs, "baseline_gar", "time_d", "event_col",
-  primary = 1L, death = 2L, horizons = horizons, covs = c("Age", "Sex"),
+  primary = 1L, death = 2L, horizons = horizons, covs = am_m3,
   title = sprintf("Figure 3-%s. RCS dose-response of GAR for CRRT and mortality", db_am),
   outfile = file.path(am_fig, sprintf("Figure 3-%s. RCS dose-response of GAR for CRRT and mortality.pdf", db_am)),
-  primary_lab = "CRRT"
+  primary_lab = "CRRT", death_lab = "Mortality", index_lab = "GAR"
 )
 
 .message("Fig4 CIF quartile mortality...")
@@ -543,7 +598,7 @@ cox_q <- rbindlist(lapply(horizons, function(h) {
   rbindlist(list(
     .fit_cox_rows(an, "GAR_quartile", q_nonref, 1L, "Model 1", h, character(0), 1L),
     .fit_cox_rows(an, "GAR_quartile", q_nonref, 2L, "Model 2", h, "Age", 1L),
-    .fit_cox_rows(an, "GAR_quartile", q_nonref, 3L, "Model 3", h, c("Age", "Sex"), 1L)
+    .fit_cox_rows(an, "GAR_quartile", q_nonref, 3L, "Model 3", h, am_m3, 1L)
   ), fill = TRUE)
 }), fill = TRUE)
 .s_tab(as.data.table(m123_q), as.data.table(cox_q),
@@ -598,7 +653,20 @@ for (f in list.files(file.path(am_work, "Tables"), pattern = sprintf("-(%s)\\.",
 
 cfg <- list(
   project = list(database = "MIMIC", root = root, study_type = "competing_risk"),
-  dual_db = list(enable = TRUE, databases = c("MIMIC", db_am)),
+  dual_db = list(
+    enable = TRUE,
+    databases = c("MIMIC", db_am),
+    # 外验拼图一律上下叠，避免左右拼过宽
+    combine_figures = list(
+      enable = TRUE,
+      remove_singles = TRUE,
+      layout_by_role = list(
+        Figure = "stack", RCS = "stack", Trajectory = "stack",
+        Flowchart = "stack", Association = "stack", CIF = "stack",
+        Kaplan = "stack", Subgroup = "stack"
+      )
+    )
+  ),
   pub_figures = list(export_png = FALSE, export_tiff = FALSE)
 )
 .message("Combine paired figures...")
@@ -636,7 +704,10 @@ ext_note <- c(
   "External validation used AmsterdamUMCdb analytic stays meeting first-stay and GAR-computable gates (G1/G2).",
   "Primary event: CRRT within 28 days; competing event: death.",
   "Trajectory classes used the same specification as the development cohort: daily GAR on ICU days 1-28, observations on or after the event day removed, linear mixed-model BLUPs (intercept and slope), then a 3-class Gaussian mixture (mclust) locked to the development solution. Classes were labeled Decreasing, Stable, and Increasing by mean slope. The external cohort was not allowed to re-select the number of classes.",
-  "Fine-Gray models for Figure 2/7 (Model 1 unadjusted; Model 2 Age; Model 3 Age + Sex).",
+  "Adjusted models for Amsterdam followed the MIMIC Model 1–3 structure and did not include Sex (Sex is not in MIMIC Model 2/3).",
+  "Model 1: unadjusted; Model 2: Age; Model 3: Age, Phosphate, LD, Bilirubin Total, and GCS.",
+  "Race was unavailable in AmsterdamUMCdb; Urine Protein was omitted because coverage was too low for multivariable adjustment.",
+  "Fine-Gray models for Figure 2/7 used this Model 1–3 specification.",
   "MIMIC figures/tables are the primary development results; Amsterdam panels share the same figure numbers.",
   ""
 )

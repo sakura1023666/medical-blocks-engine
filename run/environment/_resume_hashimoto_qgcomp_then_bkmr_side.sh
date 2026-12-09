@@ -14,25 +14,45 @@ CFG_WIN="${2:-${STUDY_WIN}/config_environment_hashimoto_feiler2026_laneB.R}"
 SIDE_CK_MNT="${HASHIMOTO_SIDE_CKPT_MNT:-${STUDY_MNT}/checkpoints/_side_mono_laneB/main}"
 SIDE_CK_WIN="${HASHIMOTO_SIDE_CKPT:-${STUDY_WIN}/checkpoints/_side_mono_laneB/main}"
 SIDE_RS_WIN="${HASHIMOTO_SIDE_RS:-${STUDY_WIN}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_laneB}"
+BKMR_ITER="${HASHIMOTO_BKMR_ITER:-5000}"
+MAX_CORR="${HASHIMOTO_MAX_CORR:-0.7}"
 
 export HASHIMOTO_SIDE_CKPT="$SIDE_CK_WIN"
 export HASHIMOTO_SIDE_RS="$SIDE_RS_WIN"
+export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
+export HASHIMOTO_BKMR_VARSEL="${HASHIMOTO_BKMR_VARSEL:-TRUE}"
+export HASHIMOTO_MAX_CORR="$MAX_CORR"
 # SIDE Results_Summary 图目录必须先建，否则 ggsave 直接崩（0.65 已踩）
 SIDE_RS_MNT="${HASHIMOTO_SIDE_RS_MNT:-${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_laneB}"
+PTR="${HASHIMOTO_SIDE_CKPT_FILE:-${HASHIMOTO_SIDE_PTR:-${LOGDIR}/_side_ckpt_ptr_laneB.txt}}"
 mkdir -p "$LOGDIR" "$SIDE_CK_MNT" \
   "${SIDE_RS_MNT}/Figures/pdf" \
   "${SIDE_RS_MNT}/Figures/image_information" \
   "${SIDE_RS_MNT}/Tables"
-printf '%s\n%s\n' "$SIDE_CK_WIN" "$SIDE_RS_WIN" > "${LOGDIR}/_side_ckpt_ptr_laneB.txt"
+printf '%s\n%s\n' "$SIDE_CK_WIN" "$SIDE_RS_WIN" > "$PTR"
+export HASHIMOTO_SIDE_CKPT_FILE="$PTR"
 
 echo "[resume-side] ${STAMP} ck=${SIDE_CK_WIN} $(date -Is)" | tee "${LOGDIR}/feiler_${STAMP}_resume.log"
 
-# 0) gate（路径含撇号：读 ptr 文件）
-"$RS" --vanilla -e "Sys.setenv(HASHIMOTO_MIN_N='${HASHIMOTO_MIN_N:-1000}'); source('E:/01block/01Block-new-Final/run/environment/_gate_hashimoto_side_n.R')" \
-  | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
+# 0) gate（N/VOC/max|r|；路径含撇号：禁止 -e 内嵌路径）
+GATE_ENV="${LOGDIR}/_gate_env_resume_${STAMP}.R"
+cat > "$GATE_ENV" <<GE
+Sys.setenv(
+  HASHIMOTO_MIN_N = "${HASHIMOTO_MIN_N:-1000}",
+  HASHIMOTO_MAX_CORR = "${MAX_CORR}",
+  HASHIMOTO_SIDE_CKPT_FILE = "${PTR}",
+  HASHIMOTO_SIDE_CKPT = "${SIDE_CK_WIN}"
+)
+source("E:/01block/01Block-new-Final/run/environment/_gate_hashimoto_side_n.R")
+GE
+"$RS" --vanilla "$GATE_ENV" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
 gate_rc=${PIPESTATUS[0]}
 if [[ "$gate_rc" == "2" ]]; then
   echo "ASSERT_FAIL select_vocs<3" | tee "${LOGDIR}/feiler_${STAMP}_assert.txt"
+  exit 1
+fi
+if [[ "$gate_rc" == "3" ]]; then
+  echo "ASSERT_FAIL max|r|>${MAX_CORR}" | tee "${LOGDIR}/feiler_${STAMP}_assert.txt"
   exit 1
 fi
 if [[ "$gate_rc" != "0" ]]; then
@@ -64,9 +84,9 @@ if [[ $? -ne 0 ]]; then
   exit 1
 fi
 
-# 2) BKMR
-echo "[bkmr] ${STAMP}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
-export HASHIMOTO_BKMR_ITER=10000
+# 2) BKMR（默认 5000 筛选；可用 HASHIMOTO_BKMR_ITER 覆盖）
+echo "[bkmr] ${STAMP} iter=${BKMR_ITER}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
+export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
 export HASHIMOTO_BKMR_VARSEL=TRUE
 "$RS" --vanilla "E:/01block/01Block-new-Final/run/environment/_run_r_with_side_env.R" \
   "E:/01block/01Block-new-Final/run/environment/_fit_hashimoto_bkmr_test_fast.R" \
@@ -75,15 +95,22 @@ export HASHIMOTO_BKMR_VARSEL=TRUE
   --config "$CFG_WIN" --shared-only --no-skip --from bkmr_analysis \
   >> "${LOGDIR}/feiler_${STAMP}_bkmr.log" 2>&1 || true
 
-# 3) assert monotonic
+# 3) assert monotonic + corr
 "$RS" --vanilla - <<RS | tee "${LOGDIR}/feiler_${STAMP}_assert.txt"
 \`%||%\` <- function(a,b) if (is.null(a)) b else a
 ckpt <- "${SIDE_CK_WIN}"
+thr <- as.numeric("${MAX_CORR}"); if (!is.finite(thr)) thr <- 0.7
 d14 <- readRDS(file.path(ckpt,"remove_outliers.rds"))\$ctx
-dat <- d14\$data\$imputed %||% d14\$data\$cleaned
+dat <- as.data.frame(d14\$data\$imputed %||% d14\$data\$cleaned)
 n_shared <- nrow(dat)
 voc <- unique(as.character(d14\$results\$select_vocs %||% character(0)))
 bad <- intersect(voc, c("URXUAC","URXUAS5"))
+X <- dat[, intersect(voc, names(dat)), drop = FALSE]
+for (j in seq_along(X)) X[[j]] <- suppressWarnings(as.numeric(as.character(X[[j]])))
+cm <- suppressWarnings(stats::cor(as.matrix(X), use = "pairwise.complete.obs", method = "spearman"))
+diag(cm) <- NA_real_
+mx_r <- max(abs(cm), na.rm = TRUE)
+corr_ok <- is.finite(mx_r) && mx_r <= thr
 bf <- readRDS(file.path(ckpt,"bkmr_fit.rds"))\$ctx
 n_bkmr <- length(bf\$results\$bkmr_y)
 fam <- as.character(bf\$results\$bkmr_family %||% "binomial")
@@ -107,13 +134,14 @@ pos_qg <- is.finite(psi) && psi>0 && is.finite(ci[1]) && ci[1]>0
 cat(sprintf("n_shared=%d | n_bkmr=%d family=%s | n_qgcomp=%s\n", n_shared,n_bkmr,fam,as.character(n_qg)))
 cat(sprintf("select_vocs(%d)=%s\n", length(voc), paste(voc,collapse=",")))
 cat(sprintf("banned_arsenic=%s\n", if (length(bad)) paste(bad,collapse=",") else "none"))
+cat(sprintf("max_abs_spearman_r=%.4f thr=%.2f CORR_OK=%s\n", mx_r, thr, corr_ok))
 cat(sprintf("N_unified=%s\n", isTRUE(n_shared==n_bkmr) && isTRUE(n_qg==n_shared)))
 cat(sprintf("qgcomp psi=%.4f CI=[%.4f,%.4f] POS=%s\n", psi,ci[1],ci[2],pos_qg))
 cat(sprintf("BKMR q_lo=%.2f est=%.4f | q_hi=%.2f est=%.4f lo95=%.4f | spearman=%.3f\n",
             lo\$quantile, lo\$est, hi\$quantile, hi\$est, lo95, rho))
 cat(sprintf("BKMR hiPOS=%s MONO=%s\n", pos_bkmr_hi, mono_bkmr))
 ok <- isTRUE(n_shared==n_bkmr) && isTRUE(n_qg==n_shared) && pos_qg && mono_bkmr &&
-  !length(bad) && length(voc)>=3L && isTRUE(n_shared >= 1000L)
+  !length(bad) && length(voc)>=3L && isTRUE(n_shared >= 1000L) && isTRUE(corr_ok)
 cat(if (ok) "ASSERT_PASS\n" else "ASSERT_FAIL\n")
 quit(status=if (ok) 0 else 1)
 RS

@@ -26,6 +26,9 @@ alwaysApply: true
 3. **定稿栅格必须 600 dpi**：`pub_figure_formats_status()$bad_dpi` 非空 = P0，当场 `pub_figure_ensure_formats`。
 4. **一次性 repair/rerun** 用完进 `_archive_oneoff/`；可复用逻辑必须回写 `Blocks/` / `R/`。
 5. 跑完：`Rscript run/pub/run_pub_qc_after_project.R --project …` + Nature Layer D。
+6. **发表表 = Jin 两件套 + 双库连续编号（默认）**：`ipw_finalize_summary_result(..., table_keep_mode="jin_main")` 只收 sIPTW 基线 + Uno；编号为 **Table 1-主库 / Table 2-外验**、**Table S1-主库 / Table S3-外验**（A1≡文件名）。插补前后基线、UV、VIF、Sens Cox/Overlap **不得**进 `summary_result/Tables`。`jin_extended` 仅审计用。
+7. **Jin 小数位（引擎强制 scrub）**：`%` 1 位；连续 mean(SD) 2 位；P=NEJM 可变位；未加权 SMD 2 位；加权 SMD 3 位；N 千分位；Uno C/CI 均 2 位。展示层禁下划线 + Times 系；`pub_delivery_scrub_display`。
+8. **交付白名单（每次 finalize）**：`Figures/` `Tables/` `Methods_statistical_analysis.md` `Methods_software_versions.txt` `*中期*.pdf` `项目信息.md` `Data/`（自课题 `data/` / 34 提取同步）。中期默认客户可配、`midterm_no_date=TRUE`（封面无分析日期）。入口：`ipw_finalize_summary_result` + `ipw_write_midterm_report`。
 
 ## 新课题检查
 

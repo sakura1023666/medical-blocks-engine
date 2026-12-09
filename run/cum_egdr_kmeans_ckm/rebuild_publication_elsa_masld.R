@@ -1142,50 +1142,43 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     }
   )
 
-  # P0-5：分析脚本进交付 Data/（白名单保留；禁止只放 workspace）
+  # P0-5：分析脚本进交付 Data/（引擎 helper；禁止课题手写 copy）
   message("  Data/analysis_scripts ...")
-  .as_dir <- file.path(sr, "Data", "analysis_scripts")
-  dir.create(.as_dir, recursive = TRUE, showWarnings = FALSE)
-  .script_srcs <- c(
-    file.path(root, "run/cum_egdr_kmeans_ckm/prepare_elsa_masld_cum_kmeans_wide.R"),
-    file.path(root, "run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R"),
-    file.path(root, "R/cum_egdr_kmeans_pub.R"),
-    file.path(root, "R/literature_ckm_cum_egdr.R")
-  )
-  for (.ss in .script_srcs) {
-    if (file.exists(.ss)) {
-      file.copy(.ss, file.path(.as_dir, basename(.ss)), overwrite = TRUE)
-    }
-  }
-  # finalize 会从课题 data/ 重同步 Data/，须在收口后再写回可核纳排链
+  .flow_src <- NULL
   if (exists(".flow_df", inherits = FALSE) && is.data.frame(.flow_df)) {
-    utils::write.csv(.flow_df, file.path(sr, "Data", "Flowchart_attrition.csv"), row.names = FALSE)
+    .flow_tmp <- file.path(.internal, "Flowchart_attrition.csv")
+    dir.create(.internal, recursive = TRUE, showWarnings = FALSE)
+    utils::write.csv(.flow_df, .flow_tmp, row.names = FALSE)
+    .flow_src <- .flow_tmp
   } else if (file.exists(file.path(.internal, "Flowchart_attrition.csv"))) {
-    file.copy(
-      file.path(.internal, "Flowchart_attrition.csv"),
-      file.path(sr, "Data", "Flowchart_attrition.csv"),
-      overwrite = TRUE
-    )
+    .flow_src <- file.path(.internal, "Flowchart_attrition.csv")
   }
-  writeLines(
-    c(
+  ckm_stroke_package_delivery_analysis_scripts(
+    summary_root = sr,
+    script_paths = c(
+      file.path(root, "run/cum_egdr_kmeans_ckm/prepare_elsa_masld_cum_kmeans_wide.R"),
+      file.path(root, "run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R"),
+      file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00block_ckm_attrition_flowchart.R"),
+      file.path(root, "R/cum_egdr_kmeans_pub.R"),
+      file.path(root, "R/literature_ckm_cum_egdr.R")
+    ),
+    flowchart_csv = .flow_src,
+    readme_lines = c(
       "# ELSA MASLD cum\u00d7k-means analysis scripts",
       "",
-      "Delivery copies of the scripts that build the analytic wide table and publication pack.",
+      "Delivery copies. Source of truth: `Blocks/76` + `R/` + thin `run/`.",
       "",
       "| File | Role |",
       "|---|---|",
-      "| `prepare_elsa_masld_cum_kmeans_wide.R` | Wave 2/4/6 assemble + `elsa_masld_attrition_pool.csv` |",
-      "| `rebuild_publication_elsa_masld.R` | Tables/Figures/Methods/midterm rebuild entry |",
-      "| `cum_egdr_kmeans_pub.R` | Engine pub helpers (Fig1 attrition, RCS, Methods) |",
-      "| `literature_ckm_cum_egdr.R` | Harmonize / model sets / exposure components |",
+      "| `prepare_elsa_masld_cum_kmeans_wide.R` | Wave 2/4/6 assemble + attrition pool（数据准备，非 Block） |",
+      "| `rebuild_publication_elsa_masld.R` | 发表重导薄入口 |",
+      "| `00block_ckm_attrition_flowchart.R` | Fig1 纳排 Block（`attrition_scheme=elsa_masld`） |",
+      "| `cum_egdr_kmeans_pub.R` | Fig1/RCS/forest/Methods helpers |",
+      "| `literature_ckm_cum_egdr.R` | Harmonize / model sets |",
       "",
-      "Fig1 denominators must come from `elsa_masld_attrition_pool.csv` + Wave 2004 CSV (n=9,432).",
-      "Do not hard-code 11,050 as Wave 2 — that is Wave 2008 row count.",
-      "Age eligibility = Wave 2; Table 1 Age = Wave 4.",
-      "Cox / Figure S1 futime = fixed 4-year Wave 4\u2013Wave 6 interval."
-    ),
-    file.path(.as_dir, "README.md")
+      "Fig1：`elsa_masld_attrition_pool.csv` + Wave 2004 CSV（n=9,432）；禁硬编码 11,050（Wave 2008）。",
+      "Age 门控 = Wave 2；Table 1 Age = Wave 4；Cox/Fig S1 futime = 4y Wave4\u2013Wave6。"
+    )
   )
   # midterm 后再 prune 一次，避免中期旁路文件进根；保留 Data/
   if (exists("pub_prune_delivery_root", mode = "function")) {

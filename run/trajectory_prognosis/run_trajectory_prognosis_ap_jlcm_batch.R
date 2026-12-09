@@ -2,6 +2,9 @@
 # =============================================================================
 #  AP MIMIC 单库轨迹预后 batch（对齐 COPD v2 / JLCM+PAMM / summary_results）
 #  排除 WPR；默认两路并行
+#  成功门控默认开（config$trajectory_pub$success_gate）：
+#    Fig2 分段 Cox 前后两段均显著 + Fig5 PAMM s(expo) P<0.05
+#    未过 → status=failed（见 R/trajectory_success_gate.R）
 #
 #  首次准备数据链接（在仓库根）:
 #    bash -c '

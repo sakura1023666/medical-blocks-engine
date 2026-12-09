@@ -165,16 +165,31 @@ src_ind    <- .find1(file.path(mimic_f, "Figure 4-MIMIC. Individual dynamic pred
                      prefer = "Individual dynamic prediction")
 src_auc    <- .find1(file.path(mimic_f, "Figure S5-MIMIC. Weibull dynamic model comparison AUC.pdf"),
                      prefer = "Weibull dynamic model comparison AUC")
-src_cut    <- .find1(file.path(index_root, "Figures/pdf/Figure S3. Piecewise Cox cut point search.pdf"),
-                     file.path(mimic_f, "Figure S3-MIMIC. Piecewise Cox cut point search.pdf"))
+src_cut    <- .find1(
+  file.path(index_root, "Figures/pdf/Figure S3. Piecewise Cox cut point search.pdf"),
+  file.path(mimic_f, "Figure S3-MIMIC. Piecewise Cox cut point search.pdf"),
+  file.path(index_root, "Figures/pdf", sprintf("Figure Piecewise Cox CutSearch %s.pdf", ix)),
+  file.path(mimic_f, sprintf("Figure Piecewise Cox CutSearch %s.pdf", ix)),
+  file.path(index_root, "mimic/step20_trajectory_piecewise_cox/Figures",
+            sprintf("Figure Piecewise Cox CutSearch %s.pdf", ix)),
+  prefer = sprintf("Piecewise Cox CutSearch %s|Piecewise Cox cut point", ix)
+)
 src_sub_m  <- .find1(file.path(mimic_f, "Figure S4-MIMIC. Subgroup analysis by trajectory class.pdf"))
 src_sub_e  <- .find1(file.path(eicu_f, "Figure S4-eICU. Subgroup analysis by trajectory class.pdf"))
 src_cidx   <- .find1(file.path(mimic_f, "Figure S6-MIMIC. Weibull dynamic model comparison C index.pdf"))
 src_acc    <- .find1(file.path(mimic_f, "Figure S7-MIMIC. Weibull dynamic model comparison Accuracy.pdf"))
 src_sens   <- .find1(file.path(mimic_f, "Figure S8-MIMIC. Weibull dynamic model comparison Sensitivity.pdf"))
 src_spec   <- .find1(file.path(mimic_f, "Figure S9-MIMIC. Weibull dynamic model comparison Specificity.pdf"))
-src_miss_m <- .find1(file.path(mimic_f, "Figure S1-MIMIC. Missing value overview.pdf"))
-src_miss_e <- .find1(file.path(eicu_f, "Figure S1-eICU. Missing value overview.pdf"))
+src_miss_m <- .find1(
+  file.path(mimic_f, "Figure S1-MIMIC. Missing value overview.pdf"),
+  file.path(index_root, "mimic/step06_imputation/Figures/Figure Missing Value Overview.pdf"),
+  file.path(mimic_f, "Figure Missing Value Overview.pdf"),
+  prefer = "Missing [Vv]alue [Oo]verview|Figure S1-MIMIC\\\\. Missing"
+)
+src_miss_e <- .find1(
+  file.path(eicu_f, "Figure S1-eICU. Missing value overview.pdf"),
+  prefer = "eicu.*Missing [Vv]alue|Figure S1-eICU\\\\. Missing"
+)
 
 # ── 按文献主文顺序落盘图 ────────────────────────────────────────────────────
 # Fig1 = fcimb a/b 叠线（redraw_fcimb_fig1_trajectory.R）；勿用分面灰线 plot 覆盖
@@ -223,39 +238,87 @@ if (!fig2_ok) {
 }
 # Fig3 = 发现集动态预测（MIMIC）；Fig4 = 外验同构（eICU）——对齐文献，非 AUC
 .safe_copy(src_dyn_m, file.path(.pdf, sprintf("Figure 3. Dynamic prediction of %s trajectory.pdf", ix)))
-.safe_copy(src_dyn_e, file.path(.pdf, sprintf("Figure 4. Dynamic prediction of %s trajectory.pdf", ix)))
-# Fig5/6 = PAMM 时变关联四面板（发现/外验）；缺图时回退个体预测/亚组并记 MANIFEST
-fig5_ok <- .safe_copy(src_pamm_m, file.path(.pdf, "Figure 5. PAMM time-varying association.pdf"))
-fig6_ok <- .safe_copy(src_pamm_e, file.path(.pdf, "Figure 6. PAMM time-varying association.pdf"))
-if (!isTRUE(fig5_ok)) {
-  cli::cli_alert_warning("Fig5 PAMM 缺失，回退个体动态预测")
-  .safe_copy(src_ind, file.path(.pdf, "Figure 5. Individual dynamic prediction.pdf"))
+.has_eicu_fig <- isTRUE(!is.na(src_dyn_e) && nzchar(src_dyn_e) && file.exists(src_dyn_e)) ||
+  dir.exists(file.path(index_root, "eicu"))
+if (isTRUE(.has_eicu_fig) && !is.na(src_dyn_e) && file.exists(src_dyn_e)) {
+  .safe_copy(src_dyn_e, file.path(.pdf, sprintf("Figure 4. Dynamic prediction of %s trajectory.pdf", ix)))
+} else {
+  cli::cli_alert_info("mimic-only：无外验 dynpred；Figure 4 留给 PAMM")
 }
-if (!isTRUE(fig6_ok)) {
-  cli::cli_alert_warning("Fig6 PAMM 缺失，回退亚组森林")
-  .stack2(src_sub_m, src_sub_e, file.path(.pdf, "Figure 6. Subgroup analysis by trajectory class.pdf"))
+# 双库：Fig5/6 = PAMM；单库：PAMM 压缩为主文 Figure 4（无外验 Fig4 dynpred）
+.pamm_main_bn <- if (isTRUE(.has_eicu_fig)) {
+  "Figure 5. PAMM time-varying association.pdf"
+} else {
+  "Figure 4. PAMM time-varying association.pdf"
 }
-# 个体预测 / 亚组改附图
-.safe_copy(src_ind, file.path(.pdf, "Figure S9. Individual dynamic prediction.pdf"))
-.stack2(src_sub_m, src_sub_e, file.path(.pdf, "Figure S10. Subgroup analysis by trajectory class.pdf"))
+fig_pamm_ok <- .safe_copy(src_pamm_m, file.path(.pdf, .pamm_main_bn))
+if (isTRUE(.has_eicu_fig)) {
+  fig6_ok <- .safe_copy(src_pamm_e, file.path(.pdf, "Figure 6. PAMM time-varying association.pdf"))
+  if (!isTRUE(fig6_ok)) {
+    cli::cli_alert_warning("Fig6 PAMM 缺失，回退亚组森林")
+    .stack2(src_sub_m, src_sub_e, file.path(.pdf, "Figure 6. Subgroup analysis by trajectory class.pdf"))
+  }
+} else {
+  cli::cli_alert_info("mimic-only：PAMM 写为 Figure 4；不写 Figure 5/6")
+  # 清掉双库空号残留
+  unlink(file.path(.pdf, c(
+    "Figure 5. PAMM time-varying association.pdf",
+    "Figure 5. Individual dynamic prediction.pdf",
+    "Figure 6. PAMM time-varying association.pdf",
+    "Figure 6. Subgroup analysis by trajectory class.pdf",
+    sprintf("Figure 4. Dynamic prediction of %s trajectory.pdf", ix)
+  )))
+  unlink(file.path(.md, c(
+    "Figure 5. PAMM time-varying association.md",
+    "Figure 5. Individual dynamic prediction.md",
+    "Figure 6. PAMM time-varying association.md",
+    "Figure 6. Subgroup analysis by trajectory class.md",
+    sprintf("Figure 4. Dynamic prediction of %s trajectory.md", ix)
+  )), force = TRUE)
+}
+if (!isTRUE(fig_pamm_ok)) {
+  cli::cli_alert_warning("PAMM 缺失，回退个体动态预测 → {.file {.pamm_main_bn}}")
+  .safe_copy(src_ind, file.path(.pdf, sub("PAMM time-varying association", "Individual dynamic prediction", .pamm_main_bn)))
+}
+# Weibull / 个体预测补充图：须先解析 CLI，再决定是否保留（勿在赋值前引用）
+.keep_weibull <- "--keep-weibull-supp" %in% args
+# 个体预测 / 亚组：默认不进交付（COPD WPR 口径无此二图）；--keep-extra-supp 可保留
+.keep_extra <- "--keep-extra-supp" %in% args || isTRUE(.keep_weibull)
+if (isTRUE(.keep_extra)) {
+  .safe_copy(src_ind, file.path(.pdf, "Figure S9. Individual dynamic prediction.pdf"))
+  .stack2(src_sub_m, src_sub_e, file.path(.pdf, "Figure S10. Subgroup analysis by trajectory class.pdf"))
+}
 
 # Supp
-.stack2(src_flow_m, src_flow_e,
-        file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"),
-        labels = c("a. MIMIC-IV (derivation)", "b. eICU (external validation)"))
-# 若根已有 CONSORT 双栏，优先用
+if (isTRUE(.has_eicu_fig)) {
+  .stack2(src_flow_m, src_flow_e,
+          file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"),
+          labels = c("a. MIMIC-IV (derivation)", "b. eICU (external validation)"))
+} else if (!is.na(src_flow_m) && file.exists(src_flow_m)) {
+  .safe_copy(src_flow_m, file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"))
+}
+# 若根已有 CONSORT，优先用
 root_flow <- file.path(index_root, "Figures/pdf/Figure 1. Flowchart of patient selection.pdf")
 if (file.exists(root_flow) && file.info(root_flow)$size > 20000) {
   .safe_copy(root_flow, file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"))
 }
 .safe_copy(src_cut, file.path(.pdf, "Figure S2. Piecewise Cox cut point search.pdf"))
-.stack2(src_miss_m, src_miss_e, file.path(.pdf, "Figure S3. Missing value overview.pdf"))
-# 动/静 AUC 降为附图（文献 Fig4 是外验 dynpred，不是 AUC）
-.safe_copy(src_auc,  file.path(.pdf, "Figure S4. Weibull dynamic model comparison AUC.pdf"))
-.safe_copy(src_cidx, file.path(.pdf, "Figure S5. Weibull dynamic model comparison C index.pdf"))
-.safe_copy(src_acc,  file.path(.pdf, "Figure S6. Weibull dynamic model comparison Accuracy.pdf"))
-.safe_copy(src_sens, file.path(.pdf, "Figure S7. Weibull dynamic model comparison Sensitivity.pdf"))
-.safe_copy(src_spec, file.path(.pdf, "Figure S8. Weibull dynamic model comparison Specificity.pdf"))
+if (isTRUE(.has_eicu_fig)) {
+  .stack2(src_miss_m, src_miss_e, file.path(.pdf, "Figure S3. Missing value overview.pdf"))
+} else if (!is.na(src_miss_m) && file.exists(src_miss_m)) {
+  .safe_copy(src_miss_m, file.path(.pdf, "Figure S3. Missing value overview.pdf"))
+}
+# Weibull 动/静对比：默认不进交付（与 COPD WPR summary_results 主文附图口径不一致）。
+# 需要时显式 --keep-weibull-supp
+if (isTRUE(.keep_weibull)) {
+  .safe_copy(src_auc,  file.path(.pdf, "Figure S4. Weibull dynamic model comparison AUC.pdf"))
+  .safe_copy(src_cidx, file.path(.pdf, "Figure S5. Weibull dynamic model comparison C index.pdf"))
+  .safe_copy(src_acc,  file.path(.pdf, "Figure S6. Weibull dynamic model comparison Accuracy.pdf"))
+  .safe_copy(src_sens, file.path(.pdf, "Figure S7. Weibull dynamic model comparison Sensitivity.pdf"))
+  .safe_copy(src_spec, file.path(.pdf, "Figure S8. Weibull dynamic model comparison Specificity.pdf"))
+} else {
+  cli::cli_alert_info("跳过 Weibull S4–S8（默认；加 --keep-weibull-supp 可保留）")
+}
 
 # ── 表：对齐文献 Table1 + data sheet S 角色（能映射的尽量同号）──────────────
 # --figures-only / --protect-tables：只补图，不冲掉 data-sheet 三线表（WPR 等）
@@ -374,88 +437,134 @@ fig_notes[[sprintf("Figure 3. Dynamic prediction of %s trajectory", ix)]] <- c(
   "## 分析上下文",
   sprintf("发现集 MIMIC-IV；暴露 %s；结局 28 天院内死亡；副轴 = Predicted mortality risk。", ix)
 )
-fig_notes[[sprintf("Figure 4. Dynamic prediction of %s trajectory", ix)]] <- c(
-  "## 图面说明",
-  "对齐文献 Figure 4：外验集同构动态预测（发现集 JLCM 固定参数 + eICU newdata）。",
-  "面板与 Figure 3 相同 landmark；副轴 Predicted mortality risk。",
-  "",
-  "## 分析上下文",
-  "外验 eICU；类别来自外部 assignment；非动/静 AUC（AUC 见 Figure S4）。"
-)
-fig_notes[["Figure 5. PAMM time-varying association"]] <- c(
-  "## 图面说明",
-  "对齐文献 Figure 5：发现集 PAMM 四面板。",
-  "(a) 时变暴露–死亡 HR；(b) 按 landmark 分层；(c) 暴露时间效应；(d) 按暴露水平分层。",
-  "",
-  "## 分析上下文",
-  sprintf("发现集 MIMIC；暴露 %s；结局 28 天院内死亡；PAMM（pammtools + mgcv）。", ix)
-)
-fig_notes[["Figure 6. PAMM time-varying association"]] <- c(
-  "## 图面说明",
-  "对齐文献 Figure 6：外验集 PAMM 同构四面板（发现集锁定异常阈值）。",
-  "",
-  "## 分析上下文",
-  sprintf("外验 eICU；暴露 %s；与 Figure 5 同一模型规格。", ix)
-)
-fig_notes[["Figure S1. Flowchart of patient selection"]] <- c(
-  "## 图面说明",
-  "对齐文献 Supplementary Figure 1：纳排流程图（双库）。",
-  "",
-  "## 分析上下文",
-  "COPD ICU；MIMIC 发现 / eICU 外验。"
-)
+if (isTRUE(.has_eicu_fig)) {
+  fig_notes[[sprintf("Figure 4. Dynamic prediction of %s trajectory", ix)]] <- c(
+    "## 图面说明",
+    "对齐文献 Figure 4：外验集同构动态预测（发现集 JLCM 固定参数 + eICU newdata）。",
+    "面板与 Figure 3 相同 landmark；副轴 Predicted mortality risk。",
+    "",
+    "## 分析上下文",
+    "外验 eICU；类别来自外部 assignment；非动/静 AUC（AUC 见 Figure S4）。"
+  )
+  fig_notes[["Figure 5. PAMM time-varying association"]] <- c(
+    "## 图面说明",
+    "对齐文献 Figure 5：发现集 PAMM 四面板。",
+    "(a) 时变暴露–死亡 HR；(b) 按 landmark 分层；(c) 暴露时间效应；(d) 按暴露水平分层。",
+    "",
+    "## 分析上下文",
+    sprintf("发现集 MIMIC；暴露 %s；结局 28 天院内死亡；PAMM（pammtools + mgcv）。", ix)
+  )
+  fig_notes[["Figure 6. PAMM time-varying association"]] <- c(
+    "## 图面说明",
+    "对齐文献 Figure 6：外验集 PAMM 同构四面板（发现集锁定异常阈值）。",
+    "",
+    "## 分析上下文",
+    sprintf("外验 eICU；暴露 %s；与 Figure 5 同一模型规格。", ix)
+  )
+  fig_notes[["Figure S1. Flowchart of patient selection"]] <- c(
+    "## 图面说明",
+    "纳排流程图（双库：MIMIC 发现 / eICU 外验）。",
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；结局 28 天院内死亡。", ix)
+  )
+} else {
+  fig_notes[["Figure 4. PAMM time-varying association"]] <- c(
+    "## 图面说明",
+    "单库交付：主文 Figure 4 = PAMM 四面板（双库文献中的 Fig5 角色，因无外验 Fig4 dynpred 而连续编号）。",
+    "(a) 时变暴露–死亡 HR；(b) 按 landmark 分层；(c) 暴露时间效应；(d) 按暴露水平分层。",
+    "",
+    "## 分析上下文",
+    sprintf("MIMIC-IV 分析集；暴露 %s；结局 28 天院内死亡；PAMM（pammtools + mgcv）。", ix)
+  )
+  fig_notes[["Figure S1. Flowchart of patient selection"]] <- c(
+    "## 图面说明",
+    "纳排流程图（单库 MIMIC-IV）。",
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；结局 28 天院内死亡。", ix)
+  )
+}
 for (nm in names(fig_notes)) {
   fp <- file.path(.pdf, paste0(nm, ".pdf"))
   if (file.exists(fp)) .write_md(nm, fig_notes[[nm]])
 }
 
-manifest <- c(
-  sprintf("# %s summary_results — fcimb-16-1871653 顺序映射", ix),
-  "",
-  "| 交付文件 | 文献角色 | 来源 |",
-  "|---|---|---|",
-  "| Figure 1. Trajectory… | Fig1 轨迹类 | MIMIC JLCM plot |",
-  "| Figure 2. Kaplan Meier… | Fig2 KM | MIMIC+eICU 竖拼 |",
-  "| Figure 3. Dynamic prediction… | Fig3 发现集动态预测 | MIMIC dynpred mortality |",
-  "| Figure 4. Dynamic prediction… | Fig4 外验动态预测 | eICU dynpred（发现模型） |",
-  "| Figure 5. PAMM… | Fig5 发现集 PAMM 四面板 | MIMIC PAMM |",
-  "| Figure 6. PAMM… | Fig6 外验 PAMM 四面板 | eICU PAMM |",
-  "| Figure S1. Flowchart… | Supp Fig1 纳排 | CONSORT 双栏 |",
-  "| Figure S2. Piecewise Cox… | 分段切点（课题补充） | MIMIC cutsearch |",
-  "| Figure S4. …AUC | 动/静 AUC（非主文 Fig4） | Weibull AUC |",
-  "| Table S3-MIMIC Metrics | Supp Table3 选类 | Table2 Metrics |",
-  "| Table S4-MIMIC Posterior | Supp Table4 后验 | Table S8 Posterior |",
-  "| Table S7-MIMIC HR | Supp Table7 时依 HR | Table3 HR |",
-  "| Table S8-eICU HR | Supp Table8 | eICU HR（若有） |",
-  "| Table S9/S10 PAMM burden | Supp Table9/10 暴露负担 | PAMM CSV |",
-  "",
-  "生成时间: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-)
+manifest <- if (isTRUE(.has_eicu_fig)) {
+  c(
+    sprintf("# %s summary_results — fcimb dual-db 顺序映射", ix),
+    "",
+    "| 交付文件 | 文献角色 | 来源 |",
+    "|---|---|---|",
+    "| Figure 1–3 | 轨迹 / KM / 发现集 dynpred | MIMIC |",
+    "| Figure 4–6 | 外验 dynpred / PAMM×2 | eICU + MIMIC |",
+    "| Table S1–S11 | 双库空号角色 | 见 rebuild_wpr_fcimb_tables |",
+    "",
+    "生成时间: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  )
+} else {
+  c(
+    sprintf("# %s summary_results — MIMIC-only 连续编号", ix),
+    "",
+    "| 交付文件 | 角色 |",
+    "|---|---|",
+    "| Figure 1 | 轨迹类 |",
+    "| Figure 2 | KM |",
+    "| Figure 3 | 动态预测 |",
+    "| Figure 4 | PAMM 时变关联 |",
+    "| Figure S1–S3 | 纳排 / 切点 / 缺失 |",
+    "| Table 1 | 基线 |",
+    "| Table S1 | 纳入 vs 排除 |",
+    "| Table S2 | JLCM 拟合指标 |",
+    "| Table S3 | 后验概率 |",
+    "| Table S4 | 分段 Cox HR |",
+    "| Table S5 | PAMM 暴露负担 |",
+    "| Table S6 | 类别–死亡（cause-specific） |",
+    "",
+    "生成时间: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  )
+}
 .rep <- file.path(dirname(dirname(index_root)), "reports")
 dir.create(.rep, recursive = TRUE, showWarnings = FALSE)
 writeLines(manifest, file.path(.rep, sprintf("%s_FIGURE_TABLE_MANIFEST_fcimb.md", ix)))
 # 映射说明并入 Methods，避免交付根非白名单文件（protect 时不覆盖 data-sheet Methods）
 if (!isTRUE(protect_tables)) {
-  meth <- c(
-    sprintf("# Statistical analysis (%s trajectory — COPD)", ix),
-    "",
-    sprintf("Joint latent class mixed models (JLCM) identified longitudinal %s trajectories in the MIMIC-IV derivation cohort; class membership was applied to eICU with fixed parameters. Associations with 28-day in-hospital mortality used piecewise Cox models and dynamic prediction. Piece-wise exponential additive mixed models (PAMM) summarized continuous %s–mortality associations (burden tables).", ix, ix),
-    "",
-    "Figure/table order follows Frontiers CIMB fcimb-16-1871653 where counterparts exist:",
-    "",
-    "- Figure 1: trajectory classes (derivation)",
-    "- Figure 2: Kaplan–Meier by class (derivation + validation)",
-    "- Figure 3: dynamic prediction (MIMIC derivation; mortality secondary axis; landmarks 3/5/7/12 d)",
-    "- Figure 4: dynamic prediction (eICU external; same landmarks; discovery JLCM fixed)",
-    "- Figure 5–6: PAMM time-varying association panels (derivation / external)",
-    "- Figure S1: flowchart (literature Supplementary Figure 1)",
-    "- Figure S4: dynamic vs static AUC (supplement; not main-text Figure 4)",
-    "",
-    sprintf("Full mapping: reports/%s_FIGURE_TABLE_MANIFEST_fcimb.md", ix),
-    "",
-    "## Software",
-    paste0("- R ", R.version$version.string)
-  )
+  meth <- if (isTRUE(.has_eicu_fig)) {
+    c(
+      sprintf("# Statistical analysis (%s trajectory)", ix),
+      "",
+      sprintf("Joint latent class mixed models (JLCM) identified longitudinal %s trajectories in the MIMIC-IV derivation cohort; class membership was applied to eICU with fixed parameters. Associations with 28-day in-hospital mortality used piecewise Cox models and dynamic prediction. Piece-wise exponential additive mixed models (PAMM) summarized continuous %s–mortality associations (burden tables).", ix, ix),
+      "",
+      "- Figure 1–3: trajectory / KM / dynamic prediction (derivation)",
+      "- Figure 4–6: external dynpred + PAMM panels",
+      "- Supplementary tables retain dual-db role numbers (S3/S4/S7/S9/S11…)",
+      "",
+      "## Software",
+      paste0("- R ", R.version$version.string)
+    )
+  } else {
+    c(
+      sprintf("# Statistical analysis (%s trajectory — MIMIC-IV only)", ix),
+      "",
+      sprintf("Joint latent class mixed models (JLCM) identified longitudinal %s trajectories in the MIMIC-IV study cohort. Associations with 28-day in-hospital mortality used piecewise Cox models and dynamic prediction. Piece-wise exponential additive mixed models (PAMM) summarized continuous %s–mortality associations.", ix, ix),
+      "",
+      "Single-database delivery uses continuous figure/table numbers (no dual-db role gaps):",
+      "",
+      "- Figure 1: trajectory classes",
+      "- Figure 2: Kaplan–Meier by class",
+      "- Figure 3: dynamic prediction",
+      "- Figure 4: PAMM time-varying association",
+      "- Table S1: included vs excluded",
+      "- Table S2: JLCM fit metrics",
+      "- Table S3: mean posterior probabilities",
+      "- Table S4: piecewise Cox HR",
+      "- Table S5: PAMM exposure metrics",
+      "- Table S6: class–mortality (cause-specific)",
+      "",
+      "## Software",
+      paste0("- R ", R.version$version.string)
+    )
+  }
   writeLines(meth, file.path(.sum, "Methods_statistical_analysis.md"))
 }
 if (!file.exists(file.path(.sum, "Methods_software_versions.txt"))) {

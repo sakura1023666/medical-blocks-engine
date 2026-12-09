@@ -390,8 +390,10 @@ block_data_clean <- function(ctx, ...) {
     keep_rows <- which(!is.na(outcome_vals))
     data <- data[keep_rows, , drop = FALSE]
     .outcome_n_dropped <- as.integer(n_before - nrow(data))
-    if (.outcome_n_dropped > 0L)
-      cli::cli_alert_info("Removed {.outcome_n_dropped} rows with missing outcome")
+    if (.outcome_n_dropped > 0L) {
+      n_drop <- .outcome_n_dropped
+      cli::cli_alert_info("Removed {n_drop} rows with missing outcome")
+    }
   }
 
   # 血小板等血细胞单位统一（K/uL）；避免 Platelet med≈0.2 误留

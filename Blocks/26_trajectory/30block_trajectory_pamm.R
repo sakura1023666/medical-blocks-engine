@@ -40,8 +40,17 @@
 }
 
 .tpamm_resolve_index <- function(ctx, bl) {
-  ix <- bl$index_vars %||% ctx$config$trajectory_jlcm$index_vars %||%
-    ctx$config$survival$index_var %||% character(0)
+  # 优先 survival$index_var（batch worker 已钉当前指标）；勿对全名单 index_vars 取 [1]
+  ix <- ctx$config$survival$index_var %||% character(0)
+  if (!length(ix) || !nzchar(as.character(ix)[1L])) {
+    cand <- bl$index_vars %||% ctx$config$trajectory_jlcm$index_vars %||% character(0)
+    cand <- as.character(cand)
+    ix <- if (length(cand) == 1L) cand else character(0)
+  }
+  if (!length(ix) || !nzchar(as.character(ix)[1L])) {
+    ix <- ctx$config$analysis_exclusion$index_var %||%
+      ctx$config$analysis_exclusion$current_index_vars %||% character(0)
+  }
   as.character(ix)[1L]
 }
 
@@ -690,13 +699,29 @@ block_trajectory_pamm <- function(ctx, ...) {
     )
   }
 
-  # 数值协变量（因子进 GAM 易炸）
+  # 数值协变量（因子进 GAM 易炸）；Yes/No→0/1；全 NA / 无变异剔除
   for (cv in covs) {
-    if (!is.numeric(surv_df[[cv]])) {
-      surv_df[[cv]] <- suppressWarnings(as.numeric(as.character(surv_df[[cv]])))
+    if (is.numeric(surv_df[[cv]])) next
+    xs <- trimws(as.character(surv_df[[cv]]))
+    v <- suppressWarnings(as.numeric(xs))
+    if (sum(is.finite(v)) < 10L) {
+      v2 <- ifelse(xs %in% c("1", "Yes", "YES", "True", "TRUE", "T"), 1,
+            ifelse(xs %in% c("0", "No", "NO", "False", "FALSE", "F"), 0, NA_real_))
+      if (sum(is.finite(v2)) >= 10L) v <- v2
+      else if (length(unique(xs[nzchar(xs) & !is.na(xs)])) >= 2L) v <- as.numeric(factor(xs))
     }
+    surv_df[[cv]] <- v
   }
-  covs <- covs[vapply(covs, function(cv) is.numeric(surv_df[[cv]]), logical(1))]
+  covs <- covs[vapply(covs, function(cv) {
+    v <- surv_df[[cv]]
+    is.numeric(v) && sum(is.finite(v)) >= 10L &&
+      length(unique(v[is.finite(v)])) >= 2L
+  }, logical(1))]
+  if (!length(covs)) {
+    cli::cli_alert_warning("trajectory_pamm [{Index}]: 无可用数值协变量，GAM 仅用 tend+expo")
+  } else {
+    cli::cli_alert_info("trajectory_pamm [{Index}]: GAM covs = {paste(covs, collapse = ', ')}")
+  }
 
   ped <- tryCatch(
     .tpamm_build_ped(surv_df, long, id_col, covs, cuts, max_fu),
@@ -707,6 +732,11 @@ block_trajectory_pamm <- function(ctx, ...) {
   )
   if (is.null(ped) || !nrow(ped))
     stop("trajectory_pamm: PED 为空", call. = FALSE)
+  # 丢掉协变量/暴露仍 NA 的行，避免 mgcv “Not enough (non-NA) data”
+  keep_cols <- unique(c("tend", "expo", "ped_status", "offset", intersect(covs, names(ped))))
+  ped <- ped[stats::complete.cases(ped[, keep_cols, drop = FALSE]), , drop = FALSE]
+  if (!nrow(ped))
+    stop("trajectory_pamm: complete.cases 后 PED 为空", call. = FALSE)
 
   fit <- tryCatch(.tpamm_fit_smooth(ped, intersect(covs, names(ped))), error = function(e) {
     cli::cli_alert_danger("trajectory_pamm GAM 失败: {conditionMessage(e)}")

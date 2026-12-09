@@ -79,7 +79,12 @@ weight_sets <- list(
   toxin_max = c(age = 0.15, sex = 0.10, toxin = 0.75),
   base = c(age = 0.35, sex = 0.25, toxin = 0.40),
   age_heavy = c(age = 0.50, sex = 0.20, toxin = 0.30),
-  sex_toxin = c(age = 0.20, sex = 0.35, toxin = 0.45)
+  sex_toxin = c(age = 0.20, sex = 0.35, toxin = 0.45),
+  # 扩围：C/D/E/F 继续扫
+  balanced = c(age = 0.33, sex = 0.33, toxin = 0.34),
+  toxin_mid = c(age = 0.25, sex = 0.25, toxin = 0.50),
+  sex_heavy = c(age = 0.15, sex = 0.50, toxin = 0.35),
+  age_toxin = c(age = 0.40, sex = 0.15, toxin = 0.45)
 )
 if (!wn %in% names(weight_sets)) stop("unknown weights: ", wn)
 wts <- weight_sets[[wn]]

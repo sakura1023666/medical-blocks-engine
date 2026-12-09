@@ -1,11 +1,21 @@
 #!/usr/bin/env python3
-"""ICUAKI R1 (RLoS MAE / strata / deciles) and R2 (patient-cluster AUROC).
+"""ICUAKI supplementary: RLoS absolute error + patient-cluster AUROC.
 
-Reads saved hourly predictions. Does not retrain and does not rewrite Table 1–4 or S1–S9.
-New delivery pieces: Table S10, Table S11, Figure S2.
+Formal Block 78 entry (not /tmp). Reads saved hourly predictions only — no retrain,
+does not rewrite Table 1–4 or S1–S9.
 
-R1 intervals resample stay-level summaries (2,000, seed 42), the same unit as Table S3 MAPE.
-R2 resamples patient identifiers and keeps every stay of a drawn patient.
+Writes into an existing summary_results tree:
+  - Table S10. Remaining length of stay error.xlsx
+  - Table S11. Patient-cluster AUROC.xlsx
+  - Figures/pdf/Figure S2. Remaining length of stay calibration.pdf
+  - Figures/image_information/Figure S2….md
+
+MAE / MAPE intervals: stay-level percentile bootstrap (2,000, seed 42), same unit as Table S3 MAPE.
+Cluster AUROC: resample patient IDs and keep every stay of each drawn patient.
+First-stay sensitivity uses DN=1 extract stay_seq.
+
+Thin CLI: run/dbpool/run_icuaaki_rlos_cluster_supp.py
+Finalize hook: finalize_icuaaki_paper_pub.py → _maybe_append_rlos_cluster_supp
 """
 from __future__ import annotations
 
@@ -578,7 +588,11 @@ def main():
         "Deciles are deciles of the stay-mean predicted remaining stay for MIMIC-IV alone and Pooling on eICU and HiRID "
         "(Figure S2). Deaths are excluded. No model was retrained."
     )
-    s10 = out / "Table S10. Remaining length of stay error.xlsx"
+    # Always write into delivery layout (Tables/ + Figures/{pdf,image_information}/).
+    tables = out / "Tables"
+    figures = out / "Figures"
+    tables.mkdir(parents=True, exist_ok=True)
+    s10 = tables / "Table S10. Remaining length of stay error.xlsx"
     save_table(pd.DataFrame(rows10), s10, "Table S10. Remaining ICU stay error among true ICU survivors", fn10)
     print("wrote", s10, flush=True)
 
@@ -679,7 +693,7 @@ def main():
         "HiRID has one stay per patient, so its cluster and DeLong intervals describe the same units. "
         "Point AUROC values reproduce Table S3. Width uses the unrounded limits, so two intervals that print the same at three decimals can still show a small width change. No model was retrained."
     )
-    s11 = out / "Table S11. Patient-cluster AUROC.xlsx"
+    s11 = tables / "Table S11. Patient-cluster AUROC.xlsx"
     save_table(
         pd.DataFrame(rows11),
         s11,
@@ -733,7 +747,7 @@ def main():
         for sp in ax.spines.values():
             sp.set_linewidth(0.6)
     fig.tight_layout()
-    fig_dir = out / "pdf"
+    fig_dir = figures / "pdf"
     fig_dir.mkdir(parents=True, exist_ok=True)
     fig_path = fig_dir / "Figure S2. Remaining length of stay calibration.pdf"
     fig.savefig(fig_path, format="pdf")
@@ -769,7 +783,7 @@ def main():
         "- 对照：MIMIC-IV alone 与 AmsterdamUMC+MIMIC-IV pooling\n"
         "- 是否拼图：单页双面板\n"
     )
-    md_dir = out / "image_information"
+    md_dir = figures / "image_information"
     md_dir.mkdir(parents=True, exist_ok=True)
     (md_dir / "Figure S2. Remaining length of stay calibration.md").write_text(md, encoding="utf-8")
 
@@ -795,7 +809,9 @@ def main():
             {"arm": a, "db": b, "mae_h": m, "mape": p, "n": n} for a, b, m, p, n in overall_store
         ],
     }
-    (out / "r1r2_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_dir = out / "_internal"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    (meta_dir / "rlos_mae_cluster_auroc_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print("DONE", out, flush=True)
 
 

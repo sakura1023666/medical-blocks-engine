@@ -29,11 +29,28 @@ source("configs/indices/composite_index_vars.R")
 source("Blocks/26_trajectory/30block_trajectory_pamm.R")
 
 Sys.setenv(SMOKE_NO_FEISHU = "1", MEDICAL_BLOCKS_AUTO_PUB_QC = "0")
-source("configs/config_trajectory_prognosis_copd_jlcm_batch.R")
-config$feishu$enable <- FALSE
 
 ix <- .get("--index", "GPR")
 proj <- .get("--proj", "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
+if (!dir.exists(proj) && grepl("^[Gg]:/", proj)) {
+  alt <- sub("^[Gg]:", "/mnt/g", proj)
+  if (dir.exists(alt)) proj <- alt
+}
+.cfg_cli <- .get("--config", "")
+.cfg_use <- if (nzchar(.cfg_cli) && file.exists(.cfg_cli)) {
+  .cfg_cli
+} else if (grepl("41_AP|/AP/|ap_mimic", proj, ignore.case = TRUE)) {
+  "configs/config_trajectory_prognosis_ap_mimic_jlcm_batch.R"
+} else if (grepl("67_AHF|AHF", proj, ignore.case = TRUE)) {
+  "configs/config_trajectory_prognosis_ahf_jlcm_batch.R"
+} else {
+  "configs/config_trajectory_prognosis_copd_jlcm_batch.R"
+}
+source(.cfg_use)
+config$feishu$enable <- FALSE
+if (is.null(config$project)) config$project <- list()
+config$project$output_dir <- proj
+
 ck_root <- file.path(proj, "checkpoints/by_index", ix)
 out_root <- file.path(proj, paste0("by_index/\u3010success\u3011", ix))
 if (!dir.exists(out_root)) stop("缺少指标根: ", out_root)
@@ -94,5 +111,16 @@ config$trajectory_jlcm$index_vars <- ix
 }
 
 .run_one("mimic")
-.run_one("eicu")
-cli::cli_alert_success("PAMM Fig5/6 重跑完成（{ix}）")
+.has_eicu <- dir.exists(file.path(out_root, "eicu")) && (
+  file.exists(file.path(ck_root, "eicu", "trajectory_pamm.rds")) ||
+    file.exists(file.path(ck_root, "eicu", "trajectory_km_class.rds")) ||
+    file.exists(file.path(ck_root, "eicu", "imputation.rds"))
+)
+if (isTRUE(.has_eicu)) {
+  tryCatch(.run_one("eicu"), error = function(e) {
+    cli::cli_alert_warning("eICU PAMM 跳过: {conditionMessage(e)}")
+  })
+} else {
+  cli::cli_alert_warning("无 eICU → 仅重跑 MIMIC PAMM（Fig5）")
+}
+cli::cli_alert_success("PAMM 重跑完成（{ix}）")

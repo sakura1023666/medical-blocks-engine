@@ -1,8 +1,11 @@
 ###############################################################################
 # table3_class_subgroup_forests — unit 级 Table3 / 亚组森林草稿
+# register_block: "table3_class_subgroup_forests"
 # 发表 Table3（Class2 ref wide）→ ckm_stroke_build_table3_subgroup()
 # 发表 Fig S2/S3 Free-Statistics → ckm_stroke_forest_free_stats()
-# 定稿入口：run/cum_egdr_kmeans_ckm/rebuild_publication.R
+#   （内部 .ckm_forest_pub_glyphs：kg/m²、≥、en-dash、95% CI；禁 ASCII 降级）
+# 定稿入口：run/cum_egdr_kmeans_ckm/rebuild_publication*.R
+# 默认连续亚组 per 1 unit（scale=unit）；禁无据写 1-SD
 ###############################################################################
 
 block_table3_class_subgroup_forests <- function(ctx, ...) {

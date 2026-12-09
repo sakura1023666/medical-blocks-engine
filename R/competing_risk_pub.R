@@ -83,6 +83,8 @@
                                       methods = NULL,
                                       footnote = NULL,
                                       dual_section = FALSE) {
+  # Lai 2025 Fig2/5/7/9：横版紧凑森林；斑马底色；参照行留空；线性 HR 轴；
+  # HR 文案 "1.35(0.97-1.88)"（无空格）。
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
   title <- gsub("_", " ", title, fixed = TRUE)
   footnote <- if (!is.null(footnote)) .competing_scrub_footnote_display(footnote) else footnote
@@ -91,37 +93,35 @@
   } else {
     "serif"
   }
-  # Times 系衬线；裸 pdf()+Helvetica 禁止（pub_times_new_roman）
-  .fh <- if (isTRUE(dual_section)) 12.5 else 10
-  if (exists("pipeline_pdf_device", mode = "function")) {
-    pipeline_pdf_device(outfile, width = 13.2, height = .fh)
-  } else {
-    grDevices::pdf(outfile, width = 13.2, height = .fh, family = .ff)
-  }
-  on.exit(dev.off(), add = TRUE)
-  par(family = .ff)
   if (is.null(tab) || !nrow(tab) || !"HR" %in% names(tab)) {
-    plot.new(); title(main = paste0(title, "\n(no data)")); return(invisible(NULL))
+    if (exists("pipeline_pdf_device", mode = "function")) pipeline_pdf_device(outfile, 10, 4)
+    else grDevices::pdf(outfile, width = 10, height = 4, family = .ff)
+    on.exit(dev.off(), add = TRUE)
+    plot.new(); title(main = paste0(title, "\n(no data)"))
+    return(invisible(NULL))
   }
-  d <- tab
+  d <- as.data.frame(tab)
   if (!"horizon" %in% names(d)) d$horizon <- 28L
   d$HR <- suppressWarnings(as.numeric(d$HR))
   d$lo <- suppressWarnings(as.numeric(d$HR_low %||% NA_real_))
   d$hi <- suppressWarnings(as.numeric(d$HR_high %||% NA_real_))
   d$p  <- suppressWarnings(as.numeric(d$p %||% NA_real_))
-  # 剔除非有限 HR（cox 发散）
   ok <- is.finite(d$HR) & is.finite(d$lo) & is.finite(d$hi)
   d <- d[ok, , drop = FALSE]
   keep <- grepl(term_pat, d$term, ignore.case = TRUE)
   if (any(keep)) d <- d[keep, , drop = FALSE]
-  if (!nrow(d)) { plot.new(); title(main = paste0(title, "\n(no finite exposure terms)")); return(invisible(NULL)) }
+  if (!nrow(d)) {
+    if (exists("pipeline_pdf_device", mode = "function")) pipeline_pdf_device(outfile, 10, 4)
+    else grDevices::pdf(outfile, width = 10, height = 4, family = .ff)
+    on.exit(dev.off(), add = TRUE)
+    plot.new(); title(main = paste0(title, "\n(no finite exposure terms)"))
+    return(invisible(NULL))
+  }
 
   d$level <- sub(".*?((Q[1-4])|(T[0-9]+)|(Decreasing|Stable|Increasing)).*", "\\1", d$term, ignore.case = TRUE)
   if (any(grepl("^Q", d$level))) {
     levels_order <- c("Q1", "Q2", "Q3", "Q4"); ref_lv <- "Q1"
   } else if (any(grepl("^T", d$level, ignore.case = TRUE))) {
-    # 轨迹项只含非参考水平（T2..Tk），参考类 T1 不出现在模型项中；
-    # 必须显式补出 T1 作为参考，否则会把 T2 误当参考跳过 → 图空白。
     nums <- suppressWarnings(as.integer(sub("^[Tt]", "", d$level)))
     nums <- nums[is.finite(nums)]
     kmax <- if (length(nums)) max(nums) else 2L
@@ -130,31 +130,39 @@
     levels_order <- c("Decreasing", "Stable", "Increasing"); ref_lv <- "Decreasing"
   }
   horizons <- as.integer(horizons)
+  hz_lab <- function(h) {
+    if (identical(as.integer(h), max(as.integer(horizons)))) {
+      if (h >= 365L) "Overall follow-up duration" else paste0(h, "-day")
+    } else {
+      paste0(h, "-day")
+    }
+  }
 
   if (isTRUE(dual_section) && "method" %in% names(d) && "model_id" %in% names(d)) {
-    # Competing M1-3 + Standard M4-6
     sections <- list(
       list(title = "Competing risk Cox regression", ids = 1:3),
       list(title = "Cox proportional hazards regression", ids = 4:6)
     )
   } else if (isTRUE(dual_section) && "method" %in% names(d)) {
     sections <- list(
-      list(title = "Fine-Gray competing risk regression", method = "competing", models = c("Model 1", "Model 2", "Model 3")),
-      list(title = "Standard Cox regression", method = "standard", models = c("Model 4", "Model 5", "Model 6"))
+      list(title = "Competing risk Cox regression", method = "competing",
+           models = c("Model 1", "Model 2", "Model 3")),
+      list(title = "Cox proportional hazards regression", method = "standard",
+           models = c("Model 4", "Model 5", "Model 6"))
     )
   } else {
-    # 仅 Competing M1-3（Fig2/7）
-    if ("model_id" %in% names(d)) d <- d[d$model_id %in% 1:3 | d$model %in% c("Model 1", "Model 2", "Model 3"), , drop = FALSE]
+    if ("model_id" %in% names(d)) {
+      d <- d[d$model_id %in% 1:3 | d$model %in% c("Model 1", "Model 2", "Model 3"), , drop = FALSE]
+    }
     sections <- list(list(title = NULL, ids = 1:3, models = c("Model 1", "Model 2", "Model 3")))
   }
 
-  # 构建行
   row_df <- do.call(rbind, lapply(sections, function(sec) {
     rows <- list()
     if (!is.null(sec$title)) {
       rows[[length(rows) + 1L]] <- data.frame(
         section = sec$title, model = NA_character_, level = NA_character_,
-        is_section = TRUE, is_header = FALSE, stringsAsFactors = FALSE
+        is_section = TRUE, is_header = FALSE, zebra = FALSE, stringsAsFactors = FALSE
       )
     }
     mods <- if (!is.null(sec$ids) && "model_id" %in% names(d)) {
@@ -165,12 +173,13 @@
     for (m in mods) {
       rows[[length(rows) + 1L]] <- data.frame(
         section = sec$title %||% "", model = m, level = NA_character_,
-        is_section = FALSE, is_header = TRUE, stringsAsFactors = FALSE
+        is_section = FALSE, is_header = TRUE, zebra = FALSE, stringsAsFactors = FALSE
       )
-      for (lv in levels_order) {
+      for (j in seq_along(levels_order)) {
         rows[[length(rows) + 1L]] <- data.frame(
-          section = sec$title %||% "", model = m, level = lv,
-          is_section = FALSE, is_header = FALSE, stringsAsFactors = FALSE
+          section = sec$title %||% "", model = m, level = levels_order[[j]],
+          is_section = FALSE, is_header = FALSE,
+          zebra = (j %% 2L == 0L), stringsAsFactors = FALSE
         )
       }
     }
@@ -180,35 +189,60 @@
   n_row <- nrow(row_df)
   y_at <- rev(seq_len(n_row))
   n_h <- length(horizons)
-  widths <- c(2.0, rep(c(2.0, 1.55, 0.65), n_h))
+  # Lai 横版：宽而扁；行高紧凑
+  page_w <- 17.2
+  page_h <- max(4.8, min(12.5, 0.28 * n_row + 2.4))
+  if (exists("pipeline_pdf_device", mode = "function")) {
+    pipeline_pdf_device(outfile, width = page_w, height = page_h)
+  } else {
+    grDevices::pdf(outfile, width = page_w, height = page_h, family = .ff)
+  }
+  on.exit(dev.off(), add = TRUE)
+  par(family = .ff)
+
+  widths <- c(1.55, rep(c(2.15, 1.55, 0.72), n_h))
   layout(matrix(seq_len(1L + 3L * n_h), nrow = 1L), widths = widths)
-  op <- par(mar = c(4.2, 0.15, 3.2, 0.15), oma = c(2.8, 0, 0.5, 0))
+  op <- par(mar = c(3.6, 0.12, 3.0, 0.12), oma = c(2.6, 0.2, 0.35, 0.2))
   on.exit(par(op), add = TRUE)
+
+  col_sec <- "#D0D0D0"
+  col_hdr <- "#E6E6E6"
+  col_zebra <- "#F2F2F2"
+
+  .shade_row <- function(i, xmin, xmax) {
+    if (isTRUE(row_df$is_section[i])) {
+      rect(xmin, y_at[i] - 0.5, xmax, y_at[i] + 0.5, col = col_sec, border = NA)
+    } else if (isTRUE(row_df$is_header[i])) {
+      rect(xmin, y_at[i] - 0.5, xmax, y_at[i] + 0.5, col = col_hdr, border = NA)
+    } else if (isTRUE(row_df$zebra[i])) {
+      rect(xmin, y_at[i] - 0.5, xmax, y_at[i] + 0.5, col = col_zebra, border = NA)
+    }
+  }
 
   # 左标签
   plot(1, type = "n", xlim = c(0, 1), ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
   for (i in seq_len(n_row)) {
+    .shade_row(i, 0, 1)
     if (isTRUE(row_df$is_section[i])) {
-      rect(0, y_at[i] - 0.5, 1, y_at[i] + 0.5, col = "#D9D9D9", border = NA)
-      text(0.02, y_at[i], row_df$section[i], adj = 0, font = 2, cex = 0.78)
+      text(0.02, y_at[i], row_df$section[i], adj = 0, font = 2, cex = 0.92)
     } else if (isTRUE(row_df$is_header[i])) {
-      rect(0, y_at[i] - 0.5, 1, y_at[i] + 0.5, col = "#E8E8E8", border = NA)
-      text(0.06, y_at[i], row_df$model[i], adj = 0, font = 2, cex = 0.82)
+      text(0.06, y_at[i], row_df$model[i], adj = 0, font = 2, cex = 0.95)
     } else {
-      text(0.18, y_at[i], row_df$level[i], adj = 0, cex = 0.72)
+      text(0.18, y_at[i], row_df$level[i], adj = 0, cex = 0.88)
     }
   }
-  mtext("Model", side = 3, line = 0.4, font = 2, cex = 0.85, adj = 0)
+  mtext("Model", side = 3, line = 0.55, font = 2, cex = 1.05, adj = 0)
 
   .lookup <- function(m, h, lv, section_title = NULL) {
     mid <- suppressWarnings(as.integer(sub("Model\\s*", "", m)))
     hit <- rep(TRUE, nrow(d))
     if ("model_id" %in% names(d) && is.finite(mid)) hit <- hit & d$model_id == mid
     else hit <- hit & grepl(paste0("^", gsub("([()])", "\\\\\\1", m), "$"), d$model)
-    hit <- hit & d$horizon == h & grepl(paste0(lv, "$"), d$level, ignore.case = TRUE)
+    hit <- hit & d$horizon == h & grepl(paste0("^", lv, "$"), d$level, ignore.case = TRUE)
     if (!is.null(section_title) && grepl("Competing", section_title) && "method" %in% names(d))
       hit <- hit & d$method == "competing"
-    if (!is.null(section_title) && grepl("proportional|Standard", section_title, ignore.case = TRUE) && "method" %in% names(d))
+    if (!is.null(section_title) && grepl("proportional|Standard", section_title, ignore.case = TRUE) &&
+        "method" %in% names(d))
       hit <- hit & d$method == "standard"
     if (!any(hit)) return(NULL)
     d[which(hit)[1L], , drop = FALSE]
@@ -217,49 +251,45 @@
   for (hi in seq_along(horizons)) {
     h <- horizons[hi]
     sub_h <- d[d$horizon == h, , drop = FALSE]
-    xlim <- range(c(0.5, 1, sub_h$lo, sub_h$hi), na.rm = TRUE)
-    if (!all(is.finite(xlim))) xlim <- c(0.5, 3)
-    xlim <- c(max(0.05, xlim[1] * 0.85), xlim[2] * 1.15)
+    # Lai：线性 HR 轴（非 log）
+    xmax <- suppressWarnings(max(c(2, sub_h$hi), na.rm = TRUE))
+    if (!is.finite(xmax) || xmax < 1.5) xmax <- 2
+    xmax <- ceiling(xmax * 1.05 * 2) / 2
+    xlim <- c(0, xmax)
 
-    plot(1, type = "n", xlim = xlim, ylim = c(0.5, n_row + 0.5), log = "x", axes = FALSE, xlab = "", ylab = "")
-    abline(v = 1, lty = 2, col = "grey50")
-    axis(1, cex.axis = 0.65)
+    plot(1, type = "n", xlim = xlim, ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
+    for (i in seq_len(n_row)) .shade_row(i, xlim[1], xlim[2])
+    abline(v = 1, lty = 2, col = "grey45", lwd = 1)
+    axis(1, cex.axis = 0.78)
     for (i in seq_len(n_row)) {
-      if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) {
-        col <- if (isTRUE(row_df$is_section[i])) "#D9D9D9" else "#E8E8E8"
-        rect(10^par("usr")[1], y_at[i] - 0.5, 10^par("usr")[2], y_at[i] + 0.5, col = col, border = NA)
-        next
-      }
+      if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) next
       lv <- row_df$level[i]
       if (identical(lv, ref_lv)) next
       rr <- .lookup(row_df$model[i], h, lv, row_df$section[i])
       if (is.null(rr) || !is.finite(rr$HR[1])) next
-      arrows(rr$lo[1], y_at[i], rr$hi[1], y_at[i], code = 3, angle = 90, length = 0.035, lwd = 1.15)
-      points(rr$HR[1], y_at[i], pch = 15, cex = 1.05)
+      arrows(rr$lo[1], y_at[i], rr$hi[1], y_at[i], code = 3, angle = 90, length = 0.03, lwd = 1.2)
+      points(rr$HR[1], y_at[i], pch = 15, cex = 0.95)
     }
-    mtext(paste0(h, "-day"), side = 3, line = 1.35, font = 2, cex = 0.88)
-    mtext("HR", side = 3, line = 0.15, cex = 0.65)
+    mtext(hz_lab(h), side = 3, line = 1.45, font = 2, cex = 0.95)
+    mtext("HR", side = 3, line = 0.25, cex = 0.78)
 
     plot(1, type = "n", xlim = c(0, 1), ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
-    mtext(sprintf("HR%d (95%% CI)", hi), side = 3, line = 0.4, font = 2, cex = 0.68)
+    for (i in seq_len(n_row)) .shade_row(i, 0, 1)
+    mtext(sprintf("HR%d (95%% CI)", hi), side = 3, line = 0.55, font = 2, cex = 0.82)
     for (i in seq_len(n_row)) {
-      if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) {
-        col <- if (isTRUE(row_df$is_section[i])) "#D9D9D9" else "#E8E8E8"
-        rect(0, y_at[i] - 0.5, 1, y_at[i] + 0.5, col = col, border = NA); next
-      }
-      if (identical(row_df$level[i], ref_lv)) { text(0.5, y_at[i], "Reference", cex = 0.65); next }
+      if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) next
+      # Lai：参照行完全留空（不写 Reference）
+      if (identical(row_df$level[i], ref_lv)) next
       rr <- .lookup(row_df$model[i], h, row_df$level[i], row_df$section[i])
       if (is.null(rr) || !is.finite(rr$HR[1])) next
-      text(0.5, y_at[i], sprintf("%.2f (%.2f-%.2f)", rr$HR[1], rr$lo[1], rr$hi[1]), cex = 0.58)
+      text(0.5, y_at[i], sprintf("%.2f(%.2f-%.2f)", rr$HR[1], rr$lo[1], rr$hi[1]), cex = 0.78)
     }
 
     plot(1, type = "n", xlim = c(0, 1), ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
-    mtext(sprintf("P%d", hi), side = 3, line = 0.4, font = 2, cex = 0.68)
+    for (i in seq_len(n_row)) .shade_row(i, 0, 1)
+    mtext(sprintf("P%d", hi), side = 3, line = 0.55, font = 2, cex = 0.82)
     for (i in seq_len(n_row)) {
-      if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) {
-        col <- if (isTRUE(row_df$is_section[i])) "#D9D9D9" else "#E8E8E8"
-        rect(0, y_at[i] - 0.5, 1, y_at[i] + 0.5, col = col, border = NA); next
-      }
+      if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) next
       if (identical(row_df$level[i], ref_lv)) next
       rr <- .lookup(row_df$model[i], h, row_df$level[i], row_df$section[i])
       if (is.null(rr) || !is.finite(rr$p[1])) next
@@ -268,19 +298,19 @@
       } else {
         format(signif(rr$p[1], 3), scientific = FALSE)
       }
-      text(0.5, y_at[i], p_txt, cex = 0.52)
+      text(0.5, y_at[i], p_txt, cex = 0.78)
     }
   }
-  mtext(title, side = 3, outer = TRUE, line = -1.0, font = 2, cex = 0.95)
+
+  # 图题放脚注区（Lai 图面本身无大标题；文件名/图注承担题名）
   if (!is.null(footnote) && nzchar(footnote)) {
     fn <- as.character(footnote)[1L]
-    # 长脚注拆两行，避免 Figure 5/9 被截断
-    if (nchar(fn) > 140L && grepl(" \\| ", fn)) {
-      parts <- strsplit(fn, " \\| ", perl = TRUE)[[1L]]
-      mtext(parts[[1L]], side = 1, outer = TRUE, line = 0.85, cex = 0.58, adj = 0)
-      mtext(paste(parts[-1L], collapse = " | "), side = 1, outer = TRUE, line = 1.75, cex = 0.58, adj = 0)
+    if (nchar(fn) > 160L) {
+      cut <- max(60L, min(160L, max(gregexpr(", ", substr(fn, 1, 160))[[1L]])))
+      mtext(substr(fn, 1, cut), side = 1, outer = TRUE, line = 0.7, cex = 0.62, adj = 0)
+      mtext(substr(fn, cut + 1L, nchar(fn)), side = 1, outer = TRUE, line = 1.55, cex = 0.62, adj = 0)
     } else {
-      mtext(fn, side = 1, outer = TRUE, line = 1.4, cex = 0.58, adj = 0)
+      mtext(fn, side = 1, outer = TRUE, line = 1.1, cex = 0.62, adj = 0)
     }
   }
   invisible(NULL)
@@ -302,21 +332,47 @@
 }
 
 #' Figure 3: 2×3 RCS（主事件 7/14/28 + 死亡 7/14/28），可带 Model3 协变量
+#' 双库统一版式：面板标题 A) CRRT — 7-day；xlab=index_lab；ylab=HR；红色 CI 带
 .competing_pub_rcs_grid <- function(data, index_var, time_var, event_col,
                                     primary, death, horizons = c(7, 14, 28),
                                     covs = character(0), title, outfile,
-                                    primary_lab = "Diabetes") {
+                                    primary_lab = "Diabetes",
+                                    death_lab = "Mortality",
+                                    index_lab = NULL) {
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
-  .competing_pdf_open(outfile, width = 11, height = 7.2)
+  .competing_pdf_open(outfile, width = 11.0, height = 7.2)
   on.exit(dev.off(), add = TRUE)
-  op <- par(mfrow = c(2, 3), mar = c(4, 4, 2.5, 1))
+  op <- par(
+    mfrow = c(2, 3),
+    mar = c(4.0, 3.6, 2.4, 0.6),
+    oma = c(0.15, 0.15, 0.15, 0.15),
+    mgp = c(2.0, 0.6, 0),
+    tcl = -0.3,
+    bty = "l"
+  )
   on.exit(par(op), add = TRUE)
   primary_lab <- as.character(primary_lab %||% "Diabetes")[1L]
   if (!nzchar(primary_lab)) primary_lab <- "Diabetes"
+  death_lab <- as.character(death_lab %||% "Mortality")[1L]
+  if (!nzchar(death_lab)) death_lab <- "Mortality"
+  if (is.null(index_lab) || !nzchar(as.character(index_lab)[1L])) {
+    iv <- as.character(index_var)[1L]
+    index_lab <- if (grepl("(?i)^baseline[_ ]?gar$", iv)) {
+      "GAR"
+    } else if (exists("pipeline_display_label", mode = "function")) {
+      pipeline_display_label(iv)
+    } else {
+      gsub("_", " ", iv)
+    }
+  }
+  idx_lab <- as.character(index_lab)[1L]
   panels <- list(
     list(cause = primary, lab = primary_lab, letters = c("A", "B", "C")),
-    list(cause = death, lab = "Mortality", letters = c("D", "E", "F"))
+    list(cause = death, lab = death_lab, letters = c("D", "E", "F"))
   )
+  # 与 MIMIC 交付 RCS 同色：深红曲线 + 浅红 CI
+  col_line <- "#B03A2E"
+  col_band <- grDevices::adjustcolor(col_line, 0.22)
   for (pn in panels) {
     for (i in seq_along(horizons)) {
       h <- horizons[i]
@@ -330,16 +386,16 @@
       use_covs <- intersect(covs, names(d))
       keep <- c(index_var, time_var, "evt", use_covs)
       dd <- d[stats::complete.cases(d[keep]), , drop = FALSE]
-      lab <- sprintf("%s) %s — %d-day", pn$letters[i], pn$lab, h)
+      lab <- sprintf("%s) %s — %d-day", pn$letters[i], pn$lab, as.integer(h))
       if (nrow(dd) < 40L || !requireNamespace("survival", quietly = TRUE)) {
-        plot.new(); title(main = lab); next
+        plot.new(); title(main = lab, cex.main = 1.05); next
       }
       rhs <- paste(c(paste0("splines::ns(", index_var, ", df=3)"), use_covs), collapse = " + ")
       fit <- tryCatch(
         survival::coxph(as.formula(paste0("Surv(", time_var, ", evt) ~ ", rhs)), data = dd),
         error = function(e) NULL
       )
-      if (is.null(fit)) { plot.new(); title(main = lab); next }
+      if (is.null(fit)) { plot.new(); title(main = lab, cex.main = 1.05); next }
       xx <- seq(stats::quantile(dd[[index_var]], 0.05, na.rm = TRUE),
                 stats::quantile(dd[[index_var]], 0.95, na.rm = TRUE), length.out = 80)
       nd <- as.data.frame(matrix(NA, nrow = length(xx), ncol = length(use_covs) + 1L))
@@ -350,20 +406,88 @@
         else nd[[cv]] <- names(sort(table(dd[[cv]]), decreasing = TRUE))[1]
       }
       pr <- tryCatch(predict(fit, newdata = nd, type = "lp", se.fit = TRUE), error = function(e) NULL)
-      if (is.null(pr)) { plot.new(); title(main = lab); next }
-      ref <- which.min(abs(xx - median(dd[[index_var]], na.rm = TRUE)))
+      if (is.null(pr)) { plot.new(); title(main = lab, cex.main = 1.05); next }
+      ref_x <- stats::median(dd[[index_var]], na.rm = TRUE)
+      ref <- which.min(abs(xx - ref_x))
       hr <- exp(pr$fit - pr$fit[ref])
       lo <- exp((pr$fit - 1.96 * pr$se.fit) - pr$fit[ref])
       hi <- exp((pr$fit + 1.96 * pr$se.fit) - pr$fit[ref])
       yr <- range(c(lo, hi, 1), na.rm = TRUE)
-  if (!all(is.finite(yr)) || diff(yr) == 0) yr <- c(0.5, 2)
-  plot(xx, hr, type = "l", lwd = 2, col = "#C0392B", xlab = index_var, ylab = "HR",
-       main = lab, ylim = yr, cex.main = 0.95)
-      polygon(c(xx, rev(xx)), c(lo, rev(hi)), col = grDevices::adjustcolor("#C0392B", 0.2), border = NA)
-      lines(xx, hr, lwd = 2, col = "#C0392B")
-      abline(h = 1, lty = 2, col = "grey40")
+      if (!all(is.finite(yr)) || diff(yr) == 0) yr <- c(0.5, 2)
+      plot(xx, hr, type = "n", xlab = idx_lab, ylab = "HR",
+           main = lab, ylim = yr, cex.main = 1.05, cex.lab = 1.0, cex.axis = 0.9,
+           las = 1)
+      polygon(c(xx, rev(xx)), c(lo, rev(hi)), col = col_band, border = NA)
+      lines(xx, hr, lwd = 2.2, col = col_line)
+      abline(h = 1, lty = 2, col = "grey50")
     }
   }
+  invisible(NULL)
+}
+
+#' Figure 6: 轨迹日均曲线（纵轴只跟各组日均，不被个体极端值撑开）
+.competing_pub_trajectory_curves <- function(long, traj_map, id_col = "id",
+                                             day_col = "day", value_col = "value",
+                                             traj_col = "GAR_trajectory",
+                                             index_lab = "GAR", title, outfile,
+                                             group_levels = c("Decreasing", "Increasing", "Stable"),
+                                             xlab = "Day",
+                                             show_title = TRUE) {
+  dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
+  .competing_pdf_open(outfile, width = 7.5, height = 5.5)
+  on.exit({ if (grDevices::dev.cur() > 1) try(grDevices::dev.off(), silent = TRUE) }, add = TRUE)
+  long <- as.data.frame(long)
+  traj_map <- as.data.frame(traj_map)
+  need_l <- c(id_col, day_col, value_col)
+  need_t <- c(id_col, traj_col)
+  if (!all(need_l %in% names(long)) || !all(need_t %in% names(traj_map))) {
+    plot.new(); title(main = paste0(title, "\n(missing columns)")); return(invisible(NULL))
+  }
+  m <- unique(traj_map[, need_t, drop = FALSE])
+  long2 <- merge(long[, need_l, drop = FALSE], m, by = id_col, all.x = TRUE)
+  long2 <- long2[!is.na(long2[[traj_col]]) & is.finite(long2[[day_col]]) &
+                   is.finite(long2[[value_col]]), , drop = FALSE]
+  if (!nrow(long2)) {
+    plot.new(); title(main = paste0(title, "\n(no trajectory data)")); return(invisible(NULL))
+  }
+  # 去掉极端值对日均的拉动（展示层；不改轨迹分型）
+  q <- stats::quantile(long2[[value_col]], c(0.01, 0.99), na.rm = TRUE)
+  if (all(is.finite(q)) && q[2] > q[1]) {
+    long2[[value_col]] <- pmin(pmax(long2[[value_col]], q[1]), q[2])
+  }
+  present <- unique(as.character(long2[[traj_col]]))
+  groups <- group_levels[group_levels %in% present]
+  if (!length(groups)) groups <- sort(present)
+  long2[[traj_col]] <- factor(as.character(long2[[traj_col]]), levels = groups)
+  # 与 MIMIC 交付一致的 Dark 3 三色
+  cols <- grDevices::hcl.colors(max(3L, length(groups)), "Dark 3")[seq_along(groups)]
+  agg_list <- lapply(groups, function(g) {
+    sub <- long2[long2[[traj_col]] == g, , drop = FALSE]
+    if (!nrow(sub)) return(NULL)
+    stats::aggregate(sub[[value_col]], by = list(day = sub[[day_col]]), FUN = mean, na.rm = TRUE)
+  })
+  names(agg_list) <- groups
+  curve_vals <- unlist(lapply(agg_list, function(a) if (is.null(a)) NULL else a$x), use.names = FALSE)
+  yr <- range(curve_vals, na.rm = TRUE)
+  if (!all(is.finite(yr)) || diff(yr) == 0) yr <- range(long2[[value_col]], na.rm = TRUE)
+  if (!all(is.finite(yr)) || diff(yr) == 0) yr <- c(0, 1)
+  pad <- max(diff(yr) * 0.08, 1)
+  yr <- c(yr[1] - pad, yr[2] + pad)
+  xr <- range(long2[[day_col]], na.rm = TRUE)
+  if (!all(is.finite(xr))) xr <- c(1, 28)
+  top_mar <- if (isTRUE(show_title) && nzchar(as.character(title %||% "")[1L])) 3.0 else 1.2
+  op <- par(mar = c(4.2, 4.0, top_mar, 1.2), family = if (exists("resolve_plot_font_family", mode = "function")) resolve_plot_font_family() else "serif", bty = "l")
+  on.exit(par(op), add = TRUE)
+  plot(1, type = "n", xlim = xr, ylim = yr,
+       xlab = xlab, ylab = index_lab,
+       main = if (isTRUE(show_title)) title else "",
+       cex.main = 1.1, cex.lab = 1.05, las = 1)
+  for (i in seq_along(groups)) {
+    agg <- agg_list[[i]]
+    if (is.null(agg) || !nrow(agg)) next
+    lines(agg$day, agg$x, col = cols[i], lwd = 2.4)
+  }
+  legend("topright", legend = groups, col = cols, lty = 1, lwd = 2.4, bty = "n", cex = 0.95)
   invisible(NULL)
 }
 

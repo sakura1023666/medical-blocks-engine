@@ -15,7 +15,9 @@
 | Table1 Multi-centric N=care_site | `finalize_easl_paper_pub.py` / pack `LIVER_TABLE1_FOOTNOTE` |
 | 禁下划线 + Times | `python/pub_xlsx_scrub_display.py` |
 | ULN 三联 pack | `Blocks/78_…/scripts/pack_uln_triple_summary.py` |
-| 复用地图 | `docs/reuse/2026-10-26-dbpool-delivery-midterm-reuse-map.md` |
+| **ICUAKI Table S10/S11 + Fig S2**（RLoS MAE + 患者聚类 AUROC；不重训） | `eval_icuaaki_rlos_mae_cluster_auroc.py` ← `run/dbpool/run_icuaaki_rlos_cluster_supp.py`；`finalize_icuaaki_paper_pub` 挂点 |
+| **ICUAKI 交付 P0 assert** | `dbpool_pub_p0_assert.py`（分母链 / equal-n / hour-5 / 存活者 MAPE / boot 2k / S9 / TPC） |
+| 复用地图 | `docs/reuse/2026-10-26-dbpool-delivery-midterm-reuse-map.md`；ICUAKI S10/S11：`docs/reuse/2026-12-07-icuaaki-rlos-mae-cluster-auroc-reuse-map.md` |
 
 ## 铁律
 
@@ -26,7 +28,8 @@
 5. **训练规模图 ↔ 策略表**：末点 AUROC/MAPE 与对应 Table 3 / S4/S6/S8 **Generalization · MIMIC 单训列**锁链；禁止拿 specialization 行（如 0.85）当图末点。
 6. **软件清单**：只列本分析路径包；dbpool 踢 mice/jstable/survival/cmprsk；TCF 注句仅 TCF 课题。
 7. **Multi-centric N**：eICU = analytic 队列 `care_site` nunique（非客户代号、非全文 208 家默认）。
-8. **一次性脚本**：`/tmp`、结果盘 hotfix 用完进 `_archive_oneoff/`；可复用逻辑回写本表入口。
+8. **一次性脚本**：`/tmp`、结果盘 hotfix 用完进 `_archive_oneoff/`；可复用逻辑回写本表入口。禁止复活 `_archive_oneoff/repair_icuaaki_units_p0_gate.py`。
+9. **ICUAKI 补充表号**：S10=RLoS 绝对误差；S11=患者聚类 AUROC；Fig S2=剩余住院十分位校准（≠ Fig3 死亡校准）。MAPE/MAE 区间写 **stay-level** bootstrap；真正按患者聚类只在 S11。
 
 ## 新课题检查
 

@@ -40,7 +40,8 @@ trajectory_fcimb_methods_lines <- function(
     formula_line = NULL,
     disease_lab = NULL,
     boot_n = 2000L,
-    perm_n = 2000L) {
+    perm_n = 2000L,
+    single_db = FALSE) {
   ix <- as.character(index_lab %||% "Index")[1L]
   .disease <- {
     dl <- as.character(disease_lab %||% "")[1L]
@@ -75,14 +76,18 @@ trajectory_fcimb_methods_lines <- function(
   .cov_default_ahf <- c("APSIII", "CHARLSON", "Weight", "HR")
   covars <- as.character(covars %||% character(0))
   covars <- covars[nzchar(covars)]
-  # 调用方若仍传 COPD 默认协变量，AHF 指标强制改用 AHF 锁集
-  if (!length(covars) || (.is_ahf && identical(
+  # 调用方若仍传 COPD 默认协变量，AHF 指标强制改用 AHF 锁集；单库勿回退 CHARLSON 模板
+  if (!isTRUE(single_db) && (!length(covars) || (.is_ahf && identical(
     sort(gsub(" ", "", covars, fixed = TRUE)),
     sort(gsub(" ", "", .cov_default_wpr, fixed = TRUE))
-  ))) {
+  )))) {
     covars <- if (.is_ahf) .cov_default_ahf else .cov_default_wpr
   }
-  cov_txt <- paste(vapply(covars, .disp_cov, character(1)), collapse = ", ")
+  cov_txt <- if (length(covars)) {
+    paste(vapply(covars, .disp_cov, character(1)), collapse = ", ")
+  } else {
+    "see Model 2 footnotes in the inferential tables"
+  }
   formula_line <- as.character(formula_line %||% "")[1L]
   if (!nzchar(formula_line)) {
     if (identical(toupper(ix), "WPR")) {
@@ -94,11 +99,19 @@ trajectory_fcimb_methods_lines <- function(
         "eGFR = CKD-EPI creatinine equation from daily creatinine (mL/min/1.73 m²); ",
         "components excluded from adjustment models."
       )
+    } else if (identical(toupper(ix), "FIB4") || identical(ix, "FIB-4")) {
+      formula_line <- paste0(
+        "FIB-4 = (Age [years] × AST [U/L]) / (Platelet count [×10⁹/L] × √ALT [U/L]); ",
+        "components excluded from adjustment models."
+      )
     } else {
       formula_line <- sprintf("%s formula: see composite index library / Methods footnotes.", ix_disp)
     }
   }
-  .cov_extra <- if (.is_ahf) {
+  .single <- isTRUE(single_db)
+  .cov_extra <- if (.single) {
+    "PAMM gam terms match this set. Exposure formula components were excluded from adjustment models."
+  } else if (.is_ahf) {
     "Both databases share this locked adjustment set. PAMM gam terms match this set. Exposure components were not entered as covariates."
   } else {
     paste0(
@@ -107,16 +120,25 @@ trajectory_fcimb_methods_lines <- function(
       "Exposure components were not entered as covariates."
     )
   }
-  .pw_cut <- if (.is_ahf) "cut locked from derivation search" else "WPR cut = 14 days"
+  .pw_cut <- if (.is_ahf) "cut locked from derivation search" else if (.single) "cut from MIMIC search" else "WPR cut = 14 days"
   .B_boot <- format(as.integer(boot_n %||% 2000L)[1L], big.mark = ",")
   .B_perm <- format(as.integer(perm_n %||% 2000L)[1L], big.mark = ",")
-  # P0: sole attrition version F; primary = admission-anchored 28-day mortality
-  # (extract flag may be named death_within_hosp_28days but includes post-discharge in window).
-  # sensitivity S4–S6 = timestamp complete-follow-up re-derivation.
-  c(
-    sprintf("# Statistical analysis (%s trajectory — %s ICU)", ix_disp, .disease_short),
-    "",
-    "## Study design",
+  .fig_pamm <- if (.single) "Figure 4" else "Figures 5–6"
+  .tab_inf <- if (.single) "Tables S4–S6" else "Tables S7–S11"
+  .tab_base <- if (.single) "Table S1" else "Tables S1–S2"
+  .design <- if (.single) {
+    sprintf(
+      paste0(
+        "This single-database trajectory–prognosis study used MIMIC-IV as the analysis cohort. ",
+        "Eligible adults with ", .disease, " admitted to ICU were followed for **admission-anchored ",
+        "28-day mortality**. Longitudinal %s trajectories were modelled with joint latent class mixed ",
+        "models (JLCM); class membership was linked to mortality with piecewise Cox models, landmark ",
+        "dynamic prediction, and piece-wise exponential additive mixed models (PAMM). ",
+        "**Scope of this delivery: %s only.**"
+      ),
+      ix_disp, ix_disp
+    )
+  } else {
     sprintf(
       paste0(
         "This dual-database trajectory–prognosis study used MIMIC-IV as the derivation cohort ",
@@ -127,7 +149,119 @@ trajectory_fcimb_methods_lines <- function(
         "additive mixed models (PAMM). **Scope of this delivery: %s only.**"
       ),
       ix_disp, ix_disp
-    ),
+    )
+  }
+  .exposure_ng <- if (.single) {
+    sprintf(
+      paste0(
+        "Primary JLCM solution used **%d** latent classes (BIC among high-entropy candidates on the ",
+        "analysis cohort; classes <5%% of the cohort are disclosed). ",
+        "Dynamic-prediction legends (Figure 3) must show exactly %d classes (no extra Class bands)."
+      ),
+      ng, ng
+    )
+  } else {
+    sprintf(
+      paste0(
+        "Primary JLCM solution used **%d** latent classes (BIC among high-entropy candidates after ",
+        "dual-database covariate lock; classes <5%% of the derivation cohort are disclosed). ",
+        "Validation applied discovery parameters without re-estimating mean trajectories. ",
+        "Dynamic-prediction legends (Figures 3–4) must show exactly %d classes (no extra Class bands)."
+      ),
+      ng, ng
+    )
+  }
+  .cov_para <- if (.single) {
+    sprintf(
+      paste0(
+        "Candidate clinical covariates were screened on the analysis cohort with univariate Cox ",
+        "models (entry P < 0.10), then multicollinearity screening with GVIF (strict threshold = 4; ",
+        "loose = 10). The final Model 2 adjustment set for JLCM survival linkage, PAMM, and ",
+        "class–mortality models was **%s**. %s"
+      ),
+      cov_txt, .cov_extra
+    )
+  } else {
+    sprintf(
+      paste0(
+        "Candidate clinical covariates were screened on the derivation cohort with univariate Cox ",
+        "models (entry P < 0.10), then multicollinearity screening with GVIF (strict threshold = 4; ",
+        "loose = 10). The final dual-database locked set for JLCM survival linkage, PAMM, and ",
+        "class–mortality models was **%s**. %s"
+      ),
+      cov_txt, .cov_extra
+    )
+  }
+  .models_para <- if (.single) {
+    paste0(
+      "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
+      "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
+      "searched cut on MIMIC (", .pw_cut, "). Dynamic prediction used Weibull landmark models at days ",
+      "3, 5, 7, and 12. ",
+      "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
+      "exposure-burden associations; ", .fig_pamm, " y-axis labels report HR for 28-day mortality. ",
+      .tab_inf, " (adjusted piecewise Cox, PAMM exposure-metric Cox, and class–mortality Cox) ",
+      "were fit on each of the m = 5 completed datasets and combined by Rubin's rules; latent class ",
+      "labels were fixed from the JLCM solution on complete dataset #1."
+    )
+  } else {
+    paste0(
+      "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
+      "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
+      "searched cut on derivation (locked for validation; ", .pw_cut, "). Dynamic prediction used ",
+      "Weibull landmark models at days 3, 5, 7, and 12. Figure S2 compares dynamic versus static ",
+      "time-dependent AUC with percentile 95% bootstrap CIs (B = ", .B_boot, ") and paired permutation tests ",
+      "of the AUC difference (B = ", .B_perm, "; not DeLong; engine `trajectory_weibull_compare` ",
+      "`boot_n` / `perm_n`). ",
+      "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
+      "exposure-burden associations; Figures 5–6 y-axis labels report HR for 28-day mortality. ",
+      "Tables S7–S11 (adjusted piecewise Cox, PAMM exposure-metric Cox, ",
+      "and class–mortality Cox) were fit on each of the m = 5 completed datasets and combined by ",
+      "Rubin's rules; latent class labels were fixed from the JLCM solution on complete dataset #1."
+    )
+  }
+  .fig_order <- if (.single) {
+    c(
+      "Single-database delivery uses continuous figure/table numbers (no dual-db role gaps):",
+      "",
+      "- Figure 1: trajectory classes (MIMIC-IV)",
+      "- Figure 2: Kaplan–Meier by class",
+      "- Figure 3: dynamic prediction",
+      "- Figure 4: PAMM time-varying association",
+      "- Figure S1: flowchart",
+      "- Figure S2: piecewise Cox cut-point search",
+      "- Figure S3: missing-value overview",
+      "- Table 1: baseline by trajectory class",
+      "- Table S1: included vs excluded",
+      "- Table S2: JLCM fit metrics",
+      "- Table S3: mean posterior probabilities",
+      "- Table S4: piecewise Cox time-dependent HR",
+      "- Table S5: PAMM exposure-metric associations",
+      "- Table S6: class–mortality (cause-specific)"
+    )
+  } else {
+    c(
+      "Delivery numbering follows Frontiers CIMB fcimb-16-1871653 where counterparts exist:",
+      "",
+      "- Figure 1: trajectory classes (derivation + validation)",
+      "- Figure 2: Kaplan–Meier by class (derivation + validation)",
+      "- Figure 3: dynamic prediction (MIMIC derivation)",
+      "- Figure 4: dynamic prediction (eICU external)",
+      "- Figure 5–6: PAMM time-varying association panels",
+      "- Figure S1: flowchart (version F only)",
+      "- Figure S2: dynamic versus static time-dependent AUC",
+      "- Figure S3: PAMM Days × exposure Log(HR) surface",
+      "- Figure S4–S6: sensitivity trajectory / dynpred / PAMM",
+      "- Tables 1 / S1–S11: baseline, selection metrics, posterior probabilities, time-dependent HR, exposure burden, class–mortality associations"
+    )
+  }
+  # P0: sole attrition version F; primary = admission-anchored 28-day mortality
+  c(
+    sprintf("# Statistical analysis (%s trajectory — %s ICU%s)",
+            ix_disp, .disease_short, if (.single) "; MIMIC-IV only" else ""),
+    "",
+    "## Study design",
+    .design,
     "",
     "## Cohort attrition (version F; sole reporting version)",
     paste0(
@@ -147,35 +281,25 @@ trajectory_fcimb_methods_lines <- function(
       "- Primary event: admission-anchored **28-day mortality** (extract flag ",
       "`death_within_hosp_28days` → `survival_28d`), including deaths after hospital discharge ",
       "within the 28-day window. Not identical to in-hospital death only (`is_hosp_dead`).\n",
-      "- Display term in tables/figures: **28-day mortality** (Figures 5–6 y-axis: ",
+      "- Display term in tables/figures: **28-day mortality** (", .fig_pamm, " y-axis: ",
       "HR for 28-day mortality).\n",
-      "- Sensitivity (Figures S4–S6) re-derives the event from timestamps ",
-      "(`dead_time − icu_intime`).\n",
-      "- Fine–Gray competing-risk models for alive discharge are **not** the primary reporting path."
+      if (.single) {
+        "- Fine–Gray competing-risk models for alive discharge are **not** the primary reporting path.\n"
+      } else {
+        paste0(
+          "- Sensitivity (Figures S4–S6) re-derives the event from timestamps ",
+          "(`dead_time − icu_intime`).\n",
+          "- Fine–Gray competing-risk models for alive discharge are **not** the primary reporting path.\n"
+        )
+      }
     ),
     "",
     "## Exposure",
     formula_line,
-    sprintf(
-      paste0(
-        "Primary JLCM solution used **%d** latent classes (BIC among high-entropy candidates after ",
-        "dual-database covariate lock; classes <5%% of the derivation cohort are disclosed). ",
-        "Validation applied discovery parameters without re-estimating mean trajectories. ",
-        "Dynamic-prediction legends (Figures 3–4) must show exactly %d classes (no extra Class bands)."
-      ),
-      ng, ng
-    ),
+    .exposure_ng,
     "",
     "## Covariates",
-    sprintf(
-      paste0(
-        "Candidate clinical covariates were screened on the derivation cohort with univariate Cox ",
-        "models (entry P < 0.10), then multicollinearity screening with GVIF (strict threshold = 4; ",
-        "loose = 10). The final dual-database locked set for JLCM survival linkage, PAMM, and ",
-        "class–mortality models was **%s**. %s"
-      ),
-      cov_txt, .cov_extra
-    ),
+    .cov_para,
     "",
     "## Exposure time grid",
     paste0(
@@ -185,45 +309,40 @@ trajectory_fcimb_methods_lines <- function(
     ),
     "",
     "## Statistical models",
-    paste0(
-      "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
-      "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
-      "searched cut on derivation (locked for validation; ", .pw_cut, "). Dynamic prediction used ",
-      "Weibull landmark models at days 3, 5, 7, and 12. Figure S2 compares dynamic versus static ",
-      "time-dependent AUC with percentile 95% bootstrap CIs (B = ", .B_boot, ") and paired permutation tests ",
-      "of the AUC difference (B = ", .B_perm, "; not DeLong; engine `trajectory_weibull_compare` ",
-      "`boot_n` / `perm_n`). ",
-      "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
-      "exposure-burden associations; Figures 5–6 y-axis labels report HR for 28-day mortality. ",
-      "Tables S7–S11 (adjusted piecewise Cox, PAMM exposure-metric Cox, ",
-      "and class–mortality Cox) were fit on each of the m = 5 completed datasets and combined by ",
-      "Rubin's rules; latent class labels were fixed from the JLCM solution on complete dataset #1."
-    ),
+    .models_para,
     "",
     "## Figure 1 trajectory display",
     paste0(
       "Figure 1 shows class-specific mean trajectories only (no individual observation scatter). ",
-      "Panel a = JLCM predictY fitted class means; panel b = LOESS-smoothed class-wise daily observed ",
-      "means after fixed-parameter predictClass assignment."
+      if (.single) {
+        "Class-specific mean trajectories from JLCM predictY fitted means on the analysis cohort."
+      } else {
+        paste0(
+          "Panel a = JLCM predictY fitted class means; panel b = LOESS-smoothed class-wise daily observed ",
+          "means after fixed-parameter predictClass assignment."
+        )
+      }
     ),
     "",
-    "## Sensitivity: 28-day complete follow-up (Figures S4–S6)",
-    paste0(
-      "Primary event uses admission-anchored 28-day mortality (`death_within_hosp_28days`). ",
-      "Sensitivity re-derived a complete-follow-up 28-day all-cause event from timestamps: ",
-      "let Δ = dead_time − icu_intime (days); event = 1 if dead_time is observed and ",
-      "0 ≤ Δ ≤ 28 (including post-discharge deaths), else 0; follow-up time = min(28, Δ) if event = 1, ",
-      "else 28. JLCM / dynpred / PAMM were refit under this definition (Figures S4–S6)."
+    if (.single) NULL else c(
+      "## Sensitivity: 28-day complete follow-up (Figures S4–S6)",
+      paste0(
+        "Primary event uses admission-anchored 28-day mortality (`death_within_hosp_28days`). ",
+        "Sensitivity re-derived a complete-follow-up 28-day all-cause event from timestamps: ",
+        "let Δ = dead_time − icu_intime (days); event = 1 if dead_time is observed and ",
+        "0 ≤ Δ ≤ 28 (including post-discharge deaths), else 0; follow-up time = min(28, Δ) if event = 1, ",
+        "else 28. JLCM / dynpred / PAMM were refit under this definition (Figures S4–S6)."
+      ),
+      ""
     ),
-    "",
     "## Imputation",
     paste0(
       "MICE (`mice`), method = cart, m = 5, maxit = 5, seed = 42558177. The imputed variable set was ",
       "the analysis baseline matrix after analysis_exclusion, excluding composite-index columns and ",
       "outcome/administrative leak variables listed in config (`exclude_from_mice_cols`); the outcome ",
       "was not used to drop rows at the MI step. Complete dataset #1 was used for operational layers ",
-      "(Table 1, Figures, JLCM class assignment). Inferential Cox tables S7–S11 used Rubin's rules ",
-      "across m = 5. Baseline Tables S1–S2 Included columns mirror Table 1 (complete #1); Excluded ",
+      "(Table 1, Figures, JLCM class assignment). Inferential Cox ", .tab_inf, " used Rubin's rules ",
+      "across m = 5. Baseline ", .tab_base, " Included columns mirror Table 1 (complete #1); Excluded ",
       "columns remain unimputed raw."
     ),
     "",
@@ -240,18 +359,7 @@ trajectory_fcimb_methods_lines <- function(
     ),
     "",
     "## Figure and table order",
-    "Delivery numbering follows Frontiers CIMB fcimb-16-1871653 where counterparts exist:",
-    "",
-    "- Figure 1: trajectory classes (derivation + validation)",
-    "- Figure 2: Kaplan–Meier by class (derivation + validation)",
-    "- Figure 3: dynamic prediction (MIMIC derivation)",
-    "- Figure 4: dynamic prediction (eICU external)",
-    "- Figure 5–6: PAMM time-varying association panels",
-    "- Figure S1: flowchart (version F only)",
-    "- Figure S2: dynamic versus static time-dependent AUC",
-    "- Figure S3: PAMM Days × exposure Log(HR) surface",
-    "- Figure S4–S6: sensitivity trajectory / dynpred / PAMM",
-    "- Tables 1 / S1–S11: baseline, selection metrics, posterior probabilities, time-dependent HR, exposure burden, class–mortality associations",
+    .fig_order,
     "",
     "## Software",
     "Analyses were performed in R. Core packages included lcmm, survival, pammtools, mgcv, survminer, openxlsx, forestploter, data.table, ggplot2, and mice. Exact versions are listed in Methods software versions.txt."
@@ -288,12 +396,14 @@ trajectory_fcimb_write_methods_software <- function(
     formula_line = NULL,
     disease_lab = NULL,
     boot_n = 2000L,
-    perm_n = 2000L) {
+    perm_n = 2000L,
+    single_db = FALSE) {
   sr <- as.character(summary_root %||% "")[1L]
   stopifnot(dir.exists(sr))
   md <- trajectory_fcimb_methods_lines(
     index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
-    disease_lab = disease_lab, boot_n = boot_n, perm_n = perm_n
+    disease_lab = disease_lab, boot_n = boot_n, perm_n = perm_n,
+    single_db = single_db
   )
   writeLines(md, file.path(sr, "Methods_statistical_analysis.md"), useBytes = TRUE)
   writeLines(
@@ -761,7 +871,9 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     no_date = TRUE,
     write_midterm = TRUE,
     formula_line = NULL,
-    root = NULL) {
+    root = NULL,
+    single_db = NULL,
+    disease_lab = NULL) {
   sr <- as.character(summary_root %||% "")[1L]
   stopifnot(dir.exists(sr))
   eng <- as.character(root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
@@ -770,11 +882,34 @@ trajectory_fcimb_finalize_summary_delivery <- function(
   }
   Sys.setenv(MEDICAL_BLOCKS_ROOT = eng)
   .ix0 <- as.character(index_lab %||% "WPR")[1L]
+  .fig_pdfs <- list.files(file.path(sr, "Figures/pdf"), pattern = "\\.pdf$", full.names = FALSE)
+  if (is.null(single_db)) {
+    # 单库连续编号：主文 Figure 4 = PAMM（双库则为外验 dynpred，PAMM 占 Fig5）
+    single_db <- any(grepl("^Figure 4\\. PAMM", .fig_pdfs))
+  }
+  .single <- isTRUE(single_db)
   if (is.null(covars) || !length(covars)) {
-    covars <- if (.ix0 %in% c("Sodium", "eGFR")) {
-      c("APSIII", "CHARLSON", "Weight", "HR")
+    if (.ix0 %in% c("Sodium", "eGFR")) {
+      covars <- c("APSIII", "CHARLSON", "Weight", "HR")
+    } else if (.single) {
+      # 尝试读指标根 Model2；勿回退 COPD 双库 CHARLSON 锁集
+      .ix_root <- dirname(sr)
+      .m2_cands <- c(
+        file.path(.ix_root, "mimic/Tables/Summary", sprintf("FinalCovariates_Model2_%s_mimic.txt", .ix0)),
+        file.path(.ix_root, "mimic/step13_multicollinearity_final/Tables/Summary",
+                  sprintf("FinalCovariates_Model2_%s_mimic.txt", .ix0))
+      )
+      .m2_hit <- .m2_cands[file.exists(.m2_cands)][1L]
+      if (!is.na(.m2_hit) && nzchar(.m2_hit)) {
+        .lines <- trimws(readLines(.m2_hit, warn = FALSE))
+        .lines <- .lines[nzchar(.lines) & !grepl("^#", .lines)]
+        covars <- unique(unlist(strsplit(paste(.lines, collapse = ","), "[,;\\s]+")))
+        covars <- covars[nzchar(covars)]
+      } else {
+        covars <- character(0)
+      }
     } else {
-      c("CHARLSON", "Age", "RDW", "NeutrophilCount")
+      covars <- c("CHARLSON", "Age", "RDW", "NeutrophilCount")
     }
   }
   for (f in c(
@@ -806,9 +941,14 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     )
   }
 
-  # 3) Methods + software（含文献对齐小数位声明）
+  if (is.null(disease_lab) || !nzchar(as.character(disease_lab %||% "")[1L])) {
+    if (grepl("41_AP|/AP/|acute.?pancreat", sr, ignore.case = TRUE))
+      disease_lab <- "acute pancreatitis (AP)"
+  }
+  # 3) Methods + software（含文献对齐小数位声明；单库连续编号）
   meth <- trajectory_fcimb_write_methods_software(
-    sr, index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line
+    sr, index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
+    disease_lab = disease_lab, single_db = .single
   )
 
   # 4) 同步 Data/ + 项目信息.md（全项目白名单；用户 2026-12）
@@ -829,7 +969,8 @@ trajectory_fcimb_finalize_summary_delivery <- function(
   if (isTRUE(write_midterm)) {
     mid <- tryCatch(
       trajectory_fcimb_write_midterm_report(
-        sr, index_lab = index_lab, client = client, no_date = no_date, ng = ng
+        sr, index_lab = index_lab, client = client, no_date = no_date, ng = ng,
+        database = if (.single) "MIMIC-IV" else "MIMIC-IV、eICU"
       ),
       error = function(e) {
         warning("midterm: ", conditionMessage(e))

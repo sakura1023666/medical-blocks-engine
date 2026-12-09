@@ -41,7 +41,24 @@ Rscript run/dbpool/finalize_summary_delivery.R \
 
 QC / Nature / content.json → 同级 `*_delivery_workspace/`
 
+## ICUAKI 补充（RLoS MAE + 患者聚类 AUROC）
+
+不重训，只读已存预测；产出 Table S10 / S11 / Figure S2。
+
+```bash
+python run/dbpool/run_icuaaki_rlos_cluster_supp.py \
+  --root  .../Output_database_pooling_units \
+  --blended .../blendedlos_icuaaki_units \
+  --cohort  .../cohort_source \
+  --out     .../summary_results_units
+```
+
+实现：`Blocks/78_database_pooling_full/scripts/eval_icuaaki_rlos_mae_cluster_auroc.py`  
+`finalize_icuaaki_paper_pub.py` 末尾自动挂（`ICUAKI_SKIP_RLOS_CLUSTER=1` 可关）。  
+复用地图：`docs/reuse/2026-12-07-icuaaki-rlos-mae-cluster-auroc-reuse-map.md`
+
 ## 禁止
 
 - `/tmp/finalize_*.py` 或结果目录私有 Methods/Times hotfix  
-- 再复制一套 `xlsx_force_times`（已并入 `python/pub_xlsx_scrub_display.py`）  
+- 再复制一套 `xlsx_force_times`（已并入 `python/pub_xlsx_scrub_display.py`）
+- 复活 `_archive_oneoff/repair_icuaaki_units_p0_gate.py` 当正式入口 

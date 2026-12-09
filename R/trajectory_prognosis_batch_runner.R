@@ -188,7 +188,10 @@ trajectory_batch_patch_config_for_index <- function(config, ix) {
     "trajectory_baseline_by_class",
     "trajectory_km_class", "trajectory_piecewise_cox", "trajectory_weibull_compare",
     "trajectory_dynpred_individual", "trajectory_subgroup_class", "trajectory_chisq",
-    "trajectory_dynpred"
+    "trajectory_dynpred",
+    # 未 patch 时 index_vars=全名单 → .tpamm_resolve_index 取首元素（AP 曾误成 NLR）
+    "trajectory_pamm", "trajectory_lcmm_external_validate",
+    "trajectory_fcimb_rubin_tables"
   )) {
     if (!is.null(cfg[[blk]])) cfg[[blk]]$index_vars <- c(ix)
   }

@@ -293,8 +293,8 @@ block_univariate_prognosis <- function(ctx, ...) {
   bl_cfg        <- cfg$univariate_prognosis %||% list()
   uv_cfg        <- bl_cfg
   p_threshold   <- .uvp01_resolve_sig_cutoff(bl_cfg, ctx)
-  screening_cutoff <- as.numeric(bl_cfg$screening_cutoff %||% bl_cfg$vif_screen_cutoff %||% 0.1)[1L]
-  if (is.na(screening_cutoff)) screening_cutoff <- 0.1
+  screening_cutoff <- as.numeric(bl_cfg$screening_cutoff %||% bl_cfg$vif_screen_cutoff %||% 0.05)[1L]
+  if (is.na(screening_cutoff)) screening_cutoff <- 0.05
   excluded_predictors <- uv_cfg$excluded_predictors %||% character(0)
 
   required_predictors_cfg <- uv_cfg$required_predictors %||% character(0)

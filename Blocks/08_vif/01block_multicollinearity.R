@@ -44,6 +44,110 @@
   unique(base_names)
 }
 
+## 两两高相关剔除（VIF 前）：|r|≥阈值时保留单因素更强者（默认更小 P）
+## config$multicollinearity$corr_filter = list(enable=, abs_r=, method=, prefer=)
+.mcol_pairwise_corr_filter <- function(vars, data, ctx, cfg) {
+  mc <- cfg$multicollinearity %||% list()
+  cf <- mc$corr_filter %||% list()
+  if (!isTRUE(cf$enable %||% FALSE)) {
+    return(list(keep = vars, dropped = character(0), pairs = NULL))
+  }
+  vars <- unique(as.character(vars))
+  vars <- vars[nzchar(vars) & vars %in% names(data)]
+  if (length(vars) < 2L) {
+    return(list(keep = vars, dropped = character(0), pairs = NULL))
+  }
+  thr <- as.numeric(cf$abs_r %||% 0.7)[1L]
+  if (!is.finite(thr) || thr <= 0) thr <- 0.7
+  method <- as.character(cf$method %||% "pearson")[1L]
+  prefer <- as.character(cf$prefer %||% "uv_p")[1L]
+
+  ## 单因素强度：默认用更小 P；无 P 时回退 |coef|
+  score <- setNames(rep(NA_real_, length(vars)), vars)
+  udf <- ctx$results$univar_coef
+  if (is.data.frame(udf) && nrow(udf) && "Variable" %in% names(udf)) {
+    pcol <- if ("P" %in% names(udf)) "P" else if ("p" %in% names(udf)) "p" else NA_character_
+    for (v in vars) {
+      ## 精确名或「v / vLevel」行：取该变量最小 P
+      hit <- which(
+        as.character(udf$Variable) == v |
+          grepl(paste0("^", gsub("([.\\(\\)])", "\\\\\\1", v), "($| |:|_)"), as.character(udf$Variable))
+      )
+      if (!length(hit) || is.na(pcol)) next
+      pv <- suppressWarnings(as.numeric(udf[[pcol]][hit]))
+      pv <- pv[is.finite(pv)]
+      if (length(pv)) score[[v]] <- min(pv)
+    }
+  }
+  ## 数值化矩阵
+  mat <- sapply(vars, function(v) {
+    x <- data[[v]]
+    if (is.factor(x) || is.character(x)) {
+      return(suppressWarnings(as.numeric(as.factor(x))))
+    }
+    suppressWarnings(as.numeric(x))
+  })
+  if (!is.matrix(mat)) mat <- cbind(mat)
+  colnames(mat) <- vars
+
+  dropped <- character(0)
+  pair_log <- list()
+  alive <- vars
+  guard <- 0L
+  while (length(alive) >= 2L && guard < 5000L) {
+    guard <- guard + 1L
+    sub <- mat[, alive, drop = FALSE]
+    cr <- suppressWarnings(stats::cor(sub, use = "pairwise.complete.obs", method = method))
+    if (is.null(dim(cr))) break
+    cr[is.na(cr)] <- 0
+    diag(cr) <- 0
+    abs_cr <- abs(cr)
+    mx <- max(abs_cr, na.rm = TRUE)
+    if (!is.finite(mx) || mx < thr) break
+    idx <- which(abs_cr == mx, arr.ind = TRUE)[1, ]
+    a <- alive[[idx[[1]]]]
+    b <- alive[[idx[[2]]]]
+    sa <- score[[a]]; sb <- score[[b]]
+    ## prefer=uv_p：P 更小者保留；P 缺失则保留 a
+    drop_one <- if (identical(prefer, "uv_p")) {
+      if (is.finite(sa) && is.finite(sb)) {
+        if (sa <= sb) b else a
+      } else if (is.finite(sa) && !is.finite(sb)) {
+        b
+      } else if (!is.finite(sa) && is.finite(sb)) {
+        a
+      } else {
+        b
+      }
+    } else {
+      b
+    }
+    keep_one <- if (identical(drop_one, a)) b else a
+    pair_log[[length(pair_log) + 1L]] <- data.frame(
+      var_a = a, var_b = b, abs_r = round(mx, 4),
+      uv_p_a = sa, uv_p_b = sb,
+      dropped = drop_one, kept = keep_one,
+      stringsAsFactors = FALSE
+    )
+    dropped <- c(dropped, drop_one)
+    alive <- setdiff(alive, drop_one)
+  }
+  pairs_df <- if (length(pair_log)) do.call(rbind, pair_log) else NULL
+  if (length(dropped)) {
+    cli::cli_alert_info(
+      "高相关剔除 (|r|≥{thr}, {method}): 去掉 {length(unique(dropped))} 个 → 保留 {length(alive)} 个"
+    )
+    for (i in seq_len(nrow(pairs_df))) {
+      cli::cli_alert_info(
+        "  |r|={pairs_df$abs_r[i]}: 留 {pairs_df$kept[i]}，剔 {pairs_df$dropped[i]}"
+      )
+    }
+  } else {
+    cli::cli_alert_info("高相关剔除 (|r|≥{thr}): 无超阈值配对，保留 {length(alive)} 个")
+  }
+  list(keep = alive, dropped = unique(dropped), pairs = pairs_df)
+}
+
 # VIF 阈值：若下游接 feature_selection（enable=TRUE），用 10；否则用 vif_threshold_strict（默认 4）
 .mcol_pipeline_effective_vif_thresholds <- function(cfg) {
   mc <- cfg$multicollinearity %||% list()
@@ -663,7 +767,25 @@
         call. = FALSE
       )
     }
-    cli::cli_h2("VIF screening（单因素 p<0.1 ∩ Table1，{length(input_vars)} 个变量）")
+    cli::cli_h2("VIF screening（单因素筛 ∩ Table1，{length(input_vars)} 个变量）")
+    ## 可选：VIF 前先做两两高相关剔除
+    corr_res <- .mcol_pairwise_corr_filter(input_vars, data, ctx, cfg)
+    if (length(corr_res$dropped)) {
+      ctx$results$corr_filter_dropped <- corr_res$dropped
+      if (!is.null(corr_res$pairs)) {
+        utils::write.csv(
+          corr_res$pairs,
+          file.path(ctx$output_dir, "Corr_filter_pairs.csv"),
+          row.names = FALSE, fileEncoding = "UTF-8"
+        )
+        ctx <- save_result(ctx, "corr_filter_pairs", corr_res$pairs, "Corr_filter_pairs.RData")
+      }
+      input_vars <- corr_res$keep
+      ctx$results$tb_screen <- input_vars
+    }
+    if (!length(input_vars)) {
+      stop("multicollinearity_screen: 高相关剔除后无变量保留。", call. = FALSE)
+    }
   } else if (is_final) {
     input_vars <- as.character(ctx$results$tb2 %||% ctx$results$multivar_features %||% character(0))
     input_vars <- unique(input_vars[nzchar(input_vars)])
