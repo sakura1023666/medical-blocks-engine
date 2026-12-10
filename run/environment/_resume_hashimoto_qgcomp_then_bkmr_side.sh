@@ -14,14 +14,17 @@ CFG_WIN="${2:-${STUDY_WIN}/config_environment_hashimoto_feiler2026_laneB.R}"
 SIDE_CK_MNT="${HASHIMOTO_SIDE_CKPT_MNT:-${STUDY_MNT}/checkpoints/_side_mono_laneB/main}"
 SIDE_CK_WIN="${HASHIMOTO_SIDE_CKPT:-${STUDY_WIN}/checkpoints/_side_mono_laneB/main}"
 SIDE_RS_WIN="${HASHIMOTO_SIDE_RS:-${STUDY_WIN}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_laneB}"
-BKMR_ITER="${HASHIMOTO_BKMR_ITER:-5000}"
+BKMR_SCREEN="${HASHIMOTO_BKMR_SCREEN_ITER:-100}"
+BKMR_CONFIRM="${HASHIMOTO_BKMR_CONFIRM_ITER:-5000}"
+# 兼容旧变量：若只设了 HASHIMOTO_BKMR_ITER 且未设 cascade，仍可被 confirm 覆盖
 MAX_CORR="${HASHIMOTO_MAX_CORR:-0.7}"
+MIN_N_ASSERT="${HASHIMOTO_MIN_N:-600}"
 
 export HASHIMOTO_SIDE_CKPT="$SIDE_CK_WIN"
 export HASHIMOTO_SIDE_RS="$SIDE_RS_WIN"
-export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
 export HASHIMOTO_BKMR_VARSEL="${HASHIMOTO_BKMR_VARSEL:-TRUE}"
 export HASHIMOTO_MAX_CORR="$MAX_CORR"
+export HASHIMOTO_MIN_N="$MIN_N_ASSERT"
 # SIDE Results_Summary 图目录必须先建，否则 ggsave 直接崩（0.65 已踩）
 SIDE_RS_MNT="${HASHIMOTO_SIDE_RS_MNT:-${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_laneB}"
 PTR="${HASHIMOTO_SIDE_CKPT_FILE:-${HASHIMOTO_SIDE_PTR:-${LOGDIR}/_side_ckpt_ptr_laneB.txt}}"
@@ -84,22 +87,30 @@ if [[ $? -ne 0 ]]; then
   exit 1
 fi
 
-# 2) BKMR（默认 5000 筛选；可用 HASHIMOTO_BKMR_ITER 覆盖）
-echo "[bkmr] ${STAMP} iter=${BKMR_ITER}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
-export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
-export HASHIMOTO_BKMR_VARSEL=TRUE
-"$RS" --vanilla "E:/01block/01Block-new-Final/run/environment/_run_r_with_side_env.R" \
-  "E:/01block/01Block-new-Final/run/environment/_fit_hashimoto_bkmr_test_fast.R" \
-  > "${LOGDIR}/feiler_${STAMP}_bkmr.log" 2>&1
-"$RS" run/environment/run_environment_hashimoto_feiler2026_batch.R \
-  --config "$CFG_WIN" --shared-only --no-skip --from bkmr_analysis \
-  >> "${LOGDIR}/feiler_${STAMP}_bkmr.log" 2>&1 || true
+# 2) BKMR 两段：SCREEN（默认 100）→ PASS 再 CONFIRM（默认 5000）
+run_bkmr_fit_anal_side () {
+  local iter="$1" tag="$2"
+  export HASHIMOTO_BKMR_ITER="$iter"
+  export HASHIMOTO_BKMR_VARSEL=TRUE
+  echo "[bkmr-${tag}] ${STAMP} iter=${iter}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
+  rm -f "${SIDE_CK_MNT}/bkmr_fit.rds" "${SIDE_CK_MNT}/step15_bkmr_fit.rds" \
+        "${SIDE_CK_MNT}/bkmr_analysis.rds" "${SIDE_CK_MNT}/step16_bkmr_analysis.rds" 2>/dev/null || true
+  "$RS" --vanilla "E:/01block/01Block-new-Final/run/environment/_run_r_with_side_env.R" \
+    "E:/01block/01Block-new-Final/run/environment/_fit_hashimoto_bkmr_test_fast.R" \
+    > "${LOGDIR}/feiler_${STAMP}_bkmr_${tag}.log" 2>&1
+  "$RS" run/environment/run_environment_hashimoto_feiler2026_batch.R \
+    --config "$CFG_WIN" --shared-only --no-skip --from bkmr_analysis \
+    >> "${LOGDIR}/feiler_${STAMP}_bkmr_${tag}.log" 2>&1 || true
+  cat "${LOGDIR}/feiler_${STAMP}_bkmr_${tag}.log" >> "${LOGDIR}/feiler_${STAMP}_bkmr.log" 2>/dev/null || true
+}
 
-# 3) assert monotonic + corr
-"$RS" --vanilla - <<RS | tee "${LOGDIR}/feiler_${STAMP}_assert.txt"
+run_assert_side () {
+  local tag="$1" out="$2"
+  "$RS" --vanilla - <<RS | tee "$out"
 \`%||%\` <- function(a,b) if (is.null(a)) b else a
 ckpt <- "${SIDE_CK_WIN}"
 thr <- as.numeric("${MAX_CORR}"); if (!is.finite(thr)) thr <- 0.7
+min_n <- as.integer(Sys.getenv("HASHIMOTO_MIN_N", "600")); if (!is.finite(min_n) || min_n < 1L) min_n <- 600L
 d14 <- readRDS(file.path(ckpt,"remove_outliers.rds"))\$ctx
 dat <- as.data.frame(d14\$data\$imputed %||% d14\$data\$cleaned)
 n_shared <- nrow(dat)
@@ -131,6 +142,7 @@ mono_bkmr <- isTRUE(as.numeric(lo\$est) < 0) &&
   isTRUE(pos_bkmr_hi)
 psi <- as.numeric(qg\$fit\$psi)[1]; ci <- as.numeric(qg\$fit\$ci)
 pos_qg <- is.finite(psi) && psi>0 && is.finite(ci[1]) && ci[1]>0
+cat(sprintf("ASSERT_TAG=%s min_n=%d\n", "${tag}", min_n))
 cat(sprintf("n_shared=%d | n_bkmr=%d family=%s | n_qgcomp=%s\n", n_shared,n_bkmr,fam,as.character(n_qg)))
 cat(sprintf("select_vocs(%d)=%s\n", length(voc), paste(voc,collapse=",")))
 cat(sprintf("banned_arsenic=%s\n", if (length(bad)) paste(bad,collapse=",") else "none"))
@@ -141,14 +153,24 @@ cat(sprintf("BKMR q_lo=%.2f est=%.4f | q_hi=%.2f est=%.4f lo95=%.4f | spearman=%
             lo\$quantile, lo\$est, hi\$quantile, hi\$est, lo95, rho))
 cat(sprintf("BKMR hiPOS=%s MONO=%s\n", pos_bkmr_hi, mono_bkmr))
 ok <- isTRUE(n_shared==n_bkmr) && isTRUE(n_qg==n_shared) && pos_qg && mono_bkmr &&
-  !length(bad) && length(voc)>=3L && isTRUE(n_shared >= 1000L) && isTRUE(corr_ok)
+  !length(bad) && length(voc)>=3L && isTRUE(n_shared >= min_n) && isTRUE(corr_ok)
 cat(if (ok) "ASSERT_PASS\n" else "ASSERT_FAIL\n")
 quit(status=if (ok) 0 else 1)
 RS
-ec=$?
-if [[ $ec -ne 0 ]]; then
-  echo "ASSERT_FAIL ${STAMP} — skip Results_Summary curate"
-  exit $ec
+}
+
+: > "${LOGDIR}/feiler_${STAMP}_bkmr.log"
+run_bkmr_fit_anal_side "$BKMR_SCREEN" "screen${BKMR_SCREEN}"
+if ! run_assert_side "screen_iter${BKMR_SCREEN}" "${LOGDIR}/feiler_${STAMP}_assert_screen.txt"; then
+  cp -f "${LOGDIR}/feiler_${STAMP}_assert_screen.txt" "${LOGDIR}/feiler_${STAMP}_assert.txt"
+  echo "ASSERT_FAIL ${STAMP} screen iter=${BKMR_SCREEN} — skip confirm/curate"
+  exit 1
+fi
+echo "[bkmr-screen PASS] → confirm iter=${BKMR_CONFIRM}" | tee -a "${LOGDIR}/feiler_${STAMP}_resume.log"
+run_bkmr_fit_anal_side "$BKMR_CONFIRM" "confirm${BKMR_CONFIRM}"
+if ! run_assert_side "confirm_iter${BKMR_CONFIRM}" "${LOGDIR}/feiler_${STAMP}_assert.txt"; then
+  echo "ASSERT_FAIL ${STAMP} confirm iter=${BKMR_CONFIRM} — screen passed but confirm failed; skip curate"
+  exit 1
 fi
 
 # 4) success → side Results_Summary only

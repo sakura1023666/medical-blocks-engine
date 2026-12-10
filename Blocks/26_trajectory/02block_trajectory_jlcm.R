@@ -290,6 +290,19 @@
 
   surv_rhs <- if (length(cov_vars_avail)) paste(cov_vars_avail, collapse = " + ") else "1"
   mixture_txt <- if (ng > 1L) sprintf("mixture = ~ ns(time_day, df = %d), ", spline_df) else ""
+  # gridsearch 内部按调用表达式重估 Jointlcmm，必须用裸名 Jointlcmm/gridsearch（勿 lcmm::）
+  if (!requireNamespace("lcmm", quietly = TRUE)) {
+    stop("需要 lcmm 包以运行 Jointlcmm gridsearch", call. = FALSE)
+  }
+  if (!"package:lcmm" %in% search()) {
+    suppressPackageStartupMessages(library(lcmm, quietly = TRUE))
+  }
+  if (!"package:survival" %in% search()) {
+    suppressPackageStartupMessages(library(survival, quietly = TRUE))
+  }
+  if (!"package:splines" %in% search()) {
+    suppressPackageStartupMessages(library(splines, quietly = TRUE))
+  }
   gs_txt <- sprintf(
     paste0(
       "gridsearch(m = Jointlcmm(",
@@ -446,17 +459,24 @@
   entropy <- tryCatch({
     pprob <- as.data.frame(m$pprob)
     prob_cols <- grep("^prob", names(pprob), value = TRUE)
-    if (length(prob_cols) == 0 || m$ng == 1) return(1.0)
-    P <- as.matrix(pprob[, prob_cols, drop = FALSE])
-    P <- pmax(P, .Machine$double.eps)
-    round(1 - (-sum(P * log(P), na.rm = TRUE) / (nrow(P) * log(m$ng))), 4)
+    # ng=1：熵定义为 1；禁止 return()（会从 .tfj02_ic_row 整函数提前退出）
+    if (length(prob_cols) == 0 || isTRUE(as.integer(m$ng) == 1L)) {
+      1.0
+    } else {
+      P <- as.matrix(pprob[, prob_cols, drop = FALSE])
+      P <- pmax(P, .Machine$double.eps)
+      round(1 - (-sum(P * log(P), na.rm = TRUE) / (nrow(P) * log(m$ng))), 4)
+    }
   }, error = function(e) NA_real_)
   class_props <- tryCatch({
     pprob <- as.data.frame(m$pprob)
-    if (is.null(pprob$class) || is.null(m$ng) || m$ng < 1L) return(NULL)
-    props <- round(100 * as.numeric(prop.table(table(pprob$class))), 1)
-    names(props) <- paste0("Class_", seq_along(props))
-    as.list(props)
+    if (is.null(pprob$class) || is.null(m$ng) || m$ng < 1L) {
+      NULL
+    } else {
+      props <- round(100 * as.numeric(prop.table(table(pprob$class))), 1)
+      names(props) <- paste0("Class_", seq_along(props))
+      as.list(props)
+    }
   }, error = function(e) NULL)
   row <- data.frame(
     Index = Index, D = D, N = n_subj,

@@ -879,6 +879,18 @@ block_subgroup_prognosis <- function(ctx, ...) {
     }
   }
 
+  ## 任一层 NE → 整块分层变量移出森林（config$subgroup$drop_vars_with_ne）
+  if (isTRUE(sub_cfg$drop_vars_with_ne %||% FALSE) &&
+      exists("subgroup_drop_blocks_with_ne", mode = "function")) {
+    .ne_drop <- subgroup_drop_blocks_with_ne(plot_df, final_subgroup_vars)
+    plot_df <- .ne_drop$plot_df
+    final_subgroup_vars <- .ne_drop$subgroup_vars %||% final_subgroup_vars
+    if (is.null(plot_df) || !nrow(plot_df)) {
+      cli::cli_alert_warning("Subgroup forest empty after dropping NE blocks")
+      return(ctx)
+    }
+  }
+
   subgroup_render_forest_figure(
     ctx, plot_df, final_subgroup_vars, sub_cfg,
     fig_caption = if (exists("pipeline_subgroup_forest_caption", mode = "function")) {

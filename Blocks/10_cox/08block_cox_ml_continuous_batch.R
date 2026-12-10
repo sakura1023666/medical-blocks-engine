@@ -180,7 +180,13 @@
     bits <- bits[!is.na(bits)]
     if (length(bits)) excl_note <- paste0(paste(bits, collapse = "; "), ".")
   }
-  m2_line <- if (isTRUE(excl_cont_exp)) {
+  m2_line <- if (length(model2_factors)) {
+    paste0(
+      "Model 2 used the same fixed covariate set for every predictor section: ",
+      m2_txt,
+      " (the section predictor is omitted; continuous ML predictors were not used as mutual covariates)."
+    )
+  } else if (isTRUE(excl_cont_exp)) {
     paste0(
       "Model 2 adjusted for clinical/categorical covariates only (continuous ML exposures were not used as covariates): ",
       m2_txt, "."
@@ -188,7 +194,7 @@
   } else {
     paste0(
       "Model 2 adjusted for all other ML-selected features plus Model 1 covariates ",
-      "(excluding the index variable of each section): ", m2_txt, "."
+      "(the section predictor is never entered as a covariate): ", m2_txt, "."
     )
   }
   c(
@@ -200,7 +206,12 @@
     paste0("Crude Model: index variable only (continuous, grouped ", grp_word, ", or ordinal trend)."),
     paste0(
       "Model 1 adjusted for: ", m1_txt,
-      if (isTRUE(excl_cont_exp)) " (continuous ML exposures excluded from covariates)" else "",
+      if (isTRUE(excl_cont_exp)) {
+        " (continuous ML exposures excluded from covariates)"
+      } else {
+        # Age-as-predictor sections must not read as “Age adjusted for Age”
+        " (the section predictor is omitted; e.g. Age sections adjust for the remaining Model 1 covariates only)"
+      },
       "."
     ),
     m2_line,
@@ -295,7 +306,8 @@ block_cox_ml_continuous_batch <- function(ctx, ...) {
   model2_fixed <- unique(as.character(bl$model2_factors %||% character(0)))
   model2_fixed <- model2_fixed[nzchar(model2_fixed)]
   exposure_cont <- cont_feats
-  excl_cont_exp <- isTRUE(bl$covariates_exclude_continuous_exposures %||% length(model2_fixed) > 0)
+  ## 仅当显式 TRUE 才把全部连续暴露踢出协变量；固定临床 Model2（含 Age）时必须 FALSE
+  excl_cont_exp <- isTRUE(bl$covariates_exclude_continuous_exposures %||% FALSE)
 
   cli::cli_alert_info(
     paste0(

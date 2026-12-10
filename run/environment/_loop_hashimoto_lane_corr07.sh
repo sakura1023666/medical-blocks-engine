@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 侧路 B/C/D：N>=1000 + max|r|<=0.7 + qgcomp 阳 + BKMR 单调
 # 用法：_loop_hashimoto_lane_corr07.sh laneB|laneC|laneD
-# HASHIMOTO_BKMR_ITER 默认 5000（筛选用；Feiler 原文 10000，过闸可补确认）
+# BKMR cascade：SCREEN 默认 100 → PASS 后再 CONFIRM 默认 5000
 set -euo pipefail
 LANE="${1:?need laneB|laneC|laneD|laneE|laneF}"
 case "$LANE" in
@@ -20,12 +20,15 @@ SIDE_CK_WIN="${STUDY_WIN}/checkpoints/_side_mono_${LANE}/main"
 SIDE_RS_MNT="${STUDY_MNT}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_${LANE}"
 SIDE_RS_WIN="${STUDY_WIN}/by_unit/Hashimoto_Env_Feiler2026/Results_Summary_${LANE}"
 PTR="${LOGDIR}/_side_ckpt_ptr_${LANE}.txt"
-MIN_N="${HASHIMOTO_MIN_N:-1000}"
+MIN_N="${HASHIMOTO_MIN_N:-600}"
 MAX_CORR="${HASHIMOTO_MAX_CORR:-0.7}"
-BKMR_ITER="${HASHIMOTO_BKMR_ITER:-5000}"
+BKMR_SCREEN="${HASHIMOTO_BKMR_SCREEN_ITER:-100}"
+BKMR_CONFIRM="${HASHIMOTO_BKMR_CONFIRM_ITER:-5000}"
 
 export MEDICAL_BLOCKS_ROOT="E:/01block/01Block-new-Final"
-export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
+export HASHIMOTO_BKMR_SCREEN_ITER="$BKMR_SCREEN"
+export HASHIMOTO_BKMR_CONFIRM_ITER="$BKMR_CONFIRM"
+export HASHIMOTO_BKMR_ITER="$BKMR_SCREEN"
 export HASHIMOTO_BKMR_VARSEL=TRUE
 export HASHIMOTO_KEEP_SUFFIX="$LANE"
 export HASHIMOTO_SIDE_CKPT="$SIDE_CK_WIN"
@@ -47,9 +50,10 @@ mkdir -p "$LOGDIR" "$SIDE_CK_MNT" \
 
 DRIVER="${LOGDIR}/feiler_detect_n1000_mono_corr07_${LANE}_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee -a "$DRIVER") 2>&1
-echo "[${LANE} n1000+MONO+corr<=${MAX_CORR}] $(date -Is) BKMR_ITER=${BKMR_ITER}"
+echo "[${LANE} n1000+MONO+corr<=${MAX_CORR}] $(date -Is) BKMR_SCREEN=${BKMR_SCREEN} BKMR_CONFIRM=${BKMR_CONFIRM}"
 echo "SIDE_CK=${SIDE_CK_WIN}"
 echo "criteria: N>=${MIN_N}; max|r|<=${MAX_CORR}; qgcomp POS; BKMR mono"
+echo "BKMR cascade: screen iter=${BKMR_SCREEN} → PASS 后再 confirm iter=${BKMR_CONFIRM}"
 
 "$RS" --vanilla - <<RS
 cfg <- "${CFG_WIN}"

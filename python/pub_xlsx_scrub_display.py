@@ -67,6 +67,13 @@ DICT = [
     ("config 结局列 fustatus / 引擎 0-1 映射", "Config outcome column fustatus / engine 0-1 mapping"),
 ]
 
+# Whole-cell CJK-only labels (exact match after strip) → English; never emit meta placeholders
+CJK_ONLY_LABELS = {
+    "无": "None",
+    "未知": "Unknown",
+    "缺失": "Missing",
+}
+
 
 def scrub_integer_dot_zero(s: str, *, skip_median_iqr: bool = False) -> str:
     """Strip fake decimals on integer *counts* only; keep percentage one decimal.
@@ -211,10 +218,17 @@ def scrub_text(s: str, *, skip_desc_trim: bool = False) -> str:
     if "_" in out:
         out = out.replace("_", " ")
     if CJK_RE.search(out):
-        out = CJK_RE.sub("", out)
-        out = re.sub(r"\s{2,}", " ", out).strip()
-        if not out:
-            out = "[Chinese text removed]"
+        # Strip residual CJK after DICT mapping. Never emit meta placeholders
+        # like "[Chinese text removed]" into client-facing Tables (CRC T Stage
+        # level「无」was scrubbed to that and looked broken in Table 1).
+        cell = out.strip()
+        if cell in CJK_ONLY_LABELS:
+            out = CJK_ONLY_LABELS[cell]
+        else:
+            out = CJK_RE.sub("", out)
+            out = re.sub(r"\s{2,}", " ", out).strip()
+            if not out:
+                out = "Unknown"
     out = scrub_internal_tokens(out)
     out2 = scrub_integer_dot_zero(out, skip_median_iqr=bool(skip_desc_trim))
     if out2 != out:

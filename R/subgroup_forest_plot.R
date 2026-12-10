@@ -499,6 +499,73 @@ subgroup_forest_split_chunks <- function(plot_df, header_labels, max_rows = 45L)
   chunks
 }
 
+#' 若某分层变量任一层 HR/OR/P 为 NE，整块从森林图删除（标题行+水平行）
+#' @return list(plot_df, subgroup_vars, dropped)
+subgroup_drop_blocks_with_ne <- function(plot_df, subgroup_vars = NULL) {
+  if (is.null(plot_df) || !is.data.frame(plot_df) || !nrow(plot_df) ||
+      !"Variable" %in% names(plot_df)) {
+    return(list(
+      plot_df = plot_df,
+      subgroup_vars = subgroup_vars,
+      dropped = character(0)
+    ))
+  }
+  var_raw <- as.character(plot_df$Variable %||% "")
+  is_hdr <- !grepl("^\\s+", var_raw)
+  ci_cols <- grep("\\(95% CI\\)$", names(plot_df), value = TRUE)
+  p_col <- if ("P value" %in% names(plot_df)) "P value" else NA_character_
+  is_ne_row <- function(i) {
+    if (isTRUE(is_hdr[i])) return(FALSE)
+    hit <- FALSE
+    for (cc in ci_cols) {
+      cell <- trimws(as.character(plot_df[[cc]][i] %||% ""))
+      if (identical(toupper(cell), "NE")) hit <- TRUE
+    }
+    if (is.character(p_col) && nzchar(p_col)) {
+      pv <- trimws(as.character(plot_df[[p_col]][i] %||% ""))
+      if (identical(toupper(pv), "NE")) hit <- TRUE
+    }
+    isTRUE(hit)
+  }
+  keep <- rep(TRUE, nrow(plot_df))
+  dropped <- character(0)
+  i <- 1L
+  while (i <= nrow(plot_df)) {
+    if (!is_hdr[i]) {
+      i <- i + 1L
+      next
+    }
+    j <- i + 1L
+    while (j <= nrow(plot_df) && !is_hdr[j]) j <- j + 1L
+    block_idx <- i:(j - 1L)
+    level_idx <- block_idx[block_idx != i]
+    any_ne <- length(level_idx) > 0L && any(vapply(level_idx, is_ne_row, logical(1)))
+    if (isTRUE(any_ne)) {
+      keep[block_idx] <- FALSE
+      dropped <- c(dropped, trimws(var_raw[i]))
+    }
+    i <- j
+  }
+  dropped <- unique(dropped[nzchar(dropped)])
+  if (length(dropped)) {
+    cli::cli_alert_warning(
+      "Subgroup forest: 整块剔除含 NE 的分层: {paste(dropped, collapse = ', ')}"
+    )
+  }
+  plot_df2 <- plot_df[keep, , drop = FALSE]
+  sg2 <- subgroup_vars
+  if (!is.null(sg2) && length(dropped)) {
+    drop_keys <- unique(c(
+      dropped,
+      gsub(" ", "_", dropped, fixed = TRUE),
+      gsub("_", " ", dropped, fixed = TRUE)
+    ))
+    sg2 <- sg2[!(as.character(sg2) %in% drop_keys) &
+                 !(gsub("_", " ", as.character(sg2), fixed = TRUE) %in% drop_keys)]
+  }
+  list(plot_df = plot_df2, subgroup_vars = sg2, dropped = dropped)
+}
+
 #' 亚组森林：去掉 Overall / 暴露分位块，只保留真正分层变量
 subgroup_drop_exposure_overall_block <- function(res, index_var, subgroup_vars) {
   if (is.null(res) || !is.data.frame(res) || !nrow(res) || !"Variable" %in% names(res)) {

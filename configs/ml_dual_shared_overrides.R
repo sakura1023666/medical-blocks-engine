@@ -635,7 +635,9 @@ ml_dual_apply_prognosis_ml_overrides <- function(config) {
       force_composite_features = TRUE,
       include_composite_in_ml = TRUE,
       ## 不足 min 时靠 LASSO-Cox 放宽 λ，禁止事后塞 Age/UV
-      pad_if_below_min = FALSE
+      pad_if_below_min = FALSE,
+      ## 终末 ML 特征必须 ∈ 单因素 Cox crude P<screening_cutoff（默认 0.05；0.051 不算显著）
+      require_crude_sig = TRUE
     )
   )
   config$feature_selection_lasso_cox <- modifyList(

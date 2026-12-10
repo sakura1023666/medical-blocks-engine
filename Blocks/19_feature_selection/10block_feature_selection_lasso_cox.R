@@ -51,19 +51,58 @@
   )
 }
 
+.fslcox10_crude_screen_pool <- function(ctx) {
+  pool <- unique(as.character(
+    ctx$results$tb_screen_univar_features %||%
+      ctx$results$tb1_univar_features %||%
+      ctx$results$tb_screen %||%
+      character(0)
+  ))
+  pool[nzchar(pool)]
+}
+
+.fslcox10_intersect_crude_sig <- function(cand, ctx, bl_cfg = list()) {
+  cand <- unique(as.character(cand %||% character(0)))
+  cand <- cand[nzchar(cand)]
+  fs <- ctx$config$feature_selection %||% list()
+  uv_cfg <- ctx$config$univariate_prognosis %||% list()
+  require_crude <- isTRUE(
+    bl_cfg$require_crude_sig %||%
+      fs$require_crude_sig %||%
+      uv_cfg$require_crude_sig_for_ml %||%
+      TRUE
+  )
+  if (!require_crude || !length(cand)) return(cand)
+  pool <- .fslcox10_crude_screen_pool(ctx)
+  if (!length(pool)) return(cand)
+  kept <- intersect(cand, pool)
+  dropped <- setdiff(cand, kept)
+  if (length(dropped)) {
+    cli::cli_alert_warning(
+      "LASSO-Cox: 剔除 Cox crude/单因素不显著候选: {paste(dropped, collapse = ', ')}"
+    )
+  }
+  kept
+}
+
 .fslcox10_resolve_candidates <- function(ctx, bl_cfg = list()) {
   src <- tolower(trimws(as.character(bl_cfg$candidate_source %||% "vif")[1L]))
   vif <- unique(as.character(ctx$results$vif_screen_pass %||% character(0)))
   vif <- vif[nzchar(vif)]
   m2 <- unique(as.character(ctx$results$Model2Factors %||% character(0)))
   m2 <- m2[nzchar(m2)]
+  ## ML 候选优先用 UV screen（P<cutoff），避免 Model2 强制 Age 污染
+  uv_screen <- .fslcox10_crude_screen_pool(ctx)
   uv <- unique(as.character(
-    ctx$results$univar_features %||% ctx$results$tb_screen %||% character(0)
+    if (length(uv_screen)) uv_screen else
+      ctx$results$univar_features %||% ctx$results$tb_screen %||% character(0)
   ))
   uv <- uv[nzchar(uv)]
-  if (identical(src, "model2")) return(if (length(m2)) m2 else vif)
-  if (identical(src, "univariate")) return(uv)
-  if (identical(src, "all_predictors")) {
+  out <- if (identical(src, "model2")) {
+    if (length(m2)) m2 else vif
+  } else if (identical(src, "univariate")) {
+    uv
+  } else if (identical(src, "all_predictors")) {
     data <- ctx$data$train %||% ctx$data$imputed %||% ctx$data$cleaned
     if (is.data.frame(data)) {
       cfg <- ctx$config
@@ -74,13 +113,19 @@
         cfg$data$id_column %||% character(0),
         "Group", "ID", "SEQN", "subject_id", "Pt_ID"
       ))
-      return(setdiff(names(data), never[nzchar(never)]))
+      setdiff(names(data), never[nzchar(never)])
+    } else {
+      character(0)
     }
+  } else if (length(vif)) {
+    ## vif / auto：优先 VIF 通过池（单因素→VIF 铁律）
+    vif
+  } else if (length(m2)) {
+    m2
+  } else {
+    uv
   }
-  ## vif / auto：优先 VIF 通过池（单因素→VIF 铁律）
-  if (length(vif)) return(vif)
-  if (length(m2)) return(m2)
-  uv
+  .fslcox10_intersect_crude_sig(out, ctx, bl_cfg)
 }
 
 .fslcox10_terms_from_coef <- function(b_mat, mm_cols, assign_vec, term_labels, feats_all) {
@@ -455,8 +500,13 @@ block_feature_selection_lasso_cox <- function(ctx, ...) {
     as.character(bl_cfg$force_include %||% character(0))
   ))
   force_inc <- intersect(force_inc[nzchar(force_inc)], names(data))
+  ## 非暴露强制项也须过 crude 显著门（禁止塞 NS Age）
+  force_non_exp <- setdiff(force_inc, exposure)
+  force_non_exp <- .fslcox10_intersect_crude_sig(force_non_exp, ctx, bl_cfg)
+  force_inc <- unique(c(intersect(force_inc, exposure), force_non_exp))
   cand <- unique(c(force_inc, cand))
   cand <- setdiff(intersect(cand, names(data)), never_pred)
+  cand <- .fslcox10_intersect_crude_sig(cand, ctx, bl_cfg)
 
   fn_min <- as.integer(
     bl_cfg$target_n_features_min %||%

@@ -774,17 +774,64 @@
   list(horizon = as.integer(h), unit = "day", source = "data_nearest")
 }
 
-.pm_horizon_axis_label <- function(horizon, unit) {
+.pm_horizon_axis_label <- function(horizon, unit, event_lab = "mortality") {
   h <- suppressWarnings(as.numeric(horizon)[1L])
   u <- tolower(as.character(unit %||% "day")[1L])
-  if (!is.finite(h)) return("Predicted mortality risk")
-  if (identical(u, "month")) {
-    paste0("Predicted ", h, "-month mortality risk")
-  } else if (h >= 365 && abs(h - 365) < 5) {
-    "Predicted 1-year mortality risk"
+  ev <- tolower(trimws(as.character(event_lab %||% "mortality")[1L]))
+  if (!nzchar(ev)) ev <- "mortality"
+  # PFS / event-free：禁止再写 mortality（NPC Fig12 教训）
+  if (ev %in% c("pfs", "progression", "progression-free", "progression_free",
+                "event", "event-free", "event_free", "relapse")) {
+    risk_word <- "event risk"
+  } else if (ev %in% c("os", "death", "mortality", "overall survival", "overall_survival")) {
+    risk_word <- "mortality risk"
   } else {
-    paste0("Predicted ", h, "-day mortality risk")
+    risk_word <- paste(ev, "risk")
   }
+  if (!is.finite(h)) return(paste("Predicted", risk_word))
+  if (identical(u, "month")) {
+    paste0("Predicted ", h, "-month ", risk_word)
+  } else if (h >= 365 && abs(h - 365) < 5) {
+    paste0("Predicted 1-year ", risk_word)
+  } else {
+    paste0("Predicted ", h, "-day ", risk_word)
+  }
+}
+
+.pm_observed_axis_label <- function(event_lab = "mortality") {
+  ev <- tolower(trimws(as.character(event_lab %||% "mortality")[1L]))
+  if (ev %in% c("pfs", "progression", "progression-free", "progression_free",
+                "event", "event-free", "event_free", "relapse")) {
+    return("Observed event risk")
+  }
+  if (ev %in% c("os", "death", "mortality", "overall survival", "overall_survival")) {
+    return("Observed mortality risk")
+  }
+  paste("Observed", ev, "risk")
+}
+
+.pm_resolve_event_lab <- function(ctx, pm = NULL) {
+  pm <- pm %||% (ctx$config$performance_ml %||% list())
+  cand <- c(
+    pm$event_lab, pm$outcome_lab, pm$calibration_event_lab,
+    ctx$config$survival$event_lab, ctx$config$survival$outcome_label,
+    ctx$config$ml_batch$outcome_label, ctx$config$study$outcome_label,
+    ctx$config$project$outcome
+  )
+  for (x in cand) {
+    x <- trimws(as.character(x %||% "")[1L])
+    if (nzchar(x)) return(x)
+  }
+  # 启发式：结局列 / 项目路径含 pfs
+  ev_var <- ctx$config$survival$event_var %||% ctx$config$outcome_column %||% ""
+  paths <- paste(
+    as.character(ctx$config$output_dir %||% ""),
+    as.character(ctx$config$project_root %||% ""),
+    as.character(ev_var),
+    collapse = " "
+  )
+  if (grepl("pfs|progression", paths, ignore.case = TRUE)) return("PFS")
+  "mortality"
 }
 
 #' 预后文献风格：每模型一格校准曲线 + 合并 DCA 已由 .pm_dca_plot 负责
@@ -1637,7 +1684,9 @@ block_performance_ml <- function(ctx, ...) {
           hz_unit <- .pm_infer_surv_horizon(time_vec, time_var, "auto")$unit
         }
       }
-      xlab <- .pm_horizon_axis_label(horizon, hz_unit)
+      event_lab <- .pm_resolve_event_lab(ctx, pm)
+      xlab <- .pm_horizon_axis_label(horizon, hz_unit, event_lab = event_lab)
+      ylab <- .pm_observed_axis_label(event_lab)
       w_facet <- w_te_cal %||% w_te %||% w_tr_cal %||% w_tr
       if (!is.null(w_facet)) {
         p_facet <- .pm_calibration_facet_plot(
@@ -1646,7 +1695,7 @@ block_performance_ml <- function(ctx, ...) {
           font_family = font_family,
           base_size = plot_base,
           xlab = xlab,
-          ylab = "Observed mortality risk"
+          ylab = ylab
         )
         if (!is.null(p_facet)) {
           n_mod <- max(1L, length(intersect(display_order, names(w_facet))))
@@ -1662,11 +1711,13 @@ block_performance_ml <- function(ctx, ...) {
     if (prognosis && isTRUE(pm$prognosis_combined_dca %||% TRUE)) {
       w_dca <- w_te_cal %||% w_te %||% w_tr_cal %||% w_tr
       if (!is.null(w_dca)) {
+        # 单图交付时勿印组合面板号「B」（NPC Fig9/13 教训）；拼图布局仍用 combined 里的标签
+        dca_single_title <- pm$prognosis_dca_title %||% "Decision curve"
         p_dca_prog <- .pm_dca_plot(
           w_dca, display_order, font_family,
           y_max = if (isTRUE(pm$combined_dca_auto_ylim %||% TRUE)) NULL else pm$dca_y_max,
           y_min = as.numeric(pm$dca_y_min %||% -0.03),
-          title = "B",
+          title = dca_single_title,
           thresholds = dca_thr,
           base_size = plot_base,
           auto_xlim = TRUE

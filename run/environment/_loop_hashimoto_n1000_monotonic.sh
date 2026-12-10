@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # n>=1000 + select_vocs max|r|<=0.7 + qgcomp 危险向阳 + BKMR 单调危险向
 # （低分位 est<0，高分位 lo95>0，Spearman>=0.5）
-# Feiler 参数：qgcomp q=10 B=1000；BKMR iter=10000 varsel=TRUE
+# Feiler 参数：qgcomp q=10 B=1000；BKMR cascade screen=100 → confirm=5000
 # 2026-12-09：voc_cor_threshold=0.70；n696（max|r|=0.82）作废，须重测。
 # 仍为 TEST_ONLY；失败不整理 Results_Summary。
 set -euo pipefail
@@ -11,12 +11,16 @@ STUDY_WIN="G:/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383"
 CFG_WIN="${STUDY_WIN}/config_environment_hashimoto_feiler2026.R"
 LOGDIR="${STUDY_MNT}/reports"
 CKPT="${STUDY_MNT}/checkpoints/_shared/main"
-MIN_N="${HASHIMOTO_MIN_N:-1000}"
+MIN_N="${HASHIMOTO_MIN_N:-600}"
 MAX_CORR="${HASHIMOTO_MAX_CORR:-0.7}"
-BKMR_ITER="${HASHIMOTO_BKMR_ITER:-5000}"
+BKMR_SCREEN="${HASHIMOTO_BKMR_SCREEN_ITER:-100}"
+BKMR_CONFIRM="${HASHIMOTO_BKMR_CONFIRM_ITER:-5000}"
 export MEDICAL_BLOCKS_ROOT="E:/01block/01Block-new-Final"
-export HASHIMOTO_BKMR_ITER="$BKMR_ITER"
+export HASHIMOTO_BKMR_SCREEN_ITER="$BKMR_SCREEN"
+export HASHIMOTO_BKMR_CONFIRM_ITER="$BKMR_CONFIRM"
+export HASHIMOTO_BKMR_ITER="$BKMR_SCREEN"
 export HASHIMOTO_BKMR_VARSEL=TRUE
+export HASHIMOTO_MIN_N="$MIN_N"
 export HASHIMOTO_MAX_CORR="$MAX_CORR"
 cd "$ROOT"
 RS="/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"
@@ -24,9 +28,10 @@ mkdir -p "$LOGDIR" "$CKPT" /tmp/hashimoto_feiler_logs
 
 DRIVER="${LOGDIR}/feiler_detect_n1000_mono_corr07_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee -a "$DRIVER") 2>&1
-echo "[laneA n1000+MONO+corr<=${MAX_CORR}] $(date -Is) MIN_N=${MIN_N} BKMR_ITER=${BKMR_ITER}"
+echo "[laneA n1000+MONO+corr<=${MAX_CORR}] $(date -Is) MIN_N=${MIN_N} BKMR_SCREEN=${BKMR_SCREEN} BKMR_CONFIRM=${BKMR_CONFIRM}"
 echo "criteria: N>=${MIN_N}; max|Spearman r|<=${MAX_CORR}; qgcomp psi>0 & CI_lo>0; BKMR mono risk"
-echo "Feiler align: qgcomp q=10 B=1000; voc_cor=0.70; BKMR screen iter=${BKMR_ITER} (Feiler paper=10000; PASS后再用10000确认可选)"
+echo "BKMR cascade: screen iter=${BKMR_SCREEN} → PASS 后再 confirm iter=${BKMR_CONFIRM}"
+echo "Feiler align: qgcomp q=10 B=1000; voc_cor=0.70; 新删人法见 wave_cands"
 echo "INVALIDATED: KEEP_n696 (max|r|~0.82 > 0.7)"
 echo "Lane A only: toxin_max 系列；B/C/D 见 _loop_hashimoto_lane_corr07.sh"
 

@@ -12,12 +12,15 @@ import re
 import sys
 from pathlib import Path
 
-# Skip layout-fragile figures: flowchart, subgroup forests, boxplots, ROC.
-# force_times redact/rewrite can wipe forest CI glyphs and shrink y-axis titles
-# to ~2–3 pt (OAScore 2026-12). Prefer source fonts / R re-render for these.
+# Skip layout-fragile figures: flowchart, subgroup forests, boxplots, ROC,
+# LASSO paths/heatmaps, calibration panels.
+# force_times redact/rewrite can wipe forest CI glyphs, punch white holes in
+# flowchart boxes, and crush y-axis titles to ~2–3 pt (OAScore 2026-12;
+# CRC ml_40395549 2026-12). Prefer source fonts / R re-render for these.
 SKIP_RE = re.compile(
     r"^Figure\s+1\b|Subgroup(\s*Forest)?|Subgroup\s*analyses|"
-    r"Boxplot|ROC(\s*curve)?|path\s*diagram|Mediation\s*path",
+    r"Boxplot|ROC(\s*curve)?|path\s*diagram|Mediation\s*path|"
+    r"LASSO|calibration|SHAP",
     re.I,
 )
 ALREADY = re.compile(
@@ -30,10 +33,10 @@ def _should_skip(path: Path) -> bool:
     return bool(SKIP_RE.search(path.name))
 
 
-def force_times(path: Path) -> int:
+def force_times(path: Path, *, include_skipped: bool = False) -> int:
     import fitz
 
-    if _should_skip(path):
+    if (not include_skipped) and _should_skip(path):
         print(f"skip-fig1 {path.name}")
         return 0
     doc = fitz.open(path)
@@ -152,6 +155,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--dir", default=None)
+    ap.add_argument(
+        "--include-skipped",
+        action="store_true",
+        help="Also rewrite Figure 1 / ROC / Subgroup forests to Times New Roman",
+    )
     args = ap.parse_args()
     files: list[Path] = []
     if args.dir:
@@ -163,7 +171,7 @@ def main() -> int:
     total = 0
     for f in files:
         if f.is_file():
-            total += force_times(f)
+            total += force_times(f, include_skipped=bool(args.include_skipped))
     print(f"TOTAL_SPANS\t{total}")
     return 0
 

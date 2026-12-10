@@ -42,6 +42,8 @@
 #    fun = "pct", palette = c("#4E79A7", ...),
 #    risk_table = TRUE, fallback_no_pval = TRUE,
 #    export_combined = TRUE, combined_ncol = 3, combined_nrow = 4,
+#    combined_omit_nonsignificant = FALSE,  # TRUE：合并图只留 Log-rank P < logrank_alpha
+#    logrank_alpha = 0.05,
 #    single_filename_template = "KM Plot {strata}.pdf",  # 不占 main/supp Figure 编号
 #    figure_number = 4L,  # 固定主文 Figure 4（双库各自 -eICU / -MIMIC）
 #    figure_caption_template = "Kaplan-Meier curves of {index} {method} and mortality in {disease}",
@@ -1116,6 +1118,18 @@ block_km_strata <- function(ctx, ...) {
       "Surv(", time_expr, ", ", ev_col, ") ~ ", plot_col
     ))
 
+    pv_num <- .kms02_logrank_p_numeric(formula, rt_plot)
+    logrank_by_strata[[strata_col]] <- pv_num
+    alpha <- suppressWarnings(as.numeric(bl_cfg$logrank_alpha %||% 0.05)[1L])
+    if (!is.finite(alpha)) alpha <- 0.05
+    omit_ns_combined <- isTRUE(bl_cfg$combined_omit_nonsignificant %||% FALSE)
+    is_sig <- is.finite(pv_num) && pv_num < alpha
+    if (omit_ns_combined && !is_sig) {
+      cli::cli_alert_info(
+        "{strata_col}: Log-rank P={round(pv_num, 3)} ≥ {alpha}，不入合并 KM"
+      )
+    }
+
     pinfo <- .kms02_plot_one_strata(
       rt_plot, plot_col, display_name, formula, bl_cfg, palette, font_family, km_cfg,
       time_col = time_var, time_div = time_div,
@@ -1128,7 +1142,6 @@ block_km_strata <- function(ctx, ...) {
         out_file, plot_w, plot_h, family = font_family
       )
       n_ok <- n_ok + 1L
-      logrank_by_strata[[strata_col]] <- .kms02_logrank_p_numeric(formula, rt_plot)
       cli::cli_alert_success("KM 已保存: {.file {basename(out_file)}}")
       if (exists("pub_mirror_saved", mode = "function")) {
         pub_mirror_saved(ctx, out_file)
@@ -1137,7 +1150,7 @@ block_km_strata <- function(ctx, ...) {
       cli::cli_alert_warning("{strata_col} KM 保存失败: {e$message}")
     })
 
-    if (isTRUE(bl_cfg$export_combined %||% TRUE)) {
+    if (isTRUE(bl_cfg$export_combined %||% TRUE) && (!omit_ns_combined || is_sig)) {
       pinfo_c <- .kms02_plot_one_strata(
         rt_plot, plot_col, display_name, formula, bl_cfg, palette, font_family, km_cfg,
         time_col = time_var, time_div = time_div,
