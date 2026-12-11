@@ -20,6 +20,23 @@ description: >-
 | Figure 4 | `python/ml_figure_combined_2x4.py` | ROC/校准/指标CI/DCA |
 | Python 指标 | `python/ml_small_sample_metrics.py` | 与 R 侧逻辑对齐 |
 | Config 模板 | `configs/templates/config_ml_small_sample.template.R` | **写 config 时改这里两个键** |
+| 发表收口 | `R/ml_small_sample_pub_finalize.R` + `run/ml_small_sample/finalize_summary_delivery.R` | Times / 禁 `_` / digits / Data+项目信息 / 白名单 prune |
+
+## 发表收口（每次定稿强制，全项目同口径）
+
+```bash
+Rscript run/ml_small_sample/finalize_summary_delivery.R \
+  --summary ".../summary_results" \
+  --project ".../课题根" \
+  --client <客户名> \
+  --midterm-no-date
+```
+
+收口后 Agent 必须：`run_pub_qc_after_project` + nature-statistics + nature-figure（清零 P0）→ Aiya-NB004 中期 → 再 `finalize_delivery_root.R --prune-only`。
+
+`summary_results/` **只留**：`Figures/` `Tables/` `Methods_statistical_analysis.md` `Methods_software_versions.txt` `*中期*.pdf` `项目信息.md` `Data/`（含 34 原始/用到的分析输入）。`content.json` / `_report_dump` / `项目信息-中期.md` / `reports/` 进同级 `*_delivery_workspace/`。
+
+小数位走 `config$pub_digits`（默认 OR/HR 3 位、AUC 等 3 位、P=NEJM 可变位、人数千分位）；展示禁下划线 + Times New Roman（`pub_delivery_scrub_display`）。
 
 ## config 必填模式（写 config 时说一声）
 

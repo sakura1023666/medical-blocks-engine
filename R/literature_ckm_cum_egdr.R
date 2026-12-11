@@ -884,13 +884,37 @@ ckm_stroke_anchor_classes <- function(cluster, t1, t2, ref_policy = "lowest_mean
   factor(out, levels = c("Persistent_low", "Moderate_high_stable", "Stable_high", "Rapid_decrease"))
 }
 
+#' 层内剔除常数/单水平协变量（防 glm contrasts 报错 → 假 NE）
+ckm_stroke_drop_constant_covars <- function(d, covars) {
+  covars <- as.character(covars %||% character(0))
+  if (!length(covars)) return(character(0))
+  keep <- character(0)
+  for (v in covars) {
+    if (!v %in% names(d)) next
+    x <- d[[v]]
+    nlev <- if (is.factor(x) || is.character(x) || is.logical(x)) {
+      length(unique(stats::na.omit(as.character(x))))
+    } else {
+      length(unique(stats::na.omit(as.numeric(x))))
+    }
+    if (is.finite(nlev) && nlev >= 2L) keep <- c(keep, v)
+  }
+  unique(keep)
+}
+
 ckm_stroke_fit_or_row <- function(df, exposure, outcome, covars = NULL) {
+  covars <- as.character(covars %||% character(0))
   d <- df[, unique(c(outcome, exposure, covars)), drop = FALSE]
   d <- d[stats::complete.cases(d), , drop = FALSE]
   if (nrow(d) < 20L) return(NULL)
+  covars <- ckm_stroke_drop_constant_covars(d, covars)
   if (is.factor(d[[exposure]]) || is.character(d[[exposure]])) {
     d[[exposure]] <- factor(d[[exposure]])
     if (nlevels(d[[exposure]]) < 2L) return(NULL)
+  }
+  # 因子协变量压缩到实际出现水平，避免全局 levels 残留单水平
+  for (v in covars) {
+    if (is.factor(d[[v]])) d[[v]] <- factor(d[[v]])
   }
   fml <- stats::as.formula(paste(outcome, "~", paste(c(exposure, covars), collapse = "+")))
   fit <- tryCatch(stats::glm(fml, data = d, family = stats::binomial()), error = function(e) NULL)
@@ -935,12 +959,17 @@ ckm_stroke_add_futime <- function(df) {
 ckm_stroke_fit_hr_row <- function(df, exposure, covars = NULL) {
   if (!requireNamespace("survival", quietly = TRUE)) return(NULL)
   if (!all(c("futime", "status") %in% names(df))) return(NULL)
+  covars <- as.character(covars %||% character(0))
   d <- df[, unique(c("futime", "status", exposure, covars)), drop = FALSE]
   d <- d[stats::complete.cases(d), , drop = FALSE]
   if (nrow(d) < 20L || sum(d$status) < 5L) return(NULL)
+  covars <- ckm_stroke_drop_constant_covars(d, covars)
   if (is.factor(d[[exposure]]) || is.character(d[[exposure]])) {
     d[[exposure]] <- factor(d[[exposure]])
     if (nlevels(d[[exposure]]) < 2L) return(NULL)
+  }
+  for (v in covars) {
+    if (is.factor(d[[v]])) d[[v]] <- factor(d[[v]])
   }
   fml <- stats::as.formula(
     paste("survival::Surv(futime, status) ~", paste(c(exposure, covars), collapse = "+"))

@@ -493,7 +493,8 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
     pub_delivery_scrub_pdf_display(delivery_root, root = root),
     error = function(e) list(n = 0L, error = e$message)
   )
-  ## 图面字体：非 Figure 1 的交付 PDF 文本改为 Times New Roman（Fig1 排版不动）
+  ## 图面字体：Times New Roman。Fig1/亚组森林硬跳过；ROC/LASSO/SHAP/校准用 --ml-perf-times
+  ##（Windows cairo 常嵌 Arial；全项目交付默认，CRC ml_40395549 2026-12）
   pdf_times <- tryCatch({
     eng <- as.character(root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
     if (!nzchar(eng)) eng <- getwd()
@@ -503,7 +504,9 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
     pdf_dir <- file.path(delivery_root, "Figures", "pdf")
     if (!dir.exists(pdf_dir)) pdf_dir <- file.path(delivery_root, "Figures")
     if (nzchar(py) && file.exists(py_script) && dir.exists(pdf_dir)) {
-      cmd <- paste(shQuote(py), shQuote(py_script), "--dir", shQuote(pdf_dir))
+      cmd <- paste(
+        shQuote(py), shQuote(py_script), "--dir", shQuote(pdf_dir), "--ml-perf-times"
+      )
       out <- system(cmd, intern = TRUE)
       list(n = sum(grepl("^times ", out)), log = out)
     } else {

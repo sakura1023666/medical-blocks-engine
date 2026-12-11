@@ -1791,7 +1791,13 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
     if (has_fork) 2.05 else 0.20 +
     if (has_mid) 1.50 else 0 +
     if (length(footnote)) 0.55 else 0.08
-  h <- max(3.4, need_h)
+  # 单纳入框 + 底部分叉：旧 max(3.4,…) 底部大片留白（Tinetti 2026-12）
+  if (n_box <= 1L && isTRUE(has_fork) && !isTRUE(has_mid) && !length(footnote)) {
+    need_h <- min(need_h, 2.20)
+    h <- max(2.00, need_h)
+  } else {
+    h <- max(3.4, need_h)
+  }
   opened <- tryCatch({
     .attrition_pdf_device(pdf_path, w, h, ff)
     TRUE

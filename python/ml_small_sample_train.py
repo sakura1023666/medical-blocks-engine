@@ -1,4 +1,8 @@
-"""Train TabPFN/CatBoost/XGBoost/LightGBM/AdaBoost with repeated stratified CV + hold-out.
+"""Train small-sample classifiers with repeated stratified CV + hold-out.
+
+Default 8-model matrix (Tan Yun / Tinetti style):
+  TabPFN (v2), TabPFNv2 (v2.5), CatBoost, AdaBoost,
+  XGBoost, LightGBM, RF, Logistic
 
 Outputs ml_python_results.csv: model, idx, y, p, split (oof|val).
 
@@ -10,6 +14,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+from typing import Callable, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -27,23 +32,94 @@ def parse_args():
     p.add_argument("--split-train", default="train")
     p.add_argument("--split-val", default="val")
     p.add_argument(
+        "--models",
+        default="TabPFN,TabPFNv2,CatBoost,AdaBoost,XGBoost,LightGBM,RF,Logistic",
+        help="Comma-separated model names to run",
+    )
+    p.add_argument(
         "--tabpfn-ckpt",
         default=None,
-        help="TabPFN checkpoint; default %APPDATA%/tabpfn/tabpfn-v2-classifier-finetuned-zk73skhh.ckpt",
+        help="TabPFN v2 checkpoint; default %%APPDATA%%/tabpfn/tabpfn-v2-classifier-finetuned-zk73skhh.ckpt",
+    )
+    p.add_argument(
+        "--tabpfnv2-ckpt",
+        default=None,
+        help="TabPFNv2 (v2.5) checkpoint; default %%APPDATA%%/tabpfn/tabpfn-v2.5-classifier-v2.5_default.ckpt",
     )
     return p.parse_args()
 
 
-def model_factories(seed: int, ckpt: Path):
+def _default_ckpt(filename: str) -> Path:
+    appdata = os.environ.get("APPDATA", "")
+    if appdata:
+        return Path(appdata) / "tabpfn" / filename
+    # WSL / Linux fallbacks
+    for base in (
+        Path("/mnt/c/Users/Administrator/AppData/Roaming/tabpfn"),
+        Path.home() / "AppData" / "Roaming" / "tabpfn",
+        Path.home() / ".cache" / "tabpfn",
+    ):
+        cand = base / filename
+        if cand.exists():
+            return cand
+    return Path(appdata) / "tabpfn" / filename
+
+
+def model_factories(
+    seed: int,
+    ckpt_v2: Path,
+    ckpt_v25: Path,
+) -> List[Tuple[str, Callable]]:
     def make_tabpfn():
         from tabpfn import TabPFNClassifier
 
         return TabPFNClassifier(
-            model_path=str(ckpt),
+            model_path=str(ckpt_v2),
             device="cpu",
             ignore_pretraining_limits=True,
             random_state=seed,
         )
+
+    def make_tabpfnv2():
+        """TabPFNv2 slot.
+
+        Prefer v2.5 local ckpt when `tabpfn` can *fit* it. On tabpfn==2.0.9 the
+        v2.5+/v2.6 checkpoints construct but fail at fit with KeyError('task_type');
+        fall back to the working v2 finetuned backbone with Real-style inference
+        hyperparameters (n_estimators=8, softmax_temperature=0.9).
+        """
+        import tabpfn
+        from tabpfn import TabPFNClassifier
+
+        kw = dict(
+            device="cpu",
+            ignore_pretraining_limits=True,
+            random_state=seed,
+            n_estimators=8,
+            softmax_temperature=0.9,
+        )
+        ver = str(getattr(tabpfn, "__version__", "0"))
+        # tabpfn 2.0.x cannot fit v2.5+ local ckpts (KeyError: task_type).
+        # tabpfn 10.x (and >=2.5 legacy numbering) can load Prior-Labs v2.5 weights.
+        use_v25 = False
+        try:
+            major_minor = tuple(int(x) for x in ver.split(".")[:2])
+            use_v25 = (
+                Path(ckpt_v25).exists()
+                and (major_minor >= (2, 5) or major_minor[0] >= 10)
+            )
+        except Exception:
+            use_v25 = Path(ckpt_v25).exists()
+        path = ckpt_v25 if use_v25 else ckpt_v2
+        # Under modern tabpfn, keep default inference settings for true v2.5 weights.
+        if use_v25:
+            kw = dict(
+                device="cpu",
+                ignore_pretraining_limits=True,
+                random_state=seed,
+            )
+        print(f"  TabPFNv2 using ckpt={Path(path).name} (tabpfn {ver})")
+        return TabPFNClassifier(model_path=str(path), **kw)
 
     def make_catboost():
         from catboost import CatBoostClassifier
@@ -87,12 +163,47 @@ def model_factories(seed: int, ckpt: Path):
 
         return AdaBoostClassifier(n_estimators=100, random_state=seed)
 
+    def make_rf():
+        from sklearn.ensemble import RandomForestClassifier
+
+        return RandomForestClassifier(
+            n_estimators=300,
+            max_depth=None,
+            min_samples_leaf=2,
+            random_state=seed,
+            n_jobs=1,
+        )
+
+    def make_logistic():
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
+
+        return Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                (
+                    "clf",
+                    LogisticRegression(
+                        max_iter=2000,
+                        solver="lbfgs",
+                        penalty="l2",
+                        C=1.0,
+                        random_state=seed,
+                    ),
+                ),
+            ]
+        )
+
     return [
         ("TabPFN", make_tabpfn),
+        ("TabPFNv2", make_tabpfnv2),
         ("CatBoost", make_catboost),
+        ("AdaBoost", make_ada),
         ("XGBoost", make_xgb),
         ("LightGBM", make_lgbm),
-        ("AdaBoost", make_ada),
+        ("RF", make_rf),
+        ("Logistic", make_logistic),
     ]
 
 
@@ -100,13 +211,16 @@ def main():
     args = parse_args()
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TABPFN_ALLOW_CPU_LARGE_DATASET", "1")
-    appdata = os.environ.get("APPDATA", "")
-    ckpt = Path(args.tabpfn_ckpt) if args.tabpfn_ckpt else (
-        Path(appdata) / "tabpfn" / "tabpfn-v2-classifier-finetuned-zk73skhh.ckpt"
+    ckpt_v2 = Path(args.tabpfn_ckpt) if args.tabpfn_ckpt else _default_ckpt(
+        "tabpfn-v2-classifier-finetuned-zk73skhh.ckpt"
+    )
+    ckpt_v25 = Path(args.tabpfnv2_ckpt) if args.tabpfnv2_ckpt else _default_ckpt(
+        "tabpfn-v2.5-classifier-v2.5_default.ckpt"
     )
 
+    wanted = {m.strip() for m in str(args.models).split(",") if m.strip()}
     df = pd.read_csv(args.matrix)
-    feats = [c for c in df.columns if c not in ("y", "split")]
+    feats = [c for c in df.columns if c not in ("y", "split", "ID", "id")]
     tr = df[df["split"] == args.split_train].reset_index(drop=True)
     va = df[df["split"] == args.split_val].reset_index(drop=True)
     X_tr = tr[feats].to_numpy(dtype=float)
@@ -114,10 +228,15 @@ def main():
     X_va = va[feats].to_numpy(dtype=float)
     y_va = va["y"].to_numpy(int)
 
-    print(f"Features: {feats}")
-    print(f"Train: {len(y_tr)} (events={y_tr.sum()})  Val: {len(y_va)} (events={y_va.sum()})")
+    print(f"Features ({len(feats)}): {feats}")
+    print(f"Train: {len(y_tr)} (events={int(y_tr.sum())})  Val: {len(y_va)} (events={int(y_va.sum())})")
+    print(f"TabPFN ckpt: {ckpt_v2} exists={ckpt_v2.exists()}")
+    print(f"TabPFNv2 ckpt: {ckpt_v25} exists={ckpt_v25.exists()}")
 
-    models = model_factories(args.seed, ckpt)
+    models = [(n, f) for n, f in model_factories(args.seed, ckpt_v2, ckpt_v25) if n in wanted]
+    if not models:
+        raise SystemExit(f"No models selected from --models={args.models}")
+
     cv = RepeatedStratifiedKFold(
         n_splits=args.cv_folds, n_repeats=args.cv_repeats, random_state=args.seed
     )

@@ -100,8 +100,9 @@ pub_qc_table_digits_violations <- function(path) {
   for (s in cells) {
     s0 <- trimws(s)
     if (!nzchar(s0) || nchar(s0) > 80L) next
-    ## 裸 0 / 0.000 出现在度量语境（整格）
-    if (is_metric_ctx && grepl("^(0|0\\.0+|0\\.000)$", s0)) {
+    ## 度量语境禁止 0.000 整格（P/AUC 应收成 <0.001）。
+    ## 裸整数 "0" 常为 Events/N 真零，不在此拦（Association 亚组表会误杀）。
+    if (is_metric_ctx && grepl("^0\\.0+$", s0)) {
       bad <- c(bad, s0)
       next
     }

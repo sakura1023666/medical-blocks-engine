@@ -40,7 +40,7 @@ stopifnot(dir.exists(.sr))
   list(est = 3L, p = 3L, desc = 3L, cutoff = 3L, p_style = "fixed")
 })
 .md <- c(
-  "# Statistical analysis (AHF Sodium + eGFR summary_all)",
+  "# Statistical analysis (AHF Sodium + eGFR combined delivery)",
   "",
   "## Study design",
   paste0(
@@ -89,13 +89,14 @@ stopifnot(dir.exists(.sr))
     "(CKD, diabetes, CRRT, admission Sodium tertiles; interaction P for CKD and diabetes). ",
     "Table S30 / Figure S9 evaluate a secondary 7-day in-hospital death endpoint. ",
     "Table S31 reports Fine–Gray subdistribution HRs treating live discharge as a competing event ",
-    "(cmprsk::crr) alongside the primary Cox estimate. ",
-    "Table S32 reports an independent Jointlcmm refit on eICU (same Weibull/Specific, ns(df=2), ",
-    "APSIII+CHARLSON+Weight+HR, gridsearch) with BIC, entropy, and class percentages for selection contrast; ",
+    "(cmprsk package) alongside the primary Cox estimate; patients still hospitalized beyond day 28 are ",
+    "administratively censored at day 28 so that an inconsistent day-of-death field cannot override hospital length of stay. ",
+    "Table S32 reports an independent Jointlcmm refit on eICU (same Weibull/Specific, natural spline df=2, ",
+    "APSIII, CHARLSON, Weight, HR, gridsearch) with BIC, entropy, and class percentages for selection contrast; ",
     "primary eICU class assignment for all main analyses remains transferred from MIMIC Jointlcmm (Tables S5/S9). ",
     "Table S33 / Figure S10 are a MIMIC-only sensitivity for 48-hour sodium correction rate from the daily sodium series ",
     "(not entered into the primary adjustment set). eICU eGFR transferred assignment is limited by landmark observability; ",
-    "joint eICU rows disclose the Sodium∩eGFR assigned subset. EF, diuretics, and fluid balance were not available in D02 ",
+    "joint eICU rows disclose the Sodium and eGFR assigned intersection subset. EF, diuretics, and fluid balance were not available in the analysis extract ",
     "and were not analysed."
   ),
   "",
@@ -107,8 +108,9 @@ stopifnot(dir.exists(.sr))
   "",
   "## Imputation",
   paste0(
-    "MICE (`mice`), method = cart, m = 5, maxit = 5, seed = 42558177, fit_on = train where split applies. ",
-    "Outcome was not entered into the predictor matrix for operational complete dataset #1 used in ",
+    "Multiple imputation by chained equations (mice package), method = cart, m = 5, maxit = 5, seed = 42558177; ",
+    "when a train/validation split applies, the imputation model is fit on the training set only. ",
+    "Outcome was not entered into the predictor matrix for the operational first completed dataset used in ",
     "Table 1 / figures / JLCM class assignment. Inferential Cox associations that pool across imputations ",
     "follow Rubin's rules when enabled in the index pipelines."
   ),
@@ -116,8 +118,8 @@ stopifnot(dir.exists(.sr))
   "## Reporting digits (literature-aligned; engine default)",
   sprintf(
     paste0(
-      "Display digits follow the index literature / Frontiers CIMB fcimb-style reporting and ",
-      "the engine pub digits gate: hazard ratios and 95%% CIs to %d decimal places (fixed trailing zeros); ",
+      "Display digits follow the index literature / Frontiers CIMB style and ",
+      "the engine publication digits gate: hazard ratios and 95%% CIs to %d decimal places (fixed trailing zeros); ",
       "P values to %d decimals or <0.001 / >0.999 (never bare 0 / 0.000); ",
       "descriptive continuous statistics and percentages up to %d decimals with trailing zeros trimmed; ",
       "AUC / C-index / entropy to 3 decimals; integer counts with thousands separators. ",
@@ -128,16 +130,16 @@ stopifnot(dir.exists(.sr))
   "",
   "## Display rules (engine)",
   paste0(
-    "All customer-facing Tables / Figures / image_information use Times New Roman ",
+    "All customer-facing Tables, Figures, and figure notes use Times New Roman ",
     "(Liberation Serif / DejaVu Serif fallback on Linux) and forbid programming underscores in display labels. ",
-    "Finalize runs `pub_delivery_scrub_display` before prune."
+    "Finalize applies a delivery display scrub before whitelist prune."
   ),
   "",
   "## Software",
   paste0(
     "Analyses were performed in R with lcmm, survival, pammtools, mgcv, survminer, openxlsx, ",
     "forestploter, data.table, ggplot2, dplyr, tidyr, mice, cmprsk, and survIDINRI; ",
-    "Firth Cox via engine `firth_cox1d`. ",
+    "Firth Cox via the project Firth engine. ",
     "Paired figure composition used PyMuPDF. Exact versions are listed in Methods software versions.txt."
   )
 )

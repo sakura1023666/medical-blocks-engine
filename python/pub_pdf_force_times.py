@@ -23,6 +23,17 @@ SKIP_RE = re.compile(
     r"LASSO|calibration|SHAP",
     re.I,
 )
+# Windows cairo often embeds Arial on ML ROC/DCA/LASSO/SHAP/calib even when
+# theme requests Times. These are safer to force-rewrite than Fig1 / forests.
+ML_PERF_RE = re.compile(
+    r"ROC(\s*and\s*DCA)?|LASSO|calibration|SHAP|ML performance",
+    re.I,
+)
+HARD_SKIP_RE = re.compile(
+    r"^Figure\s+1\b|Subgroup(\s*Forest)?|Subgroup\s*analyses|"
+    r"Boxplot|path\s*diagram|Mediation\s*path",
+    re.I,
+)
 ALREADY = re.compile(
     r"TimesNewRoman|Times New Roman|LiberationSerif|NimbusRom|DejaVuSerif|NimbusRoman",
     re.I,
@@ -33,12 +44,23 @@ def _should_skip(path: Path) -> bool:
     return bool(SKIP_RE.search(path.name))
 
 
-def force_times(path: Path, *, include_skipped: bool = False) -> int:
+def force_times(
+    path: Path,
+    *,
+    include_skipped: bool = False,
+    ml_perf_times: bool = False,
+) -> int:
     import fitz
 
-    if (not include_skipped) and _should_skip(path):
-        print(f"skip-fig1 {path.name}")
+    if HARD_SKIP_RE.search(path.name) and not include_skipped:
+        print(f"skip-fragile {path.name}")
         return 0
+    if (not include_skipped) and _should_skip(path):
+        if ml_perf_times and ML_PERF_RE.search(path.name):
+            pass  # allow ROC/LASSO/SHAP/calib Times rewrite
+        else:
+            print(f"skip-fig1 {path.name}")
+            return 0
     doc = fitz.open(path)
     n = 0
     fontfile = None
@@ -160,6 +182,11 @@ def main() -> int:
         action="store_true",
         help="Also rewrite Figure 1 / ROC / Subgroup forests to Times New Roman",
     )
+    ap.add_argument(
+        "--ml-perf-times",
+        action="store_true",
+        help="Also rewrite ML ROC/DCA, LASSO, SHAP, calibration (not Fig1/forest)",
+    )
     args = ap.parse_args()
     files: list[Path] = []
     if args.dir:
@@ -171,7 +198,11 @@ def main() -> int:
     total = 0
     for f in files:
         if f.is_file():
-            total += force_times(f, include_skipped=bool(args.include_skipped))
+            total += force_times(
+                f,
+                include_skipped=bool(args.include_skipped),
+                ml_perf_times=bool(args.ml_perf_times),
+            )
     print(f"TOTAL_SPANS\t{total}")
     return 0
 

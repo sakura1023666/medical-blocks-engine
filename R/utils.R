@@ -267,6 +267,13 @@ pub_format_prob_metric <- function(x, digits = NULL, allow_exact_zero = TRUE,
       grepl("^[0-9]+/[0-9]+$", s)) {
     return(s)
   }
+  ## 已格式化的点估计+CI（小样本 Table4/5）：禁止 as.numeric("0.919 (0.856-0.972)")→NE
+  if (grepl(
+    "^[-+0-9.eE]+\\s*\\(\\s*[-+0-9.eE]+\\s*[-–—,~～]\\s*[-+0-9.eE]+\\s*\\)\\s*$",
+    s
+  )) {
+    return(s)
+  }
   if (grepl("^\\s*<\\s*0\\.001", s) || grepl("^\u2212<0\\.001", s) || grepl("^-<0\\.001", s)) {
     return(if (grepl("^-|\u2212", s)) "\u2212<0.001" else "<0.001")
   }

@@ -94,9 +94,9 @@ if (dir.exists(tabs)) {
 }
 if (dir.exists(pdfs)) {
   .run_py("pub_pdf_scrub_display.py", c("--dir", pdfs))
-  ## 禁止 --include-skipped：force_times 改字会把亚组森林 CI / Fig1 框 / LASSO 轴标弄出白块
-  ## （OAScore 2026-12；CRC 2026-12 复现）。脆弱图须 R 端 Times 重导，见 pub_pdf_force_times SKIP_RE。
-  .run_py("pub_pdf_force_times.py", c("--dir", pdfs))
+  ## 默认跳过 Fig1 / 亚组森林（force_times 会打白洞 / 挤扁 CI）。
+  ## Windows cairo 常把 ROC/DCA/LASSO/SHAP/校准嵌成 Arial：用 --ml-perf-times 只改这些。
+  .run_py("pub_pdf_force_times.py", c("--dir", pdfs, "--ml-perf-times"))
 }
 
 ## 3) Data + 项目信息

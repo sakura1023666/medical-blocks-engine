@@ -62,11 +62,28 @@ De/
 tmp/
 _archive/
 .tmp_flow_compare/
+.tmp_preview/
 .venv_ml_pub/
 studies_run/
 G:/
 SHR/
 extra_analyses.log
+workspace/
+
+# Study result dumps / host mirrors (nightly must not snapshot these)
+02block_result/
+192.168.68.133/
+333/
+
+# Loose root literature / binary one-offs (papers live under adversarial_lit_reading/papers/)
+/*.pdf
+/*.docx
+/*.tif
+/*.tiff
+/tmp_*.R
+
+# Machine-local editor
+.vscode/settings.json
 
 # Local IDE / agent noise (keep shared rules; ignore machine-local)
 .claude/settings.local.json

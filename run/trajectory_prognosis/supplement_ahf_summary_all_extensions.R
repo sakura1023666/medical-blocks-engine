@@ -721,25 +721,40 @@ cli::cli_h1("Table S30 / 7 天死亡")
 cli::cli_h1("Table S31 Fine-Gray")
 
 .fg_build <- function(df) {
+  # Competing-risk coding for in-hospital death ≤28d (sensitivity only).
+  # Priority (fixes day_of_death vs hosp_day mismatch):
+  #   1) Still inpatient at day 28 (hosp_day > 28) → admin censor at 28
+  #      even if day_of_death ≤ 28 (non-homologous field)
+  #   2) In-hospital death with death day ≤ 28 and ≤ hosp_day → failcode 1
+  #   3) Live discharge before day 28 → competing event 2
+  #   4) Else fall back to primary landmark surv_time / surv_event
   d <- df
   dead <- .yesno(d$is_hosp_dead)
   t_death <- suppressWarnings(as.numeric(d$day_of_death))
   t_hosp <- suppressWarnings(as.numeric(d$hosp_day))
   if (all(is.na(t_hosp))) t_hosp <- suppressWarnings(as.numeric(d$hosp_survival_day))
-  # time
   t <- rep(28, nrow(d))
   status <- rep(0L, nrow(d)) # 0 censor, 1 death, 2 discharge
   for (i in seq_len(nrow(d))) {
     td <- t_death[i]
     th <- t_hosp[i]
-    if (isTRUE(dead[i] == 1L) && is.finite(td) && td > 0) {
-      t[i] <- min(td, 28)
-      status[i] <- if (td <= 28) 1L else 0L
+    if (is.finite(th) && th > 28) {
+      t[i] <- 28
+      status[i] <- 0L
+    } else if (
+      isTRUE(dead[i] == 1L) && is.finite(td) && td > 0 && td <= 28 &&
+        (!is.finite(th) || td <= th + 1e-6)
+    ) {
+      t[i] <- td
+      status[i] <- 1L
     } else if (is.finite(th) && th > 0 && th < 28 && !isTRUE(dead[i] == 1L)) {
       t[i] <- th
       status[i] <- 2L
+    } else if (isTRUE(dead[i] == 1L) && is.finite(th) && th > 0 && th <= 28) {
+      # hosp dead but day_of_death missing/inconsistent: use hosp_day as death time
+      t[i] <- th
+      status[i] <- 1L
     } else {
-      # fall back to landmark surv
       t[i] <- min(as.numeric(d$surv_time[i]), 28)
       status[i] <- if (isTRUE(d$surv_event[i] == 1L) && t[i] <= 28) 1L else 0L
     }
@@ -825,6 +840,7 @@ cli::cli_h1("Table S31 Fine-Gray")
   "Table S31. Fine-Gray sensitivity for in-hospital death with discharge competing",
   footnotes = c(
     "Event of interest: in-hospital death within 28 days; competing event: live discharge before day 28; administrative censoring otherwise.",
+    "Coding gate: if hospital length of stay > 28 days, follow-up is administratively censored at day 28 (inconsistent day_of_death ≤ 28 does not override).",
     "Subdistribution HR from cmprsk::crr among Sodium class 2; covariates APSIII, CHARLSON, Weight, HR.",
     "Cox row uses the primary 28-day in-hospital death endpoint on the same subset."
   )

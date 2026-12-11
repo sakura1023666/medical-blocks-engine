@@ -445,7 +445,10 @@ trajectory_fcimb_write_midterm_report <- function(
       sprintf("%s（见 Methods）", ix_disp)
     }
   }
-  .pop <- if (ix %in% c("Sodium", "eGFR")) {
+  .pop <- if (
+    ix %in% c("Sodium", "eGFR", "Sodium_eGFR") ||
+      grepl("Sodium|eGFR|AHF|heart\\s*failure", ix, ignore.case = TRUE)
+  ) {
     "急性心衰（AHF）ICU 患者（发现集 MIMIC-IV；外验 eICU）"
   } else {
     "COPD ICU 患者（发现集 MIMIC-IV；外验 eICU）"

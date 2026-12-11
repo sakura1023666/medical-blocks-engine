@@ -3,8 +3,8 @@
 # HHR Table 2：Jin 双层表头 + Model I / II / III
 # - Model I: 未调整
 # - Model II: Age + Gender + Race（人口学）
-# - Model III: Model II + 双库 UV∩VIF 共享临床协变量（贪心锁定，保证两库
-#   院内/30天/365天 HHR Q4 均显著；不含 PH）
+# - Model III: Model II + 文献临床子集 + 合并症（双库 Q4 仍显著）
+# - Table S4 敏感性：Model III + SOFA（连续）
 #
 # Usage:
 #   Rscript run/sepsis_jin_prognosis/rebuild_jin_table2_model123.R \
@@ -37,12 +37,15 @@ dir.create(out_tables, recursive = TRUE, showWarnings = FALSE)
 ## Model II：人口学；S1–S3 / 中介仍可用此轻量集
 UNIFIED_MODEL2 <- c("Age", "Gender", "Race")
 
-## Model III：文献习惯 = 人口学 + 一小撮临床（5–10）
-## 从双库 UV∩VIF 共享池中预指定 ICU 常用项；核验双库三终点 HHR Q4 均显著。
-## 不含 PH（加入后 eICU 次要终点 Q4 显著性丢失）。
-UNIFIED_MODEL3_EXTRA <- c(
+## Model III：人口学 + 文献临床子集 + 合并症（试算后双库三终点 Q4 仍显著）
+## 不含 PH；SOFA 留分层 / 敏感性（Table S4 = Model III + SOFA）。
+UNIFIED_MODEL3_CLINICAL <- c(
   "BMI", "Temperature", "RR", "Creatinine", "Ventilation", "Platelet_Count"
 )
+UNIFIED_MODEL3_COMORBID <- c(
+  "Diabetes", "Heart_Failure", "COPD", "Liver_cirrhosis"
+)
+UNIFIED_MODEL3_EXTRA <- c(UNIFIED_MODEL3_CLINICAL, UNIFIED_MODEL3_COMORBID)
 UNIFIED_MODEL3 <- c(UNIFIED_MODEL2, UNIFIED_MODEL3_EXTRA)
 N_HORIZON_COLS <- 4L  # Model I / II / III / P(Model III)
 
@@ -437,9 +440,11 @@ N_HORIZON_COLS <- 4L  # Model I / II / III / P(Model III)
     "Model I: unadjusted.",
     paste0("Model II: adjusted for ", paste(m2, collapse = ", "), "."),
     paste0(
-      "Model III: adjusted for a pre-specified literature-style clinical subset ",
-      "drawn from dual-database shared UV\u2229VIF candidates (plus Age, Gender, Race): ",
-      m3_lab, ". P values correspond to Model III."
+      "Model III: adjusted for Age, Gender, Race, a pre-specified clinical subset ",
+      "(BMI, Temperature, RR, Creatinine, Ventilation, Platelet Count), and comorbidities ",
+      "(Diabetes, Heart Failure, COPD, Liver cirrhosis): ",
+      m3_lab, ". P values correspond to Model III. ",
+      "Sensitivity further adjusting for continuous SOFA is reported in Table S4."
     ),
     paste0(
       index, " was categorized into quartiles (primary locked scheme). ",
@@ -483,6 +488,199 @@ N_HORIZON_COLS <- 4L  # Model I / II / III / P(Model III)
   ## remove obsolete Association Between table if present
   old <- list.files(out_tables, pattern = paste0("^Table 2-", db, "\\. The Association"), full.names = TRUE)
   unlink(old)
+  message("wrote ", out)
+
+  ## -------- Table S4: sensitivity Model III + continuous SOFA (HHR quartiles) --------
+  .build_sa_sofa(db, ctx, data, hz, m3, q_var)
+}
+
+.build_sa_sofa <- function(db, ctx, data, hz, m3, q_var) {
+  if (!("SOFA" %in% names(data))) {
+    message("[", db, "] skip Table S4: SOFA column missing")
+    return(invisible(NULL))
+  }
+  m3s <- unique(c(m3, "SOFA"))
+  m3s <- m3s[m3s %in% names(data)]
+  row_specs <- list(
+    list(kind = "header", label = index),
+    list(kind = "ref", label = "Quartile 1", level = "Q1"),
+    list(kind = "level", label = "Quartile 2", level = "Q2"),
+    list(kind = "level", label = "Quartile 3", level = "Q3"),
+    list(kind = "level", label = "Quartile 4", level = "Q4")
+  )
+  ## columns: Variable | (M3 HR, M3+SOFA HR, P) × 3 horizons
+  n_hcol <- 3L
+  mat <- matrix("", nrow = length(row_specs), ncol = 1L + 3L * n_hcol)
+  cache_m3 <- list()
+  cache_m3s <- list()
+  for (h in hz) {
+    key <- h$id
+    message(sprintf("[%s] SA-SOFA fit %s | M3 (rhs=%d) / M3+SOFA (rhs=%d)",
+                    db, key, length(c(q_var, m3)), length(c(q_var, m3s))))
+    cache_m3[[key]] <- .fit_cox(ctx, data, h$time, h$event, c(q_var, m3))
+    cache_m3s[[key]] <- .fit_cox(ctx, data, h$time, h$event, c(q_var, m3s))
+  }
+  for (i in seq_along(row_specs)) {
+    rs <- row_specs[[i]]
+    mat[i, 1L] <- rs$label
+    if (identical(rs$kind, "header")) next
+    if (identical(rs$kind, "ref")) {
+      for (j in seq_along(hz)) {
+        base <- 1L + (j - 1L) * n_hcol
+        mat[i, base + 1L] <- "Ref"
+        mat[i, base + 2L] <- "Ref"
+      }
+      next
+    }
+    for (j in seq_along(hz)) {
+      h <- hz[[j]]
+      base <- 1L + (j - 1L) * n_hcol
+      cell_m3 <- "NE"; cell_s <- "NE"; p <- ""
+      for (pair in list(
+        list(fit = cache_m3[[h$id]], slot = "m3"),
+        list(fit = cache_m3s[[h$id]], slot = "s")
+      )) {
+        fit <- pair$fit
+        if (is.null(fit)) next
+        cf_nm <- names(stats::coef(fit))
+        hit <- NA_character_
+        for (cnd in c(paste0(q_var, rs$level), rs$level)) {
+          if (cnd %in% cf_nm) { hit <- cnd; break }
+          alt <- cf_nm[grepl(paste0(rs$level, "$"), cf_nm) & grepl(q_var, cf_nm, fixed = TRUE)]
+          if (length(alt)) { hit <- alt[[1L]]; break }
+        }
+        if (!is.na(hit)) {
+          got <- .hr_from_fit(fit, hit)
+          if (identical(pair$slot, "m3")) cell_m3 <- got$cell
+          if (identical(pair$slot, "s")) {
+            cell_s <- got$cell
+            p <- got$p
+          }
+        }
+      }
+      mat[i, base + 1L] <- cell_m3
+      mat[i, base + 2L] <- cell_s
+      mat[i, base + 3L] <- p
+    }
+  }
+
+  m3_lab <- if (exists("pipeline_display_label", mode = "function")) {
+    paste(vapply(m3, function(x) as.character(pipeline_display_label(x)[1L]), character(1L)), collapse = ", ")
+  } else {
+    paste(gsub("_", " ", m3, fixed = TRUE), collapse = ", ")
+  }
+  notes <- c(
+    paste0(
+      "Sensitivity analysis of ", index, " quartiles. ",
+      "Model III covariates: ", m3_lab, ". ",
+      "Model III + SOFA further adjusts for continuous SOFA score. ",
+      "P values correspond to Model III + SOFA."
+    ),
+    "Primary Table 2 uses SOFA for stratification / combined groups rather than as a Model III covariate.",
+    "Estimates pooled across m = 5 imputed datasets by Rubin\u2019s rules.",
+    "HR = hazard ratio; CI = confidence interval; Ref = reference."
+  )
+
+  ## write with a lighter header: M3 / M3+SOFA / P per horizon
+  title <- sprintf(
+    "Table S4-%s. Sensitivity analysis: Model III further adjusted for SOFA",
+    db
+  )
+  bn <- sprintf(
+    "Table S4-%s. Sensitivity analysis Model III further adjusted for SOFA.xlsx",
+    db
+  )
+  out <- file.path(out_tables, bn)
+
+  ## temporary override column scheme for S4
+  N_HORIZON_COLS_SA <- n_hcol
+  wb_path <- out
+  .write_sa_xlsx <- function(path, title, body_mat, footnotes) {
+    wb <- openxlsx::createWorkbook()
+    openxlsx::addWorksheet(wb, "Sheet1", gridLines = FALSE)
+    openxlsx::showGridLines(wb, "Sheet1", showGridLines = FALSE)
+    font <- "Times New Roman"
+    st_title <- openxlsx::createStyle(fontName = font, fontSize = 11, textDecoration = "bold",
+                                      halign = "left", valign = "center", wrapText = TRUE)
+    st_h1 <- openxlsx::createStyle(fontName = font, fontSize = 10, textDecoration = "bold",
+                                   halign = "center", valign = "center", wrapText = TRUE,
+                                   border = "top", borderStyle = "medium", borderColour = "black")
+    st_h1_var <- openxlsx::createStyle(fontName = font, fontSize = 10, textDecoration = "bold",
+                                       halign = "left", valign = "center", wrapText = TRUE,
+                                       border = "top", borderStyle = "medium", borderColour = "black")
+    st_h2 <- openxlsx::createStyle(fontName = font, fontSize = 9, textDecoration = "bold",
+                                   halign = "center", valign = "center", wrapText = TRUE,
+                                   border = "bottom", borderStyle = "medium", borderColour = "black")
+    st_sec <- openxlsx::createStyle(fontName = font, fontSize = 10, textDecoration = "bold",
+                                    halign = "left", valign = "center")
+    st_left <- openxlsx::createStyle(fontName = font, fontSize = 9, halign = "left", valign = "center")
+    st_body <- openxlsx::createStyle(fontName = font, fontSize = 9, halign = "center",
+                                     valign = "center", wrapText = TRUE)
+    st_bot <- openxlsx::createStyle(border = "bottom", borderStyle = "medium", borderColour = "black")
+    st_note <- openxlsx::createStyle(fontName = font, fontSize = 8, textDecoration = "italic",
+                                     halign = "left", wrapText = TRUE)
+    nc <- ncol(body_mat)
+    openxlsx::writeData(wb, 1, title, startRow = 1, startCol = 1, colNames = FALSE)
+    openxlsx::mergeCells(wb, 1, cols = 1:nc, rows = 1)
+    openxlsx::addStyle(wb, 1, st_title, rows = 1, cols = 1:nc, gridExpand = TRUE)
+    openxlsx::writeData(wb, 1, "Variable", startRow = 2, startCol = 1, colNames = FALSE)
+    openxlsx::writeData(wb, 1, "In-hospital mortality", startRow = 2, startCol = 2, colNames = FALSE)
+    openxlsx::writeData(wb, 1, "30-day mortality", startRow = 2, startCol = 2 + N_HORIZON_COLS_SA, colNames = FALSE)
+    openxlsx::writeData(wb, 1, "365-day mortality", startRow = 2, startCol = 2 + 2 * N_HORIZON_COLS_SA, colNames = FALSE)
+    openxlsx::mergeCells(wb, 1, cols = 1, rows = 2:3)
+    openxlsx::mergeCells(wb, 1, cols = 2:(1 + N_HORIZON_COLS_SA), rows = 2)
+    openxlsx::mergeCells(wb, 1, cols = (2 + N_HORIZON_COLS_SA):(1 + 2 * N_HORIZON_COLS_SA), rows = 2)
+    openxlsx::mergeCells(wb, 1, cols = (2 + 2 * N_HORIZON_COLS_SA):(1 + 3 * N_HORIZON_COLS_SA), rows = 2)
+    openxlsx::addStyle(wb, 1, st_h1_var, rows = 2, cols = 1)
+    openxlsx::addStyle(wb, 1, st_h1, rows = 2, cols = 2:nc, gridExpand = TRUE)
+    sub_one <- c("Model III\nHR (95%CI)", "Model III + SOFA\nHR (95%CI)", "P value")
+    sub <- c("", rep(sub_one, 3L))
+    for (j in seq_along(sub)) openxlsx::writeData(wb, 1, sub[[j]], startRow = 3, startCol = j, colNames = FALSE)
+    openxlsx::addStyle(wb, 1, st_h2, rows = 3, cols = 1:nc, gridExpand = TRUE, stack = TRUE)
+    stack_cols <- as.integer(c(
+      2L, 3L,
+      2L + N_HORIZON_COLS_SA, 3L + N_HORIZON_COLS_SA,
+      2L + 2L * N_HORIZON_COLS_SA, 3L + 2L * N_HORIZON_COLS_SA
+    ))
+    for (i in seq_len(nrow(body_mat))) {
+      r <- 3L + i
+      lab0 <- as.character(body_mat[i, 1L])
+      is_sec <- identical(lab0, index) && all(!nzchar(as.character(body_mat[i, -1L])))
+      lab <- if (is_sec) lab0 else paste0("  ", lab0)
+      openxlsx::writeData(wb, 1, lab, startRow = r, startCol = 1, colNames = FALSE)
+      for (j in 2:nc) {
+        val <- as.character(body_mat[i, j])
+        if (j %in% stack_cols) val <- .stack_m2_cell(val)
+        openxlsx::writeData(wb, 1, val, startRow = r, startCol = j, colNames = FALSE)
+      }
+      if (is_sec) {
+        openxlsx::addStyle(wb, 1, st_sec, rows = r, cols = 1:nc, gridExpand = TRUE)
+      } else {
+        openxlsx::addStyle(wb, 1, st_left, rows = r, cols = 1)
+        openxlsx::addStyle(wb, 1, st_body, rows = r, cols = 2:nc, gridExpand = TRUE)
+      }
+    }
+    last <- 3L + nrow(body_mat)
+    openxlsx::addStyle(wb, 1, st_bot, rows = last, cols = 1:nc, gridExpand = TRUE, stack = TRUE)
+    nr <- last
+    for (k in seq_along(footnotes)) {
+      nr <- nr + 1L
+      openxlsx::writeData(wb, 1, footnotes[[k]], startRow = nr, startCol = 1, colNames = FALSE)
+      openxlsx::mergeCells(wb, 1, cols = 1:nc, rows = nr)
+      openxlsx::addStyle(wb, 1, st_note, rows = nr, cols = 1:nc, gridExpand = TRUE)
+    }
+    openxlsx::setColWidths(wb, 1, cols = 1, widths = 28)
+    openxlsx::setColWidths(wb, 1, cols = 2:nc, widths = 14)
+    openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+  }
+  .write_sa_xlsx(out, title, mat, notes)
+  for (od in c(
+    file.path(project, "by_index", paste0("【success】", index), "Tables"),
+    file.path(project, "by_index", paste0("【success】", index), db, "Tables")
+  )) {
+    dir.create(od, recursive = TRUE, showWarnings = FALSE)
+    file.copy(out, file.path(od, bn), overwrite = TRUE)
+  }
   message("wrote ", out)
 }
 

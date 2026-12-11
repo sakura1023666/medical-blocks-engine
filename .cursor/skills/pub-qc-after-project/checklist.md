@@ -181,7 +181,7 @@ Agent 按层打勾；不适用项写 `N/A` + 一句理由。
 - [ ] 未调 Age 主分析：S5/S6 措辞为 attenuated/borderline，禁 abolished（若 Q4 仍边界显著）
 - [ ] RCS knots 与脚本一致（nk=3 → 默认 P10/P50/P90，禁未核写 5/50/95）
 - [ ] Methods 无 `when present`/`if exported`（实体图已导出时）
-- [ ] Smoke Never/Ever 与 dabiao Never/Current 关系已写实；Cox futime=4 入组/删失写实
+- [ ] Smoke 展示为 Never/Current（current smoking；禁止把 Current 标成 Ever）；Drink 可为 Never/Ever；Cox futime=4 入组/删失写实
 - [ ] 腰围「高缺失」分母=上游排除，非分析集内缺失
 - [ ] **硬门控** Table1/描述表小量纲暴露（如 ABSI）无 `mean (0.00)`；须自适应小数位（`ckm_stroke_mean_sd`）
 

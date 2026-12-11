@@ -409,24 +409,32 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
       .m3_n <- sum(.m3_ok)
       .m3_ev <- sum(as.integer(as.numeric(data$MASLD[.m3_ok]) == 1L), na.rm = TRUE)
       c(
-        "Model 1: unadjusted. Odds ratios are printed to 3 decimals.",
-        paste0("Model 2: adjusted for ", paste(models$Model2, collapse = ", "), "."),
+        "Model 1: unadjusted.",
         paste0(
-          "Model 3: adjusted for ", paste(models$Model3, collapse = ", "),
-          if ("Age" %in% models$Model3) {
-            ". Candidates (Age forced when Age is not an exposure component) were screened at univariate P<0.05, then VIF<4."
+          "Model 2: adjusted for ",
+          paste(models$Model2, collapse = ", "),
+          if (length(models$Model2) >= 2L) "." else "."
+        ),
+        paste0(
+          "Model 3: adjusted for ", paste(models$Model3, collapse = ", "), ". ",
+          if (!is.null(models$force_adjust_index)) {
+            "Covariates were selected based on previous literature."
+          } else if ("Age" %in% models$Model3) {
+            "Candidates (Age forced when Age is not an exposure component) were screened at univariate P<0.05, then VIF<4."
           } else {
-            ". Candidates were screened at univariate P<0.05, then VIF<4 (Age omitted because it enters the exposure formula)."
+            "Candidates were screened at univariate P<0.05, then VIF<4 (Age omitted because it enters the exposure formula)."
           }
         ),
         if (identical(toupper(ix_lab), "WWI")) {
-          "Waist circumference, weight, and BMI were kept out of the model because they are the components, or the immediate adiposity substitute, of WWI. Model 3 is not fully adjusted; residual confounding remains."
+          "Waist circumference, weight, and BMI were excluded as WWI components or adiposity proxies."
         } else if (identical(toupper(ix_lab), "BRI")) {
-          "Waist circumference, height, and BMI were kept out of the model because they are the components, or the immediate adiposity substitute, of BRI. Model 3 is not fully adjusted; residual confounding remains."
+          "Waist circumference, height, and BMI were excluded as BRI components or adiposity proxies."
         } else if (identical(toupper(ix_lab), "EPWV")) {
-          "Age, systolic/diastolic blood pressure (and mean blood pressure), and Hypertension were kept out of Models 2–3 because ePWV is computed from Age and blood pressure. Model 3 is not fully adjusted; residual confounding remains."
+          "Age, blood pressure, and Hypertension were excluded as ePWV formula components or BP proxies."
+        } else if (!is.null(models$force_adjust_index)) {
+          "Exposure-component variables and proxies were excluded from Models 2–3."
         } else {
-          "Exposure-component variables and their clinical proxies were removed from the candidate set before screening. Model 3 is not fully adjusted; residual confounding remains."
+          "Exposure-component variables and their clinical proxies were removed from the candidate set before screening."
         },
         .ref_fn,
         class_disp$footnote,
@@ -464,24 +472,28 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     sprintf("Table S1. Cox regression for associations between %s change patterns, cumulative %s, and incident MASLD", ix_lab, ix_lab),
     c(
       "HR (95% CI). Follow-up is a fixed Wave 4 to Wave 6 interval (4 years) for Table S1 and Figure S1 (same futime=4); this is an interval check of a binary outcome rather than continuous-time survival.",
-      "Model 1: unadjusted. Hazard ratios are printed to 3 decimals.",
+      "Model 1: unadjusted.",
       paste0("Model 2: adjusted for ", paste(models$Model2, collapse = ", "), "."),
       paste0(
-        "Model 3: adjusted for ", paste(models$Model3, collapse = ", "),
-        if ("Age" %in% models$Model3) {
-          ". Candidates (Age forced when Age is not an exposure component) were screened at univariate P<0.05, then VIF<4."
+        "Model 3: adjusted for ", paste(models$Model3, collapse = ", "), ". ",
+        if (!is.null(models$force_adjust_index)) {
+          "Covariates were selected based on previous literature."
+        } else if ("Age" %in% models$Model3) {
+          "Candidates (Age forced when Age is not an exposure component) were screened at univariate P<0.05, then VIF<4."
         } else {
-          ". Candidates were screened at univariate P<0.05, then VIF<4 (Age omitted because it enters the exposure formula)."
+          "Candidates were screened at univariate P<0.05, then VIF<4 (Age omitted because it enters the exposure formula)."
         }
       ),
       if (identical(toupper(ix_lab), "WWI")) {
-        "Waist circumference, weight, and BMI stay out of the model (WWI components or the immediate adiposity substitute). Model 3 is not fully adjusted."
+        "Waist circumference, weight, and BMI were excluded as WWI components or adiposity proxies."
       } else if (identical(toupper(ix_lab), "BRI")) {
-        "Waist circumference, height, and BMI stay out of the model (BRI components or the immediate adiposity substitute). Model 3 is not fully adjusted."
+        "Waist circumference, height, and BMI were excluded as BRI components or adiposity proxies."
       } else if (identical(toupper(ix_lab), "EPWV")) {
-        "Age, blood pressure, and Hypertension stay out of Models 2–3 (ePWV formula components or BP clinical proxy). Model 3 is not fully adjusted."
+        "Age, blood pressure, and Hypertension were excluded as ePWV formula components or BP proxies."
+      } else if (!is.null(models$force_adjust_index)) {
+        "Exposure-component variables and proxies were excluded from Models 2–3."
       } else {
-        "Exposure-component variables and their clinical proxies were removed before screening. Model 3 is not fully adjusted."
+        "Exposure-component variables and their clinical proxies were removed before screening."
       },
       .ref_fn,
       class_disp$footnote,
@@ -600,7 +612,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     list(label = "Age, years", var = "Age_Group"),
     list(label = "Gender", var = "Gender"),
     list(label = "BMI, kg/m\u00b2", var = "BMI_Group"),
-    list(label = "Smoke", var = "Smoke_ne"),
+    list(label = "Current smoking", var = "Smoke_ne"),
     list(label = "Drink", var = "Drink_ne"),
     list(label = "Dyslipidemia", var = "Dyslipidemia"),
     list(label = "Diabetes", var = "Diabetes"),
@@ -621,11 +633,13 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
       ),
       class_disp$footnote,
       sprintf(
-        "k-means classes are nominal, so this table has no P for trend across Class 1 to %d. Tertile trend stays in Table 2. P for interaction is a likelihood-ratio test, and is omitted when only one level remains estimable.",
+        "k-means classes are nominal, so this table has no P for trend across Class 1 to %d. Tertile trend stays in Table 2. P for interaction is a likelihood-ratio test for class contrasts within strata, and is omitted (em dash) when only one level remains estimable.",
         as.integer(.k_use)
       ),
+      "Table 3 interaction P is for k-means class contrasts. Figure S2/S3 interaction P is for continuous cumulative exposure and must not be read as the same test.",
       "Levels with no estimable class contrast (typically 0 events in the reference class) are omitted.",
       "Education strata for the continuous exposure are in Figure S2 (Cox) and Figure S3 (logistic), not in this class table.",
+      "Smoke levels are Never/Current (current smoking status), matching source coding.",
       "Gender levels ordered Female then Male."
     ),
     excel_level_row_idx = t3b$excel_level_row_idx,
@@ -646,6 +660,8 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
         as.integer(.k_use)
       ),
       "NE marks a contrast that is not estimable. Its P value is an em dash.",
+      "Smoke levels are Never/Current (current smoking status), matching source coding.",
+      "Table S2 interaction P is for k-means class contrasts (Cox). Figure S2 interaction P is for continuous cumulative exposure.",
       paste0(cmap$ref_class, " (", ref_disp, ") is the reference. ", cmap$ref_reason, "."),
       class_disp$footnote
     ),
@@ -729,23 +745,28 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     grepl("\u2265|>=|\u2265", as.character(data_age$Age_Group))
   bmi_lt30 <- is.finite(as.numeric(data$BMI)) & as.numeric(data$BMI) < 30
   xlab_cum <- sprintf("Cumulative %s", ix_lab)
+  # 收左右极端分位：median-ref 时左尾 OR 近 0、右尾 CI 极宽，易穿框
+  .rcs_xlim <- c(0.15, 0.95)
   p3a <- ckm_stroke_rcs_one_panel(
     data, "cum_eGDR", TRUE, "A  Overall", "Odds Ratio of MASLD", covars,
-    outcome = outcome, xlab = xlab_cum, nknots = .nk
+    outcome = outcome, xlab = xlab_cum, nknots = .nk, xlim_probs = .rcs_xlim
   )
   p3b <- ckm_stroke_rcs_one_panel(
     data[bmi_lt30, , drop = FALSE], "cum_eGDR", TRUE, "B  BMI < 30", "Odds Ratio of MASLD",
-    covars, outcome = outcome, xlab = xlab_cum, nknots = .nk
+    covars, outcome = outcome, xlab = xlab_cum, nknots = .nk, xlim_probs = .rcs_xlim
   )
   p3c <- ckm_stroke_rcs_one_panel(
     data_age[age_hi, , drop = FALSE], "cum_eGDR", TRUE, "C  Age \u2265 60", "Odds Ratio of MASLD",
-    setdiff(covars, "Age"), outcome = outcome, xlab = xlab_cum, nknots = .nk
+    setdiff(covars, "Age"), outcome = outcome, xlab = xlab_cum, nknots = .nk,
+    xlim_probs = .rcs_xlim
   )
+  .p3 <- ckm_stroke_rcs_harmonize_ylim(list(p3a, p3b, p3c))
+  p3a <- .p3[[1L]]; p3b <- .p3[[2L]]; p3c <- .p3[[3L]]
   .fig3_pdf <- file.path(fig_dir, sprintf("Figure 3. RCS of cumulative %s and MASLD.pdf", ix_lab))
   if (exists("pipeline_pdf_device", mode = "function")) {
-    pipeline_pdf_device(.fig3_pdf, width = 12.8, height = 4.2)
+    pipeline_pdf_device(.fig3_pdf, width = 12.8, height = 4.8)
   } else {
-    grDevices::cairo_pdf(.fig3_pdf, width = 12.8, height = 4.2)
+    grDevices::cairo_pdf(.fig3_pdf, width = 12.8, height = 4.8)
   }
   gridExtra::grid.arrange(p3a, p3b, p3c, ncol = 3)
   grDevices::dev.off()
@@ -766,21 +787,24 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   bmi_lt30_s1 <- is.finite(as.numeric(data_s1$BMI)) & as.numeric(data_s1$BMI) < 30
   pS1a <- ckm_stroke_rcs_one_panel(
     data_s1, "cum_eGDR", FALSE, "A  Overall", "Hazard Ratio of MASLD", covars,
-    outcome = outcome, xlab = xlab_cum, nknots = .nk
+    outcome = outcome, xlab = xlab_cum, nknots = .nk, xlim_probs = .rcs_xlim
   )
   pS1b <- ckm_stroke_rcs_one_panel(
     data_s1[bmi_lt30_s1, , drop = FALSE], "cum_eGDR", FALSE, "B  BMI < 30", "Hazard Ratio of MASLD",
-    covars, outcome = outcome, xlab = xlab_cum, nknots = .nk
+    covars, outcome = outcome, xlab = xlab_cum, nknots = .nk, xlim_probs = .rcs_xlim
   )
   pS1c <- ckm_stroke_rcs_one_panel(
     data_s1_age[age_hi_s1, , drop = FALSE], "cum_eGDR", FALSE, "C  Age \u2265 60", "Hazard Ratio of MASLD",
-    setdiff(covars, "Age"), outcome = outcome, xlab = xlab_cum, nknots = .nk
+    setdiff(covars, "Age"), outcome = outcome, xlab = xlab_cum, nknots = .nk,
+    xlim_probs = .rcs_xlim
   )
+  .pS1 <- ckm_stroke_rcs_harmonize_ylim(list(pS1a, pS1b, pS1c))
+  pS1a <- .pS1[[1L]]; pS1b <- .pS1[[2L]]; pS1c <- .pS1[[3L]]
   .figs1_pdf <- file.path(fig_dir, sprintf("Figure S1. RCS cumulative %s Cox HR.pdf", ix_lab))
   if (exists("pipeline_pdf_device", mode = "function")) {
-    pipeline_pdf_device(.figs1_pdf, width = 12.8, height = 4.2)
+    pipeline_pdf_device(.figs1_pdf, width = 12.8, height = 4.8)
   } else {
-    grDevices::cairo_pdf(.figs1_pdf, width = 12.8, height = 4.2)
+    grDevices::cairo_pdf(.figs1_pdf, width = 12.8, height = 4.8)
   }
   gridExtra::grid.arrange(pS1a, pS1b, pS1c, ncol = 3)
   grDevices::dev.off()
@@ -794,7 +818,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   s2_rows <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", TRUE,
     file.path(fig_dir, sprintf("Figure S2. Cumulative %s subgroup HR.pdf", ix_lab)),
-    title = sprintf("Figure S2  Subgroup analysis (Cox, per %s cum-%s)", .ud_lab, ix_lab),
+    title = sprintf("Figure S2. Cumulative %s subgroup HR", ix_lab),
     outcome = outcome,
     expo_lab = paste("cumulative", ix_lab),
     index_lab = ix_lab,
@@ -807,7 +831,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   s3_rows <- ckm_stroke_forest_free_stats(
     data, "cum_eGDR", FALSE,
     file.path(fig_dir, sprintf("Figure S3. Cumulative %s subgroup OR.pdf", ix_lab)),
-    title = sprintf("Figure S3  Subgroup analysis (Logistic, per %s cum-%s)", .ud_lab, ix_lab),
+    title = sprintf("Figure S3. Cumulative %s subgroup OR", ix_lab),
     outcome = outcome,
     expo_lab = paste("cumulative", ix_lab),
     index_lab = ix_lab,
@@ -846,10 +870,10 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
   .soft_extra <- c(
     "Study title: association of trajectory clusters and cumulative exposure with incident MASLD (logistic, Cox, and restricted cubic splines). This is not a predictive model and not an artificial-intelligence analysis.",
     "Inclusion: baseline age at least 50 years, applied at data ingest.",
-    "Incident MASLD equals Wave 6 DN = 1. The risk set requires Wave 4 DN = 0. Wave 2 DN is not an exclusion flag.",
+    "Incident MASLD equals a positive Wave 6 MASLD status. The risk set requires Wave 4 free of MASLD. Wave 2 MASLD status is not an exclusion flag.",
     gsub("^k-means: ", "k-means uses ", .k_note, fixed = FALSE),
     "Class display names are taken from the observed mean trajectory. A decline is called rapid only when the absolute mean change is at least 25 percent of the between-class Wave 2 range.",
-    "Model 3 candidates are screened at univariate P<0.05 and VIF<4. Age is forced into the candidate set. Component variables of the exposure stay out. The model is not fully adjusted.",
+    "When Model 2/3 are pre-specified for an index, screening language does not apply. Most-adjusted Model 3 is not a claim of complete confounding control. Smoke = current smoking (Never vs Current).",
     if (isTRUE(.mice_exported)) {
       "Multiple imputation tables use mice with m=5 and Rubin's rules. They are not copies of the complete-case tables."
     } else {
@@ -1066,11 +1090,15 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     k_clusters = .k_use,
     k_note = if (toupper(as.character(index)[1L]) %in% c("EPWV", "BRI") &&
                  identical(as.integer(.k_use), 3L)) {
-      sprintf("k was pre-specified as 3 for %s (config force_k_by_index).", ix_lab)
+      sprintf("k was pre-specified as 3 for %s.", ix_lab)
     } else {
-      sprintf("k = %d (elbow with visual cap of 4, or index-specific force_k).", as.integer(.k_use))
+      sprintf("k = %d (elbow with visual cap of 4, or index-specific pre-specification).", as.integer(.k_use))
     },
+    covariate_scheme = if (!is.null(models$force_adjust_index)) "prespecified" else "uv_vif",
+    covariate_note = NULL,
     elsa_wave_scheme = "masld",
+    forest_s2_rows = s2_rows,
+    forest_s3_rows = s3_rows,
     software_extra = c(
       class_disp$footnote,
       sprintf("Reference class: %s (%s).", cmap$ref_class, cmap$ref_reason),

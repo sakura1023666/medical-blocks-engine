@@ -216,12 +216,10 @@
     ),
     m2_line,
     if (!is.null(excl_note)) excl_note else NULL,
-    "Continuous ML features entered Cox models on their original scale (no additional log transformation).",
-    paste0(
-      "SHAP waterfall annotations (Figure 6): link-scale f(x) and baseline E[f(x)] from the surrogate ",
-      "explainer were mapped to predicted recurrence probability via plogis(); SHAP contributions are ",
-      "not used in this Cox table."
-    )
+    "Continuous ML features entered Cox models on their original scale (no additional log transformation)."
+    ## Do NOT attach SHAP/waterfall footnotes here: SHAP figure numbers and outcome
+    ## wording (OS vs recurrence) are study-specific and belong in SHAP figure notes,
+    ## not the Cox association table (CRC ml_40395549 2026-12 P0).
   )
 }
 

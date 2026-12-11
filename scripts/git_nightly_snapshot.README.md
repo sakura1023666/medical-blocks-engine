@@ -2,6 +2,8 @@
 
 每天 **01:00（Asia/Shanghai）** 自动把引擎工作区可跟踪改动提交到 GitHub 私有仓的 `nightly` 分支，并打当日 tag `nightly-YYYY-MM-DD`。
 
+`main` **不**在这里更新；周一收口见 `git_weekly_main_absorb.README.md`。
+
 ## 行为
 
 - **本地无任何可跟踪改动** → 日志写 `skip: no local changes`，退出 0（不 fetch / 不 commit / 不 push）
@@ -15,6 +17,7 @@
 ```cron
 TZ=Asia/Shanghai
 0 1 * * * /mnt/e/01block/01Block-new-Final/scripts/git_nightly_snapshot.sh >> /mnt/e/01block/01Block-new-Final/logs/git_nightly/cron.log 2>&1
+0 9 * * 1 /mnt/e/01block/01Block-new-Final/scripts/git_weekly_main_absorb.sh >> /mnt/e/01block/01Block-new-Final/logs/git_main_weekly/cron.log 2>&1
 ```
 
 日志目录：`logs/git_nightly/`（已被 `.gitignore` 忽略）。

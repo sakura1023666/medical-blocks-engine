@@ -30,7 +30,8 @@ alwaysApply: true
 | rebuild 末结构 QC | `rebuild_publication_elsa_osteoporosis.R` → `pub_qc_run_after_project`（`MEDICAL_BLOCKS_AUTO_PUB_QC=0` 可关） |
 | Table1 章节加粗 | `ckm_stroke_style_table1_xlsx` |
 | RCS：P/Ref 在 subtitle+caption（防 collision FAIL） | `ckm_stroke_rcs_one_panel` |
-| 森林 Never/Ever、CI en-dash | `ckm_stroke_forest_free_stats` |
+| 森林 Smoke=Never/Current（禁 Current→Ever）、Drink=Never/Ever；CI en-dash；全层展示+NE | `ckm_stroke_forest_free_stats` / `ckm_stroke_prepare_forest_groups` |
+| 禁 fully adjusted → most-adjusted (Model 3) | Methods / 脚注引擎文案 |
 | 中间 CSV 不进发表 Tables | rebuild → `_internal/`；`ckm_stroke_clean_summary_junk` |
 | Age≥50 纳排日志标签 | `Blocks/02_data_clean/01block_data_clean.R` |
 | Model1 暴露门控 + 分位/k 级联；仍 NS → failed | `Blocks/76/.../03b_block_model1_scheme_cascade.R` + `ckm_stroke_model1_scheme_cascade`；config `success_require_exposure_sig` / `model1_cascade_*` |

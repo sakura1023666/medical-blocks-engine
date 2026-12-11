@@ -30,22 +30,23 @@ from ml_small_sample_metrics import (  # noqa: E402
 )
 
 DEFAULT_ORDER = [
-    "Logistic", "LASSO", "ElasticNet", "RF",
-    "XGBoost", "LightGBM", "SVM", "TabNet",
-    "TabPFN", "CatBoost", "AdaBoost",
+    "TabPFN", "TabPFNv2", "CatBoost", "AdaBoost",
+    "XGBoost", "LightGBM", "RF", "Logistic",
+    "LASSO", "ElasticNet", "SVM", "TabNet",
 ]
 COLORS = {
+    "TabPFN": "#E41A1C",
+    "TabPFNv2": "#A6761D",
+    "CatBoost": "#4DAF4A",
+    "AdaBoost": "#377EB8",
+    "XGBoost": "#FF7F00",
+    "LightGBM": "#984EA3",
+    "RF": "#A65628",
     "Logistic": "#1B9E77",
     "LASSO": "#D95F02",
     "ElasticNet": "#7570B3",
-    "RF": "#A65628",
-    "XGBoost": "#FF7F00",
-    "LightGBM": "#984EA3",
-    "SVM": "#E41A1C",
-    "TabNet": "#377EB8",
-    "TabPFN": "#E41A1C",
-    "CatBoost": "#4DAF4A",
-    "AdaBoost": "#377EB8",
+    "SVM": "#66A61E",
+    "TabNet": "#E6AB02",
 }
 
 

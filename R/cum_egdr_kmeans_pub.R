@@ -639,15 +639,29 @@ ckm_stroke_prepare_forest_groups <- function(
       levels = c(lab_lo, lab_hi)
     )
   }
-  .yes_no_to_never_ever <- function(x) {
+  # Smoke：ELSA/HRS 源值多为 Never/Current（非 ever-smoking）。禁止把 Current 标成 Ever。
+  .smoke_to_never_current <- function(x) {
+    x <- as.character(x)
+    out <- rep(NA_character_, length(x))
+    out[x %in% c("No", "Never", "never")] <- "Never"
+    out[x %in% c("Yes", "Current", "current")] <- "Current"
+    # Former 若存在则单独保留，勿并入 Current/Ever
+    out[x %in% c("Former", "former")] <- "Former"
+    levs <- c("Never", "Current", "Former")
+    levs <- levs[levs %in% unique(out[!is.na(out)])]
+    if (!length(levs)) levs <- c("Never", "Current")
+    factor(out, levels = levs)
+  }
+  # Drink：Yes/No 或 Never/Ever → Never/Ever（饮酒史口径，与吸烟不同）
+  .drink_to_never_ever <- function(x) {
     x <- as.character(x)
     out <- rep(NA_character_, length(x))
     out[x %in% c("Yes", "Ever", "ever", "Current", "Former")] <- "Ever"
     out[x %in% c("No", "Never", "never")] <- "Never"
     factor(out, levels = c("Never", "Ever"))
   }
-  if ("Smoke" %in% names(df)) df$Smoke_ne <- .yes_no_to_never_ever(df$Smoke)
-  if ("Drink" %in% names(df)) df$Drink_ne <- .yes_no_to_never_ever(df$Drink)
+  if ("Smoke" %in% names(df)) df$Smoke_ne <- .smoke_to_never_current(df$Smoke)
+  if ("Drink" %in% names(df)) df$Drink_ne <- .drink_to_never_ever(df$Drink)
   if (ckm_col %in% names(df)) {
     st <- as.integer(as.numeric(as.character(df[[ckm_col]])))
     # Table3 style (en-dash) + forest style (hyphen)
@@ -794,14 +808,20 @@ ckm_stroke_build_table1_by_class <- function(
   if ("BMI" %in% names(data)) parts[[length(parts) + 1L]] <- .cont_row("BMI, mean (SD), kg/m\u00b2", data$BMI)
   if ("Education" %in% names(data)) parts[[length(parts) + 1L]] <- .cat_block("Educational level, n (%)", data$Education)
   if ("Smoke" %in% names(data)) {
-    sm <- factor(ifelse(as.character(data$Smoke) == "Yes", "Ever",
-                 ifelse(as.character(data$Smoke) == "No", "Never", NA_character_)),
-                 levels = c("Never", "Ever"))
-    parts[[length(parts) + 1L]] <- .cat_block("Smoking status, n (%)", sm)
+    sm_chr <- as.character(data$Smoke)
+    sm <- rep(NA_character_, length(sm_chr))
+    sm[sm_chr %in% c("No", "Never", "never")] <- "Never"
+    sm[sm_chr %in% c("Yes", "Current", "current")] <- "Current"
+    sm[sm_chr %in% c("Former", "former")] <- "Former"
+    sm_lev <- c("Never", "Current", "Former")
+    sm_lev <- sm_lev[sm_lev %in% unique(sm[!is.na(sm)])]
+    if (!length(sm_lev)) sm_lev <- c("Never", "Current")
+    sm <- factor(sm, levels = sm_lev)
+    parts[[length(parts) + 1L]] <- .cat_block("Current smoking status, n (%)", sm)
   }
   if ("Drink" %in% names(data)) {
-    dr <- factor(ifelse(as.character(data$Drink) == "Yes", "Ever",
-                 ifelse(as.character(data$Drink) == "No", "Never", NA_character_)),
+    dr <- factor(ifelse(as.character(data$Drink) %in% c("Yes", "Ever", "Current", "Former"), "Ever",
+                 ifelse(as.character(data$Drink) %in% c("No", "Never"), "Never", NA_character_)),
                  levels = c("Never", "Ever"))
     parts[[length(parts) + 1L]] <- .cat_block("Drinking status, n (%)", dr)
   }
@@ -2404,6 +2424,39 @@ ckm_stroke_package_delivery_analysis_scripts <- function(
 # -----------------------------------------------------------------------------
 # RCS panel (Fig3 / S1)
 # -----------------------------------------------------------------------------
+#' 多面板 RCS 统一纵轴，避免 A/B/C 刻度不一致或单面板贴边像穿框
+ckm_stroke_rcs_harmonize_ylim <- function(plots, pad_lo = 1.35, pad_hi = 1.30,
+                                          y_floor = 0.005, y_ceil = 10) {
+  if (!length(plots)) return(plots)
+  bands <- lapply(plots, function(p) {
+    if (!inherits(p, "ggplot")) return(NULL)
+    b <- tryCatch(ggplot2::ggplot_build(p), error = function(e) NULL)
+    if (is.null(b) || length(b$data) < 2L) return(NULL)
+    rib <- b$data[[2L]]
+    if (is.null(rib$ymin) || is.null(rib$ymax)) return(NULL)
+    list(
+      lo = 10^min(rib$ymin, na.rm = TRUE),
+      hi = 10^max(rib$ymax, na.rm = TRUE),
+      x1 = p$coordinates$limits$x[[1L]],
+      x2 = p$coordinates$limits$x[[2L]]
+    )
+  })
+  ok <- !vapply(bands, is.null, logical(1))
+  if (!any(ok)) return(plots)
+  ylo <- min(vapply(bands[ok], `[[`, 0, "lo"), na.rm = TRUE) / as.numeric(pad_lo)[1L]
+  yhi <- max(vapply(bands[ok], `[[`, 0, "hi"), na.rm = TRUE) * as.numeric(pad_hi)[1L]
+  ylo <- max(as.numeric(y_floor)[1L], ylo)
+  yhi <- min(as.numeric(y_ceil)[1L], yhi)
+  if (!(is.finite(ylo) && is.finite(yhi) && yhi > ylo * 1.2)) return(plots)
+  lapply(seq_along(plots), function(i) {
+    p <- plots[[i]]
+    if (!ok[[i]] || !inherits(p, "ggplot")) return(p)
+    xl <- c(bands[[i]]$x1, bands[[i]]$x2)
+    if (!all(is.finite(xl))) xl <- p$coordinates$limits$x
+    p + ggplot2::coord_cartesian(xlim = xl, ylim = c(ylo, yhi), clip = "on")
+  })
+}
+
 ckm_stroke_rcs_one_panel <- function(
     d, xcol, y_binary = TRUE, title_letter = "A",
     ylab = "Odds Ratio of Stroke", covars, outcome = "Stroke",
@@ -2477,10 +2530,38 @@ ckm_stroke_rcs_one_panel <- function(
   br <- pretty(range(hist_df$x, na.rm = TRUE), n = 28)
   h <- hist(hist_df$x, breaks = br, plot = FALSE)
   h_df <- data.frame(xmin = head(h$breaks, -1), xmax = tail(h$breaks, -1), count = h$counts)
-  or_lo <- as.numeric(or_cap[1]); or_hi <- as.numeric(or_cap[2])
-  # 直方图高度映射到 log 轴可视高度
+  # 纵轴完整包住当前横轴窗内的点估计+CI（禁止裁剪成平顶/贴底横线）
+  .pos <- function(x) x[is.finite(x) & x > 0]
+  .band <- .pos(c(pp$yhat, pp$lower, pp$upper, 1))
+  if (!length(.band)) {
+    or_lo <- as.numeric(or_cap[1]); or_hi <- as.numeric(or_cap[2])
+  } else {
+    or_lo <- min(.band)
+    or_hi <- max(.band)
+  }
+  # 护栏防爆炸；再留一点 log 边距（下限勿抬高到裁掉 CI）
+  or_lo <- max(0.005, or_lo)
+  or_hi <- min(15, max(or_hi, as.numeric(or_cap[2])))
+  .span <- log10(or_hi) - log10(or_lo)
+  if (!is.finite(.span) || .span <= 0) .span <- 1
+  or_lo <- max(0.005, 10^(log10(or_lo) - 0.08 * .span))
+  or_hi <- min(15, 10^(log10(or_hi) + 0.08 * .span))
+  if (!(or_hi > or_lo * 1.2)) {
+    or_lo <- as.numeric(or_cap[1]); or_hi <- as.numeric(or_cap[2])
+  }
+  .brk_cand <- c(0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10)
+  .brks <- .brk_cand[.brk_cand >= or_lo * 0.95 & .brk_cand <= or_hi * 1.05]
+  if (length(.brks) < 3L) .brks <- c(0.2, 0.5, 1, 2, 5)
+  if (length(.brks) > 6L) {
+    .brks <- .brk_cand[.brk_cand %in% c(0.1, 0.5, 1, 2, 5, 10) &
+                         .brk_cand >= or_lo * 0.95 & .brk_cand <= or_hi * 1.05]
+  }
+  .brk_labs <- vapply(.brks, function(b) {
+    if (abs(b - 1) < 1e-9) "1.0" else if (b < 1) sprintf("%.2g", b) else sprintf("%.0f", b)
+  }, character(1))
+  # 直方图高度映射到 log 轴可视高度（矮一点，少抢曲线）
   h_df$ymin <- or_lo
-  h_df$ymax <- or_lo * (or_hi / or_lo)^(0.20 * h_df$count / max(h_df$count, 1))
+  h_df$ymax <- or_lo * (or_hi / or_lo)^(0.14 * h_df$count / max(h_df$count, 1))
   annot_lab <- paste(
     .fmtp_annot("P for overall", p_overall),
     .fmtp_annot("P for non-linearity", p_nonlin),
@@ -2489,7 +2570,7 @@ ckm_stroke_rcs_one_panel <- function(
   # P / Ref 放 subtitle+caption（绘图区外），避免与 vline/曲线 text-stroke FAIL
   p_rcs <- ggplot2::ggplot() +
     ggplot2::geom_rect(data = h_df, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
-                       fill = "#9ECAE1", color = NA, alpha = 0.55) +
+                       fill = "#9ECAE1", color = NA, alpha = 0.45) +
     ggplot2::geom_ribbon(data = pp, ggplot2::aes(x = .data[[xname]], ymin = lower, ymax = upper),
                          fill = "#FCBBA1", alpha = 0.45) +
     ggplot2::geom_line(data = pp, ggplot2::aes(x = .data[[xname]], y = yhat),
@@ -2498,8 +2579,8 @@ ckm_stroke_rcs_one_panel <- function(
     ggplot2::geom_vline(xintercept = xref, linetype = 2, color = "#41B6C4", linewidth = 0.6) +
     ggplot2::scale_y_continuous(
       trans = "log10",
-      breaks = c(0.3, 0.5, 1, 2, 3),
-      labels = c("0.3", "0.5", "1.0", "2.0", "3.0")
+      breaks = .brks,
+      labels = .brk_labs
     ) +
     ggplot2::coord_cartesian(xlim = x_lim, ylim = c(or_lo, or_hi), clip = "on") +
     ggplot2::labs(
@@ -2511,7 +2592,8 @@ ckm_stroke_rcs_one_panel <- function(
     ckm_stroke_theme_paper(10) +
     ggplot2::theme(
       plot.subtitle = ggplot2::element_text(size = 9, face = "bold", hjust = 0),
-      plot.caption = ggplot2::element_text(size = 8, face = "bold", colour = "#41B6C4", hjust = 0.5)
+      plot.caption = ggplot2::element_text(size = 8, face = "bold", colour = "#41B6C4", hjust = 0.5),
+      plot.margin = ggplot2::margin(8, 12, 12, 10)
     )
   attr(p_rcs, "rcs_p_overall") <- p_overall
   attr(p_rcs, "rcs_p_nonlin") <- p_nonlin
@@ -2575,7 +2657,7 @@ ckm_stroke_forest_free_stats <- function(
   .ckm_pub_ensure_literature()
   # 绘图改为逐格 grid（ckm_stroke_forest_draw_grid_pdf）；不再依赖 forestploter 出 PDF
   stopifnot(expo_raw %in% names(data))
-  # 与 Table3 同口径：Age "< 60"/"≥ 60"；Smoke/Drink Never/Ever
+  # 与 Table3 同口径：Age "< 60"/"≥ 60"；Smoke = Never/Current；Drink = Never/Ever
   data <- ckm_stroke_prepare_forest_groups(data, age_labels_compact = FALSE, drop_extreme_bmi = TRUE)
   # 仅当尚无可用 futime 时才回填；已并入访视月差时勿覆盖成常数 4
   if (is_hr) {
@@ -2656,7 +2738,7 @@ ckm_stroke_forest_free_stats <- function(
     list(var = "Gender", label = "Gender", drop = "Gender"),
     list(var = "BMI_Group", label = "BMI, kg/m\u00b2", drop = "BMI"),
     list(var = "Education", label = "Education", drop = "Education"),
-    list(var = "Smoke_ne", label = "Smoke", drop = "Smoke"),
+    list(var = "Smoke_ne", label = "Current smoking", drop = "Smoke"),
     list(var = "Drink_ne", label = "Drink", drop = "Drink"),
     list(var = "CKM_stage_group", label = "CKM stage", drop = character(0)),
     list(var = "Diabetes", label = "Diabetes", drop = "Diabetes"),
@@ -2761,39 +2843,56 @@ ckm_stroke_forest_free_stats <- function(
       pint_txt <- ckm_stroke_fmt_p(pint)
     }
     rows[[length(rows) + 1L]] <- .mk(sp$label, "", "", "", pint_txt, NA_real_, NA_real_, NA_real_, TRUE)
+    # 全水平展示：有人层一律出图；不可估写 NE（禁止静默隐层却仍印交互 P）
+    .min_n_fit <- 10L
     for (lev in levs) {
+      est0 <- lo0 <- hi0 <- NA_real_
+      effect_txt <- "NE"
       if (!is.null(imp)) {
         idx <- which(!is.na(data[[sv]]) & as.character(data[[sv]]) == lev)
         n_i <- length(idx)
-        if (n_i < 30L) next
+        if (n_i < 1L) next
         n_e <- if (is_hr) sum(as.integer(data$status[idx]) == 1L, na.rm = TRUE) else sum(.stroke01(data[idx, , drop = FALSE]))
-        if (n_e < 1L) next
-        hitp <- .pool_hit(idx, cov_i)
-        if (is.null(hitp)) next
-        got <- .from_pool(hitp)
-        est0 <- got$est; lo0 <- got$lo; hi0 <- got$hi
+        if (n_i >= .min_n_fit && n_e >= 1L) {
+          hitp <- .pool_hit(idx, cov_i)
+          if (!is.null(hitp)) {
+            got <- .from_pool(hitp)
+            est0 <- got$est; lo0 <- got$lo; hi0 <- got$hi
+          }
+        }
       } else {
         dsub <- data[as.character(data[[sv]]) == lev & !is.na(data[[sv]]), , drop = FALSE]
-        if (nrow(dsub) < 30L) next
+        if (nrow(dsub) < 1L) next
         need_cols <- unique(c(expo, if (is_hr) c("futime", "status") else outcome, cov_i))
         ok_cc <- stats::complete.cases(dsub[, intersect(need_cols, names(dsub)), drop = FALSE])
         dfit <- dsub[ok_cc, , drop = FALSE]
         n_i <- nrow(dfit)
-        if (n_i < 30L) next
-        n_e <- if (is_hr) sum(as.integer(dfit$status) == 1L) else sum(.stroke01(dfit))
-        if (n_e < 1L) next
-        rr <- fit1(dfit, cov_i)
-        if (is.null(rr) || !nrow(rr)) next
-        hit <- rr[1, , drop = FALSE]
-        est0 <- if (is_hr) hit$HR[1] else hit$OR[1]
-        lo0 <- hit$CI_low[1]; hi0 <- hit$CI_high[1]
+        if (n_i < 1L) {
+          n_i <- nrow(dsub)
+          n_e <- if (is_hr) sum(as.integer(dsub$status) == 1L, na.rm = TRUE) else sum(.stroke01(dsub))
+        } else {
+          n_e <- if (is_hr) sum(as.integer(dfit$status) == 1L) else sum(.stroke01(dfit))
+          if (n_i >= .min_n_fit && n_e >= 1L) {
+            rr <- fit1(dfit, cov_i)
+            if (!is.null(rr) && nrow(rr)) {
+              hit <- rr[1, , drop = FALSE]
+              est0 <- if (is_hr) hit$HR[1] else hit$OR[1]
+              lo0 <- hit$CI_low[1]; hi0 <- hit$CI_high[1]
+            }
+          }
+        }
       }
-      if (!(is.finite(est0) && est0 > 0 && is.finite(lo0) && lo0 > 0 && is.finite(hi0) && hi0 > 0)) next
+      if (is.finite(est0) && est0 > 0 && is.finite(lo0) && lo0 > 0 && is.finite(hi0) && hi0 > 0) {
+        effect_txt <- ckm_stroke_fmt_or_tilde(est0, lo0, hi0)
+      } else {
+        est0 <- lo0 <- hi0 <- NA_real_
+        effect_txt <- "NE"
+      }
       rows[[length(rows) + 1L]] <- .mk(
         paste0("  ", lev),
         if (!is.null(imp)) format(n_i, big.mark = ",") else n_i,
         .fmt_event(n_e, n_i),
-        ckm_stroke_fmt_or_tilde(est0, lo0, hi0), "",
+        effect_txt, "",
         est0, lo0, hi0, FALSE
       )
     }
@@ -2875,14 +2974,20 @@ ckm_stroke_forest_free_stats <- function(
       )
     )
   } else if (identical(scale, "unit")) {
-    sd_note <- sprintf(
-      "Per %s increase in %s; Model 3 covariates (stratum var dropped). P for interaction: LRT.",
-      ud_lab, as.character(expo_lab)[1L]
+    sd_note <- c(
+      sprintf(
+        "Per %s increase in %s. Model 3 covariates were included except the stratification variable itself. P for interaction: LRT across all observed levels.",
+        ud_lab, as.character(expo_lab)[1L]
+      ),
+      "All observed subgroup levels are shown; non-estimable stratum contrasts are marked NE (typically n < 10, 0 events, or residual separation after dropping constant within-stratum covariates)."
     )
   } else {
-    sd_note <- sprintf(
-      "Per 1-SD increase in %s (SD=%.3f). Model 3 covariates (stratum var dropped). P for interaction: LRT.",
-      as.character(expo_lab)[1L], sd_x
+    sd_note <- c(
+      sprintf(
+        "Per 1-SD increase in %s (SD=%.3f). Model 3 covariates were included except the stratification variable itself. P for interaction: LRT across all observed levels.",
+        as.character(expo_lab)[1L], sd_x
+      ),
+      "All observed subgroup levels are shown; non-estimable stratum contrasts are marked NE (typically n < 10, 0 events, or residual separation after dropping constant within-stratum covariates)."
     )
   }
   sd_note <- .ckm_forest_pub_glyphs(as.character(sd_note))
@@ -3174,12 +3279,12 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
   }
   cohort_para <- if (is_elsa && is_masld) {
     sprintf(
-      "Adults aged at least %s years at Wave 2 (2004) were eligible; Table 1 Age is reported at Wave 4 (risk-origin covariates). Participants required Wave 2, Wave 4, and Wave 6 interviews. Incident MASLD was defined as Wave 6 DN = 1 among participants with Wave 4 DN = 0; Wave 2 DN was not used as an exclusion flag. The final analytic sample for %s comprised N = %s after requiring complete Wave 2 and Wave 4 exposure values.",
+      "Adults aged at least %s years at Wave 2 (2004) were eligible; Table 1 Age is reported at Wave 4 (risk-origin covariates). Participants required Wave 2, Wave 4, and Wave 6 interviews. Incident MASLD was defined as a positive Wave 6 MASLD status among participants free of MASLD at Wave 4; Wave 2 MASLD status was not used as an exclusion flag. The final analytic sample for %s comprised N = %s after requiring complete Wave 2 and Wave 4 exposure values.",
       as.integer(min_age)[1L], ix, n_txt
     )
   } else if (is_elsa) {
     sprintf(
-      "Adults aged at least %s years at Wave 4 were eligible. Participants required Wave 6 and Wave 8 interviews. Incident osteoporosis was defined as Wave 8 DN = 1 among participants with Wave 6 DN = 0; Wave 4 DN was not used as an exclusion flag. The final analytic sample for %s comprised N = %s after requiring complete two-wave exposure values.",
+      "Adults aged at least %s years at Wave 4 were eligible. Participants required Wave 6 and Wave 8 interviews. Incident osteoporosis was defined as a positive Wave 8 osteoporosis status among participants free of osteoporosis at Wave 6; Wave 4 osteoporosis status was not used as an exclusion flag. The final analytic sample for %s comprised N = %s after requiring complete two-wave exposure values.",
       as.integer(min_age)[1L], ix, n_txt
     )
   } else {
@@ -3194,7 +3299,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
       kn
     } else if (!is.null(k_clusters) && is.finite(as.numeric(k_clusters)[1L])) {
       sprintf(
-        "k was pre-specified as %d for this index (config force_k_by_index).",
+        "k was pre-specified as %d for this index.",
         as.integer(k_clusters)[1L]
       )
     } else {
@@ -3305,11 +3410,11 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
             else "Model 2 used a pre-specified demographic core. ",
             if (length(m3v)) {
               sprintf(
-                "Model 3 was pre-specified and adjusted for: %s (not screened by univariate P or VIF; exposure-component variables excluded; not fully adjusted). ",
+                "Model 3 was pre-specified and adjusted for: %s (not screened by univariate P or VIF; exposure-component variables excluded; most-adjusted Model 3, not a claim of complete confounding control). ",
                 paste(m3v, collapse = ", ")
               )
             } else {
-              "Model 3 extended Model 2 with pre-specified clinical covariates (not fully adjusted). "
+              "Model 3 extended Model 2 with pre-specified clinical covariates (most-adjusted Model 3). "
             },
             if (nzchar(.extra)) paste0(.extra, " ") else ""
           )
@@ -3319,15 +3424,15 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
             else "Model 2 used the study demographic core after univariate/VIF screening. ",
             if (length(m3v)) {
               sprintf(
-                "Model 3 adjusted for: %s (univariate P < 0.05 then VIF < 4 where screening applied; exposure-component variables and proxies excluded; not fully adjusted). ",
+                "Model 3 adjusted for: %s (univariate P < 0.05 then VIF < 4 where screening applied; exposure-component variables and proxies excluded; most-adjusted Model 3). ",
                 paste(m3v, collapse = ", ")
               )
             } else {
-              "Model 3 extended Model 2 with clinical candidates after univariate/VIF screening (not fully adjusted). "
+              "Model 3 extended Model 2 with clinical candidates after univariate/VIF screening (most-adjusted Model 3). "
             }
           )
         },
-        "The same locked Model 2 / Model 3 sets were used for Table 2, Table S1, RCS, and subgroup forests (stratification variable dropped within its own stratum)."
+        "The same locked Model 2 / Model 3 sets were used for Table 2, Table S1, RCS, and subgroup forests (stratification variable dropped within its own stratum). Smoking entered models as current smoking status (Never vs Current), matching the source coding."
       )
     },
     if (nzchar(cov2_txt)) sprintf("Locked Model 2 covariates for this index: %s.", cov2_txt) else NULL,
@@ -3337,7 +3442,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
     "## Restricted cubic splines and subgroups",
     "Restricted cubic splines used three knots (rms). Figure 3 (logistic OR) and Figure S1 (Cox HR), when exported, show Overall and pre-specified strata under Model 3. P for overall and P for non-linearity are shown on each panel; the RCS overall test may differ from the Table 2 linear continuous P because the functional forms differ.",
     sprintf(
-      "Subgroup forests (Figures S2–S3), when exported, report per-%s contrasts on the full analytic sample. When Model 3 covariates were incomplete, mice (m = 5) with Rubin's rules was used for those covariates; stratification variables themselves were not imputed. Table 2 / Table S1 Model 3 continuous rows remain complete-case estimates and may therefore differ numerically from the forest Overall row while sharing the same unit_delta.",
+      "Subgroup forests (Figures S2–S3), when exported, report per-%s contrasts on the full analytic sample. When Model 3 covariates were incomplete, mice (m = 5) with Rubin's rules was used for those covariates; stratification variables themselves were not imputed. Table 2 / Table S1 Model 3 continuous rows remain complete-case estimates and may therefore differ numerically from the forest Overall row while sharing the same continuous exposure scale.",
       ud_lab
     ),
     "",
@@ -3361,7 +3466,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
     },
     "",
     "## Software",
-    "Analyses were performed in R. Package versions are listed in Methods_software_versions.txt beside this file."
+    "Analyses were performed in R. Package versions are listed in the software-versions text file beside this document."
   )
   unlist(lines, use.names = FALSE)
 }
@@ -3369,7 +3474,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
 #' 写 Methods md + 软件版本 txt，并按全项目白名单修剪 summary_results
 #'
 #' 交付根只留 Figures/ Tables/ Methods_statistical_analysis.md /
-#' Methods_software_versions.txt / *中期*.pdf。
+#' Methods_software_versions.txt / *中期*.pdf / Data/ / 项目信息.md。
 ckm_stroke_finalize_summary_delivery <- function(
     summary_root,
     index_lab = "ABSI",
@@ -3464,19 +3569,20 @@ ckm_stroke_finalize_summary_delivery <- function(
     sprintf("Inclusion: baseline age at least %s years.", as.integer(min_age)[1L]),
     sprintf("Analytic N = %s (%s).", format(as.integer(n_analytic)[1L], big.mark = ","), database),
     sprintf(
-      "Continuous exposure reported per %s (ckm_stroke_cont_unit_delta).",
+      "Continuous exposure reported per %s.",
       ckm_stroke_unit_delta_label(
         if (is.null(unit_delta)) ckm_stroke_cont_unit_delta(index_lab) else unit_delta
       )
     ),
     if (identical(as.character(covariate_scheme)[1L], "prespecified")) {
-      "Model 2/3 covariates were pre-specified for this index (not UV/VIF screened); exposure components excluded; not fully adjusted."
+      "Model 2/3 covariates were pre-specified for this index (not UV/VIF screened); exposure components excluded; most-adjusted Model 3."
     } else {
       sprintf(
-        "Model 3: univariate P<0.05 then VIF<4; exposure components/proxies excluded%s; not fully adjusted.",
+        "Model 3: univariate P<0.05 then VIF<4; exposure components/proxies excluded%s; most-adjusted Model 3.",
         if ("Age" %in% as.character(model3_covars %||% character(0))) "; Age forced when allowed" else ""
       )
     },
+    "Smoke covariate = current smoking status (Never vs Current); source Current was never relabelled Ever.",
     "Subgroup forests may use mice(m=5)+Rubin for incomplete Model 3 covariates; Table2/S1 Model3 remain complete-case.",
     as.character(software_extra %||% character(0))
   ))
@@ -3487,6 +3593,18 @@ ckm_stroke_finalize_summary_delivery <- function(
     file.copy(soft_path, file.path(tab_dir, "Methods_software_versions.txt"), overwrite = TRUE)
   }
   fig_dir <- file.path(sr, "Figures")
+  if (dir.exists(fig_dir)) {
+    # image_information 内 README 不进交付
+    .imd0 <- file.path(fig_dir, "image_information", "README.md")
+    if (file.exists(.imd0)) {
+      .arch_imd <- file.path(
+        dirname(sr), paste0(basename(sr), "_delivery_workspace"),
+        paste0("image_info_readme_", format(Sys.time(), "%Y%m%d_%H%M%S"))
+      )
+      dir.create(.arch_imd, recursive = TRUE, showWarnings = FALSE)
+      file.rename(.imd0, file.path(.arch_imd, "README.md"))
+    }
+  }
   if (dir.exists(fig_dir) && exists("pub_figure_ensure_formats", mode = "function")) {
     # 全项目默认 PDF + image_information；不交付 png/tiff
     try(
@@ -3538,6 +3656,25 @@ ckm_stroke_finalize_summary_delivery <- function(
     .scale_lab <- paste0("per ", ckm_stroke_unit_delta_label(
       if (is.null(unit_delta)) ckm_stroke_cont_unit_delta(index_lab) else unit_delta
     ))
+    # 未显式传入时，从同级 delivery_workspace 最新 _internal 森林行表回填（防「未收获」交差）
+    .find_forest_csv <- function(stem) {
+      ws <- file.path(dirname(sr), paste0(basename(sr), "_delivery_workspace"))
+      if (!dir.exists(ws)) return(NULL)
+      hits <- list.files(
+        ws, pattern = paste0("^", stem, "$"), recursive = TRUE, full.names = TRUE
+      )
+      if (!length(hits)) return(NULL)
+      hits <- hits[order(file.info(hits)$mtime, decreasing = TRUE)]
+      hits[[1L]]
+    }
+    if (is.null(forest_s2_rows)) {
+      .p2 <- .find_forest_csv("Figure_S2_forest_rows.csv")
+      if (!is.null(.p2)) forest_s2_rows <- .p2
+    }
+    if (is.null(forest_s3_rows)) {
+      .p3 <- .find_forest_csv("Figure_S3_forest_rows.csv")
+      if (!is.null(.p3)) forest_s3_rows <- .p3
+    }
     if (!is.null(forest_s2_rows)) {
       try(
         ckm_stroke_write_forest_image_md(

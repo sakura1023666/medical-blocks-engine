@@ -7,9 +7,9 @@
 
 | 分支 | 用途 |
 |------|------|
-| `main` | 稳定主线；通过 PR 合并 |
+| `main` | 稳定主线；**每周一 09:00** 自动收口引擎路径并 push |
 | `feature/*` | 日常功能 / 修 bug |
-| `nightly` | 凌晨自动快照（脚本直推）；需收口时再开 PR 到 `main` |
+| `nightly` | **每晚 01:00** 自动快照（脚本直推）；不等同于 main |
 
 ## 日常改动（推荐）
 
@@ -31,18 +31,30 @@ gh pr create --base main --fill
 ## Agent / Cursor
 
 - **仅在你明确要求 commit 时**才提交；不要默认 commit。
-- 唯一自动 commit 入口：`scripts/git_nightly_snapshot.sh`（见同目录 README）。
+- 自动 commit 入口只有两条：
+  - 每晚 → `scripts/git_nightly_snapshot.sh`（`nightly`）
+  - 每周一 → `scripts/git_weekly_main_absorb.sh`（`main`）
 
-## 夜间快照
+## 节奏（铁律）
 
-- 时间：每天 01:00 `Asia/Shanghai`
+| 节奏 | 分支 | 脚本 | cron |
+|------|------|------|------|
+| 每晚 01:00 | `nightly` | `git_nightly_snapshot.sh` | `0 1 * * *` |
+| 每周一 09:00 | `main` | `git_weekly_main_absorb.sh` | `0 9 * * 1` |
+
+说明见：`scripts/git_nightly_snapshot.README.md`、`scripts/git_weekly_main_absorb.README.md`。
+
+### 夜间快照（nightly）
+
 - 有改动 → push `nightly` + tag `nightly-YYYY-MM-DD`
 - 无改动 → `skip: clean`
-- 不自动开 PR；需要时：
+- **不**自动改 `main`
 
-```bash
-gh pr create --base main --head nightly --title "Nightly absorb YYYY-MM-DD"
-```
+### 周一收口（main）
+
+- 只收引擎路径（Blocks / R / configs / run / …），排除结果目录与根目录文献二进制
+- 树与 `origin/main` 相同 → `skip`
+- **不** force-push
 
 ## 部署关系
 
