@@ -1,19 +1,23 @@
 ###############################################################################
 # ckm_pub_finalize — 每指标独立 summary_results（并行不串台）
 # register_block: "ckm_pub_finalize"
+#
 # 落盘：by_index/【success】<INDEX>/summary_results/{Tables,Figures}
-# 文献版式定稿仍须 rebuild_publication*.R → ckm_stroke_finalize_summary_delivery
-# Data/analysis_scripts 打包：ckm_stroke_package_delivery_analysis_scripts（rebuild 挂）
-# 交付白名单：Figures/Tables/Methods_*/中期/Data/项目信息；禁根级讲解稿 docx
+# 文献版式 Methods / 软件版本 / 白名单 prune / 森林 md 回填：
+#   ckm_stroke_finalize_summary_delivery()（R/cum_egdr_kmeans_pub.R）
+# Data/ + 项目信息.md：pub_delivery_ensure_project_assets
+# 交付白名单：Figures/Tables/Methods_*/中期/Data/项目信息
+# 禁根级讲解稿 docx / README / reports
+#
+# 完整文献表图重编号仍建议 batch 后跑：
+#   Rscript run/cum_egdr_kmeans_ckm/rebuild_publication*.R
 ###############################################################################
 
 .ckm_pub_index_summary_root <- function(ctx, idx = NULL) {
   idx <- as.character(idx %||% ctx$config$incidence$index_var %||% "eGDR")[1L]
   out_root <- ctx$config$project$output_dir %||% "Output"
-  # study_batch 时 output_dir 常是 by_unit/<unit>；发表层统一回到项目根 by_index
   sb_base <- (ctx$config$study_batch %||% list())$output_base %||% NULL
   proj_root <- sb_base %||% {
-    # 若当前在 by_unit/... 下，上溯到项目根
     p <- normalizePath(out_root, winslash = "/", mustWork = FALSE)
     if (grepl("/by_unit(/|$)", p)) {
       sub("/by_unit(/.*)?$", "", p)
@@ -26,9 +30,24 @@
 
 block_ckm_pub_finalize <- function(ctx, ...) {
   root <- ctx$config$project$root %||% getwd()
-  idx <- ctx$config$incidence$index_var %||% "eGDR"
+  source(file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R"), local = FALSE)
+  .ckm76_source_helpers(root)
+  if (file.exists(file.path(root, "R/pub_delivery_prune.R"))) {
+    try(source(file.path(root, "R/pub_delivery_prune.R"), local = FALSE), silent = TRUE)
+  }
+  if (file.exists(file.path(root, "R/pub_figure_export.R"))) {
+    try(source(file.path(root, "R/pub_figure_export.R"), local = FALSE), silent = TRUE)
+  }
+
+  idx <- as.character(ctx$config$incidence$index_var %||% "eGDR")[1L]
+  ix_lab <- if (exists("pipeline_display_label", mode = "function")) {
+    pipeline_display_label(idx)
+  } else {
+    gsub("_", " ", idx, fixed = TRUE)
+  }
   out_root <- ctx$config$project$output_dir %||% "Output"
   sr <- .ckm_pub_index_summary_root(ctx, idx)
+  bl <- ctx$config$cum_egdr_kmeans %||% list()
 
   legacy <- file.path(out_root, "by_index", idx)
   unit_fig <- if (dir.exists(file.path(legacy, "Figures"))) {
@@ -53,8 +72,7 @@ block_ckm_pub_finalize <- function(ctx, ...) {
     }
   }
   if (dir.exists(unit_fig)) {
-    if (file.exists(file.path(root, "R/pub_figure_export.R"))) {
-      source(file.path(root, "R/pub_figure_export.R"), local = FALSE)
+    if (exists("pub_figure_ensure_formats", mode = "function")) {
       tryCatch(
         pub_figure_ensure_formats(unit_fig, meta = list(index = idx), config = ctx$config),
         error = function(e) cli::cli_alert_warning("四目录: {e$message}")
@@ -72,28 +90,51 @@ block_ckm_pub_finalize <- function(ctx, ...) {
     }
   }
 
-  writeLines(c(
-    paste0("# summary_results — ", idx),
-    "",
-    "本目录为**该指标**的发表交付（并行时各指标互不覆盖）。",
-    "",
-    "路径约定：`by_index/【success】<INDEX>/summary_results/`",
-    "禁止写到项目根单一 `summary_results/`。",
-    "",
-    "## Post-batch publication rebuild（必做一次）",
-    "",
-    "Batch/finalize 只汇总 unit 产物。**文献版式 Tables 1–3/S1–S4 + Figures 1–3/S1–S3**",
-    "请在 batch 结束后运行：",
-    "",
-    "```bash",
-    "Rscript run/cum_egdr_kmeans_ckm/rebuild_publication.R",
-    "```",
-    "",
-    "Helpers：经 `Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R`",
-    "→ `R/literature_ckm_cum_egdr.R` + `R/cum_egdr_kmeans_pub.R`。",
-    "禁止课题 scripts /tmp 堆方法；旧 one-off 已删除勿复活。"
-  ), file.path(sr, "README.md"))
+  # 发表收口：Methods / versions / scrub / 森林 md / 白名单（引擎级）
+  models <- ctx$results$ckm_model_sets %||% list()
+  n_analytic <- tryCatch({
+    d <- ctx$data$imputed %||% ctx$data$cleaned
+    if (is.null(d)) NA_integer_ else nrow(d)
+  }, error = function(e) NA_integer_)
+  outcome_lab <- as.character(
+    ctx$config$data$outcome_label %||%
+      ctx$config$data$outcome_column %||%
+      "incident outcome"
+  )[1L]
+  forest_s2 <- file.path(sr, "Tables", "Figure_S2_forest_rows.csv")
+  forest_s3 <- file.path(sr, "Tables", "Figure_S3_forest_rows.csv")
+  if (!file.exists(forest_s2)) {
+    forest_s2 <- file.path(unit_tab, "Figure_S2_forest_rows.csv")
+  }
+  if (!file.exists(forest_s3)) {
+    forest_s3 <- file.path(unit_tab, "Figure_S3_forest_rows.csv")
+  }
+  if (exists("ckm_stroke_finalize_summary_delivery", mode = "function") &&
+      isTRUE(bl$auto_finalize_delivery %||% TRUE)) {
+    tryCatch(
+      ckm_stroke_finalize_summary_delivery(
+        summary_root = sr,
+        index_lab = ix_lab,
+        n_analytic = n_analytic,
+        model2_covars = as.character(models$Model2 %||% character(0)),
+        model3_covars = as.character(models$Model3 %||% character(0)),
+        outcome_lab = outcome_lab,
+        database = as.character(ctx$config$project$database %||% "ELSA")[1L],
+        covariate_scheme = if (!is.null(bl$force_adjust_by_index[[idx]]) ||
+          !is.null(bl$force_adjust_by_index[[toupper(idx)]])) {
+          "prespecified"
+        } else {
+          "uv_vif"
+        },
+        forest_s2_rows = if (file.exists(forest_s2)) forest_s2 else NULL,
+        forest_s3_rows = if (file.exists(forest_s3)) forest_s3 else NULL,
+        prune = TRUE
+      ),
+      error = function(e) cli::cli_alert_warning("finalize_summary_delivery: {e$message}")
+    )
+  }
 
+  # 不在交付根留 README（白名单外 → prune 会移走；此处不再写入）
   figs <- list.files(file.path(sr, "Figures"), recursive = TRUE, pattern = "\\.(pdf|png|tiff|md)$")
   tabs <- list.files(file.path(sr, "Tables"), recursive = TRUE)
   ctx$results$ckm_pub_finalize <- list(

@@ -1,7 +1,11 @@
 ###############################################################################
-# table1_by_class_ckm — 文献口径 Table 1（按 eGDR_Class）
-# 发表最终版式走 ckm_stroke_build_table1_by_class（R/cum_egdr_kmeans_pub.R）；
-# 本 block 在 unit Tables 落 CSV 工作底稿 + 若可则写 paper-layout xlsx。
+# table1_by_class_ckm — 文献口径 Table 1（按 eGDR_Class / Class_paper）
+# register_block: "table1_by_class_ckm"
+#
+# 发表版式唯一入口：ckm_stroke_build_table1_by_class（经 00common → pub）
+#   - Smoke：Current smoking status（Never/Current；禁 Current→Ever）
+#   - Drink：Never/Ever
+# 本 block 在 unit Tables 落 CSV 工作底稿 + paper-layout xlsx。
 ###############################################################################
 
 block_table1_by_class_ckm <- function(ctx, ...) {

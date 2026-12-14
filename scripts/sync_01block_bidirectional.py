@@ -53,6 +53,21 @@ SKIP_DIR_NAMES = {
     "summary_results",
     "_delivery_workspace",
     ".Rproj.user",
+    "_archive",
+}
+
+# Legacy split layout — canonical is Blocks/35_environment/{prep,wqs,...}/
+# Do not re-materialize these top-level dirs during weekly sync.
+ENV_SPLIT_ALIAS_DIRS = {
+    "35_environment_function",
+    "36_environment_glm",
+    "37_environment_wqs",
+    "38_environment_bkmr",
+    "39_environment_qgcomp",
+    "40_environment_descriptive",
+    "41_environment_target",
+    "42_environment_single",
+    "46_environment_omics",
 }
 
 SKIP_SUFFIXES = {".pyc", ".pyo", ".rds", ".RData", ".rda", ".xlsx", ".csv", ".pdf", ".png", ".tiff"}
@@ -68,6 +83,10 @@ def log(msg: str) -> None:
 def should_skip_path(rel: Path, tree: str) -> bool:
     parts = rel.parts
     if any(p in SKIP_DIR_NAMES for p in parts):
+        return True
+    if any(p.startswith("_archive") for p in parts):
+        return True
+    if tree == "Blocks" and parts and parts[0] in ENV_SPLIT_ALIAS_DIRS:
         return True
     if tree == ".cursor/skills":
         # skills: text/code only; skip heavy asset galleries

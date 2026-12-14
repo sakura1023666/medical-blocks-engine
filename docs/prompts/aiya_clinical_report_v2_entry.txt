@@ -1,0 +1,35 @@
+按 Aiya-clinical-report-v2 写/整理临床出厂报告（第二版全链）。
+
+【权威母本 · 必须先读】
+- 优先打开并按步骤执行：http://192.168.68.34:7010/p6/
+- 34 本机等价：http://127.0.0.1:7010/p6/
+- 勿只开带 #6 的门户根页（哈希进不了 curl/无头正文）
+- 落盘兜底（网页挂时）：Project_files/Aiya-临床报告-第二版.md；与 /p6/ 冲突时以 /p6/ 为准
+- 同时加载技能：.cursor/skills/Aiya-clinical-report-v2/SKILL.md
+
+【本项目】
+- 34 报告工程：/home/ps/Project/Report/Clinical/Project/<编号 客户名>/
+- 133 分析源 summary_results：/mnt/g/02block_result/<病>/<课题>/by_index/【success】<指标>/summary_results/
+- 案例 PMID：<PMID 或从 prediction_<PMID> / config literature_pmid 解析，禁止猜>
+- 从进度账本断点续跑；缺步必须补齐产物与闸门，禁止跳步、禁止只改交付包交差
+
+【API / 算力】
+- 报告链调模型（审计/写作/评分/第13步）一律走 34：Project/zy/API.md
+- 仅当第2步打出「分析侧 P0」时：回 133 修表/图/Methods/Data 真源 → 再同步 34 → 用 34 API 复审
+- 禁止用本机 Cursor 会话模型冒充 34 独立审计/评分
+
+【summary_results 白名单（133；同步到 34 的分析源）】
+只允许：Figures/、Tables/、Methods_statistical_analysis.md、Methods_software_versions.txt、*中期*.pdf、项目信息.md、Data/
+（Data = 开工从 34/课题带入且实际用到的原始数据）
+客户交付包（*老师-交付-*）只留 34，整包不回传 133
+
+【硬闸门】
+1) 第2步：独立 GLM 审计 → P0 闭环到 0（分析侧回 133 修）
+2) 正文 References ≥10；资料04=nbib，资料06=案例 PDF（英文全题），禁止混用
+3) 11.9 delivery-qc 零 FAIL 才进 12
+4) 12.1–12.6 对齐母本 + 417 样例；资料05 仅基线+结局
+5) 双库×三时点列线图 Fig2：左三右三一页（禁竖叠超长塔）；长边 ≤11 in
+6) 第3–14 步禁询问句收尾；不停人审（除 API 坏 / 用户当口停）
+
+【开跑时请替换尖括号并开干】
+项目 <34路径>；分析源 <133 summary_results路径>；从账本断点续跑。

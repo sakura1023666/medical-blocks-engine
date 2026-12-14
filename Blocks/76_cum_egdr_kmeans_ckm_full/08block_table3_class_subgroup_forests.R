@@ -1,10 +1,17 @@
 ###############################################################################
-# table3_class_subgroup_forests — unit 级 Table3 / 亚组森林草稿
+# table3_class_subgroup_forests — Table3 Class 亚组 + Fig S2/S3 连续亚组森林
 # register_block: "table3_class_subgroup_forests"
-# 发表 Table3（Class2 ref wide）→ ckm_stroke_build_table3_subgroup()
-# 发表 Fig S2/S3 Free-Statistics → ckm_stroke_forest_free_stats()
-#   （内部 .ckm_forest_pub_glyphs：kg/m²、≥、en-dash、95% CI；禁 ASCII 降级）
-# 定稿入口：run/cum_egdr_kmeans_ckm/rebuild_publication*.R
+#
+# 方法唯一实现（禁止本文件再写私有 n<30 隐层 / Never←Current）：
+#   - Table3 wide：ckm_stroke_build_table3_subgroup()
+#   - Fig S2 HR / Fig S3 OR：ckm_stroke_forest_free_stats()
+#       · Smoke = Never/Current（current smoking；禁 Current→Ever）
+#       · Drink = Never/Ever
+#       · 全水平展示；不可估标 NE；层内剔常数协变量
+#       · 图内标题 = 文件名图题；脚注完整句
+#   - glyphs：kg/m²、≥、en-dash、95% CI
+#
+# 定稿拼装仍可经 run/cum_egdr_kmeans_ckm/rebuild_publication*.R
 # 默认连续亚组 per 1 unit（scale=unit）；禁无据写 1-SD
 ###############################################################################
 
@@ -12,148 +19,185 @@ block_table3_class_subgroup_forests <- function(ctx, ...) {
   root <- ctx$config$project$root %||% getwd()
   source(file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R"), local = FALSE)
   .ckm76_source_helpers(root)
+
   bl <- ctx$config$cum_egdr_kmeans %||% list()
-  idx <- ctx$config$incidence$index_var %||% "eGDR"
+  idx <- as.character(ctx$config$incidence$index_var %||% "eGDR")[1L]
+  ix_lab <- if (exists("pipeline_display_label", mode = "function")) {
+    pipeline_display_label(idx)
+  } else {
+    gsub("_", " ", idx, fixed = TRUE)
+  }
   data <- ctx$data$imputed %||% ctx$data$cleaned
   outcome <- ctx$config$data$outcome_column %||% "Stroke"
   if (is.null(data) || !outcome %in% names(data)) return(ctx)
 
-  tab_dir <- file.path(ctx$config$project$output_dir %||% "Output", "by_index", idx, "Tables")
-  fig_dir <- file.path(ctx$config$project$output_dir %||% "Output", "by_index", idx, "Figures")
+  out_root <- ctx$config$project$output_dir %||% "Output"
+  tab_dir <- file.path(out_root, "by_index", idx, "Tables")
+  fig_dir <- file.path(out_root, "by_index", idx, "Figures")
   dir.create(tab_dir, recursive = TRUE, showWarnings = FALSE)
   dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
   data <- ckm_stroke_add_futime(data)
-  data <- ckm_stroke_prepare_age_group(data, ctx$config$subgroup$age_cutoff %||% 60L)
   models <- ctx$results$ckm_model_sets %||%
     ckm_stroke_model_sets(bl, data, index_name = idx, outcome = outcome)
-  cov3 <- models$Model3
+  cov3 <- as.character(models$Model3 %||% character(0))
+  cmap <- ctx$results$ckm_class_map %||% ckm_stroke_class_map_paper()
+  if (exists("ckm_stroke_attach_class_paper", mode = "function") &&
+      "eGDR_Class" %in% names(data)) {
+    data <- ckm_stroke_attach_class_paper(data, "eGDR_Class", cmap)
+  }
 
-  sub_vars <- as.character(ctx$config$subgroup$required_subgroup_vars %||%
-    c("Age", "Gender", "Education", "Smoke", "Drink", "Dyslipidemia", "Diabetes", "CKM_stage"))
-  # Age → Age_Group
-  sub_vars <- unique(c(setdiff(sub_vars, "Age"), "Age_Group"))
-  sub_vars <- intersect(sub_vars, names(data))
-  if ("CKM_stage" %in% names(data) && !"CKM_stage" %in% sub_vars)
-    sub_vars <- c(sub_vars, "CKM_stage")
+  .ud <- if (exists("ckm_stroke_cont_unit_delta", mode = "function")) {
+    ckm_stroke_cont_unit_delta(ix_lab)
+  } else {
+    1
+  }
+  cont_col <- if ("cum_eGDR" %in% names(data)) {
+    "cum_eGDR"
+  } else if (paste0("cum_", idx) %in% names(data)) {
+    paste0("cum_", idx)
+  } else {
+    idx
+  }
+  # forest helper 约定列名 cum_eGDR；本指标累计列别名挂上
+  if (!identical(cont_col, "cum_eGDR") && cont_col %in% names(data) &&
+      !"cum_eGDR" %in% names(data)) {
+    data$cum_eGDR <- data[[cont_col]]
+  }
 
-  .subgroup_fit_table <- function(d, expo, fit_fun, measure = "OR") {
-    rows <- list()
-    # Overall
-    rr0 <- fit_fun(d, expo, cov3)
-    if (!is.null(rr0)) {
-      rr0$subgroup <- "Overall"
-      rr0$level <- "All"
-      rows[[length(rows) + 1L]] <- rr0
-    }
-    for (sv in sub_vars) {
-      lv <- unique(stats::na.omit(as.character(d[[sv]])))
-      for (lev in lv) {
-        dsub <- d[as.character(d[[sv]]) == lev, , drop = FALSE]
-        if (nrow(dsub) < 30L) next
-        rr <- fit_fun(dsub, expo, setdiff(cov3, sv))
-        if (is.null(rr)) next
-        rr$subgroup <- sv
-        rr$level <- lev
-        rows[[length(rows) + 1L]] <- rr
+  sg_defs <- list(
+    list(label = "Age, years", var = "Age_Group"),
+    list(label = "Gender", var = "Gender"),
+    list(label = "BMI, kg/m\u00b2", var = "BMI_Group"),
+    list(label = "Current smoking", var = "Smoke_ne"),
+    list(label = "Drink", var = "Drink_ne"),
+    list(label = "Dyslipidemia", var = "Dyslipidemia"),
+    list(label = "Diabetes", var = "Diabetes"),
+    list(label = "Hypertension", var = "Hypertension")
+  )
+  if ("CKM_stage" %in% names(data) || "CKM_group" %in% names(data)) {
+    sg_defs <- c(sg_defs, list(list(label = "CKM", var = "CKM_group")))
+  }
+
+  # ---- Table 3：Class logistic 亚组（发表 helper）----
+  if ("eGDR_Class" %in% names(data) &&
+      exists("ckm_stroke_build_table3_subgroup", mode = "function")) {
+    t3b <- tryCatch(
+      ckm_stroke_build_table3_subgroup(
+        data, models, outcome = outcome, class_col = "eGDR_Class",
+        cmap = cmap, sg_defs = sg_defs
+      ),
+      error = function(e) {
+        cli::cli_alert_warning("Table3 helper: {e$message}")
+        NULL
       }
-    }
-    if (!length(rows)) return(data.frame())
-    out <- do.call(rbind, rows); rownames(out) <- NULL; out
-  }
-
-  .simple_forest <- function(tab, file, title, est_col, ci_lo, ci_hi, xlab) {
-    if (!nrow(tab)) return(invisible(NULL))
-    # 每亚组取首个非参照水平项（Class 多水平时取与 ref 对比的第一行之外的合并展示：取 abs(log) 最大）
-    keep <- !grepl(paste0(bl$class_ref %||% "Persistent_low"), tab$term) |
-      grepl("cum_|Continuous|eGDR$", tab$term)
-    # 连续暴露 term 通常就是变量名
-    if (all(grepl("^cum_|^eGDR$|Continuous", tab$term)) || mean(grepl("cum_|eGDR$", tab$term)) > 0.5) {
-      plot_df <- tab
-    } else {
-      # Class: 每个 subgroup×level 选一个代表性对比（Stable_high 优先，否则第一非空）
-      plot_df <- do.call(rbind, lapply(split(tab, paste(tab$subgroup, tab$level, sep = "||")), function(x) {
-        hit <- grep("Stable_high|Rapid_decrease|Moderate", x$term)
-        if (!length(hit)) hit <- seq_len(nrow(x))
-        x[hit[1L], , drop = FALSE]
-      }))
-      rownames(plot_df) <- NULL
-    }
-    if (!nrow(plot_df)) return(invisible(NULL))
-    labs <- paste0(plot_df$subgroup, ": ", plot_df$level)
-    est <- plot_df[[est_col]]; lo <- plot_df[[ci_lo]]; hi <- plot_df[[ci_hi]]
-    ok <- is.finite(est) & is.finite(lo) & is.finite(hi)
-    labs <- labs[ok]; est <- est[ok]; lo <- lo[ok]; hi <- hi[ok]
-    if (!length(est)) return(invisible(NULL))
-    pdf(file, width = 7, height = max(4, 0.35 * length(est) + 1.5))
-    op <- par(mar = c(4, 12, 3, 2))
-    xlim <- range(c(lo, hi, 1), finite = TRUE)
-    if (!all(is.finite(xlim)) || diff(xlim) == 0) xlim <- c(0.5, 2)
-    plot(est, seq_along(est), pch = 16, xlim = xlim, ylim = c(0.5, length(est) + 0.5),
-         xlab = xlab, ylab = "", yaxt = "n", main = title, log = "x")
-    segments(lo, seq_along(est), hi, seq_along(est))
-    abline(v = 1, lty = 2, col = "grey40")
-    axis(2, at = seq_along(est), labels = labs, las = 1, cex.axis = 0.7)
-    par(op)
-    dev.off()
-    invisible(NULL)
-  }
-
-  # ---- Table 3: Class logistic subgroup (Model3) ----
-  if ("eGDR_Class" %in% names(data)) {
-    d <- data
-    d$eGDR_Class <- stats::relevel(factor(d$eGDR_Class), ref = bl$class_ref %||% "Persistent_low")
-    t3 <- .subgroup_fit_table(
-      d, "eGDR_Class",
-      function(dd, expo, cov) ckm_stroke_fit_or_row(dd, expo, outcome, cov)
     )
-    if (nrow(t3)) {
-      utils::write.csv(t3, file.path(tab_dir, "Table 3. Subgroup Class logistic.csv"),
-                       row.names = FALSE)
-      .simple_forest(
-        t3,
-        file.path(fig_dir, "Figure. Table3 Class subgroup forest OR.pdf"),
-        "Table 3 Class subgroup (OR)", "OR", "CI_low", "CI_high", "OR"
+    if (!is.null(t3b) && is.data.frame(t3b$df) && nrow(t3b$df)) {
+      t3_xlsx <- file.path(
+        tab_dir, sprintf("Table 3. Subgroup analysis of %s change patterns.xlsx", ix_lab)
       )
-    }
-  }
-
-  cont_col <- if ("cum_eGDR" %in% names(data)) "cum_eGDR" else idx
-  # ---- Fig.S3: cum eGDR logistic subgroup OR ----
-  if (cont_col %in% names(data)) {
-    s3or <- .subgroup_fit_table(
-      data, cont_col,
-      function(dd, expo, cov) ckm_stroke_fit_or_row(dd, expo, outcome, cov)
-    )
-    if (nrow(s3or)) {
-      utils::write.csv(s3or, file.path(tab_dir, "Table. FigS3 cum eGDR subgroup OR.csv"),
-                       row.names = FALSE)
-      .simple_forest(
-        s3or,
-        file.path(fig_dir, "Figure S3. Cumulative eGDR subgroup OR.pdf"),
-        "Fig.S3 cum eGDR subgroup (OR)", "OR", "CI_low", "CI_high", "OR"
-      )
-    }
-    # ---- Fig.S2: cum eGDR Cox subgroup HR ----
-    if (all(c("futime", "status") %in% names(data))) {
-      s2hr <- .subgroup_fit_table(
-        data, cont_col,
-        function(dd, expo, cov) ckm_stroke_fit_hr_row(dd, expo, cov)
-      )
-      if (nrow(s2hr)) {
-        utils::write.csv(s2hr, file.path(tab_dir, "Table. FigS2 cum eGDR subgroup HR.csv"),
-                         row.names = FALSE)
-        .simple_forest(
-          s2hr,
-          file.path(fig_dir, "Figure S2. Cumulative eGDR subgroup HR.pdf"),
-          "Fig.S2 cum eGDR subgroup (HR)", "HR", "CI_low", "CI_high", "HR"
+      if (exists("export_sci_table", mode = "function")) {
+        tryCatch(
+          export_sci_table(
+            t3b$df, t3_xlsx,
+            title = sprintf(
+              "Table 3. Subgroup analysis of %s change patterns and %s",
+              ix_lab, outcome
+            ),
+            table_footnotes = c(
+              paste0(
+                "Adjusted for locked Model 3 covariates (",
+                paste(cov3, collapse = ", "),
+                ") except the stratification variable."
+              ),
+              "Table 3 interaction P is for k-means class contrasts. Figure S2/S3 interaction P is for continuous cumulative exposure and must not be read as the same test.",
+              "Smoke levels are Never/Current (current smoking status), matching source coding.",
+              "Levels with no estimable class contrast are omitted."
+            ),
+            excel_level_row_idx = t3b$excel_level_row_idx,
+            excel_use_prepared = FALSE
+          ),
+          error = function(e) {
+            utils::write.csv(
+              t3b$df,
+              file.path(tab_dir, "Table 3. Subgroup Class logistic.csv"),
+              row.names = FALSE
+            )
+            cli::cli_alert_warning("Table3 xlsx fallback CSV: {e$message}")
+          }
+        )
+      } else {
+        utils::write.csv(
+          t3b$df,
+          file.path(tab_dir, "Table 3. Subgroup Class logistic.csv"),
+          row.names = FALSE
         )
       }
     }
   }
 
-  ctx$results$table3_class_subgroup_forests <- list(ok = TRUE)
-  cli::cli_alert_success("Table 3 / Fig.S2 / Fig.S3 亚组已写出")
+  # ---- Fig S2 / S3：连续累计暴露亚组（发表 helper）----
+  if ("cum_eGDR" %in% names(data) &&
+      exists("ckm_stroke_forest_free_stats", mode = "function")) {
+    model3_forest <- intersect(cov3, names(data))
+    if (grepl("BMI|WHtR|WWI|AIP_BMI|BRI|ABSI", idx, ignore.case = TRUE)) {
+      model3_forest <- setdiff(model3_forest, "BMI")
+    }
+    s2_pdf <- file.path(fig_dir, sprintf("Figure S2. Cumulative %s subgroup HR.pdf", ix_lab))
+    s3_pdf <- file.path(fig_dir, sprintf("Figure S3. Cumulative %s subgroup OR.pdf", ix_lab))
+    if (all(c("futime", "status") %in% names(data))) {
+      tryCatch(
+        {
+          s2_rows <- ckm_stroke_forest_free_stats(
+            data, "cum_eGDR", TRUE, s2_pdf,
+            title = sprintf("Figure S2. Cumulative %s subgroup HR", ix_lab),
+            outcome = outcome,
+            expo_lab = paste("cumulative", ix_lab),
+            index_lab = ix_lab,
+            model3 = model3_forest,
+            scale = "unit",
+            unit_delta = .ud
+          )
+          utils::write.csv(
+            s2_rows,
+            file.path(tab_dir, "Figure_S2_forest_rows.csv"),
+            row.names = FALSE
+          )
+        },
+        error = function(e) cli::cli_alert_warning("Fig S2 forest: {e$message}")
+      )
+    }
+    tryCatch(
+      {
+        s3_rows <- ckm_stroke_forest_free_stats(
+          data, "cum_eGDR", FALSE, s3_pdf,
+          title = sprintf("Figure S3. Cumulative %s subgroup OR", ix_lab),
+          outcome = outcome,
+          expo_lab = paste("cumulative", ix_lab),
+          index_lab = ix_lab,
+          model3 = model3_forest,
+          scale = "unit",
+          unit_delta = .ud
+        )
+        utils::write.csv(
+          s3_rows,
+          file.path(tab_dir, "Figure_S3_forest_rows.csv"),
+          row.names = FALSE
+        )
+      },
+      error = function(e) cli::cli_alert_warning("Fig S3 forest: {e$message}")
+    )
+  }
+
+  ctx$results$table3_class_subgroup_forests <- list(
+    ok = TRUE,
+    index = idx,
+    smoke_coding = "Never/Current",
+    continuous_scale = "unit"
+  )
+  cli::cli_alert_success(
+    "Table 3 / Fig S2 / Fig S3 via publication helpers ({ix_lab}; Smoke=Never/Current)"
+  )
   ctx
 }
 

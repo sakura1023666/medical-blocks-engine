@@ -60,12 +60,8 @@
   NULL
 }
 
-# ── 辅助：SCI 三线表 xlsx 导出（优先 export_sci_table）───────────────────────
+# ── 辅助：SCI 三线表 xlsx 导出 ───────────────────────────────────────────────
 .ec02_export_xlsx <- function(df, filepath, title) {
-  if (exists("export_sci_table", mode = "function")) {
-    export_sci_table(df, filepath, title = title)
-    return(invisible(TRUE))
-  }
   library(openxlsx)
   wb <- createWorkbook()
   addWorksheet(wb, "Sheet1")

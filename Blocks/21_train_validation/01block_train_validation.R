@@ -18,6 +18,8 @@
 #    base_seed          = NULL,  # NULL → splitting$seed 或 imputation$seed
 #    max_resplit_iter   = 2000L, # 组间比较 P 不达标时重划分上限
 #    p_strict           = 0.05,  # 全部比较 P 须严格大于该值（不可等于）
+#    force_train_ids    = NULL,  # 非空则按 id_column 强制训练/验证成员（敏感性同分割）
+#    force_test_ids     = NULL,  # 与 force_train_ids 成对；覆盖分层随机划分
 #    comparison_vars    = NULL,  # NULL → baseline 候选或自动
 #    variable_labels    = NULL,  # 列名 → 表头显示名
 #    table_title        = NULL,
@@ -576,6 +578,88 @@ block_train_validation <- function(ctx, ...) {
     list()
   } else {
     as.list(vl)
+  }
+
+  ## 强制 ID 分割（双 horizon 敏感性：锁主分析 train/val 成员，仅改结局截断）
+  force_tr <- unique(as.character(tv$force_train_ids %||% character(0)))
+  force_te <- unique(as.character(tv$force_test_ids %||% character(0)))
+  force_tr <- force_tr[nzchar(force_tr)]
+  force_te <- force_te[nzchar(force_te)]
+  if (length(force_tr) > 0L || length(force_te) > 0L) {
+    if (!length(force_tr) || !length(force_te)) {
+      stop("train_validation: force_train_ids 与 force_test_ids 须成对提供。", call. = FALSE)
+    }
+    if (is.null(id_col) || !nzchar(as.character(id_col)[1L]) || !id_col %in% names(d)) {
+      stop("train_validation: force_*_ids 需要 config$data$id_column 且存在于数据中。", call. = FALSE)
+    }
+    ids <- as.character(d[[id_col]])
+    overlap <- intersect(force_tr, force_te)
+    if (length(overlap)) {
+      stop("train_validation: force train/test ID 有交集 n=", length(overlap), call. = FALSE)
+    }
+    miss_tr <- setdiff(force_tr, ids)
+    miss_te <- setdiff(force_te, ids)
+    if (length(miss_tr) || length(miss_te)) {
+      stop(
+        "train_validation: force IDs 有 ",
+        length(miss_tr) + length(miss_te),
+        " 个不在当前分析集（train 缺 ", length(miss_tr), " / test 缺 ", length(miss_te), "）。",
+        call. = FALSE
+      )
+    }
+    df_train <- d[ids %in% force_tr, , drop = FALSE]
+    df_val <- d[ids %in% force_te, , drop = FALSE]
+    if (nrow(df_train) + nrow(df_val) != nrow(d)) {
+      cli::cli_alert_warning(
+        "train_validation force IDs: 覆盖 {nrow(df_train)+nrow(df_val)}/{nrow(d)} 行；未点名 ID 已丢弃。"
+      )
+      d <- rbind(df_train, df_val)
+    }
+    tab <- .tv_build_table(df_train, df_val, vars, lbl_map)
+    tab_export <- tab[, setdiff(names(tab), ".p_raw"), drop = FALSE]
+    names_tr <- paste0("Training (n = ", nrow(df_train), ")")
+    names_va <- paste0("Validation (n = ", nrow(df_val), ")")
+    names(tab_export)[names(tab_export) == "Training"] <- names_tr
+    names(tab_export)[names(tab_export) == "Validation"] <- names_va
+    title_tbl <- tv$table_title %||% pub_title(ctx, "main_table",
+      "Baseline characteristics stratified by training and validation sets")
+    fp <- file.path(
+      ctx$output_dir_tables %||% file.path(ctx$output_dir, "Tables"),
+      "Table_1_Baseline_characteristics_train_val_split.xlsx"
+    )
+    export_sci_table(tab_export, fp, title = title_tbl, sheet = "Table1")
+    ctx <- render_queued_tables(ctx)
+    ctx$data$train <- df_train
+    ctx$data$test <- df_val
+    ctx$results$table_train_val_baseline <- tab_export
+    ctx$results$train_validation_mode <- "force_ids"
+    ctx$results$train_validation_seed_used <- NA_integer_
+    ctx$results$train_validation_attempts <- 0L
+    data_dir <- file.path(ctx$output_dir, "Data")
+    if (!dir.exists(data_dir)) dir.create(data_dir, recursive = TRUE)
+    save(df_train, file = file.path(data_dir, "df_train_RData.RData"))
+    save(df_val, file = file.path(data_dir, "df_validation_RData.RData"))
+    saveRDS(df_train, file.path(data_dir, "df_train.rds"))
+    saveRDS(df_val, file.path(data_dir, "df_validation.rds"))
+    utils::write.csv(df_train, file.path(data_dir, "df_train.csv"), row.names = FALSE, fileEncoding = "UTF-8")
+    utils::write.csv(df_val, file.path(data_dir, "df_validation.csv"), row.names = FALSE, fileEncoding = "UTF-8")
+    ctx <- save_result(
+      ctx, "train_validation_meta",
+      data.frame(
+        mode = "force_ids",
+        seed_used = NA_integer_,
+        attempts = 0L,
+        train_n = nrow(df_train),
+        val_n = nrow(df_val),
+        train_ratio = nrow(df_train) / max(1L, nrow(df_train) + nrow(df_val)),
+        stratify = FALSE
+      ),
+      "train_validation_split_meta.csv"
+    )
+    cli::cli_alert_success(
+      "train_validation force_ids: train n={nrow(df_train)}, test n={nrow(df_val)}（锁自外部 ID 名单）"
+    )
+    return(ctx)
   }
 
   attempt <- 0L

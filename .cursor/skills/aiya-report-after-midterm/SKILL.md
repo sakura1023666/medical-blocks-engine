@@ -1,0 +1,93 @@
+---
+name: aiya-report-after-midterm
+description: >-
+  中期 PDF 之后接写报告全链：在本机 Cursor 执行，审计 AI 走 192.168.68.34
+  GLM API（与写作 AI 会话隔离）；第 2 步 P0 闭环修到清零不停人审；API 不通立即停。
+  Use when 用户说 写报告、整理报告、中期后出报告、接 NB005、P0 闭环、7010 报告流程.
+---
+
+# 中期后写报告（双 AI 隔离 + 第 2 步 P0 闭环）
+
+挂在 Medical Blocks **中期之后**：`Nature P0 清零 → 中期 PDF → **本技能** → 临床出厂报告`。
+
+权威流程母本（只读，**优先**）：`http://192.168.68.34:7010/p6/`（34 本机 `http://127.0.0.1:7010/p6/`；勿只开 `#6` 根页）。  
+落盘兜底：`/home/ps/Project/Report/Clinical/Project_files/Aiya-临床报告-第二版.md`（冲突以 **/p6/** 为准）。  
+**全流程强制技能（每次写报告先加载）**：`.cursor/skills/Aiya-clinical-report-v2/SKILL.md`  
+（含 `reference-母本全文.md`；个人副本 `~/.cursor/skills/Aiya-clinical-report-v2/`）。  
+全链入口技能（34）：`Aiya-NB005-Report`；第 1–2 步段：`wx04-check-result`。
+
+**禁止**只跑本薄技能而跳过 `Aiya-clinical-report-v2` 的第1步 / 11.9 零 FAIL / 12.1–12.6 硬锁。  
+**禁止**正文 References &lt;10 篇（用户 2026-12-14 硬下限；须按 Claim 扩 Intro/Discussion，禁只留定义+库说明书壳）。
+
+## 铁律
+
+1. **先测 API，不通即停**（唯一允许的流程停点之外的硬停）：
+   - 母本页：`http://192.168.68.34:7010/p6/` HTTP 200（优先于门户根/`#6`）
+   - 审计 LLM：读 `/home/ps/Project/Report/Clinical/Project/zy/API.md` 的 `env.ANTHROPIC_*`，对  
+     `https://open.bigmodel.cn/api/anthropic/v1/messages` 发短探测，须返回可读 text（如 `API_OK`）
+   - SSH：`LAB_34_*` 来自仓库 `.secrets/lab_servers.env`（禁止把密码写进回复/规则/日志）
+   - **任一失败 → 立即停止并向用户呈报「34 API 不可用」**，禁止改用本会话自审冒充独立审计
+
+2. **API 落点（用户 2026-12-14：报告链默认 34；仅回修 P0 用 133）**：
+   - **34 API**（`zy/API.md` / 评分三模型 / headless `claude -p --settings …/zy/API.md`）：第2步审计与复审、报告写作与润色子会话、第9步评分、第13步客户包检查——**一律在 34 调 API**
+   - **本机 Cursor + 133 分析根（`/mnt/g/...`）**：**仅**当第2步打出**分析侧 P0**（表/图/Methods 真源错）时，回到 133 重导/外科修表，再同步 34 并触发 34 API 复审
+   - 审计调用：**不得**把本会话「拟采纳的裁决/已修方案」塞进审计 prompt；只传项目只读材料路径清单 + 母本第 2 步检查项
+   - **禁止**用本机 Cursor 模型冒充 34 独立审计/评分；禁止分析 P0 只改 34 报告目录数字不回 133 真源
+   - **列线图 Fig2**：双库×三时点默认左三右三（`dual_db_compose_nomogram_horizons.py`）；禁六面板竖叠超长塔进 Word（h/w>2.2 或长边>11in=P0）
+   - **summary_results 白名单（每项目）**：仅 `Figures/` `Tables/` Methods md/txt、中期 PDF、`项目信息.md`、`Data/`；客户交付包**只留 34、不回传 133**
+   - **P0**：34 审计 → 分析侧回 **133 修** → 同步 34 复审至无 P0
+
+3. **第 2 步不停人审（本技能覆盖母本「唯一人工点」）**：
+   - 母本默认：P0 清单等人审拍板  
+   - **本技能用户授权口径**：审计 API 出 P0 清单 → 本 AI 按证据修复/裁决留痕 → **再调独立审计** → 直到 **P0 = 0**（或仅剩用户明示接受的残留并写入清单）
+   - R12 二选一、结局口径等：本 AI 必须有**可核证据**（代码/重算/表值）才可代裁；证据不足 → 记《待作者确认清单》且**不得假装 P0 已清**
+   - 唯一继续停：API 坏了；或用户当口 `停(待裁决:…)`
+
+4. **全程 `fix-doc-properties`**：凡新建/改写交付 docx/xlsx/pptx/pdf，按  
+   `.cursor/skills/fix-doc-properties/SKILL.md` 清洗；`author.json` 空则交付前问当次姓名/单位。
+
+5. **项目落盘**：报告工程在  
+   `/home/ps/Project/Report/Clinical/Project/<编号 客户名>/`  
+   分析源：`summary_results`（Tables/Figures/Methods/项目信息/Data）。同步用 tar/rsync，注意中文路径引号。
+
+6. **案例/方法参考文献 PMID（用户 2026-12-14 定版，以后一律）**：
+   - 从分析项目路径解析：`…/<disease>/prediction_<PMID>/…` 或 config `literature_pmid`
+   - **本课题案例文献 = 该 PMID**（优先于对抗阅读目录名 `paper_*`、中期备注里的其它号）
+   - 例：`36_sepsis/prediction_41194138` → **PMID 41194138**（Jin et al. Cardiovasc Diabetol 2025; doi:10.1186/s12933-025-02969-1）
+   - 第 3 步文献检索：该 PMID **必引**（方法学原始文献 / C5）；发表面可写方法迁移、**正文禁写内部对抗阅读 id**
+   - 缺 `prediction_<PMID>` 段时：读 config `literature_pmid`；再缺 → 问用户，禁止猜
+
+## 标准顺序
+
+```
+0) API 连通性探测（门户 + GLM）；失败→停并提醒用户
+1) 同步 summary_results → 34 Clinical/Project/<项>
+2) 第 1 步：01方法与纳排 + 开工判型（母本）
+3) 第 2 步环：
+     a. 独立 GLM 审计 → 第2步_统计审查与图表审计报告.md + Numbers_Master
+     b. 本 AI 修 P0（重导图/表/改 Methods/如实披露）+ changelog
+     c. 再调独立 GLM 增量复审（R6）
+     d. 直到 P0=0
+4) 第 2B：figures_600dpi_from_pdf.py（PDF 唯一源）
+5) 第 3–14：按《Aiya-临床报告-第二版》自动接跑（会话隔离㉑；账本断点续跑）
+6) 交付件 fix-doc-properties；提醒 WPS 打开保存一次
+```
+
+## 独立审计调用（摘要）
+
+在 34 上用 `zy/API.md` 的 token，`x-api-key` + `anthropic-version: 2023-06-01`，模型 `GLM-5.3-Flash`。  
+Prompt 只含：项目绝对路径、Tables/Figures 清单、母本第 2 步检查项（含 R12、P0 三连）、要求输出分级清单 MD。  
+**禁止**附带本会话草稿裁决。长文材料优先让子会话读盘（`claude -p --settings …/zy/API.md`），与第 13 步同构。
+
+## 与引擎衔接
+
+- 分析侧收口仍走 `nature_pub_qc_after_project` + 中期（NB004）
+- 本技能**不替代**发表质控；写报告发现的分析 P0 须回分析根重导后再同步报告工程
+- 进度以项目根 `进度账本.md` 为准（第 3 步起建）
+
+## 反例
+
+- 本会话跑 nature-statistics 后把结论贴给 GLM「确认一下」当独立审计
+- API 401/超时仍继续写到第 5 步
+- P0 未清却建账进第 3 步
+- 交付 docx 未跑 fix-doc-properties

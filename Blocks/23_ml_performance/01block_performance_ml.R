@@ -538,41 +538,100 @@
   list(truth01 = y, ok = is.finite(y))
 }
 
-.pm_multi_roc_plot <- function(test_df, display_order, colors, title, font_family, base_size = 9) {
-  if (!requireNamespace("ROCit", quietly = TRUE) || !requireNamespace("plotROC", quietly = TRUE)) {
+.pm_multi_roc_plot <- function(test_df, display_order, colors, title, font_family, base_size = 9,
+                               legend_auc = NULL, legend_ci = NULL) {
+  ## legend_auc: named numeric (display name -> AUC point, table-homologous)
+  ## legend_ci: data.frame(algorithm, Lower, Upper) optional bootstrap CI
+  ## 禁止 ROCit::ciAUC 作图例（易出 AUC±0.1 伪 CI，与宽表/bootstrap 表脱钩）
+  if (!requireNamespace("plotROC", quietly = TRUE)) {
     return(NULL)
   }
   cls <- test_df$D
   resci <- data.frame()
   ## 发表口径：AUC/CI 固定 3 位（禁 round(..., 4) 上图）
   .fmt3 <- function(x) formatC(as.numeric(x), format = "f", digits = 3L)
+  .parse_boot_ci <- function(x) {
+    ## "0.958 (0.938–0.975)" / "0.958 (0.938-0.975)"
+    x <- as.character(x %||% "")
+    m <- regmatches(x, regexec(
+      "([0-9.]+)\\s*\\(\\s*([0-9.]+)\\s*[–\\-]\\s*([0-9.]+)\\s*\\)",
+      x
+    ))[[1L]]
+    if (length(m) < 4L) return(c(NA_real_, NA_real_, NA_real_))
+    suppressWarnings(as.numeric(m[2:4]))
+  }
   for (j in seq_along(display_order)) {
     nm <- display_order[j]
     if (!nm %in% names(test_df)) next
-    ROC <- ROCit::rocit(score = test_df[[nm]], class = cls)
-    rt <- tryCatch(ROCit::ciAUC(ROC), error = function(e) NULL)
-    if (is.null(rt)) next
-    auc_v <- suppressWarnings(as.numeric(rt$AUC %||% rt$auc %||% NA_real_))
-    lo <- suppressWarnings(as.numeric(rt$lower %||% NA_real_))
-    hi <- suppressWarnings(as.numeric(rt$upper %||% NA_real_))
-    if (any(!is.finite(c(auc_v, lo, hi)))) next
+    auc_v <- NA_real_
+    lo <- NA_real_
+    hi <- NA_real_
+    ## 1) 点估计优先表同源 legend_auc
+    if (!is.null(legend_auc) && nm %in% names(legend_auc)) {
+      auc_v <- suppressWarnings(as.numeric(legend_auc[[nm]]))
+    }
+    ## 2) CI 优先 bootstrap legend_ci
+    if (!is.null(legend_ci) && is.data.frame(legend_ci) && nrow(legend_ci)) {
+      hit <- which(as.character(legend_ci$algorithm) == nm)
+      if (!length(hit) && "Model" %in% names(legend_ci)) {
+        hit <- which(as.character(legend_ci$Model) == nm)
+      }
+      if (length(hit)) {
+        row <- legend_ci[hit[[1L]], , drop = FALSE]
+        if ("Lower" %in% names(row) && "Upper" %in% names(row)) {
+          lo <- suppressWarnings(as.numeric(row$Lower[[1L]]))
+          hi <- suppressWarnings(as.numeric(row$Upper[[1L]]))
+          if (("AUC" %in% names(row) || "ROC" %in% names(row)) && !is.finite(auc_v)) {
+            auc_v <- suppressWarnings(as.numeric((row$AUC %||% row$ROC)[[1L]]))
+          }
+        } else {
+          auc_col <- names(row)[grepl("AUC|roc_auc|Time\\.Dependent", names(row), ignore.case = TRUE)][1L]
+          if (!is.na(auc_col) && nzchar(auc_col)) {
+            parsed <- .parse_boot_ci(row[[auc_col]][[1L]])
+            if (!is.finite(auc_v)) auc_v <- parsed[[1L]]
+            lo <- parsed[[2L]]
+            hi <- parsed[[3L]]
+          }
+        }
+      }
+    }
+    ## 3) 点估计回退：pROC / ROCit 单次分割 AUC（不取 ciAUC）
+    if (!is.finite(auc_v)) {
+      if (requireNamespace("pROC", quietly = TRUE)) {
+        auc_v <- tryCatch({
+          as.numeric(pROC::auc(pROC::roc(
+            response = cls, predictor = test_df[[nm]],
+            quiet = TRUE, direction = "<"
+          )))
+        }, error = function(e) NA_real_)
+      }
+      if (!is.finite(auc_v) && requireNamespace("ROCit", quietly = TRUE)) {
+        auc_v <- tryCatch({
+          as.numeric(ROCit::rocit(score = test_df[[nm]], class = cls)$AUC)
+        }, error = function(e) NA_real_)
+      }
+    }
+    if (!is.finite(auc_v)) next
+    ## 有 CI 则带 CI；否则仅点估计（禁止伪造 ±0.1）
+    if (is.finite(lo) && is.finite(hi)) {
+      lab <- paste0(nm, " AUC: ", .fmt3(auc_v), "(", .fmt3(lo), "-", .fmt3(hi), ")")
+    } else {
+      lab <- paste0(nm, " AUC: ", .fmt3(auc_v))
+    }
     resci <- rbind(
       resci,
       data.frame(
         algorithm = nm,
         ROC = .fmt3(auc_v),
-        Lower = .fmt3(lo),
-        Upper = .fmt3(hi),
+        Lower = if (is.finite(lo)) .fmt3(lo) else NA_character_,
+        Upper = if (is.finite(hi)) .fmt3(hi) else NA_character_,
+        AUC = lab,
         stringsAsFactors = FALSE
       )
     )
   }
   if (!nrow(resci)) return(NULL)
   resci <- resci[order(resci$algorithm), , drop = FALSE]
-  ## 紧凑三位：避免图例过长互相碰撞（空格+逗号会撑宽）
-  resci$AUC <- paste0(
-    resci$algorithm, " AUC: ", resci$ROC, "(", resci$Lower, "-", resci$Upper, ")"
-  )
   dfd <- test_df[, c("D", resci$algorithm), drop = FALSE]
   longtest <- dplyr::bind_rows(lapply(resci$algorithm, function(nm) {
     data.frame(
@@ -1479,9 +1538,40 @@ block_performance_ml <- function(ctx, ...) {
     out_tr <- .one_split("train", tr)
     out_te <- .one_split("test", te)
 
+    ## 图例与宽表同源：ml_eval_all roc_auc 点估计；CI 用已算 bootstrap（若有），否则仅点估计
+    .pm_legend_auc_from_eval <- function(dataset_key) {
+      ev <- ctx$results$ml_eval_all
+      if (is.null(ev) || !nrow(ev)) return(NULL)
+      sub <- ev[
+        as.character(ev$dataset) == dataset_key &
+          as.character(ev$.metric) %in% c("roc_auc", "auc"),
+        ,
+        drop = FALSE
+      ]
+      if (!nrow(sub)) return(NULL)
+      stats::setNames(as.numeric(sub$.estimate), as.character(sub$model))
+    }
+    .pm_legend_ci_from_boot <- function(dataset_lab) {
+      boot <- ctx$results$performance_ml_bootstrap_ci
+      if (is.null(boot) || !is.data.frame(boot) || !nrow(boot)) return(NULL)
+      ds_col <- names(boot)[grepl("^Dataset$|dataset", names(boot), ignore.case = TRUE)][1L]
+      md_col <- names(boot)[grepl("^Model$|algorithm|model", names(boot), ignore.case = TRUE)][1L]
+      auc_col <- names(boot)[grepl("Time\\.Dependent\\.AUC|roc_auc|AUC", names(boot), ignore.case = TRUE)][1L]
+      if (any(is.na(c(ds_col, md_col, auc_col)))) return(NULL)
+      sub <- boot[as.character(boot[[ds_col]]) == dataset_lab, , drop = FALSE]
+      if (!nrow(sub)) return(NULL)
+      data.frame(
+        algorithm = as.character(sub[[md_col]]),
+        AUC_cell = as.character(sub[[auc_col]]),
+        stringsAsFactors = FALSE
+      )
+    }
+
     if (!is.null(out_tr$test_df)) {
       p_roc_tr <- .pm_multi_roc_plot(
-        out_tr$test_df, display_order, colors, "Training set", font_family, base_size = plot_base
+        out_tr$test_df, display_order, colors, "Training set", font_family, base_size = plot_base,
+        legend_auc = .pm_legend_auc_from_eval("train"),
+        legend_ci = .pm_legend_ci_from_boot("Training set")
       )
       if (!is.null(p_roc_tr)) {
         ctx <- save_figure(ctx, "Figure S. ML performance ROC train.pdf", function() p_roc_tr, width = 6, height = 6)
@@ -1490,7 +1580,9 @@ block_performance_ml <- function(ctx, ...) {
     }
     if (!is.null(out_te$test_df)) {
       p_roc_va <- .pm_multi_roc_plot(
-        out_te$test_df, display_order, colors, "Validation set", font_family, base_size = plot_base
+        out_te$test_df, display_order, colors, "Validation set", font_family, base_size = plot_base,
+        legend_auc = .pm_legend_auc_from_eval("test"),
+        legend_ci = .pm_legend_ci_from_boot("Validation set")
       )
       if (!is.null(p_roc_va)) {
         ctx <- save_figure(ctx, "Figure S. ML performance ROC validation.pdf", function() p_roc_va, width = 6, height = 6)

@@ -23,6 +23,7 @@ description: 中期分析结果 PDF 报告合成。当用户需要把"交付项�
 - **数字**：只来自 `_report_dump.md`。QC 报告里的数字不能拿来补 dump 没有的格子。
 - 然后按下面第 1–5 步：inspect → content.json → step05 → build → 抽查。build 未打印「出厂闸门 N 项检查通过」不得把 PDF 当交付。
 - **交付白名单**：若中期 PDF 最终放进 `summary_result/`，build 后必须 `Rscript run/pub/prune_delivery_root.R --dir <summary_result>`（或 `pub_prune_delivery_root`）。客户打开的目录只留 Figures / Tables / Methods_statistical_analysis.md / Methods_software_versions.txt / *中期*.pdf；`content.json`、`_report_dump.md`、`项目信息-中期.md`、`reports/` 等移到同级 `summary_result_delivery_workspace/`。见 `.cursor/rules/pub_delivery_whitelist.mdc`。
+- **文档属性（强制）**：build 出的中期 PDF（及同批交付的新建/改写 xlsx）交付前必须按 `.cursor/skills/fix-doc-properties/SKILL.md` 跑 `fix_pdf` / `fix_properties`；自查「残留」为空。见 `.cursor/rules/fix_doc_properties_delivery.mdc`。
 - **禁止镜像到 E 盘**：交付与中期只写结果盘（如 `/mnt/g/02block_result/...`）。禁止 `rsync`/`cp` 到 `01Block-new-Final/Output/.../summary_result*` 或再建 `summary_result_delivery`。
 
 ## 项目目录约定

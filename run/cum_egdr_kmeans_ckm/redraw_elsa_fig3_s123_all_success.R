@@ -189,7 +189,7 @@ suppressPackageStartupMessages({
   writeLines(c(
     sprintf("# Figure S2. Cumulative %s subgroup HR", index), "",
     "## 图面说明",
-    sprintf("亚组森林（Cox，每增加 %s）。Overall 为分析集。Smoke/Drink 水平为 Never/Ever。", .ud_lab),
+    sprintf("亚组森林（Cox，每增加 %s）。Overall 为分析集。Smoke=Never/Current；Drink=Never/Ever。", .ud_lab),
     "图上 Overall HR 在全分析集拟合；Model3 协变量缺失时用 mice(m=5)+Rubin。Table S1 Model3 连续行为完整病例，点估计可不同，但 unit_delta 相同。",
     "",
     "## 分析上下文",

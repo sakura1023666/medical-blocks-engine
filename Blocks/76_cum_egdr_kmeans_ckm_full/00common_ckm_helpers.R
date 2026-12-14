@@ -4,8 +4,9 @@
 # 方法复用铁律：
 # - 本目录 `0*block_*.R` 只挂本文件，禁止各块自行 source 分叉
 # - 跨课题函数仍落在 `R/literature_ckm_cum_egdr.R` + `R/cum_egdr_kmeans_pub.R`
-# - 发表定稿 CLI：`run/cum_egdr_kmeans_ckm/rebuild_publication*.R`（薄封装，调同一套 helper）
+# - 发表定稿 CLI：`run/cum_egdr_kmeans_ckm/rebuild_publication*.R`（薄编排）
 # - 禁止在课题 `scripts/`、`/tmp`、`run/.../_archive/` 堆方法逻辑
+# - Smoke 展示 Never/Current；森林/Table3 走 08block → pub helpers
 ###############################################################################
 
 .ckm76_source_helpers <- function(root = NULL) {

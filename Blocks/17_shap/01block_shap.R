@@ -997,9 +997,18 @@
   n <- nrow(sv)
   X_df <- .shap_feature_matrix_aligned(shp, X_df)
 
+  ## 展示层 X 必须与 SHAP 行同源：validation 解释时取 test 帧，禁止截 train 前 n 行
   tr_raw <- tryCatch(.shap_ml_train_frame(ctx, shap_plot_only = TRUE), error = function(e) NULL)
-  use_raw_x <- !is.null(tr_raw) && nrow(tr_raw) >= n
-  if (use_raw_x) tr_raw <- tr_raw[seq_len(n), , drop = FALSE]
+  te_raw <- tryCatch(.shap_ml_test_frame(ctx, shap_plot_only = TRUE), error = function(e) NULL)
+  raw_x <- NULL
+  if (!is.null(te_raw) && nrow(te_raw) == n) {
+    raw_x <- te_raw
+  } else if (!is.null(tr_raw) && nrow(tr_raw) == n) {
+    raw_x <- tr_raw
+  } else if (!is.null(tr_raw) && nrow(tr_raw) >= n) {
+    raw_x <- tr_raw[seq_len(n), , drop = FALSE]
+  }
+  use_raw_x <- !is.null(raw_x)
 
   S_new <- matrix(0, nrow = n, ncol = length(venn_raw))
   colnames(S_new) <- venn_raw
@@ -1017,19 +1026,23 @@
     if (!length(cols)) next
     if (length(cols) == 1L) {
       S_new[, v] <- sv[, cols]
-      X_new[[v]] <- if (use_raw_x && v %in% names(tr_raw)) {
-        col <- tr_raw[[v]]
+      X_new[[v]] <- if (use_raw_x && v %in% names(raw_x)) {
+        col <- raw_x[[v]]
         if (.shap_is_categorical_col(col)) as.numeric(factor(col)) else suppressWarnings(as.numeric(col))
-      } else {
+      } else if (!is.null(X_df) && cols %in% names(X_df)) {
         X_df[[cols]]
+      } else {
+        NA_real_
       }
     } else {
       S_new[, v] <- rowSums(sv[, cols, drop = FALSE])
-      X_new[[v]] <- if (use_raw_x && v %in% names(tr_raw)) {
-        col <- tr_raw[[v]]
+      X_new[[v]] <- if (use_raw_x && v %in% names(raw_x)) {
+        col <- raw_x[[v]]
         if (.shap_is_categorical_col(col)) as.numeric(factor(col)) else suppressWarnings(as.numeric(col))
-      } else {
+      } else if (!is.null(X_df) && all(cols %in% names(X_df))) {
         rowMeans(X_df[, cols, drop = FALSE])
+      } else {
+        NA_real_
       }
     }
   }
@@ -1053,7 +1066,11 @@
   if (col %in% cat_raw) return(TRUE)
   if (!length(cat_raw)) return(FALSE)
   any(vapply(cat_raw, function(cn) {
-    grepl(paste0("^", gsub("([.|()\\^{}+$*?]|\\[|\\])", "\\\\\\1", cn, perl = TRUE), "_"), col)
+    esc <- gsub("([.|()\\^{}+$*?]|\\[|\\])", "\\\\\\1", cn, perl = TRUE)
+    ## recipe: Feature_Level；glmnet model.matrix: FeatureLevel（无下划线）
+    grepl(paste0("^", esc, "_"), col) ||
+      (startsWith(col, cn) && nchar(col) > nchar(cn) &&
+         grepl(paste0("^", esc, "[A-Za-z0-9]"), col))
   }, logical(1L)))
 }
 

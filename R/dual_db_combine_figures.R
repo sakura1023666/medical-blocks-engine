@@ -1216,7 +1216,13 @@ dual_db_combine_paired_figures <- function(index_root, config, figures_dir = NUL
         }
         if (!is.null(py)) {
           wrote <- isTRUE(tryCatch({
-            args <- c(py, "--layout", "grid", "--max-edge-in", "16")
+            ## 默认左三右三（Word 一页可放）；禁止把两库单页 ABC 竖叠成超长塔
+            edge <- as.character(
+              suppressWarnings(as.numeric(
+                (config$pub_figures %||% list())$max_edge_in %||% 11
+              )[1L] %||% 11)
+            )
+            args <- c(py, "--layout", "grid", "--max-edge-in", edge)
             if (!is.null(panels_p) && !is.null(panels_s)) {
               args <- c(
                 args,
@@ -1228,36 +1234,60 @@ dual_db_combine_paired_figures <- function(index_root, config, figures_dir = NUL
                 "--secondary-c", normalizePath(panels_s[[3L]], winslash = "/", mustWork = TRUE)
               )
             } else {
+              cli::cli_alert_warning(
+                "fig2_nomogram: 缺三时点分面板 PDF，拒绝竖叠两库 ABC 单页（Word 放不下）"
+              )
+              args <- NULL
+            }
+            if (is.null(args)) {
+              FALSE
+            } else {
               args <- c(
                 args,
-                "--primary", normalizePath(src_p, winslash = "/", mustWork = TRUE),
-                "--secondary", normalizePath(src_s, winslash = "/", mustWork = TRUE)
+                "--primary-label", as.character(prim %||% "primary")[1L],
+                "--secondary-label", as.character(sec %||% "secondary")[1L],
+                "--out", normalizePath(out_path, winslash = "/", mustWork = FALSE)
               )
+              st <- system2("python3", args, stdout = TRUE, stderr = TRUE)
+              ok <- file.exists(out_path) && isTRUE((file.info(out_path)$size %||% 0) > 1000)
+              if (isTRUE(ok)) {
+                ## 拒收超长塔（h/w>2.2 或长边>max_edge）
+                geo <- tryCatch(
+                  {
+                    info <- system2(
+                      "pdfinfo", out_path, stdout = TRUE, stderr = FALSE
+                    )
+                    ps <- info[grepl("^Page size:", info)][1L]
+                    nums <- as.numeric(unlist(regmatches(
+                      ps, gregexpr("[0-9]+(?:\\.[0-9]+)?", ps)
+                    )))
+                    list(w = nums[1L], h = nums[2L])
+                  },
+                  error = function(e) NULL
+                )
+                if (!is.null(geo) && is.finite(geo$w) && is.finite(geo$h) && geo$w > 0) {
+                  if ((geo$h / geo$w) > 2.2 || max(geo$w, geo$h) / 72 > as.numeric(edge) + 0.5) {
+                    unlink(out_path)
+                    ok <- FALSE
+                    cli::cli_alert_danger(
+                      "fig2_nomogram: 拼版过高 {round(geo$w)}x{round(geo$h)}，已删除"
+                    )
+                  }
+                }
+              }
+              ok
             }
-            args <- c(
-              args,
-              "--primary-label", as.character(prim %||% "primary")[1L],
-              "--secondary-label", as.character(sec %||% "secondary")[1L],
-              "--out", normalizePath(out_path, winslash = "/", mustWork = FALSE)
-            )
-            st <- system2("python3", args, stdout = TRUE, stderr = TRUE)
-            file.exists(out_path) && isTRUE((file.info(out_path)$size %||% 0) > 1000)
           }, error = function(e) FALSE))
         }
       }
       if (!isTRUE(wrote) && !is.null(src_p) && file.exists(src_p)) {
-        if (!identical(
-          normalizePath(src_p, winslash = "/", mustWork = FALSE),
-          normalizePath(out_path, winslash = "/", mustWork = FALSE)
-        )) {
-          file.copy(src_p, out_path, overwrite = TRUE)
-        }
-        cli::cli_alert_warning(
-          "skip_roles={role_early}: 双库 2×3 一页拼版失败，回退主库 {out_bn}"
+        ## 禁止回退成「仅主库竖条」当交付 Fig2；留下缺口强制修面板
+        cli::cli_alert_danger(
+          "skip_roles={role_early}: 双库左三右三拼版失败，不回退超长竖排/单库塔 → {out_bn}"
         )
       } else if (isTRUE(wrote)) {
         cli::cli_alert_info(
-          "skip_roles={role_early}: 双库一页 2×3（上{prim}/下{sec} × ABC）→ {out_bn}"
+          "skip_roles={role_early}: 双库一页左三右三（左{prim} ABC / 右{sec} DEF）→ {out_bn}"
         )
       }
       if (file.exists(out_path)) combined <<- c(combined, out_bn)

@@ -214,7 +214,8 @@
 
 .fslcox10_draw_combined <- function(cvfit, selected, data_train, out_path,
                                     label_a = "A", label_b = "B", label_c = "C",
-                                    font_family = "Times New Roman") {
+                                    font_family = "Times New Roman",
+                                    corr_vars = NULL) {
   ## 发表铁律：Times 系；禁止默认 pdf()→Helvetica
   .open_pdf <- function(path, width, height) {
     if (exists("pipeline_pdf_device", mode = "function")) {
@@ -251,6 +252,10 @@
   }
   sel <- intersect(selected, names(data_train))
   if (!length(sel)) sel <- selected
+  ## 面板 C = 筛选链第(2)步输出（VIF-passed / LASSO 输入池），禁止画 LASSO 存活子集
+  corr_pool <- unique(as.character(corr_vars %||% character(0)))
+  corr_pool <- intersect(corr_pool, names(data_train))
+  if (!length(corr_pool)) corr_pool <- sel
 
   ## 临时单页 PDF → 再拼；base 图用 tempfile
   tmp_a <- tempfile(fileext = ".pdf")
@@ -263,10 +268,10 @@
   ## 优先直接画横排 A|B|C（避免 magick/pdf_combine 变成多页方图、轴标题重叠）
   .fslcox10_draw_panel_c <- function() {
     ok_c <- FALSE
-    ## ≥2 入选：相关热图；仅 1 个入选：改画 |coef| 条形（避免 C 面板空白）
-    if (length(sel) >= 2L) {
+    ## ≥2：相关热图用 VIF 池（LASSO 输入）；仅 1 个：改画 |coef| 条形
+    if (length(corr_pool) >= 2L) {
       num_df <- tryCatch({
-        as.data.frame(lapply(data_train[, sel, drop = FALSE], function(x) {
+        as.data.frame(lapply(data_train[, corr_pool, drop = FALSE], function(x) {
           if (is.numeric(x)) return(as.numeric(x))
           if (is.factor(x)) return(as.numeric(x))
           suppressWarnings(as.numeric(as.character(x)))
@@ -675,7 +680,11 @@ block_feature_selection_lasso_cox <- function(ctx, ...) {
   if (!dir.exists(fig_dir)) dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
   hi <- file.path(fig_dir, fig_name)
   tryCatch(
-    .fslcox10_draw_combined(cvfit, selected, d, hi, font_family = "Times New Roman"),
+    .fslcox10_draw_combined(
+      cvfit, selected, d, hi,
+      font_family = "Times New Roman",
+      corr_vars = cand
+    ),
     error = function(e) {
       cli::cli_alert_warning("LASSO-Cox 拼图失败: {conditionMessage(e)}")
     }

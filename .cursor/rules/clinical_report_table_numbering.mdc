@@ -1,0 +1,38 @@
+# 临床报告表号 + 全文篇幅铁律（全项目；用户 2026-12-14）
+
+踩坑：802 绮红——交付出现 `Table 2B` / `S16b` 字母后缀；中英文报告交成摘要级短稿（「才几个字」）。**以后一律禁止再犯。**
+
+凡 Aiya 临床报告 / 客户交付包 `资料03-Tables` / 报告 docx：
+
+## A. 表号只能向下整数顺排
+
+1. **禁止**任何字母后缀：`Table S15b`、`Table S16b`、`Table 2B`、`2b`、`Figure S2a`（拼图面板用图内 A/B 标注，**不得**进文件名/表题号）。
+2. 需要插入新表时：**只向下顺延整数号**（…→S14→S15→S16→S17→…），不得回头插 `b`。
+3. 主文表号冲突：保留与主文图/主叙事对齐的一张为 **Table N**；另一张改为下一个可用 **S** 连续号。**禁止**并存两张同号主表（如两个 Table 2）。
+4. 改号后必须同步：文件名、xlsx A1 标题、Methods、Results 引用、图注/`image_information`、重建脚本、客户包 `资料03`、中英正文。
+5. 交付前硬检：`ls 资料03-Tables` / `Tables` 对 `grep -Ei 'S[0-9]+[a-zA-Z]|[0-9]+[Bb]\\.|2B'` 必须为空。
+
+## B. 报告必须是投稿级全文（禁止摘要短稿交差）
+
+1. 中英文 `资料01` docx / `_docx_*_source.md` **必须**含完整结构：Title page、Abstract、Intro、Methods、Results、Discussion、Declarations、Abbreviations、References（对齐 `/p6/` 与 417 合格包）。
+2. **禁止**只交摘要+几段结果、或「几百字提纲」冒充全文。对照合格包 `417 …/园&园老师-交付-ELSA`：英文 docx 应有插图且体量可达数百 KB–数 MB；无图纯文字小文件 = **P0**。
+3. Results 必须按交付 Tables/Figures **逐表逐图引用并写实数字**（来自 Numbers_Master），不得空话带过整节。
+4. 出 docx 前：`wc -m` / 字数机检；改号/扩写后必须重导双 docx + `fix_docprops`。
+
+## C. 必须按 /p6/ 第 11.0 插主图（禁止无图 docx）
+
+1. **权威流程**：`http://192.168.68.34:7010/p6/`（不要只停在门户 `#6`）。合格对照包：`…/417 园&园/2/园&园老师-交付-ELSA/`。
+2. 第 11.0 转换稿必须含主图行：`![Figure N](Figures/png/<规范文件名>.png)`；**只插主文 Figure 1–N**，Figure S* 默认不插。
+3. **Figure 1** 锚点必须在 Methods（研究人群/样本选择）段，前一段正文含 `(Figure 1)`；Fig2+ 紧跟 Results 首引段之后。
+4. 引用句**不要**以 `Figure N …` 开头紧贴上一图行（会被引擎当题注、锚点失败）；写成 `… (Figure N).` 再接下图行。
+5. 建 `work/fig_mirror/`；`md2docx_交付版.py` 出双 docx 后核 `image_rels ≥ 主图数`；资料01 覆盖前体积应接近「有图」量级（对照 417）。
+6. **禁止**跳过 11.0、直接把无 `![]()` 的短 md 转 docx 交客户。
+
+## 反例（禁止）
+
+- 两个 Table 2 用 `2B`「对齐」
+- VIF 表叫 `S16b` 而不是顺延 `S17`
+- 客户打开 docx 只有摘要级几段、Discussion 两三句
+- 改了表号却不改正文引用与 Methods
+- 对照 417 有插图，本包 EN/ZH docx `image_rels=0` 仍交差
+- 账本写「全链完成」却无 `审校版_docx转换稿.md` / 无 fig_mirror

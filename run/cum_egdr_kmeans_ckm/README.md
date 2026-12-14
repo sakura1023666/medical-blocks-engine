@@ -32,7 +32,9 @@ Rscript run/cum_egdr_kmeans_ckm/rebuild_sa_age_hrs_cancer.R --project <hrs_cance
 | Block 统一加载 | `Blocks/76/.../00common_ckm_helpers.R` → `.ckm76_source_helpers` |
 | Fig1 CHARLS / ELSA MASLD | `Blocks/76/00` + `ckm_stroke_elsa_masld_fig1_attrition` / `ckm_stroke_fig1_flowchart` |
 | RCS 非线性图注 | `ckm_stroke_rcs_nonlinear_narrative`（定稿 rebuild，非草稿 06  alone） |
-| 森林发表字形 | `ckm_stroke_forest_free_stats` 内 glyphs |
+| 森林发表字形 + 全层/NE | `08block` → `ckm_stroke_forest_free_stats` |
+| Smoke Never/Current | `ckm_stroke_prepare_forest_groups` + Table1（04b） |
+| 层内剔常数协变量 | `ckm_stroke_drop_constant_covars` |
 | Data/analysis_scripts | `ckm_stroke_package_delivery_analysis_scripts` |
 | 列对齐 + HRS `TC`/`WC` 别名 | `ckm_stroke_harmonize_columns` |
 | Table1 自适应 mean(SD)（禁 0.00） | `ckm_stroke_mean_sd` / `04b` |
@@ -46,9 +48,9 @@ Rscript run/cum_egdr_kmeans_ckm/rebuild_sa_age_hrs_cancer.R --project <hrs_cance
 
 **本目录只留 prepare / rebuild / batch**；方法进 `Blocks/76` + `R/`。讲解稿 docx 放课题 `reports/`，勿进 `summary_results/` 根。
 
-## `_archive/`
+## 禁止 `_archive/` / `/tmp` 方法稿
 
-旧 one-off 脚本已删除（勿复活）。替代入口见上表与 `Blocks/76/README.md`。
+旧 one-off 已删除（勿复活）。新逻辑只进 `Blocks/76/` 或 `R/`；本目录只留 prepare / rebuild / batch。
 
 ## 交付白名单
 

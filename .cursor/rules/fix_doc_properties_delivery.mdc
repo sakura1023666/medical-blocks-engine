@@ -1,0 +1,18 @@
+---
+description: 交付 docx/xlsx/pptx/pdf 前必须清洗文档属性（去工具名/模板日期）
+alwaysApply: true
+---
+
+# 交付文档属性铁律（全项目）
+
+凡为本用户**生成或修改**、要发给别人或提交的 **docx / xlsx / pptx / pdf**，交付前必须按 skill **`fix-doc-properties`**（`.cursor/skills/fix-doc-properties/`）处理文档属性。
+
+## 铁律
+
+1. **必须执行**：保存文件后调用 `scripts/fix_docprops.py` 的 `fix_properties`（Office，`mode=new|edit`）或 `fix_pdf`（PDF）。作者/单位读 `author.json`（**默认永久为空**）；空则先问当次姓名/单位用于本次调用，**勿擅自回写默认**（除非用户说「写入默认」）。
+2. **目标**：属性看起来像作者本人在 WPS 里制作——无 python-docx / openpyxl / matplotlib / Pandoc / Steve Canny / 2013-12-23 等工具名、库名、模板旧日期；备注/主题/关键词/类别留空。
+3. **Application 栏**：若是库名/工具名则**删掉**，禁止改成 WPS/Word 等别的软件名。
+4. **禁止**：LibreOffice/WPS「另存一遍」改属性；只清示例文件；不能跑代码时只口头说而不给脚本。
+5. **自查**：每个文件报告表「残留」必须为空；交付末尾一句提醒：正式提交前在 WPS 打开保存一次，PDF 用 WPS 导出。
+
+细则与代码见 `.cursor/skills/fix-doc-properties/SKILL.md`。中期 PDF、表图定稿、pptx 汇报一律挂本规则。

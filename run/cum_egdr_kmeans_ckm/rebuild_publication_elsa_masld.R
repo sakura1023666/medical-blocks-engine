@@ -1,15 +1,21 @@
 #!/usr/bin/env Rscript
 ###############################################################################
 # rebuild_publication_elsa_masld.R
-# ELSA MASLD · 两波累计暴露 k-means · 多指标发表重导
+# ELSA MASLD · 两波累计暴露 k-means · 多指标发表重导（薄编排 CLI）
 #
-# 对齐 CKM 参考包布局：
-#   by_index/【success】<INDEX>/summary_results/{Tables,Figures,code}
-#   Tables 1–3 / S1–S4 + Figures 1–3 / S1–S3（四目录）+ code/
+# 方法归属（禁止在本文件堆新逻辑）：
+#   Blocks/76_cum_egdr_kmeans_ckm_full/   ← register_block 方法块
+#   R/literature_ckm_cum_egdr.R           ← OR/HR / drop_constant_covars
+#   R/cum_egdr_kmeans_pub.R               ← 表图 / forest / Methods / finalize
+#   入口统一：00common_ckm_helpers.R → .ckm76_source_helpers()
+#
+# 对齐交付：
+#   by_index/【success】<INDEX>/summary_results/
+#   {Figures,Tables,Methods_*,中期,Data,项目信息}
 #
 # Usage:
 #   Rscript run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R
-#   Rscript run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R --index WWI
+#   Rscript run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R --index BRI
 #   Rscript run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R --dry-run
 ###############################################################################
 

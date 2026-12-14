@@ -680,6 +680,7 @@
     stop("需要 shapviz。", call. = FALSE)
   }
   ## 线性近似 SHAP：β_j * (x_j - mean_j)
+  ## 训练走 .mlsurv_model_matrix（因子→dummy）；禁止用压码单列 numeric 对齐 β
   b <- tryCatch({
     suppressPackageStartupMessages(requireNamespace("glmnet", quietly = TRUE))
     as.matrix(coef(model, s = "lambda.min"))
@@ -695,13 +696,40 @@
   beta <- as.numeric(b[, 1L])
   names(beta) <- rn
   beta <- beta[abs(beta) > 1e-12]
-  cols <- intersect(names(beta), colnames(X_mat))
+
+  X_design <- NULL
+  X_raw <- tryCatch(as.data.frame(X_df), error = function(e) NULL)
+  if (!is.null(X_raw) && ncol(X_raw) >= 1L) {
+    ## 恢复字符/因子（baked 可能已数值化）；优先保留原 factor
+    for (cn in names(X_raw)) {
+      if (is.character(X_raw[[cn]])) X_raw[[cn]] <- factor(X_raw[[cn]])
+    }
+    feat_cols <- names(X_raw)
+    form <- stats::as.formula(paste("~", paste(feat_cols, collapse = " + ")))
+    mm <- tryCatch({
+      m <- stats::model.matrix(form, data = X_raw)
+      m[, colnames(m) != "(Intercept)", drop = FALSE]
+    }, error = function(e) NULL)
+    if (!is.null(mm) && ncol(mm) >= 1L) {
+      miss <- setdiff(names(beta), colnames(mm))
+      if (length(miss)) {
+        add0 <- matrix(0, nrow = nrow(mm), ncol = length(miss))
+        colnames(add0) <- miss
+        mm <- cbind(mm, add0)
+      }
+      X_design <- mm
+    }
+  }
+  if (is.null(X_design)) X_design <- as.matrix(X_mat)
+
+  cols <- intersect(names(beta), colnames(X_design))
   if (!length(cols)) stop("glmnet Cox 无非零系数对齐特征。", call. = FALSE)
-  X_use <- as.matrix(X_mat[, cols, drop = FALSE])
+  X_use <- as.matrix(X_design[, cols, drop = FALSE])
+  storage.mode(X_use) <- "double"
   mu <- colMeans(X_use, na.rm = TRUE)
   S <- sweep(X_use, 2L, mu, "-")
   S <- sweep(S, 2L, beta[cols], "*")
-  out <- shapviz::shapviz(S, X = as.data.frame(X_use))
+  out <- shapviz::shapviz(S, X = as.data.frame(X_use, check.names = FALSE))
   attr(out, "shap_method") <- "surv_glmnet_linear"
   out
 }

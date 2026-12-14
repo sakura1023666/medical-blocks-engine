@@ -1,0 +1,20 @@
+# 双库列线图左三右三铁律（全项目）
+
+踩坑：脓毒症 HHR Fig2 曾把 MIMIC+eICU 六面板竖叠成 **920×4272 pt**，Word 一页放不下（2026-12-14）。
+
+## 铁律
+
+1. **双库 × 三时点列线图**交付默认 **左三右三** 一页：
+   - 左列：主库 A（院内）/ B（30d）/ C（365d）
+   - 右列：外验 D / E / F（同时点）
+2. **唯一拼版入口**：`R/dual_db_compose_nomogram_horizons.py`（`--layout grid`；长边默认 ≤11 in）。
+   挂点：`R/dual_db_combine_figures.R` → `skip_roles` 含 `fig2_nomogram`。
+3. **必须用分时点面板** `nomogram_panel_A_hosp.pdf` / `B_d30` / `C_d365`（各库 step_logistic_nomogram）；**禁止**把两库「已拼 ABC 单页」再竖叠交差。
+4. **几何门控**：交付 PDF `h/w > 2.2` 或长边 > `pub_figures$max_edge_in`（默认 11）→ **P0**，重拼；拼失败**不得**回退超长竖排。
+5. 报告链 / 交付包 / `summary_results` 与分析根必须同版；改完同步 34 资料02。
+
+## 反例（禁止）
+
+- 六面板 1×6 竖塔塞进 Word / 资料02
+- 缺面板时 `file.copy` 主库竖条当 Fig2
+- 只改报告目录 PNG、不回写 133 `summary_results/Figures/pdf`

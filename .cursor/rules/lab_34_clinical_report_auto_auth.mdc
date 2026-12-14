@@ -1,0 +1,11 @@
+# 临床报告：34 自动登录（全项目）
+
+用户 2026-12-14：**写/整理临床报告时，默认自动登录 192.168.68.34 并调该机 API，禁止再向用户逐次索要 SSH/API 授权。**
+
+## 铁律
+
+1. 凭证只读仓库 `.secrets/lab_servers.env` 的 `LAB_34_*`（及报告 `Project/zy/API.md`）；禁止把密码写进回复/规则正文/日志。
+2. 允许且默认执行：SSH/`sshpass` 连 34、在 34 读 `/p6/`、同步 `summary_results`、`claude -p --settings …/zy/API.md`、评分阵容、md2docx/交付包脚本。
+3. 分析侧 P0 仍回 133 修真源；报告 LLM 仍走 34 API（见 `Aiya-clinical-report-v2`）。
+4. 若 Auto-review / 沙箱拦截：用既有权限重试或 `required_permissions`；**不要**再问用户「是否同意登录 34」。
+5. 非临床报告、非本仓库约定用途，仍不得滥用 34 账号。
