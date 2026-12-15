@@ -1,0 +1,60 @@
+ℹ 归档 12 → 'tables_archive_20261204_115356'
+
+── Table 1 · dual shared baseline (SCI booktabs) ───────────────────────────────
+ℹ 共享分类 15 + 连续 33；Exposure=eGFR
+✔ Table 1. Baseline characteristics of the derivation and validation cohorts.xlsx
+ℹ 小节: Demographics | Vital Signs | Laboratory Tests | Clinical Scores | Comorbidities | Interventions and Hospital Course | Outcomes | Exposure; level rows=35
+
+── Table S1/S2 Included vs Excluded ────────────────────────────────────────────
+✔ Table S1. Included vs excluded baseline comparison in the derivation cohort.xlsx
+✔ Table S2. Included vs excluded baseline comparison in the validation cohort.xlsx
+
+── Table S3–S6 (data-sheet layout) ─────────────────────────────────────────────
+✔ Table S3. Model fit metrics for determining the optimal number of classes in the derivation cohort.xlsx
+✔ Table S4. Mean posterior probabilities for candidate latent class solutions in the derivation cohort.xlsx
+ℹ S5/S6: predictClass on eICU for ng=1..5
+✔ ng=1: n=1493, entropy=1 (single class)
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=2: n=1440, entropy=0.999267
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=3: n=1440, entropy=0.998732
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=4: n=1440, entropy=0.996785
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=5: n=1440, entropy=0.981269
+✔ Table S5. Model fit metrics for determining the optimal number of classes in the validation cohort.xlsx
+✔ Table S6. Mean posterior probabilities for candidate latent class solutions in the validation cohort.xlsx
+
+── Table S7/S8 ─────────────────────────────────────────────────────────────────
+✔ Table S7
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1 ; coefficient may be infinite. 
+✔ Table S8
+
+── Table S9/S10 ────────────────────────────────────────────────────────────────
+✔ Table S9. Associations between eGFR exposure metrics and in-hospital mortality in the derivation cohort.xlsx
+✔ Table S10. Associations between eGFR exposure metrics and in-hospital mortality in the validation cohort.xlsx
+
+── Table S11 ───────────────────────────────────────────────────────────────────
+✔ Table S11
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+✔ Methods: '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results/Methods_statistical_analysis.md'
+✔ 全部表已按三线表 + Times New Roman 重建
+ [1] "Table 1. Baseline characteristics of the derivation and validation cohorts.xlsx"                              
+ [2] "Table S1. Included vs excluded baseline comparison in the derivation cohort.xlsx"                             
+ [3] "Table S10. Associations between eGFR exposure metrics and in-hospital mortality in the validation cohort.xlsx"
+ [4] "Table S11. Association between eGFR trajectory classes and in-hospital mortality.xlsx"                        
+ [5] "Table S2. Included vs excluded baseline comparison in the validation cohort.xlsx"                             
+ [6] "Table S3. Model fit metrics for determining the optimal number of classes in the derivation cohort.xlsx"      
+ [7] "Table S4. Mean posterior probabilities for candidate latent class solutions in the derivation cohort.xlsx"    
+ [8] "Table S5. Model fit metrics for determining the optimal number of classes in the validation cohort.xlsx"      
+ [9] "Table S6. Mean posterior probabilities for candidate latent class solutions in the validation cohort.xlsx"    
+[10] "Table S7. Time-dependent HR for trajectory classes in the derivation cohort.xlsx"                             
+[11] "Table S8. Time-dependent HR for trajectory classes in the validation cohort.xlsx"                             
+[12] "Table S9. Associations between eGFR exposure metrics and in-hospital mortality in the derivation cohort.xlsx" 

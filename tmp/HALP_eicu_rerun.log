@@ -1,0 +1,666 @@
+[composite_index_vars] 已加载：全量 141 个指标 / 双库安全子集 102 个 / 轨迹APRI子集 6 个
+[composite_index_vars] 已加载：全量 141 个指标 / 双库安全子集 102 个 / 轨迹APRI子集 6 个
+ℹ Worker config: 'E:/01block/01Block-new-Final/configs/templates/config_trajectory_prognosis_copd_jlcm_batch.template.R'
+[composite_index_vars] 已加载：全量 141 个指标 / 双库安全子集 102 个 / 轨迹APRI子集 6 个
+
+── COPD Trajectory JLCM/PAMM Worker: index=HALP ────────────────────────────────
+ℹ trajectory_batch 剔除 5/102 个指标: PLR, SII, PHR, GLR, LactAlb
+ℹ trajectory_batch 剔除 5/102 个指标: PLR, SII, PHR, GLR, LactAlb
+ℹ 仅跑指定库: EICU
+
+── [HALP] EICU — 外验 predictClass+PAMM ──
+
+ℹ 外验 PAMM 锁定阈值: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/【failed】HALP/mimic/Tables/PAMM/PAMM_thresholds_HALP_locked.rds'
+ℹ trajectory_filter_to_index_cohort [HALP]: 4388 -> 879 例
+ℹ trajectory_filter_to_index_cohort [HALP]: 4388 -> 879 例
+
+── Pipeline: trajectory_copd_unit_eicu ─────────────────────────────────────────
+ℹ 检查点: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/checkpoints/by_index/HALP/eicu'（关闭: pipeline$checkpoint$enable = FALSE）
+ℹ Blocks (20): imputation → analysis_exclusion → baseline_binary → univariate_prognosis → multicollinearity_screen → multivariate_prognosis → multivariate_covariate_resolve → multicollinearity_final → trajectory_lcmm_external_validate → trajectory_baseline_by_class → trajectory_plot_jlcm → trajectory_km_class → trajectory_dynpred → trajectory_dynpred_individual → trajectory_piecewise_cox → trajectory_weibull_compare → trajectory_subgroup_class → trajectory_chisq → attrition_flowchart → trajectory_pamm
+ℹ Output: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu'
+ℹ 已注入 initial_ctx（跳过 --from 检查点解析）
+── Block: imputation ───────────────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step06_imputation'
+Warning: package 'dplyr' was built under R version 4.5.3
+Warning: package 'naniar' was built under R version 4.5.3
+Warning: package 'ggplot2' was built under R version 4.5.3
+ℹ MICE m=5；操作层 complete#1；推断回归须 Rubin 合并
+ℹ 已从宽表合并 day-1 指标: HALP (12_HALP.RData)
+ℹ 检测到 ID 列: subject_id, ID — 不参与 MICE；保存 D01 时主键 subject_id 转为行名
+ℹ Total missing values before imputation: 2144
+ℹ 按 missing_col_threshold=0.3 剔除 1 列: UrineVolume
+ℹ MICE 不插补结局列: survival_28d
+ℹ MICE 排除调查设计/权重列: PLR, GLR, Ponderal, HALP
+ℹ 血压列 PP, NBPS, NBPD 缺失合计 249 个单元格（将参与 MICE）
+
+── Generating missing value overview plot ──
+
+✔ Missing value overview plot saved: G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step06_imputation/Figures/Figure Missing Value Overview.pdf
+ℹ Mirrored to root: 'Figures/Figure Missing Value Overview.pdf'
+ℹ MICE 前对 52 个数值列做中位数/SD 标准化（完成后还原）
+ℹ MICE quickpred: 平均每变量 6.1 个预测变量（已封顶 ≤12）
+
+── Running MICE (method=cart, m=5, maxit=5, seed=42558177, ridge=0.01) ──
+
+✔ Imputation complete (requested=cart, used=cart). Remaining NA: 0
+! sparse_categorical: 删除任一层级 n<20 的分类列 (6): Race, SIRS, T2DM, T1DM, Liver_cirrhosis, Hepatitis
+ℹ mice_row_ids locked for Rubin pool (n=879)
+
+── Generating Table S1 (before vs after imputation) ──
+
+ℹ Table S1 排除变量: death_within_hosp_28days, death_within_icu_28days, hosp_survival_day, icu_survival_day, LymWBC, RDWPLT, CaNa, WPR, GPR, BUN_Cr, HRR, SOSM, MCH, MCV, MCHC, RDW_CV, HHR, survival_28d, HALP, PLR, GLR, Ponderal
+! Table S1 skip ID-like numeric cols: Weight, BMI, NeutrophilCount, Lymphocytes
+ℹ Queued table task: 'Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+✔ Table S1 queued (export_sci_table)
+ℹ MI quality gate: 无 P < 0.05 变量需剔除。
+✔ Saved: 'D01_AfterMI_Data.RData'
+✔ D01_AfterMI_Data.RData saved (rownames = primary ID, ID columns removed)
+✔ Excel table saved (SCI 三线表): 'Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+✔ LaTeX table saved (booktabs + longtable): 'Table S1-eICU. Baseline characteristics before and after imputation.tex'
+ℹ Mirrored to root: 'Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Figures/Figure Missing Value Overview.pdf'
+✔ Block 'imputation' done in 34.9s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step01_imputation.rds'
+── Block: analysis_exclusion ───────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step07_analysis_exclusion'
+ℹ analysis_exclusion resolve: index_var=HALP; ae=HALP; active_unit=NA; incidence=HALP; survival=HALP
+ℹ analysis_exclusion [imputed]: 已删除 3 列
+ℹ analysis_exclusion [cleaned]: 已删除 3 列
+ℹ analysis_exclusion [raw]: 已删除 4 列
+ℹ analysis_exclusion [mapped]: 已删除 3 列
+✔ analysis_exclusion: 当前指标 HALP；拟删 5 列
+✔ Block 'analysis_exclusion' done in 0.4s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step02_analysis_exclusion.rds'
+── Block: baseline_binary ──────────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step08_baseline_binary'
+! sparse_categorical: 删除任一层级 n<20 的分类列 (6): Race, SIRS, T2DM, T1DM, Liver_cirrhosis, Hepatitis
+
+── baseline_binary: classifying variables ──
+
+! baseline$exclude_vars not in data (ignored): hospitaldischargestatus, hospitaldischargestatus_28d, Mortality_28d, discharge_status, discharge_status_28d, icu_los, hospital_los, los_icu, los_hospital, duration_icu, duration_hospital, admission_age_group, readmission, readmit, is_dead, is_hosp_dead, is_icu_dead, NLR, NLPR, ANLR, GAR, NAR, WAR, NaAR, CaAR, UAR, ClAR, KAR, AlbCr, PHAR, PTK, PTNa, PTPLT, PTHb, PTRBC, PTCr, BiliPLT, BiliNa, BiliWBC, BiliHb, BiliK, BiliBUN, BiliCr, VLDL, AIP, TyG, NHHR, RC, TG_HDL_C, TC_HDL, NHDL, AC, CRI_I, CRI_II, LCI, CHG, SHR, HGI, De_Ritis, FIB4, APRI, ALBI, AGR, BAR, LAR, log2LAR, CAR, SAR, CrCV, GV, Potassium_FR, Potassium_CV, Platelet_FR, Platelet_CV, Glucose_first, Glucose_mean, WBC_first, WBC_CV, Sodium_mean, Sodium_CV, Hemoglobin_CV, Albumin_CV, Lactate_CV, UA_CR, RAR, PNI, EASIX, LHR, UHR, ALI, METSIR, ACAG, AFR, HbA1c_HDL_C, ALT_HDL_C, sdLDL_C, CONUT_score, HSI, NFS, FSI, trajectory_class, trajectory_class_HALP, Mortality28d, Mortality_28, mortality_28d, fustatus, futime, death, Death, Dead, dead, in-hospital mortality, in_hospital_mortality, inhospital_mortality, hospdischargestatus, hospital_expire_flag, expire_flag, hospitalexpireflag, dod, dod_hosp, dod_ssn, cycle, Cycle, Source_File, new_Weight, new_weight, new Weight, WTINT2YR, WTMEC2YR, WTMEC4YR, WTINT4YR, WTSAF2YR, WTSAF4YR, WTDRD1, WTDR2D, WTSA2YR, WTSOG2YR, WTSB2YR, WTSC2YR, WTSVOC2YR, SDMVPSU, SDMVSTRA
+ℹ Excluded from Table 1: death_within_hosp_28days, death_within_icu_28days, hosp_survival_day, icu_survival_day, LymWBC, RDWPLT, CaNa, WPR, GPR, BUN_Cr, HRR, SOSM, MCH, MCV, MCHC, RDW_CV, HHR
+ℹ Table 1 强制纳入: survival_time_28d, survival_28d
+ℹ Variable 'lymp_score' as categorical (n_unique=4)
+
+── baseline_binary: normality (n=879) ──
+
+ℹ 强制 median (IQR) 展示: HR, RR, SpO2, Temperature, Weight, Height, BMI, NBPS, NBPD, NBPM
+ℹ Normal: 0, Skewed: 34, Categorical: 16
+✔ Saved: 'normality_test.csv'
+ℹ Queued table task: 'Table S2-eICU. Normality test results for continuous variables.xlsx'
+✔ Normality test supplementary table saved: 'Table S2-eICU. Normality test results for continuous variables.xlsx'
+
+── baseline_binary: Table 1 (strata=survival_28d, 2 groups) ──
+
+! Table 1 生成失败: Error processing `type` argument. ! Can't select columns that don't exist. ✖ Column `survival_28d` doesn't exist. ℹ Select among columns "Age", "Gender", "Weight", "Height", "BMI", "HR", "PP",   "RR", "SpO2", "Temperature", "NBPS", "NBPD", "NBPM", "WBC", "RBC",   "Hematocrit", "NeutrophilCount", "RDW", …, "survival_time_28d", and "HALP"
+ℹ population_audit [baseline_binary_outcome_strata]: n=879, cols=69 — Table 1 by survival_28d on imputed data (post-MI quality gate if any)
+
+── baseline_binary: filtering variables by table comparison column ──
+
+✔ Selected 0 variables (0 continuous, 0 categorical)
+✔ Excel table saved (SCI 三线表): 'Table S2-eICU. Normality test results for continuous variables.xlsx'
+ℹ Mirrored to root: 'Tables/Table S2-eICU. Normality test results for continuous variables.xlsx'
+✔ LaTeX table saved (booktabs + longtable): 'Table S2-eICU. Normality test results for continuous variables.tex'
+ℹ Mirrored to root: 'Tables/Table S2-eICU. Normality test results for continuous variables.xlsx'
+✔ Block 'baseline_binary' done in 1.3s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step03_baseline_binary.rds'
+── Block: univariate_prognosis ─────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step09_univariate_prognosis'
+Warning: package 'survival' was built under R version 4.5.3
+ℹ population_audit [univariate_prognosis]: n=879, cols=69 — Univariate Cox uses source=imputed (n=879); may differ from outcome-strata baseline n
+ℹ univariate_prognosis: 分析队列 source=imputed, n=879（Cox HR）
+ℹ Rubin 启用：保留 subject_id 供 MI 行对齐，已排除出预测变量
+ℹ 已将 survival_28d（字符/因子）转为数值：死亡/事件=1，存活/删失=0
+ℹ 按配置排除协变量: death_within_hosp_28days, death_within_icu_28days, hosp_survival_day, icu_survival_day, LymWBC, RDWPLT, CaNa, WPR, GPR, BUN_Cr, HRR, SOSM, MCH, MCV, MCHC, RDW_CV, HHR, subject_id
+ℹ 单因素保留暴露指标: HALP
+ℹ 强制纳入候选（required_predictors）: HALP
+ℹ 低基数数值已按分类拟合（≤5 水平）: lymp_score
+ℹ 候选变量数量: 49
+ℹ 研究类型: prognosis (Cox HR)
+ℹ 生存: Surv(survival_time_28d, survival_28d)
+ℹ 分类模式: binary
+ℹ 显著性阈值: P < 0.1
+
+── 单因素 Cox 回归（HR） ──
+
+Univariate Cox ■■■■■■■■                          24% | ETA:  3s
+Univariate Cox ■■■■■■■■■■■■■■■■                  49% | ETA:  2s
+Univariate Cox ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100% | ETA:  0s
+✔ 单因素显著变量 tb1 (P < 0.1): 17 个
+✔ VIF screening 候选 tb_screen (P < 0.1): 17 个
+
+── 保存单因素结果 ──
+
+✔ Saved: 'D06_Univariable_Features.RData'
+✔ Saved: 'D06b_Univariable_Screen_Features.RData'
+ℹ Queued table task: 'Table S3-eICU. Univariate Regression Analysis.xlsx'
+✔ 单因素分析完成（仅单因素）
+✔ Excel table saved (SCI 三线表): 'Table S3-eICU. Univariate Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S3-eICU. Univariate Regression Analysis.xlsx'
+✔ LaTeX table saved (booktabs + longtable): 'Table S3-eICU. Univariate Regression Analysis.tex'
+ℹ Mirrored to root: 'Tables/Table S3-eICU. Univariate Regression Analysis.xlsx'
+✔ Block 'univariate_prognosis' done in 5.7s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step04_univariate_prognosis.rds'
+── Block: multicollinearity_screen ─────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step10_multicollinearity_screen'
+
+── VIF screening（单因素 p<0.1 ∩ Table1，17 个变量） ──
+
+ℹ VIF 阈值: 4（min_vars=0，不放宽至 VIF<10）
+ℹ VIF 迭代剔除 [1]: WBC (VIF=13.636 ≥ 4)
+✔ VIF 迭代完成：剔除 1 个变量，保留 15 个（阈值 < 4）
+✔ Saved: 'VIF_screen_pass.RData'
+✔ Saved: 'Model2Factors.RData'
+✔ Saved: 'Model1Factors.RData'
+✔ screen 筛选后进入特征选择: 15 个变量（已写入 Model2Factors）
+ℹ 保留: Age, HR, Temperature, NeutrophilCount, RDW, BUN, CalciumTotal, APSIII, OASIS, SOFA, CHARLSON, Ventilation, Acute_Renal_Failure, Pneumonia, GLR
+ℹ Model1 (含强制人口学): Age
+! screen 未进入多因素: WBC, HALP
+✔ Saved: VIF_check_screen.csv（仅 VIF < 4；暴露指标始终保留）
+ℹ Queued table task: 'Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+✔ VIF screening 完成
+✔ Excel table saved (SCI 三线表): 'Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+ℹ Mirrored to root: 'Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+✔ LaTeX table saved (booktabs + longtable): 'Table S4-eICU. Multicollinearity Analysis VIF screen.tex'
+ℹ Mirrored to root: 'Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+✔ Block 'multicollinearity_screen' done in 0.9s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step05_multicollinearity_screen.rds'
+── Block: multivariate_prognosis ───────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step11_multivariate_prognosis'
+ℹ 已将 survival_28d 转为 0/1 数值（多因素 Cox）
+
+── 多因素回归（基于 tb1，17 个变量） ──
+
+ℹ 多因素拟合纳入暴露 HALP（与 VIF 协变量池一并估计）
+ℹ 暴露 HALP 多因素未达显著: P=0.7395
+✔ 多因素显著变量 tb2 (P < 0.05): 3 个
+✔ Saved: 'D05_Multivariable_Features.RData'
+ℹ prediction$index_vars 已强制保留在单/多因素导出表行中: HALP
+ℹ Queued table task: 'Table S5-eICU. Multivariable Regression Analysis.xlsx'
+✔ 多因素分析完成
+✔ Excel table saved (SCI 三线表): 'Table S5-eICU. Multivariable Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S5-eICU. Multivariable Regression Analysis.xlsx'
+✔ LaTeX table saved (booktabs + longtable): 'Table S5-eICU. Multivariable Regression Analysis.tex'
+ℹ Mirrored to root: 'Tables/Table S5-eICU. Multivariable Regression Analysis.xlsx'
+✔ Block 'multivariate_prognosis' done in 1.2s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step06_multivariate_prognosis.rds'
+── Block: multivariate_covariate_resolve ───────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step12_multivariate_covariate_resolve'
+ℹ multivariate_covariate_resolve: tb2 非空（3 个），沿用多因素显著协变量供 VIF final；闸门 B 若两库暴露均多因素显著再改用 screen 交集
+✔ Block 'multivariate_covariate_resolve' done in 0s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step07_multivariate_covariate_resolve.rds'
+── Block: multicollinearity_final ──────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step13_multicollinearity_final'
+
+── VIF final（多因素 p<0.05 显著变量，3 个） ──
+
+ℹ VIF 阈值: 4（min_vars=0，不放宽至 VIF<10）
+ℹ 协变量选择: 三级回退 — Model1 = 单因素 VIF 池全部非实验室: Age, HR, Temperature, APSIII, OASIS, SOFA, CHARLSON, Ventilation, Acute_Renal_Failure, Pneumonia, GLR
+ℹ 协变量选择: 三级回退 — Model2 = Model1 + 仅实验室指标 (4): NeutrophilCount, RDW, BUN, CalciumTotal
+ℹ 协变量选择: 已有 Age，从 Model1 去掉单因素填充人口学: HR, Temperature, OASIS, SOFA, CHARLSON, Ventilation, Pneumonia, GLR
+✔ Saved: 'Model1Factors.RData'
+✔ Saved: 'Model2Factors.RData'
+✔ 最终协变量已导出: 'FinalCovariates_Model2_HALP_eicu.txt'
+✔ Saved: VIF_check_final.csv（仅 VIF < 4；暴露指标始终保留）
+ℹ Queued table task: 'Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+✔ Model2Factors (final): 7 个 — Age, APSIII, Acute_Renal_Failure, NeutrophilCount, RDW, BUN, CalciumTotal
+ℹ Model1Factors (人口学): 3 个 — Age, APSIII, Acute_Renal_Failure
+✔ VIF final 完成
+✔ Excel table saved (SCI 三线表): 'Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+ℹ Mirrored to root: 'Tables/Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+✔ LaTeX table saved (booktabs + longtable): 'Table S6-eICU. Multicollinearity Analysis VIF final.tex'
+ℹ Mirrored to root: 'Tables/Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+✔ Block 'multicollinearity_final' done in 0.8s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ Checkpoint saved: 'step08_multicollinearity_final.rds'
+── Block: trajectory_lcmm_external_validate ────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step14_trajectory_lcmm_external_validate'
+! 外验缺协变量 INR，用发现集中位数 1.3 填补
+ℹ 外验 predictClass: model=D01_jlcm_HALP_models.RData ng=4; Y=scr_std; subject=subject_id_num; n=6142
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ 外验 predictClass 完成 [HALP]: n=879, ng=4, model=D01_jlcm_HALP_models.RData
+✔ Block 'trajectory_lcmm_external_validate' done in 0.5s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step09_trajectory_lcmm_external_validate.rds'
+── Block: trajectory_baseline_by_class ─────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step15_trajectory_baseline_by_class'
+Warning: package 'cli' was built under R version 4.5.3
+ℹ trajectory_batch 剔除 5/102 个指标: PLR, SII, PHR, GLR, LactAlb
+The following errors were returned during `modify_header()`:
+✖ For variable `APSIII` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Age` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `AnionGap` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `BMI` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `BUN` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `CalciumTotal` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Chloride` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Creatinine` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `GLR` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `Glucose` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `HALP` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `HR` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `Height` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Hematocrit` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `NBPD` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `NBPM` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `NBPS` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `NeutrophilCount` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `OASIS` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `PLR` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `PP` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `Ponderal` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Potassium` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `RBC` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `RDW` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `RR` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `SOFA` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Sodium` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `SpO2` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Temperature` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `Tuberculosis` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: 'x' and 'y' must have at least 2 levels
+✖ For variable `WBC` (`class_factor`) and "statistic" and "p.value" statistics:
+  grouping factor must have exactly 2 levels
+✖ For variable `Weight` (`class_factor`) and "statistic" and "p.value"
+  statistics: grouping factor must have exactly 2 levels
+✖ For variable `survival_time_28d` (`class_factor`) and "statistic" and
+  "p.value" statistics: grouping factor must have exactly 2 levels
+The following warnings were returned during `modify_header()`:
+! For variable `CHARLSON` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `CRRT` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `Diabetes` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `Hyperlipidemia` (`class_factor`) and "statistic", "p.value",
+  and "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `Hypertension` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `Malignant_Tumor` (`class_factor`) and "statistic", "p.value",
+  and "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `Myocardial_Infarction` (`class_factor`) and "statistic",
+  "p.value", and "parameter" statistics: Chi-squared approximation may be
+  incorrect
+! For variable `Stroke` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `lymp_score` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+! For variable `survival_28d` (`class_factor`) and "statistic", "p.value", and
+  "parameter" statistics: Chi-squared approximation may be incorrect
+✔ HALP: 落盘 'Table_S5_Baseline_By_Class_HALP.xlsx'（4 类，879 例）
+✔ trajectory_baseline_by_class 完成：1 组结果
+✔ Block 'trajectory_baseline_by_class' done in 14.3s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step10_trajectory_baseline_by_class.rds'
+── Block: trajectory_plot_jlcm ─────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step16_trajectory_plot_jlcm'
+ℹ trajectory_plot_jlcm [HALP]: 使用 ng=2
+
+── [1/1] trajectory_plot_jlcm: HALP_D2 ──
+
+! HALP_D2: 长格式数据不可用或缺列，跳过
+✔ trajectory_plot_jlcm 完成: 0 张入队，1 跳过。
+✔ Block 'trajectory_plot_jlcm' done in 0.2s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step11_trajectory_plot_jlcm.rds'
+── Block: trajectory_km_class ──────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step17_trajectory_km_class'
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+ℹ Queued figure task: 'Figure KM TrajectoryClass HALP.pdf'
+✔ trajectory_km_class 完成：1 组结果
+ℹ 字体 'Times New Roman' 在当前 PDF 设备不可用，已使用 'Liberation Serif'（Times 系，接近新罗马）。
+✔ Figure saved: 'Figure KM TrajectoryClass HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure KM TrajectoryClass HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure KM TrajectoryClass HALP.pdf'
+✔ Block 'trajectory_km_class' done in 1.8s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step12_trajectory_km_class.rds'
+── Block: trajectory_dynpred ───────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step18_trajectory_dynpred'
+Warning: package 'tidyr' was built under R version 4.5.3
+Warning: package 'scales' was built under R version 4.5.3
+Warning: package 'tibble' was built under R version 4.5.3
+
+── dynpred: HALP ───────────────────────────────────────────────────────────────
+! HALP: 模型或 model_data_final 不可用，跳过
+✖ trajectory_dynpred: 所有 Index 均未产出图形
+✔ Block 'trajectory_dynpred' done in 0.3s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step13_trajectory_dynpred.rds'
+── Block: trajectory_dynpred_individual ────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step19_trajectory_dynpred_individual'
+
+── trajectory_dynpred_individual: HALP ─────────────────────────────────────────
+! trajectory_dynpred_individual: 无 HALP 的 JLCM 模型，跳过
+! trajectory_dynpred_individual: 无有效输出
+✔ Block 'trajectory_dynpred_individual' done in 0.4s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step14_trajectory_dynpred_individual.rds'
+── Block: trajectory_piecewise_cox ─────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step20_trajectory_piecewise_cox'
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1,2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1,2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1,2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1,2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+ℹ Queued table task: 'Table 3-eICU. Time-dependent HR for trajectory classes.xlsx'
+✔ Excel table saved (SCI 三线表): 'Table 3-eICU. Time-dependent HR for trajectory classes.xlsx'
+ℹ Queued table task: 'Table3 HALP eicu.xlsx'
+✔ Excel table saved (SCI 三线表): 'Table3 HALP eicu.xlsx'
+✔ Table 3 已输出: 'Table 3-eICU. Time-dependent HR for trajectory classes.xlsx'
+ℹ Queued figure task: 'Figure Piecewise Cox CutSearch HALP.pdf'
+✔ trajectory_piecewise_cox 完成：1 组结果，最优 cutpoint = 12
+ℹ 字体 'Times New Roman' 在当前 PDF 设备不可用，已使用 'Liberation Serif'（Times 系，接近新罗马）。
+✔ Figure saved: 'Figure Piecewise Cox CutSearch HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure Piecewise Cox CutSearch HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure Piecewise Cox CutSearch HALP.pdf'
+✔ Block 'trajectory_piecewise_cox' done in 4.3s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step15_trajectory_piecewise_cox.rds'
+── Block: trajectory_weibull_compare ───────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step21_trajectory_weibull_compare'
+
+── trajectory_weibull_compare: HALP ────────────────────────────────────────────
+! trajectory_weibull_compare: 无 HALP 的 JLCM 模型，跳过
+! trajectory_weibull_compare: 无有效输出
+✔ Block 'trajectory_weibull_compare' done in 0.3s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step16_trajectory_weibull_compare.rds'
+── Block: trajectory_subgroup_class ────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step22_trajectory_subgroup_class'
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1,2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  1,2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning: `geom_errorbarh()` was deprecated in ggplot2 4.0.0.
+ℹ Please use the `orientation` argument of `geom_errorbar()` instead.
+ℹ Queued figure task: 'Figure Subgroup TrajectoryClass HALP.pdf'
+✔ trajectory_subgroup_class 完成：1 组结果
+ℹ 字体 'Times New Roman' 在当前 PDF 设备不可用，已使用 'Liberation Serif'（Times 系，接近新罗马）。
+`height` was translated to `width`.
+✔ Figure saved: 'Figure Subgroup TrajectoryClass HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure Subgroup TrajectoryClass HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure Subgroup TrajectoryClass HALP.pdf'
+✔ Block 'trajectory_subgroup_class' done in 1.1s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step17_trajectory_subgroup_class.rds'
+── Block: trajectory_chisq ─────────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step23_trajectory_chisq'
+ℹ trajectory_chisq [HALP]: 使用 ng=2
+! HALP_D2: 轨迹数据不可用，跳过全部结局检验
+! 卡方检验无有效结果（pause_on_no_results=FALSE，继续）
+✔ Block 'trajectory_chisq' done in 0.2s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step18_trajectory_chisq.rds'
+── Block: attrition_flowchart ──────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step24_attrition_flowchart'
+! attrition step skipped (COPD ICU extract): unknown source: NA
+! attrition step skipped (After survival merge): unknown source: NA
+! attrition step skipped (Included): unknown source: NA
+ℹ Mirrored to root: 'Figures/Figure 1. Flowchart.pdf'
+✔ attrition_flowchart: 2 step(s) -> 'Flowchart_attrition_eicu.csv + Figure 1. Inclusion exclusion flowchart_eicu.pdf'
+ℹ Mirrored to root: 'Figures/Figure 1. Flowchart.pdf'
+✔ Block 'attrition_flowchart' done in 0.8s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step19_attrition_flowchart.rds'
+── Block: trajectory_pamm ──────────────────────────────────────────────────────
+ℹ Block output directory: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/step25_trajectory_pamm'
+ℹ trajectory_pamm [HALP]: 使用发现集锁定阈值 lo=2.57352941176471, hi=96.6513157894737
+ℹ trajectory_pamm [HALP]: n=879, events=123 (raw_encode_check=123)
+! as_ped concurrent 失败，回退静态基线暴露: Can't recycle `..1` (size 22429) to match `..2` (size 21550).
+Warning in log(ped$offset) : NaNs produced
+Warning in log(ped$offset) : NaNs produced
+✖ trajectory_pamm GAM 失败: NA/NaN/Inf in foreign function call (arg 1)
+✔ trajectory_pamm [HALP] 完成（discovery=FALSE）
+✔ Block 'trajectory_pamm' done in 2s
+────────────────────────────────────────────────────────────────────────────────
+ℹ Checkpoint saved: 'step20_trajectory_pamm.rds'
+✔ Pipeline finished: trajectory_copd_unit_eicu
+ℹ Mirrored to root: 'Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Figures/Figure Missing Value Overview.pdf'
+ℹ Mirrored to root: 'Tables/Table S2-eICU. Normality test results for continuous variables.xlsx'
+ℹ Mirrored to root: 'Tables/Table S3-eICU. Univariate Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+ℹ Mirrored to root: 'Tables/Table S5-eICU. Multivariable Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+ℹ Mirrored to root: 'Figures/Figure KM TrajectoryClass HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure Piecewise Cox CutSearch HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure Subgroup TrajectoryClass HALP.pdf'
+ℹ Mirrored to root: 'Figures/Figure 1. Flowchart.pdf'
+ℹ 已汇总镜像 11 个发表表/图到根目录 Tables/Figures
+ℹ 发表编号重排：1 个文件已顺延（Tables）
+✔ 发表图已落入 pdf/image_information: 4 张
+✔ 发表图校验通过: 4 张 × pdf/image_information（默认不导出 png/tiff）
+ℹ pub_dedup_identical_tables: 1 组全等表（dry_run=FALSE）
+✖ pub-qc 结构 FAIL (n=4) -> G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/HALP/eicu/reports/pub_qc_2026-11-19.md
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 【 (U+3010)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 】 (U+3011)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 请 (U+8BF7)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 在 (U+5728)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 此 (U+6B64)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 处 (U+5904)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 插 (U+63D2)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 入 (U+5165)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 纳 (U+7EB3)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 排 (U+6392)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 流 (U+6D41)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 程 (U+7A0B)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 图 (U+56FE)
+! 未找到 JLCM RData，无法补写 Table 2 / S8: HALP
+✔ [EICU] Figures 主图/附图 5 张；Tables 保留 7 个，归档 11 个
+
+── trajectory finalize [HALP] dbs=eicu ─────────────────────────────────────────
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 【 (U+3010)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 】 (U+3011)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 请 (U+8BF7)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 在 (U+5728)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 此 (U+6B64)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 处 (U+5904)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 插 (U+63D2)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 入 (U+5165)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 纳 (U+7EB3)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 排 (U+6392)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 流 (U+6D41)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 程 (U+7A0B)
+Warning in text.default(0.5, 0.48, "【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）",  :
+  conversion failure on '【PLACEHOLDER】请在此处插入纳排流程图（CONSORT）' in 'mbcsToSbcs': for 图 (U+56FE)
+! 未找到 JLCM RData，无法补写 Table 2 / S8: HALP
+✔ [EICU] Figures 主图/附图 5 张；Tables 保留 7 个，归档 0 个
+✔ Fig1 纳排图已从 step24 修复 1 处
+✔ [EICU] 单库镜像根级发表图 5 张
+! [eICU] 无 checkpoint 数据，跳过 Table3@shared_cut（请用 CLI 带 ck）
+✔ 切点搜索图单库=eICU cut=12 → Figure S3. Piecewise Cox cut point search
+! 仍缺发表图: Figure 2. Trajectory of HALP latent classes.pdf, Figure 3. Dynamic prediction of HALP trajectory.pdf, Figure 4. Individual dynamic prediction.pdf, Figure S5. Weibull dynamic model comparison AUC.pdf, Figure S6. Weibull dynamic model comparison C index.pdf, Figure S7. Weibull dynamic model comparison Accuracy.pdf, Figure S8. Weibull dynamic model comparison Sensitivity.pdf, Figure S9. Weibull dynamic model comparison Specificity.pdf
+ℹ 已清空旧发表图导出 5 个: 'Figures'
+✔ 发表图已落入 pdf/image_information: 5 张
+✔ 发表图校验通过: 5 张 × pdf/image_information（默认不导出 png/tiff）
+! 未找到 JLCM RData，无法补写 Table 2 / S8: HALP
+! 缺表未镜像: Table 1-eICU. Baseline characteristics of COPD.xlsx
+! 缺表未镜像: Table 2-eICU. Metrics for determining the optimal number of classes.xlsx
+! 缺表未镜像: Table 3-eICU. Time-dependent HR for trajectory classes.xlsx
+! 缺表未镜像: Table S8-eICU. Posterior classification table.xlsx
+✔ 根 Tables 已同步 7 个正式表（S1–S8）
+✔ [HALP] 完成！已跑库: EICU

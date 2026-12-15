@@ -1,0 +1,26 @@
+# ML 连续 Cox 表 remirror / 脚注外科铁律（CRC 2026-12）
+
+凡 **ML 预后 / 单库或多时点 horizon** 导出 `cox_ml_continuous_batch`、remirror 到 Table 2 / S11、或外科改 Cox continuous 脚注，必须遵守。踩坑：`31_crc/ml_40395549` Table2 LYM 分位块被删、S11 捞到旧轮 Table2。
+
+## 铁律
+
+1. **权威源只有一份**：`ctx$results$cox_ml_continuous_batch_path` 与 `Tables/cox_ml_continuous_batch_meta.rds`（由 `Blocks/10_cox/08block_cox_ml_continuous_batch.R` 落盘）。remirror **禁止**对同目录多个 `Table N. Cox regression for ML continuous features.xlsx` 只按 `file.mtime` 取最新。
+2. **多候选选型**：走 `R/ml_cox_continuous_pub.R` → `ml_find_cox_continuous_table` / `ml_pick_cox_continuous_table`（按终选连续特征段标题打分；同分取更大 Table 编号）。36 月敏感性若终选无 Age/NLR，**forbid** 含 Age/NLR 的旧表。
+3. **脚注只动脚注区**：用 `pub_xlsx_replace_footnotes`（`R/pub_xlsx_surgical.R`）。禁止「从某行清空到表尾再写脚注」——会抹掉 LYM/Q1–Q4/p for trend。改完后必须 `pub_xlsx_assert_cox_quartile_sections`。
+4. **HTML 实体只 scrub 脚注 col1**：`pub_xlsx_scrub_footnote_html_entities`。禁止全表扫 `&lt;` 改数据列切点（曾导致 Q 标签错行、p for trend 消失）。
+5. **课题 hotfix 不进下一课题**：`repair_p0_*.R` / 一次性 remirror 用完进 `_archive_oneoff/`；可复用逻辑只回写 `Blocks/10_cox/` + `R/pub_xlsx_surgical.R` + `R/ml_cox_continuous_pub.R`。
+
+## 检查清单
+
+- [ ] remirror 未使用裸 `order(mtime)` 在宽 pattern `Table [2346]` 上选型
+- [ ] 交付 Table2/S11 含每个连续特征的 Q1–Q4 + p for trend
+- [ ] 36m S11 段构成 = 终选集连续特征（无 UV/LASSO 已踢变量复活）
+- [ ] 切点与锁定完成集 / 主文 Table2 同源（非独立插补旧轮）
+- [ ] 脚注无 SHAP waterfall / plogis / recurrence 错结局残留
+
+## 反例（禁止）
+
+- `hits[order(file.mtime(hits))][[1]]` 在多个 Cox continuous 表里选型
+- 外科脚注 `for (r in start:max_row) value=""` 且 start 落在 LYM groups 上
+- 全表 openpyxl/sharedStrings 替换 `&lt;` 含切点列
+- 把 `repair_p0_batch3_table2_s11_s4.R` 复制到下一病种当正式入口

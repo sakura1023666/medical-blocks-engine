@@ -1,0 +1,53 @@
+ℹ MICE m=5 (mimic); m=5 (eicu)
+
+── S7/S8 Rubin adjusted piecewise ──────────────────────────────────────────────
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  2,3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Ran out of iterations and did not converge
+✔ S7 Rubin early=rubin late=rubin
+✔ S8 Rubin early=rubin late=rubin
+
+── S9/S10 Rubin PAMM burden Cox ────────────────────────────────────────────────
+✔ S9/S10 Rubin done
+
+── S11 Rubin cause-specific ────────────────────────────────────────────────────
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+Warning in coxph.fit(X, Y, istrat, offset, init, control, weights = weights,  :
+  Loglik converged before variable  3 ; coefficient may be infinite. 
+✔ S11 Rubin=rubin
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+✔ Methods updated → Rubin for S7–S11
+✔ S7–S11 Rubin rebuild complete
+[1] "Table S10. Associations between Sodium exposure metrics and 28-day mortality in the validation cohort.xlsx"     
+[2] "Table S10. Associations between Sodium exposure metrics and in-hospital mortality in the validation cohort.xlsx"
+[3] "Table S11. Association between Sodium trajectory classes and 28-day mortality.xlsx"                             
+[4] "Table S7. Time-dependent HR for trajectory classes in the derivation cohort.xlsx"                               
+[5] "Table S8. Time-dependent HR for trajectory classes in the validation cohort.xlsx"                               
+[6] "Table S9. Associations between Sodium exposure metrics and 28-day mortality in the derivation cohort.xlsx"      
+[7] "Table S9. Associations between Sodium exposure metrics and in-hospital mortality in the derivation cohort.xlsx" 

@@ -1,0 +1,404 @@
+[worker-env] INCIDENCE_BATCH_ROOT= MEDICAL_BLOCKS_ROOT=/mnt/e/01block/01Block-new-Final study_root=/mnt/g/02block_result/36_sepsis/prediction_41194138
+[composite_index_vars] 已加载：全量 142 个指标 / 双库安全子集 103 个 / 轨迹APRI子集 6 个
+ℹ Gate A 自缓存加载（共享非人口学 112 列）
+
+── Survival Worker: index=HHR, db=mimic, ptrim=0% ──────────────────────────────
+
+── [HHR] 定向重跑: from=cox_multi_horizon to=- blocks=logistic_nomogram ────────
+ℹ [HHR/MIMIC] 定向续跑 from=cox_multi_horizon
+
+── Pipeline: survival_dual_batch_regular ───────────────────────────────────────
+ℹ 检查点: '/mnt/g/02block_result/36_sepsis/prediction_41194138/checkpoints/by_index/HHR/eICU'（关闭: pipeline$checkpoint$enable = FALSE）
+ℹ 续跑: 从 cox_multi_horizon 之后继续
+ℹ 仅执行: logistic_nomogram
+ℹ Output: '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU'
+✔ 已恢复检查点: step29_cox_multi_horizon
+── Block: logistic_nomogram ────────────────────────────────────────────────────
+ℹ Block output directory: '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/step25_logistic_nomogram'
+ℹ logistic_nomogram: candidate_mode=model2; pool n=44 (force=HHR, SOFA)
+ℹ logistic_nomogram: 次库沿用主库特征 dir=/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/MIMIC/step25_logistic_nomogram/step_logistic_nomogram
+ℹ logistic_nomogram: selection=none α=0.05; max_features=12; inherit=TRUE
+ℹ logistic_nomogram: A/hosp backward α=0.05 → 12→12 (n=5581, events=1290); keep=HHR, SOFA, CRP, Age, RDW, Neutrophil_Count, AnionGap, Creatinine, RR, Pneumonia, BUN, PH
+ℹ logistic_nomogram: B/d30 backward α=0.05 → 12→12 (n=5581, events=1250); keep=HHR, SOFA, CRP, Age, RDW, Neutrophil_Count, Creatinine, PaO2, BUN, AnionGap, Pneumonia, Cancer
+ℹ logistic_nomogram: C/d365 backward α=0.05 → 12→12 (n=5581, events=1295); keep=HHR, SOFA, CRP, Age, RDW, PaO2, Cancer, BMI, Pneumonia, Neutrophil_Count, BUN, Creatinine
+
+n=5581   Mean absolute error=0.005   Mean squared error=4e-05
+0.9 Quantile of absolute error=0.009
+
+
+n=5581   Mean absolute error=0.006   Mean squared error=6e-05
+0.9 Quantile of absolute error=0.012
+
+
+n=5581   Mean absolute error=0.005   Mean squared error=5e-05
+0.9 Quantile of absolute error=0.012
+
+✔ logistic_nomogram: panels=3 → Figure. Nomogram for in-hospital, 30-day and 365-day mortality.pdf
+ℹ Mirrored to root: 'Figures/Figure. Calibration bootstrap in-hospital mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Calibration curves of the nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+✔ Block 'logistic_nomogram' done in 227.4s
+────────────────────────────────────────────────────────────────────────────────
+ℹ No queued tables to render.
+ℹ No queued figures to render.
+ℹ Checkpoint saved: 'step30_logistic_nomogram.rds'
+✔ Pipeline finished: survival_dual_batch_regular
+ℹ Mirrored to root: 'Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Tables/Table 1-eICU. Baseline characteristics of Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S2-eICU. Normality test results for continuous variables.xlsx'
+ℹ Mirrored to root: 'Tables/Table S3-eICU. Univariate Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+ℹ Mirrored to root: 'Tables/Table S5-eICU. Multivariable Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+ℹ Mirrored to root: 'Tables/Table S7-eICU. Final multivariable model harmonized.xlsx'
+ℹ Mirrored to root: 'Tables/Table 2-eICU. The Association Between HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S10-eICU. Baseline characteristics by HHR quartile.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 2-eICU. RCS Analysis of the Association Between HHR and Mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Figures/Figure 3-eICU. Kaplan-Meier curves of HHR Index SOFA Q and 28-day mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S11-eICU. Segmented Cox of HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 4-eICU. Subgroup Forest analyses of HHR.pdf'
+ℹ Mirrored to root: 'Figures/Figure 1-eICU. RCS of HHR by SOFA and mortality horizon in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S12-eICU. Sensitivity Analysis Cox Interaction.xlsx'
+ℹ Mirrored to root: 'Figures/Figure. Calibration bootstrap in-hospital mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Calibration curves of the nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ 已汇总镜像 19 个发表表/图到根目录 Tables/Figures
+ℹ 发表编号重排：9 个文件已顺延（Tables）
+ℹ 发表编号重排：1 个文件已顺延（Figures）
+ℹ Mirrored to root: 'Tables/Table S1-MIMIC. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Tables/Table 1-MIMIC. Baseline characteristics of Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S2-MIMIC. Normality test results for continuous variables.xlsx'
+ℹ Mirrored to root: 'Tables/Table S3-MIMIC. Univariate Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S4-MIMIC. Multicollinearity Analysis VIF screen.xlsx'
+ℹ Mirrored to root: 'Tables/Table S5-MIMIC. Multivariable Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S6-MIMIC. Multicollinearity Analysis VIF final.xlsx'
+ℹ Mirrored to root: 'Tables/Table S7-MIMIC. Final multivariable model harmonized.xlsx'
+ℹ Mirrored to root: 'Tables/Table 2-MIMIC. The Association Between HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S10-MIMIC. Baseline characteristics by HHR quartile.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 2-MIMIC. RCS Analysis of the Association Between HHR and Mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Figures/Figure 3-MIMIC. Kaplan-Meier curves of HHR Index SOFA Q and 28-day mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S11-MIMIC. Segmented Cox of HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 4-MIMIC. Subgroup Forest analyses of HHR.pdf'
+ℹ Mirrored to root: 'Figures/Figure 1-MIMIC. RCS of HHR by SOFA and mortality horizon in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S12-MIMIC. Sensitivity Analysis Cox Interaction.xlsx'
+ℹ Mirrored to root: 'Figures/Figure. Calibration bootstrap in-hospital mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Calibration curves of the nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. SHAP beeswarm logistic nomogram in-hospital mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. SHAP summary and dependence in-hospital 30-day 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure S3-MIMIC. ROC Multivariable HHR.pdf'
+ℹ Mirrored to root: 'Figures/Figure S1-MIMIC. Boxplot HHR by Non-survivor.pdf'
+ℹ Mirrored to root: 'Tables/Table S13-MIMIC. Associations of HHR with laboratory indicators.xlsx'
+ℹ Mirrored to root: 'Tables/Table S14-MIMIC. Mediation analysis of HHR.xlsx'
+ℹ Mirrored to root: 'Figures/Figure S2-MIMIC. Mediation path diagram of HHR and In-hospital all-cause mortality.pdf'
+ℹ 已汇总镜像 26 个发表表/图到根目录 Tables/Figures
+ℹ Mirrored to root: 'Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Tables/Table 1-eICU. Baseline characteristics of Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S2-eICU. Normality test results for continuous variables.xlsx'
+ℹ Mirrored to root: 'Tables/Table S3-eICU. Univariate Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+ℹ Mirrored to root: 'Tables/Table S5-eICU. Multivariable Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+ℹ Mirrored to root: 'Tables/Table S7-eICU. Final multivariable model harmonized.xlsx'
+ℹ Mirrored to root: 'Tables/Table 2-eICU. The Association Between HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S10-eICU. Baseline characteristics by HHR quartile.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 2-eICU. RCS Analysis of the Association Between HHR and Mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Figures/Figure 3-eICU. Kaplan-Meier curves of HHR Index SOFA Q and 28-day mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S11-eICU. Segmented Cox of HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 4-eICU. Subgroup Forest analyses of HHR.pdf'
+ℹ Mirrored to root: 'Figures/Figure 1-eICU. RCS of HHR by SOFA and mortality horizon in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S12-eICU. Sensitivity Analysis Cox Interaction.xlsx'
+ℹ Mirrored to root: 'Figures/Figure. Calibration bootstrap in-hospital mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Calibration curves of the nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ 已汇总镜像 19 个发表表/图到根目录 Tables/Figures
+ℹ 已清空指标汇总发表缓存 36 个: 'HHR'
+ℹ 双库汇总镜像 (69 个文件): '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables' / '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Figures'
+ℹ 发表图按角色去重: 删 11，重命名 6: 'Figures'
+ℹ 发表图按角色去重: 删 4，重命名 4: 'Figures'
+ℹ 发表图按角色去重: 删 14，重命名 5: 'Figures'
+! 多库拼图缺配对，保留单图: Figure 4. Mediation path diagram of HHR and In-hospital all-cause mortality.pdf（仅有 MIMIC）
+✔ 多库拼图完成: 4 张（layout=auto; order=MIMIC, eICU）
+✔ Figure S1 flowchart [MIMIC]: 'Figure S1-MIMIC. Inclusion exclusion flowchart.pdf'
+✔ Figure S1 flowchart [eICU]: 'Figure S1-eICU. Inclusion exclusion flowchart.pdf'
+✔ Flowchart dual: 'Figure S1. Inclusion exclusion flowchart.pdf'
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+New names:
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+New names:
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+✔ 发表图已落入 pdf/image_information: 8 张
+! 发表图四目录校验未通过: 根残留=0，缺 png=0
+✔ 指标根 Tables/Figures 已双库汇总刷新（触发库='eICU'，拼图+四目录已重导）
+ℹ pub_dedup_identical_tables: 6 组全等表（dry_run=FALSE）
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 6 张
+✔ 发表图校验通过: 7 张 × pdf/image_information（默认不导出 png/tiff）
+loaded R/pub_delivery_prune.R
+ℹ ML 汇总图清理 3 个非发表图: 'Figures'
+Warning in system2("pdffonts", path, stdout = TRUE, stderr = TRUE) :
+  running command ''pdffonts' /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/Figures/pdf/Figure 1. Flowchart.pdf 2>&1' had status 99
+Warning in system2("pdffonts", path, stdout = TRUE, stderr = TRUE) :
+  running command ''pdffonts' /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/Figures/pdf/Figure S1-eICU. Inclusion exclusion flowchart.pdf 2>&1' had status 99
+ℹ ML 图定稿: 同目标 Figure 1. Flowchart.pdf 保留 Times 优先文件（Figure 1. Flowchart.pdf；score=1)，丢弃 1 份
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 3 张
+✔ 发表图校验通过: 3 张 × pdf/image_information（默认不导出 png/tiff）
+✔ 表内标题已与文件名对齐: 13/13 @ /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/Tables
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/summary_results/Tables/Table S5-eICU. Final multivariable model harmonized.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/summary_results/Tables/Table S7-eICU. Final multivariable model harmonized.xlsx' 2>&1' had status 1
+ℹ 跳过 openxlsx 表题回退 2 个（防 SMB getCellInfo 崩进程）
+✔ 表内标题已与文件名对齐: 12/14 @ /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/summary_results/Tables
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 3 张
+✔ 发表图校验通过: 3 张 × pdf/image_information（默认不导出 png/tiff）
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+✔ Software versions: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/summary_results/Methods_software_versions.txt
+ℹ pub_xlsx_scrub_display.py: Table. Multi-horizon Cox Index SOFA Q.xlsx	edits=0	fonts=25 | TOTAL_EDITS	0 | TIMES_FONT_EDITS	159
+ℹ 三线表强制闸门: 14 张 xlsx 已对齐 booktabs 三线
+✔ 交付白名单已干净: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/summary_results
+✔ 指标 summary_results: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/summary_results（Tables xlsx=14, Figures pdf=3, Methods=TRUE, software=TRUE）
+✔ pub-qc 结构 OK -> /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/reports/pub_qc_2026-12-03.md
+ℹ Mirrored to root: 'Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx'
+ℹ Mirrored to root: 'Tables/Table 1-eICU. Baseline characteristics of Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S2-eICU. Normality test results for continuous variables.xlsx'
+ℹ Mirrored to root: 'Tables/Table S3-eICU. Univariate Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx'
+ℹ Mirrored to root: 'Tables/Table S5-eICU. Multivariable Regression Analysis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S6-eICU. Multicollinearity Analysis VIF final.xlsx'
+ℹ Mirrored to root: 'Tables/Table S7-eICU. Final multivariable model harmonized.xlsx'
+ℹ Mirrored to root: 'Tables/Table 2-eICU. The Association Between HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Tables/Table S10-eICU. Baseline characteristics by HHR quartile.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 2-eICU. RCS Analysis of the Association Between HHR and Mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Figures/Figure 3-eICU. Kaplan-Meier curves of HHR Index SOFA Q and 28-day mortality in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S11-eICU. Segmented Cox of HHR and Sepsis.xlsx'
+ℹ Mirrored to root: 'Figures/Figure 4-eICU. Subgroup Forest analyses of HHR.pdf'
+ℹ Mirrored to root: 'Figures/Figure 1-eICU. RCS of HHR by SOFA and mortality horizon in Sepsis.pdf'
+ℹ Mirrored to root: 'Tables/Table S12-eICU. Sensitivity Analysis Cox Interaction.xlsx'
+ℹ Mirrored to root: 'Figures/Figure. Calibration bootstrap in-hospital mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Calibration curves of the nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ Mirrored to root: 'Figures/Figure. Nomogram for in-hospital, 30-day and 365-day mortality.pdf'
+ℹ 已汇总镜像 19 个发表表/图到根目录 Tables/Figures
+ℹ 发表图按角色去重: 删 2，重命名 4: 'Figures'
+ℹ 已清空指标汇总发表缓存 60 个: 'HHR'
+ℹ 双库汇总镜像 (23 个文件): '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables' / '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Figures'
+ℹ 已清理汇总 Tables 中 1 个非发表 csv
+ℹ 发表图按角色去重: 删 1，重命名 1: 'Figures'
+✔ Figure S1 flowchart [eICU]: 'Figure S1-eICU. Inclusion exclusion flowchart.pdf'
+✔ Flowchart dual: 'Figure S1. Inclusion exclusion flowchart.pdf'
+✔ 指标汇总图已排序（保留 Output_旋旋 全套，未删除 S2/SHAP/ML 单图）
+ℹ 已移除汇总目录非发表表 1 个
+ℹ 已移除汇总目录陈旧 Table2/亚组表 2 个
+ℹ 附表对齐：删除 3 个重复角色表（保留最新）
+ℹ 附表对齐：S6 临床交集空已回退 S4 → 已省略多因素/VIF final（原 S5/S6）2 张，后续编号顺延
+✔ 双库附表编号已对齐（S1…数字链 + RCS→S-XX；表内标题已同步）: 3 个文件
+ℹ 附表对齐：删除 3 个重复角色表（保留最新）
+ℹ 附表对齐：S6 临床交集空已回退 S4 → 已省略多因素/VIF final（原 S5/S6）2 张，后续编号顺延
+✔ 双库附表编号已对齐（S1…数字链 + RCS→S-XX；表内标题已同步）: 5 个文件
+✔ Figure S1 flowchart [eICU]: 'Figure S1-eICU. Inclusion exclusion flowchart.pdf'
+✔ Flowchart dual: 'Figure S1. Inclusion exclusion flowchart.pdf'
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 6 张
+! 发表图四目录校验未通过: 根残留=0，缺 png=0
+✔ Software versions: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Methods_software_versions.txt
+ℹ ML 指标 summary_results 已启用：跳过课题根 summary_result（交付面以 by_index/【success】*/summary_results 为准）
+ℹ ML 汇总图清理 3 个非发表图: 'Figures'
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 3 张
+✔ 发表图校验通过: 3 张 × pdf/image_information（默认不导出 png/tiff）
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables/Table 2-eICU. The Association Between HHR and Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables/Table S2-eICU. Normality test results for continuous variables.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables/Table S3-eICU. Univariate Regression Analysis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx' 2>&1' had status 1
+ℹ 跳过 openxlsx 表题回退 5 个（防 SMB getCellInfo 崩进程）
+✔ 表内标题已与文件名对齐: 5/10 @ /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/Tables
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table 1-eICU. Baseline characteristics of Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table 1-MIMIC. Baseline characteristics of Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table 2-eICU. The Association Between HHR and Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table 2-MIMIC. The Association Between HHR and Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S1-eICU. Baseline characteristics before and after imputation.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S1-MIMIC. Baseline characteristics before and after imputation.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S2-eICU. Normality test results for continuous variables.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S2-MIMIC. Normality test results for continuous variables.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S3-eICU. Univariate Regression Analysis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S3-MIMIC. Univariate Regression Analysis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S4-eICU. Multicollinearity Analysis VIF screen.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S4-MIMIC. Multicollinearity Analysis VIF screen.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S5-eICU. Final multivariable model harmonized.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S5-MIMIC. Final multivariable model harmonized.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S6-eICU. Baseline characteristics by HHR quartile.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S6-MIMIC. Associations of HHR with laboratory indicators.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S7-eICU. Segmented Cox of HHR and Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S7-MIMIC. Mediation analysis of HHR.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S8-eICU. Baseline characteristics by HHR quartile.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S8-MIMIC. Baseline characteristics by HHR quartile.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S9-eICU. Segmented Cox of HHR and Sepsis.xlsx' 2>&1' had status 1
+Warning in system2(py, args = c(shQuote(py_script), shQuote(normalizePath(f,  :
+  running command ''/usr/bin/python3' '/mnt/e/01block/01Block-new-Final/python/pub_sync_xlsx_a1_to_filename.py' '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables/Table S9-MIMIC. Segmented Cox of HHR and Sepsis.xlsx' 2>&1' had status 1
+ℹ 跳过 openxlsx 表题回退 22 个（防 SMB getCellInfo 崩进程）
+✔ 表内标题已与文件名对齐: 1/23 @ /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Tables
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 3 张
+✔ 发表图校验通过: 3 张 × pdf/image_information（默认不导出 png/tiff）
+✔ Software versions: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results/Methods_software_versions.txt
+ℹ pub_xlsx_scrub_display.py: Table. Multi-horizon Cox Index SOFA Q.xlsx	edits=0	fonts=25 | TOTAL_EDITS	0 | TIMES_FONT_EDITS	132
+ℹ 三线表强制闸门: 23 张 xlsx 已对齐 booktabs 三线
+✔ 交付白名单已干净: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results
+✔ 指标 summary_results: /mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/summary_results（Tables xlsx=23, Figures pdf=3, Methods=TRUE, software=TRUE）
+✖ pub-qc 结构 FAIL (n=4) -> /mnt/g/02block_result/36_sepsis/prediction_41194138/reports/pub_qc_2026-12-03.md
+✔ 已生成指标 code 包: '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/code'
+✔ 指标 code 包校验通过（含 blocks/ 源码镜像）
+✔ 飞书已更新 [HHR] → 成功指标表（第三次成功，已从失败表移除）
+ℹ   📁 HHR → 【success】HHR
+✔ [HHR] 定向重跑完成

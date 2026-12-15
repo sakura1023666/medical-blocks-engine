@@ -284,3 +284,195 @@ pub_xlsx_scrub_underscores_dir <- function(tab_dir, root = NULL) {
   }
   invisible(list(n = length(files), results = out))
 }
+
+###############################################################################
+#  脚注安全替换（CRC ML 2026-12：删脚注时误删 LYM Q1–Q4 教训）
+###############################################################################
+
+#' 判断某行文本是否像「数据行」（禁止当脚注清掉）
+.pubxs_looks_like_data_row <- function(x) {
+  x <- as.character(x %||% "")[1L]
+  if (!nzchar(x)) return(FALSE)
+  grepl(
+    paste0(
+      "^(Q[1-5](\\s|\\(|$)|T[1-5](\\s|\\(|$)|",
+      "p for trend|P for trend|",
+      ".+ continuous$|.+ groups$|",
+      "Characteristic)"
+    ),
+    x,
+    ignore.case = TRUE,
+    perl = TRUE
+  )
+}
+
+#' 定位脚注起始行（1-based；找不到则 nrow+1）
+pub_xlsx_detect_footnote_start <- function(path, sheet = 1L) {
+  if (!requireNamespace("openxlsx", quietly = TRUE)) {
+    stop("需要 openxlsx", call. = FALSE)
+  }
+  d <- openxlsx::read.xlsx(path, sheet = sheet, colNames = FALSE)
+  if (!nrow(d)) return(1L)
+  c1 <- as.character(d[[1L]])
+  hit <- which(grepl(
+    paste0(
+      "Survival outcome|Crude Model|Model 1 adjusted|Model 2 used|",
+      "Predictor quartiles|Multiple imputation|Regression estimates \\(Cox|",
+      "Operational steps|Associations are descriptive|Continuous ML features entered|",
+      "SHAP waterfall|Training and validation continuous cells|Continuous medians \\(IQR\\)"
+    ),
+    c1,
+    ignore.case = TRUE
+  ))
+  if (!length(hit)) return(nrow(d) + 1L)
+  ## 脚注不得落在仍含 Q/p-for-trend 的数据段内：取最后一个「数据样行」之后的首个脚注命中
+  dataish <- which(vapply(c1, .pubxs_looks_like_data_row, logical(1L)))
+  last_data <- if (length(dataish)) max(dataish) else 0L
+  hit2 <- hit[hit > last_data]
+  if (length(hit2)) min(hit2) else min(hit)
+}
+
+#' 断言 Cox 连续特征表每个 feature 的 groups 后仍有完整 Q1–Q4 + p for trend
+#'
+#' @param features 期望的特征段标题（如 c("Age","CA199","LYM")）；NULL=只检已有 * groups 行
+#' @return invisible(TRUE)；失败 stop
+pub_xlsx_assert_cox_quartile_sections <- function(path, features = NULL, sheet = 1L) {
+  if (!requireNamespace("openxlsx", quietly = TRUE)) {
+    stop("需要 openxlsx", call. = FALSE)
+  }
+  d <- openxlsx::read.xlsx(path, sheet = sheet, colNames = FALSE)
+  c1 <- as.character(d[[1L]])
+  need <- c("Q1 (Ref)", "Q2", "Q3", "Q4", "p for trend")
+  g_rows <- which(grepl(" groups$", c1))
+  if (!length(g_rows)) {
+    stop("pub_xlsx_assert_cox_quartile_sections: 无 '* groups' 行: ", basename(path), call. = FALSE)
+  }
+  if (!is.null(features) && length(features)) {
+    for (ft in features) {
+      ft <- as.character(ft)[1L]
+      if (!any(c1 == ft, na.rm = TRUE)) {
+        stop("pub_xlsx_assert_cox_quartile_sections: 缺特征段 '", ft, "' @ ", basename(path), call. = FALSE)
+      }
+    }
+  }
+  for (g in g_rows) {
+    got <- trimws(c1[g + seq_len(5L)])
+    if (!identical(got, need)) {
+      stop(
+        "pub_xlsx_assert_cox_quartile_sections: '", c1[g], "' 后应为 Q1–Q4+p for trend，实为: ",
+        paste(got, collapse = " | "), " @ ", basename(path),
+        call. = FALSE
+      )
+    }
+  }
+  invisible(TRUE)
+}
+
+#' 仅替换脚注区（禁止清空/覆盖数据行）
+#'
+#' CRC 2026-12：曾用「从某行清空到底再写脚注」把 LYM Q1–Q4 一并抹掉。
+#' 本函数：定位脚注起点 → 只改该行及之后的 col1 → 可选断言分位段完整。
+#'
+#' @param drop_patterns 脚注中匹配则丢弃的正则（如 SHAP waterfall|plogis|recurrence）
+#' @param add_lines 追加脚注（在保留旧脚注之后）
+#' @param replace_lines 若非空：整段脚注替换为这些行（仍只写脚注区）
+#' @param assert_features 传给 pub_xlsx_assert_cox_quartile_sections
+pub_xlsx_replace_footnotes <- function(
+    path,
+    drop_patterns = character(0),
+    add_lines = character(0),
+    replace_lines = NULL,
+    assert_features = NULL,
+    scrub_html_entities = TRUE,
+    sheet = 1L,
+    root = NULL
+) {
+  if (!requireNamespace("openxlsx", quietly = TRUE)) {
+    stop("需要 openxlsx", call. = FALSE)
+  }
+  path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  d <- openxlsx::read.xlsx(path, sheet = sheet, colNames = FALSE)
+  c1 <- as.character(d[[1L]])
+  fn0 <- pub_xlsx_detect_footnote_start(path, sheet = sheet)
+  ## 硬门：脚注起点不得落在 Q/p-for-trend 行上
+  if (fn0 <= nrow(d) && isTRUE(.pubxs_looks_like_data_row(c1[fn0]))) {
+    stop(
+      "pub_xlsx_replace_footnotes: 脚注起点行仍像数据行 (row=", fn0, ", text=", c1[fn0],
+      ") — 拒绝写入以防抹掉分位块 @ ", basename(path),
+      call. = FALSE
+    )
+  }
+  old_fn <- if (fn0 <= nrow(d)) c1[fn0:nrow(d)] else character(0)
+  old_fn <- old_fn[!is.na(old_fn) & nzchar(trimws(old_fn))]
+  for (pat in drop_patterns) {
+    old_fn <- old_fn[!grepl(pat, old_fn, ignore.case = TRUE)]
+  }
+  new_fn <- if (!is.null(replace_lines)) {
+    as.character(replace_lines)
+  } else {
+    unique(c(old_fn, as.character(add_lines)))
+  }
+  new_fn <- new_fn[!is.na(new_fn) & nzchar(trimws(new_fn))]
+  if (isTRUE(scrub_html_entities)) {
+    new_fn <- .pubxs_scrub_html_entities(new_fn)
+  }
+  ## 只清脚注区 col1，绝不碰 fn0 之前
+  n_clear <- max(length(old_fn), length(new_fn), 1L)
+  edits <- list()
+  for (i in seq_len(n_clear)) {
+    edits[[length(edits) + 1L]] <- data.frame(
+      row = fn0 + i - 1L, col = 1L, value = "", stringsAsFactors = FALSE
+    )
+  }
+  for (i in seq_along(new_fn)) {
+    edits[[length(edits) + 1L]] <- data.frame(
+      row = fn0 + i - 1L, col = 1L, value = new_fn[[i]], stringsAsFactors = FALSE
+    )
+  }
+  pub_xlsx_edit_cells(path, edits = do.call(rbind, edits), sheet = sheet, root = root)
+  if (!is.null(assert_features) || grepl("Cox regression for ML continuous", basename(path), ignore.case = TRUE)) {
+    pub_xlsx_assert_cox_quartile_sections(path, features = assert_features, sheet = sheet)
+  }
+  invisible(list(path = path, footnote_start = fn0, n_footnotes = length(new_fn)))
+}
+
+.pubxs_scrub_html_entities <- function(x) {
+  x <- as.character(x)
+  for (k in seq_len(3L)) {
+    x <- gsub("&amp;lt;", "<", x, fixed = TRUE)
+    x <- gsub("&amp;gt;", ">", x, fixed = TRUE)
+    x <- gsub("&amp;amp;", "&", x, fixed = TRUE)
+    x <- gsub("&lt;", "<", x, fixed = TRUE)
+    x <- gsub("&gt;", ">", x, fixed = TRUE)
+    x <- gsub("&#8211;", "\u2013", x, fixed = TRUE)
+    x <- gsub("&#8805;", "\u2265", x, fixed = TRUE)
+    x <- gsub("&amp;", "&", x, fixed = TRUE)
+  }
+  x
+}
+
+#' 仅 scrub 脚注区 HTML 实体（禁止全表扫数据列，防切点错位）
+pub_xlsx_scrub_footnote_html_entities <- function(path, sheet = 1L, root = NULL) {
+  if (!requireNamespace("openxlsx", quietly = TRUE)) {
+    stop("需要 openxlsx", call. = FALSE)
+  }
+  d <- openxlsx::read.xlsx(path, sheet = sheet, colNames = FALSE)
+  fn0 <- pub_xlsx_detect_footnote_start(path, sheet = sheet)
+  edits <- list()
+  if (fn0 <= nrow(d)) {
+    for (ri in fn0:nrow(d)) {
+      v <- as.character(d[ri, 1L] %||% "")
+      if (!nzchar(v)) next
+      v2 <- .pubxs_scrub_html_entities(v)
+      if (!identical(v, v2)) {
+        edits[[length(edits) + 1L]] <- data.frame(
+          row = ri, col = 1L, value = v2, stringsAsFactors = FALSE
+        )
+      }
+    }
+  }
+  if (length(edits)) {
+    pub_xlsx_edit_cells(path, edits = do.call(rbind, edits), sheet = sheet, root = root)
+  }
+  invisible(length(edits))
+}

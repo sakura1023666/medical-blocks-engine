@@ -137,7 +137,16 @@ output_unit <- study_batch_unit_output_dir(config, unit)
 
 cli::cli_h1("Study Worker: {unit}")
 
-if (!study_batch_copy_shared_ck(shared_ck, unit_ck, alias)) {
+# 共享层 blocks 为空时允许无 shared checkpoint（unit 自备 rawdata）
+.shared_blks <- character(0)
+if (exists("pipeline_shared", envir = .GlobalEnv, inherits = FALSE)) {
+  .shared_blks <- as.character((get("pipeline_shared", envir = .GlobalEnv)$blocks %||% character(0)))
+}
+.shared_blks <- .shared_blks[nzchar(.shared_blks)]
+.allow_no_shared <- !length(.shared_blks) ||
+  isTRUE((config$study_batch %||% list())$allow_missing_shared_ck)
+
+if (!study_batch_copy_shared_ck(shared_ck, unit_ck, alias, allow_missing = .allow_no_shared)) {
   .write_status("failed", "复制共享 checkpoint 失败")
   quit(save = "no", status = 1)
 }
@@ -145,10 +154,16 @@ if (!study_batch_copy_shared_ck(shared_ck, unit_ck, alias)) {
 initial_ctx <- tryCatch(
   study_batch_load_checkpoint_ctx(unit_ck, alias),
   error = function(e) {
-    .write_status("failed", conditionMessage(e))
-    quit(save = "no", status = 1)
+    if (isTRUE(.allow_no_shared)) {
+      cli::cli_alert_info("无 unit checkpoint，从空 ctx 起步: {conditionMessage(e)}")
+      list(config = config_unit, data = list(), results = list(), log = list())
+    } else {
+      .write_status("failed", conditionMessage(e))
+      quit(save = "no", status = 1)
+    }
   }
 )
+initial_ctx$config <- config_unit
 initial_ctx <- study_batch_apply_row_filter(initial_ctx, config_unit)
 
 worker_blocks <- as.character(config_unit$study_batch$worker_blocks %||% character(0))

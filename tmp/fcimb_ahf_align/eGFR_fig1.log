@@ -1,0 +1,21 @@
+<environment: namespace:splines>
+ℹ eICU assignment ← /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/eicu/step14_trajectory_lcmm_external_validate/Tables/LCMM/Table_LCMM_Assignment_External_eGFR.csv
+ℹ eICU 分类(n=127): C2=123, C3=4
+Warning messages:
+1: In simpleLoess(y, x, w, span, degree = degree, parametric = parametric,  :
+  span too small.   fewer data values than degrees of freedom.
+2: In simpleLoess(y, x, w, span, degree = degree, parametric = parametric,  :
+  pseudoinverse used at 0.97
+3: In simpleLoess(y, x, w, span, degree = degree, parametric = parametric,  :
+  neighborhood radius 2.03
+4: In simpleLoess(y, x, w, span, degree = degree, parametric = parametric,  :
+  reciprocal condition number  0
+5: In simpleLoess(y, x, w, span, degree = degree, parametric = parametric,  :
+  There are other near singularities as well. 4.1209
+null device 
+          1 
+null device 
+          1 
+✔ 已重画 Fig1 → '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results/Figures/pdf/Figure 1. Trajectory of eGFR latent classes.pdf'
+ℹ MIMIC n: C1=1309, C2=2954, C3=500
+ℹ eICU  n: C2=123, C3=4

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_wpr_fig_s2_fcimb_style.py", line 250, in <module>
+    main()
+  File "/mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_wpr_fig_s2_fcimb_style.py", line 187, in main
+    df_e, path_e = _load_first(EICU_CSV)
+  File "/mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_wpr_fig_s2_fcimb_style.py", line 71, in _load_first
+    raise FileNotFoundError(f"no usable CSV among: {[str(x) for x in cands]}")
+FileNotFoundError: no usable CSV among: ['/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/eicu/Tables/Table_Weibull_Dynamic_Compare_Sodium.csv', '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/eicu/Tables/_archive/Table_Weibull_Dynamic_Compare_Sodium.csv', '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/eicu/step21_trajectory_weibull_compare/Tables/Table_Weibull_Dynamic_Compare_Sodium.csv', '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Tables/Table_Weibull_Dynamic_Compare_Sodium_eICU.csv']

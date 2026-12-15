@@ -1,0 +1,23 @@
+# 双库 ML 中期必须进 summary_results（全项目）
+
+踩坑：`22_赵丽_卵巢早衰` 曾把中期 HTML/PDF 只写到课题根 `reports/`，客户打开 `by_index/【success】*/summary_results/` 看不到中期。
+
+## 铁律
+
+1. **中期 PDF 唯一交付位**：`by_index/【success】<INDEX>/summary_results/*中期*.pdf`（与 Figures/Tables/Methods/项目信息/Data/Shiny 同级）。
+2. **禁止**只把中期留在 `reports/`、`tmp/`、课题根散落 PDF 交差。
+3. **finalize 默认自动出**：`ml_finalize_index_summary_results` → `R/ml_dual_midterm.R` → `ml_dual_write_midterm_report`（NB004 `build_report.py`）。关：`config$ml_batch$write_midterm=FALSE` 或 `MEDICAL_BLOCKS_AUTO_MIDTERM=0`。
+4. **项目信息必填**：`config$project$client`（客户老师名）+ disease/暴露；空客户会退化文件名。公式优先复合指标库，缺则 Methods。
+5. **Agent 收口**：Nature P0 清零后若 summary_results 仍无 `*中期*.pdf`，当场补出再 prune；不得宣称跑完。
+
+## 检查清单
+
+- [ ] 各 success 指标 `summary_results/` 有 `*中期*.pdf`
+- [ ] 交付根无 `content.json` / `_report_dump.md`（已 prune 到 `*_delivery_workspace/`）
+- [ ] 未用 `reports/中期报告_*.pdf` 代替交付中期
+
+## 反例（禁止）
+
+- 只在 `reports/` 放中期、summary_results 缺 PDF
+- 把中期塞进 `Tables/`
+- finalize 跳过 midterm 却口头说「标准 summary 已齐」

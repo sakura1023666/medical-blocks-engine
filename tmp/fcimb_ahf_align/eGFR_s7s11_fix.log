@@ -1,0 +1,8 @@
+ℹ MICE m=5 (mimic); m=5 (eicu)
+
+── S7/S8 Rubin adjusted piecewise ──────────────────────────────────────────────
+✔ S7 Rubin early=rubin late=rubin
+Error in relevel.factor(d$class, ref = as.character(ref_v)) : 
+  'ref' must be an existing level
+Calls: .piece_table -> .make_piece_tpl -> <Anonymous> -> relevel.factor
+Execution halted

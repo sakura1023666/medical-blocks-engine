@@ -1,0 +1,45 @@
+loaded R/pub_delivery_prune.R
+ℹ Fig1: 调用 redraw_fcimb_fig1_trajectory.R（Sodium）
+ℹ Fig2: 调用 redraw_fcimb_fig2_landmark_km.R（Sodium）
+[1] TRUE
+[1] TRUE
+! Fig5 PAMM 缺失，回退个体动态预测
+[1] FALSE
+! Fig6 PAMM 缺失，回退亚组森林
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] TRUE
+[1] TRUE
+[1] TRUE
+[1] TRUE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+loaded R/pub_delivery_prune.R
+ℹ 已清空旧发表图导出 7 个: 'Figures'
+New names:
+• `` -> `...1`
+• `` -> `...2`
+• `` -> `...3`
+• `` -> `...4`
+• `` -> `...5`
+• `` -> `...6`
+• `` -> `...7`
+• `` -> `...8`
+• `` -> `...9`
+• `` -> `...10`
+• `` -> `...11`
+• `` -> `...12`
+✔ 发表图已落入 pdf/image_information: 7 张
+✖ 发表图格式仍不完整: missing_png=0, missing_tiff=0, bad_dpi=0, bad_pdf_geometry=0, bad_pdf_raster=1, stale_raster=0 (require>=600), flat=0; raster_required=FALSE
+ℹ pub_xlsx_scrub_display.py: Table S9-MIMIC. PAMM exposure burden and mortality.xlsx	edits=7	fonts=73 | TOTAL_EDITS	14 | TIMES_FONT_EDITS	330
+ℹ 三线表强制闸门: 34 张 xlsx 已对齐 booktabs 三线
+Registered S3 method overwritten by 'lme4':
+  method           from
+  na.action.merMod car 
+✔ 交付白名单已干净: /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results
+✔ summary_results → '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results'
+ℹ Figures: 7 | Tables: 34

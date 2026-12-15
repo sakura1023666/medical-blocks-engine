@@ -80,11 +80,16 @@ study_batch_load_checkpoint_ctx <- function(ck_dir, prefer_block = NULL) {
   obj$ctx
 }
 
-study_batch_copy_shared_ck <- function(shared_ck_dir, unit_ck_dir, alias = "index") {
+study_batch_copy_shared_ck <- function(shared_ck_dir, unit_ck_dir, alias = "index",
+                                       allow_missing = FALSE) {
   if (!dir.exists(unit_ck_dir)) dir.create(unit_ck_dir, recursive = TRUE)
   src <- file.path(shared_ck_dir, paste0(alias, ".rds"))
   if (!file.exists(src)) src <- file.path(shared_ck_dir, "index.rds")
   if (!file.exists(src)) {
+    if (isTRUE(allow_missing)) {
+      cli::cli_alert_info("共享检查点缺失（允许空共享层）: {.file {src}}")
+      return(TRUE)
+    }
     cli::cli_alert_warning("共享检查点缺失: {.file {src}}")
     return(FALSE)
   }
@@ -146,6 +151,20 @@ study_batch_patch_config_for_unit <- function(config, unit) {
   } else if (mode == "modality") {
     if (!is.null(cfg$multimodal)) cfg$multimodal$batch_mode <- unit
     cfg$study_batch$worker_blocks <- "multimodal_early_fusion"
+  } else if (mode == "index_pair") {
+    # unit = 联合轨迹体系名（如 "SII_NLR"）；只跑该对 index_pairs，便于 2+ worker 并行。
+    # 全量名单放 joint_trajectory$index_pairs_all；单跑时 index_pairs 可已是全量。
+    allp <- cfg$joint_trajectory$index_pairs_all %||% cfg$joint_trajectory$index_pairs %||% list()
+    pmap <- sb$unit_pair_map %||% list()
+    pair <- pmap[[unit]]
+    if (is.null(pair)) pair <- allp[[unit]]
+    if (is.null(pair) || !length(pair)) {
+      stop("study_batch index_pair: 找不到体系 ", unit,
+           "（请在 index_pairs_all 或 unit_pair_map 登记）", call. = FALSE)
+    }
+    cfg$joint_trajectory$index_pairs <- stats::setNames(list(as.character(pair)), unit)
+    cfg$joint_trajectory$index_pairs_all <- allp
+    cfg$study_batch$worker_blocks <- .study_batch_unit_block_names(config)
   } else if (mode == "index") {
     # unit = 复合指标名（如 "TyG"/"NLR"/...）；同一套 pipeline_unit blocks 对所有 unit 一致，
     # 仅通过 config$competing_risk$index_var 等字段切换当前循环到的指标。
@@ -234,11 +253,18 @@ study_batch_run_shared_layer <- function(root, config, pipeline_shared) {
     cli::cli_alert_info("共享层 checkpoint 已存在，跳过（删目录可强制重跑）")
     return(invisible(ck_dir))
   }
+  blks <- as.character(pipeline_shared$blocks %||% character(0))
+  blks <- blks[nzchar(blks)]
+  if (!length(blks)) {
+    cli::cli_alert_info("共享层 blocks 为空，跳过（unit 自备数据）")
+    return(invisible(ck_dir))
+  }
   sb  <- config$study_batch %||% list()
   cfg <- config
   cfg$project$root <- sb$project_root %||% root
   cfg$project$output_dir <- file.path(sb$output_base %||% config$project$output_dir, "_shared")
   pl <- pipeline_shared
+  pl$blocks <- blks
   pl$checkpoint$enable <- TRUE
   pl$checkpoint$dir    <- ck_dir
   cli::cli_h2("共享层 — {paste(pl$blocks, collapse = ' → ')}")

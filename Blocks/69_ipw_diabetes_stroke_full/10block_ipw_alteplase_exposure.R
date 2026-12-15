@@ -31,7 +31,12 @@
   if (is.null(x)) return(rep(NA_integer_, 0L))
   if (is.logical(x)) return(as.integer(x))
   if (is.numeric(x) || is.integer(x)) {
-    return(as.integer(suppressWarnings(as.numeric(x)) == 1))
+    # eICU 等库 surv_event 可能是 0.999999… 而非恰 1（浮点噪声）
+    xn <- suppressWarnings(as.numeric(x))
+    out <- rep(NA_integer_, length(xn))
+    ok <- is.finite(xn)
+    out[ok] <- as.integer(xn[ok] >= 0.5)
+    return(out)
   }
   xc <- trimws(as.character(x))
   pos <- c("1", "Yes", "yes", "Y", "TRUE", "True", "true")
@@ -44,51 +49,87 @@
   tvar <- as.character(bl$time_var %||% "surv_time_28d")[1L]
   yvar <- as.character(bl$event_var %||% "surv_event_28d")[1L]
   days <- as.integer(bl$followup_days %||% 28L)[1L]
+  if (!is.finite(days) || days <= 0L) days <- 28L
 
-  need_time <- !(tvar %in% names(data)) || all(is.na(data[[tvar]]))
-  need_event <- !(yvar %in% names(data)) || all(is.na(data[[yvar]]))
+  # 换随访窗（如 28→21）必须按日重算：time=min(源时间,days)；
+  # event=死亡且源时间≤days（禁把 22–28 天死亡算进 21 天终点）
+  force <- isTRUE(bl$force_rederive_survival)
+  need_time <- force || !(tvar %in% names(data)) || all(is.na(data[[tvar]]))
+  need_event <- force || !(yvar %in% names(data)) || all(is.na(data[[yvar]]))
 
   if (need_time || need_event) {
-    if (!tsrc %in% names(data)) {
-      alt <- "hosp_day"
-      if (alt %in% names(data)) {
-        cli::cli_alert_warning("ipw_alteplase_exposure: 缺少 {tsrc}，回退使用 {alt}")
-        tsrc <- alt
+    # 时间源回退：hosp_survival_day 在 MIMIC 可大量 NA，而 surv_time_28d 已齐
+    .pick_time_src <- function(data, preferred) {
+      cands <- unique(c(
+        as.character(preferred)[1L],
+        "surv_time_28d", "hosp_survival_day", "hosp_day"
+      ))
+      cands <- cands[nzchar(cands)]
+      best <- NA_character_
+      best_na <- Inf
+      for (cand in cands) {
+        if (!cand %in% names(data)) next
+        tt0 <- suppressWarnings(as.numeric(data[[cand]]))
+        na_rate <- mean(is.na(tt0))
+        if (is.finite(na_rate) && na_rate < best_na) {
+          best <- cand
+          best_na <- na_rate
+        }
+        if (is.finite(na_rate) && na_rate <= 0.05) return(cand)
       }
+      if (!is.na(best)) return(best)
+      preferred
     }
-    if (!tsrc %in% names(data) || !esrc %in% names(data)) {
+    tsrc_use <- .pick_time_src(data, tsrc)
+    if (!identical(tsrc_use, tsrc)) {
+      cli::cli_alert_warning(
+        "ipw_alteplase_exposure: time_source {tsrc} sparse/missing → using {tsrc_use}"
+      )
+      tsrc <- tsrc_use
+    }
+    if (!tsrc %in% names(data)) {
       stop(
-        "PAUSE_FOR_USER_DECISION: ipw_alteplase_exposure missing survival source ",
-        tsrc, "/", esrc, " and precomputed ", tvar, "/", yvar,
+        "PAUSE_FOR_USER_DECISION: ipw_alteplase_exposure missing survival time source ",
+        tsrc, " for ", tvar, "/", yvar,
         call. = FALSE
       )
     }
+    tt <- suppressWarnings(as.numeric(data[[tsrc]]))
     if (need_time) {
-      tt <- suppressWarnings(as.numeric(data[[tsrc]]))
-      data[[tvar]] <- pmin(tt, days, na.rm = FALSE)
-      data[[tvar]][is.na(tt)] <- NA_real_
+      data[[tvar]] <- ifelse(is.na(tt), NA_real_, pmin(tt, as.numeric(days)))
     }
     if (need_event) {
-      if (exists("pipeline_outcome_as_01", mode = "function")) {
-        data[[yvar]] <- as.integer(pipeline_outcome_as_01(data[[esrc]], cfg = cfg))
-      } else {
-        y_raw <- data[[esrc]]
-        if (is.factor(y_raw) || is.character(y_raw)) {
-          yc <- trimws(as.character(y_raw))
-          case_labs <- unique(c(
-            "1", "Yes", "yes", "TRUE", "True",
-            as.character(cfg$project$analysis_group %||% "")[1L],
-            as.character(cfg$project$disease %||% "")[1L]
-          ))
-          case_labs <- case_labs[nzchar(case_labs)]
-          data[[yvar]] <- as.integer(yc %in% case_labs)
+      # 若时间源已是 28d 截尾列，优先用同源 surv_event_28d 再按 ≤days 截断；
+      # 否则 is_hosp_dead / event_source + tt≤days
+      dead <- NULL
+      if (identical(tsrc, "surv_time_28d") && "surv_event_28d" %in% names(data)) {
+        dead <- .ipw_alt_as01_flag(data[["surv_event_28d"]])
+      } else if ("is_hosp_dead" %in% names(data)) {
+        dead <- .ipw_alt_as01_flag(data[["is_hosp_dead"]])
+      } else if (esrc %in% names(data)) {
+        if (exists("pipeline_outcome_as_01", mode = "function")) {
+          dead <- as.integer(pipeline_outcome_as_01(data[[esrc]], cfg = cfg))
         } else {
-          data[[yvar]] <- as.integer(suppressWarnings(as.numeric(y_raw)) == 1)
+          dead <- .ipw_alt_as01_flag(data[[esrc]])
         }
+      } else {
+        stop(
+          "PAUSE_FOR_USER_DECISION: ipw_alteplase_exposure missing death flag ",
+          esrc, " / is_hosp_dead / surv_event_28d",
+          call. = FALSE
+        )
       }
+      data[[yvar]] <- as.integer(
+        !is.na(dead) & dead == 1L & !is.na(tt) & tt <= as.numeric(days)
+      )
+      # 时间缺失则事件也缺失（与 incomplete drop 一致）
+      data[[yvar]][is.na(tt)] <- NA_integer_
+      cli::cli_alert_info(
+        "ipw_alteplase_exposure: derived {yvar}/{tvar} at {days}-day from {tsrc} (events={sum(data[[yvar]] == 1L, na.rm = TRUE)}; incomplete_time={sum(is.na(tt))})"
+      )
     }
   } else {
-    # 已有 precomputed：规范为 numeric / 0-1 integer
+    # 已有 precomputed：规范为 numeric / 0-1 integer（不改随访窗）
     data[[tvar]] <- suppressWarnings(as.numeric(data[[tvar]]))
     if (exists("pipeline_outcome_as_01", mode = "function")) {
       data[[yvar]] <- as.integer(pipeline_outcome_as_01(data[[yvar]], cfg = cfg))
@@ -97,7 +138,7 @@
     }
   }
 
-  list(data = data, time_var = tvar, event_var = yvar)
+  list(data = data, time_var = tvar, event_var = yvar, followup_days = days)
 }
 
 .ipw_alt_prefer_mode <- function(bl) {
@@ -203,7 +244,7 @@ block_ipw_alteplase_exposure <- function(ctx, ...) {
     if (n_dropped_incomplete > 0L) {
       data <- data[keep, , drop = FALSE]
       cli::cli_alert_info(
-        "ipw_alteplase_exposure: dropped incomplete 28d survival (n={n_dropped_incomplete}); analytic n={nrow(data)}"
+        "ipw_alteplase_exposure: dropped incomplete survival (n={n_dropped_incomplete}); analytic n={nrow(data)}"
       )
       # 同步其它数据层，避免下游按 cleaned 行数回写炸管线
       idc <- as.character(cfg$data$id_column %||% "ID")[1L]

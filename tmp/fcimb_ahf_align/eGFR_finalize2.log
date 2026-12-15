@@ -1,0 +1,10 @@
+loaded R/pub_delivery_prune.R
+ℹ pub_xlsx_scrub_display.py: Table S9. Associations between eGFR exposure metrics and 28-day mortality in the derivation cohort.xlsx	edits=0	fonts=0 | TOTAL_EDITS	0 | TIMES_FONT_EDITS	0
+ℹ 三线表强制闸门: 11 张 xlsx 已对齐 booktabs 三线
+Registered S3 method overwritten by 'lme4':
+  method           from
+  na.action.merMod car 
+midterm PDF → /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results/eGFR_28天死亡_中期分析结果.pdf
+✔ 交付修剪: 移出 3 项 -> /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results_delivery_workspace/20261204_103143
+FCIMB_DELIVERY_OK dir=/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results
+MIDTERM_PDF=/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results/eGFR_28天死亡_中期分析结果.pdf

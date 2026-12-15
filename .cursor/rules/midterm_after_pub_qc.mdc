@@ -16,6 +16,7 @@ Phase 6 总评 **PASS 或 WARN**，且 Nature P0 已清零（或质控报告写�
 - 缺 `项目信息-中期.md` 时，只从本课题 config / 已有字段填写能对上的客户、暴露、结局、数据集、公式、报告标题；没有的留空。公式无出处则问用户，禁止编造。
 - 数值只来自 inspect 的 `_report_dump.md`。全部图（含 Figure 1 与 Figure S）嵌入正文。
 - build 必须打印出厂闸门通过。聊天里给出 PDF 绝对路径。
+- **落盘**：中期 PDF 必须在该指标 `summary_results/`（或发表根）内，与 Tables/Figures 同级；禁止只写到课题 `reports/`。双库 ML 另见 `ml_dual_midterm_in_summary.mdc`（finalize 默认可自动出）。
 
 ## 何时不出
 

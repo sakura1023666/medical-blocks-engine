@@ -81,6 +81,8 @@ workspace/
 /*.tif
 /*.tiff
 /tmp_*.R
+/tmp_*
+!/tmp/
 
 # Machine-local editor
 .vscode/settings.json

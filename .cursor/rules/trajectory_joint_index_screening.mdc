@@ -1,6 +1,6 @@
 # 联合轨迹发病（GBMTM）指标池筛选铁律（全项目复用）
 
-凡 **`Blocks/82_trajectory_incidence_joint`（tj_* 六块）/ 双指标联合轨迹发病** 写 config
+凡 **双指标联合轨迹发病（`tj_*` 方法块：`26_trajectory` / `10_cox` / … / `85_pub_export`；旧 `82_*` 仅 redirect）** 写 config
 `joint_trajectory$index_pairs` **之前**必须过本门控。踩坑背景：ELSA×CVD 文献复现
 （Liu et al. Cardiovasc Diabetol 2026;25:207）暴露体系为 **预先点名**，非穷举排列。
 

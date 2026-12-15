@@ -1,0 +1,95 @@
+[composite_index_vars] 已加载：全量 141 个指标 / 双库安全子集 102 个 / 轨迹APRI子集 6 个
+[composite_index_vars] 已加载：全量 141 个指标 / 双库安全子集 102 个 / 轨迹APRI子集 6 个
+[composite_index_vars] 已加载：全量 141 个指标 / 双库安全子集 102 个 / 轨迹APRI子集 6 个
+ℹ extension guard study_dir=G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177; exists=TRUE
+ℹ trajectory_batch 剔除 5/102 个指标: PLR, SII, PHR, GLR, LactAlb
+ℹ COPD JLCM/PAMM 批量：97 个指标；db_seq=mimic,eicu
+
+── 共享层 ──────────────────────────────────────────────────────────────────────
+ℹ [MIMIC] 共享层 checkpoint 已存在，跳过（删目录可强制重跑）
+ℹ [EICU] 共享层 checkpoint 已存在，跳过（删目录可强制重跑）
+
+── 按指标并行派发 ──────────────────────────────────────────────────────────────
+✔ 启动 worker [PNI] → 'PNI.log'
+✔ 启动 worker [EASIX] → 'EASIX.log'
+✔ 启动 worker [SOSM] → 'SOSM.log'
+ℹ   📁 by_unit/EASIX → 【failed】EASIX
+✔ [1/21] EASIX 完成 (status=failed)
+✔ 启动 worker [MCH] → 'MCH.log'
+ℹ   📁 by_index/PNI → 【success】PNI
+ℹ   📁 by_unit/PNI → 【success】PNI
+✔ [2/21] PNI 完成 (status=success)
+✔ 启动 worker [MCV] → 'MCV.log'
+ℹ   📁 by_index/MCH → 【success】MCH
+ℹ   📁 by_unit/MCH → 【success】MCH
+✔ [3/21] MCH 完成 (status=success)
+✔ 启动 worker [MCHC] → 'MCHC.log'
+ℹ   📁 by_index/MCV → 【success】MCV
+ℹ   📁 by_unit/MCV → 【success】MCV
+✔ [4/21] MCV 完成 (status=success)
+✔ 启动 worker [RDW_CV] → 'RDW_CV.log'
+ℹ   📁 by_index/SOSM → 【success】SOSM
+ℹ   📁 by_unit/SOSM → 【success】SOSM
+✔ [5/21] SOSM 完成 (status=success)
+✔ 启动 worker [HHR] → 'HHR.log'
+ℹ   📁 by_index/MCHC → 【success】MCHC
+ℹ   📁 by_unit/MCHC → 【success】MCHC
+✔ [6/21] MCHC 完成 (status=success)
+✔ 启动 worker [LHR] → 'LHR.log'
+ℹ   📁 by_unit/LHR → 【failed】LHR
+✔ [7/21] LHR 完成 (status=failed)
+✔ 启动 worker [UHR] → 'UHR.log'
+ℹ   📁 by_unit/UHR → 【failed】UHR
+✔ [8/21] UHR 完成 (status=failed)
+✔ 启动 worker [ALI] → 'ALI.log'
+ℹ   📁 by_index/ALI → 【success】ALI
+ℹ   📁 by_unit/ALI → 【success】ALI
+✔ [9/21] ALI 完成 (status=success)
+✔ 启动 worker [METSIR] → 'METSIR.log'
+ℹ   📁 by_index/METSIR → 【failed】METSIR
+ℹ   📁 by_unit/METSIR → 【failed】METSIR
+✔ [10/21] METSIR 完成 (status=failed)
+✔ 启动 worker [ACAG] → 'ACAG.log'
+ℹ   📁 by_index/ACAG → 【success】ACAG
+ℹ   📁 by_unit/ACAG → 【success】ACAG
+✔ [11/21] ACAG 完成 (status=success)
+✔ 启动 worker [AFR] → 'AFR.log'
+ℹ   📁 by_index/AFR → 【failed】AFR
+ℹ   📁 by_unit/AFR → 【failed】AFR
+✔ [12/21] AFR 完成 (status=failed)
+✔ 启动 worker [HbA1c_HDL_C] → 'HbA1c_HDL_C.log'
+ℹ   📁 by_unit/HbA1c_HDL_C → 【failed】HbA1c_HDL_C
+✔ [13/21] HbA1c_HDL_C 完成 (status=failed)
+✔ 启动 worker [ALT_HDL_C] → 'ALT_HDL_C.log'
+ℹ   📁 by_index/ALT_HDL_C → 【failed】ALT_HDL_C
+ℹ   📁 by_unit/ALT_HDL_C → 【failed】ALT_HDL_C
+✔ [14/21] ALT_HDL_C 完成 (status=failed)
+✔ 启动 worker [sdLDL_C] → 'sdLDL_C.log'
+ℹ   📁 by_index/sdLDL_C → 【failed】sdLDL_C
+ℹ   📁 by_unit/sdLDL_C → 【failed】sdLDL_C
+✔ [15/21] sdLDL_C 完成 (status=failed)
+✔ 启动 worker [CONUT_score] → 'CONUT_score.log'
+ℹ   📁 by_unit/CONUT_score → 【failed】CONUT_score
+✔ [16/21] CONUT_score 完成 (status=failed)
+✔ 启动 worker [HSI] → 'HSI.log'
+ℹ   📁 by_index/HSI → 【failed】HSI
+ℹ   📁 by_unit/HSI → 【failed】HSI
+✔ [17/21] HSI 完成 (status=failed)
+✔ 启动 worker [NFS] → 'NFS.log'
+ℹ   📁 by_index/NFS → 【success】NFS
+ℹ   📁 by_unit/NFS → 【success】NFS
+✔ [18/21] NFS 完成 (status=success)
+✔ 启动 worker [FSI] → 'FSI.log'
+ℹ 等待最后 3 个 worker…
+ℹ   📁 by_index/FSI → 【success】FSI
+ℹ   📁 by_unit/FSI → 【success】FSI
+✔ [19/21] FSI 完成 (status=success)
+
+── 轨迹预后批量汇总（21 指标） ──
+
+✔ 成功: 9
+✖ 失败: 9
+✔ 汇总表: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/Tables/Batch_summary_all_indices.csv'
+✔ prune_failed: deleted=28; kept_nested_success=0; dry_run=FALSE
+ℹ prune_novelty: 未启用（config$pubmed_novelty$enable 或 MEDICAL_BLOCKS_PRUNE_NOVELTY）
+✔ COPD trajectory batch 派发结束

@@ -1,0 +1,333 @@
+###############################################################################
+#  ml_dual_midterm.R — 双库 ML 指标 summary_results 自动出中期（NB004）
+#
+#  挂点：ml_finalize_index_summary_results 末尾（默认开；
+#        config$ml_batch$write_midterm=FALSE 或 MEDICAL_BLOCKS_AUTO_MIDTERM=0 可关）
+#  产出：summary_results/<客户>老师中期分析结果.pdf（白名单内，不进 reports/）
+###############################################################################
+
+#' 是否自动写中期 PDF
+ml_dual_midterm_enabled <- function(config = NULL) {
+  env <- Sys.getenv("MEDICAL_BLOCKS_AUTO_MIDTERM", unset = "")
+  if (identical(env, "0") || identical(tolower(env), "false")) return(FALSE)
+  bc <- config$ml_batch %||% list()
+  if (!is.null(bc$write_midterm)) return(isTRUE(bc$write_midterm))
+  pub <- config$pub %||% list()
+  if (!is.null(pub$write_midterm)) return(isTRUE(pub$write_midterm))
+  TRUE
+}
+
+.ml_dual_midterm_pick <- function(pats, pool) {
+  for (p in pats) {
+    hit <- pool[grepl(p, pool, ignore.case = TRUE, perl = TRUE)]
+    if (length(hit)) return(hit[[1L]])
+  }
+  NA_character_
+}
+
+.ml_dual_midterm_formula <- function(index_name) {
+  ix <- as.character(index_name)[1L]
+  if (identical(ix, "PHR")) return("PHR = 血小板计数 / HDL 胆固醇")
+  if (identical(ix, "HbA1c_HDL_C")) return("HbA1c/HDL-C = HbA1c（%）/ HDL（mg/dL）")
+  # 尝试复合指标库
+  if (exists(".composite_index_vars", inherits = TRUE) ||
+      exists("composite_index_vars", mode = "function")) {
+    # 兜底展示名
+  }
+  sprintf("%s（见 Methods_statistical_analysis.md 与复合指标公式库）",
+          gsub("_", "/", ix, fixed = TRUE))
+}
+
+#' 写项目信息 + 最小 content.json + 调 NB004 build → summary_results 中期 PDF
+ml_dual_write_midterm_report <- function(summary_root,
+                                         config = NULL,
+                                         index_name = NULL,
+                                         client = NULL,
+                                         no_date = TRUE,
+                                         outcome_lab = NULL,
+                                         datasets = NULL,
+                                         formula_txt = NULL) {
+  sr <- as.character(summary_root)[1L]
+  stopifnot(dir.exists(sr))
+  cfg <- config %||% list()
+  proj <- cfg$project %||% list()
+  if (is.null(client) || !nzchar(as.character(client)[1L])) {
+    client <- as.character(
+      proj$client %||% proj$customer %||% proj$老师 %||%
+        cfg$client %||% cfg$midterm_client %||% "客户"
+    )[1L]
+  }
+  client <- as.character(client)[1L]
+  if (!nzchar(client)) client <- "客户"
+
+  if (is.null(index_name) || !nzchar(as.character(index_name)[1L])) {
+    index_name <- basename(dirname(sr))
+    index_name <- sub("^\u3010success\u3011", "", index_name)
+    index_name <- sub("^【success】", "", index_name)
+  }
+  ix_raw <- as.character(index_name)[1L]
+  ix_lab <- if (exists("pipeline_display_label", mode = "function")) {
+    pipeline_display_label(ix_raw)
+  } else {
+    gsub("_", " ", ix_raw, fixed = TRUE)
+  }
+
+  if (is.null(outcome_lab) || !nzchar(as.character(outcome_lab)[1L])) {
+    outcome_lab <- as.character(
+      proj$disease %||% cfg$disease %||%
+        (cfg$outcome %||% list())$label %||% "结局"
+    )[1L]
+  }
+  outcome_lab <- as.character(outcome_lab)[1L]
+
+  if (is.null(datasets) || !nzchar(as.character(datasets)[1L])) {
+    db1 <- as.character((cfg$databases %||% list())$primary %||%
+                          cfg$primary_db %||% "NHANES")[1L]
+    db2 <- as.character((cfg$databases %||% list())$secondary %||%
+                          cfg$secondary_db %||% "KNHANES")[1L]
+    datasets <- paste(unique(c(db1, db2)), collapse = "、")
+  }
+  datasets <- as.character(datasets)[1L]
+
+  if (is.null(formula_txt) || !nzchar(as.character(formula_txt)[1L])) {
+    formula_txt <- .ml_dual_midterm_formula(ix_raw)
+  }
+  formula_txt <- as.character(formula_txt)[1L]
+
+  report_title <- sprintf(
+    "%s与%s的横断面关联与机器学习预测分析", ix_lab, outcome_lab
+  )
+  methods_lab <- "调查加权/普通 logistic、RCS、亚组森林、机器学习与 SHAP"
+
+  info_lines <- c(
+    sprintf("客户: %s", client),
+    sprintf("暴露指标: %s", ix_lab),
+    sprintf("结局: %s", outcome_lab),
+    sprintf("报告标题: %s", report_title),
+    "标题副题: 无",
+    "研究人群: 成年参与者（双库）",
+    sprintf("分析方法: %s", methods_lab),
+    sprintf("数据集: %s", datasets),
+    "类型: 中期分析结果",
+    sprintf("指标计算公式: %s", formula_txt),
+    if (isTRUE(no_date)) "分析日期: 无" else NULL,
+    if (isTRUE(no_date)) "日期: 无" else NULL,
+    ""
+  )
+  info_body <- paste(enc2utf8(as.character(info_lines)), collapse = "\n")
+  if (!grepl("\n$", info_body)) info_body <- paste0(info_body, "\n")
+  writeBin(charToRaw(info_body), file.path(sr, "项目信息-中期.md"))
+  writeBin(charToRaw(info_body), file.path(sr, "项目信息.md"))
+
+  tabs <- list.files(file.path(sr, "Tables"), pattern = "\\.xlsx$", full.names = FALSE)
+  pdf_dir <- file.path(sr, "Figures", "pdf")
+  figs <- if (dir.exists(pdf_dir)) {
+    list.files(pdf_dir, pattern = "\\.pdf$", full.names = FALSE)
+  } else {
+    list.files(file.path(sr, "Figures"), pattern = "\\.pdf$", full.names = FALSE)
+  }
+  if (!length(tabs) || !length(figs)) {
+    warning("ml_dual_write_midterm_report: Tables 或 Figures 为空，跳过中期: ", sr)
+    return(invisible(list(ok = FALSE, reason = "empty_assets")))
+  }
+
+  .tab <- function(...) {
+    hit <- .ml_dual_midterm_pick(c(...), tabs)
+    if (is.na(hit)) NA_character_ else file.path("Tables", hit)
+  }
+  .fig <- function(...) {
+    hit <- .ml_dual_midterm_pick(c(...), figs)
+    if (is.na(hit)) NA_character_ else file.path("Figures/pdf", hit)
+  }
+
+  t1a <- .tab("^Table 1-.*NHANES", "^Table 1\\.")
+  t1b <- .tab("^Table 1-.*(KNHANES|CHARLS|eICU|MIMIC)", "^Table 1-")
+  t2a <- .tab("^Table 2-.*NHANES", "^Table 2\\.")
+  t2b <- .tab("^Table 2-.*(KNHANES|CHARLS|eICU|MIMIC)", "^Table 2-")
+  f1 <- .fig("^Figure 1\\.")
+  f2 <- .fig("^Figure 2\\.")
+  f3 <- .fig("^Figure 3\\.")
+  f4 <- .fig("^Figure 4\\.")
+  f5 <- .fig("^Figure 5\\.")
+  fs1 <- .fig("^Figure S1\\.")
+
+  sec <- function(title, table = NULL, figure = NULL, caption = "", annotation = "", intro = NULL) {
+    out <- list(title = title, caption = caption, annotation = annotation)
+    if (!is.null(intro)) out$intro <- intro
+    if (!is.null(table) && !is.na(table)) out$table <- table
+    if (!is.null(figure) && !is.na(figure)) out$figure <- figure
+    out
+  }
+
+  chapters <- list(
+    list(
+      title = "研究背景与方法摘要",
+      intro = list(
+        sprintf(
+          "本分析在 %s 中评估 %s 与%s的横断面关联，并报告机器学习预测结果。数字以交付 Tables/Figures 为准。",
+          datasets, ix_lab, outcome_lab
+        ),
+        "主关联为分位 logistic；NHANES 侧调查加权时按 Methods 与表脚注。计算公式为："
+      ),
+      formula = formula_txt
+    )
+  )
+
+  body <- list()
+  if (!is.na(f1)) {
+    body[[length(body) + 1L]] <- sec(
+      "纳排流程", figure = f1, caption = "研究对象纳排流程",
+      annotation = "双库纳排见图面 Exclude 与终步人数；须与 Table 1 总体 N 对齐。"
+    )
+  }
+  if (!is.na(t1a)) {
+    body[[length(body) + 1L]] <- sec(
+      "主库基线", table = t1a, caption = "主库基线特征",
+      annotation = "按结局分层；加权表脚注口径以表内为准。"
+    )
+  }
+  if (!is.na(t1b) && !identical(t1b, t1a)) {
+    body[[length(body) + 1L]] <- sec(
+      "外验库基线", table = t1b, caption = "外验库基线特征",
+      annotation = "与主库同一变量集口径（Gate A）。"
+    )
+  }
+  if (!is.na(t2a)) {
+    body[[length(body) + 1L]] <- sec(
+      "主库关联", table = t2a, caption = "主库 logistic 关联",
+      annotation = "报告 Model 2 最高 vs 最低分位 OR（95%CI）与趋势 P；连续项见表内。"
+    )
+  }
+  if (!is.na(t2b) && !identical(t2b, t2a)) {
+    body[[length(body) + 1L]] <- sec(
+      "外验库关联", table = t2b, caption = "外验库 logistic 关联",
+      annotation = "与主库同 Model 结构；方向与显著性见表内。"
+    )
+  }
+  if (!is.na(f2)) {
+    body[[length(body) + 1L]] <- sec(
+      "RCS", figure = f2, caption = "限制性立方样条",
+      annotation = "图面 P 与竖线切点以 PDF 为准，并与 Table 2 连续项对照。"
+    )
+  }
+  if (!is.na(f5)) {
+    body[[length(body) + 1L]] <- sec(
+      "亚组森林", figure = f5, caption = "亚组森林图",
+      annotation = "双库拼图；最高 vs 最低分位；交互 P 见图面。"
+    )
+  }
+  if (!is.na(f3)) {
+    body[[length(body) + 1L]] <- sec(
+      "机器学习表现", figure = f3, caption = "机器学习综合表现",
+      annotation = "分库面板；AUC 等读图面数字，勿与关联 OR 混读。"
+    )
+  }
+  if (!is.na(f4)) {
+    body[[length(body) + 1L]] <- sec(
+      "SHAP", figure = f4, caption = "SHAP 解释",
+      annotation = "图题标明被解释算法；特征贡献以图面为准。"
+    )
+  }
+  if (!is.na(fs1)) {
+    body[[length(body) + 1L]] <- sec(
+      "LASSO", figure = fs1, caption = "LASSO 路径",
+      annotation = "特征筛选路径；超参见补充表。"
+    )
+  }
+  if (length(body)) {
+    chapters[[length(chapters) + 1L]] <- list(title = "主要结果", sections = body)
+  }
+  chapters[[length(chapters) + 1L]] <- list(
+    title = "主要结论",
+    intro = list(
+      sprintf("关联推断以 Table 2 Model 2 为准；机器学习见图面 AUC/校准。暴露为 %s，结局为 %s。", ix_lab, outcome_lab),
+      "本报告为中期分析结果，完整脚注与 Methods 见交付目录。"
+    )
+  )
+  # 未嵌入的附图一律已进 body；附表只列清单
+  s_tabs <- tabs[grepl("^Table S", tabs, ignore.case = TRUE)]
+  if (length(s_tabs)) {
+    items <- lapply(seq_along(s_tabs), function(i) {
+      list(
+        编号 = sub("\\..*$", "", s_tabs[[i]]),
+        类型 = "附表",
+        内容说明 = s_tabs[[i]]
+      )
+    })
+    chapters[[length(chapters) + 1L]] <- list(
+      title = "补充材料",
+      sections = list(list(
+        title = "附表清单",
+        intro = "附表完整内容见交付 Tables/；附图已嵌入上文。",
+        index_items = items,
+        caption = "附表清单"
+      ))
+    )
+  }
+
+  content <- list(
+    exclude_figures = list(),
+    abbreviations = list(
+      list(缩写词 = "OR", 对应英文 = "Odds Ratio", 对应中文 = "比值比", 单位 = ""),
+      list(缩写词 = "CI", 对应英文 = "Confidence Interval", 对应中文 = "置信区间", 单位 = ""),
+      list(缩写词 = "AUC", 对应英文 = "Area Under the ROC Curve", 对应中文 = "曲线下面积", 单位 = ""),
+      list(缩写词 = "RCS", 对应英文 = "Restricted Cubic Spline", 对应中文 = "限制性立方样条", 单位 = ""),
+      list(缩写词 = "SHAP", 对应英文 = "SHapley Additive exPlanations", 对应中文 = "Shapley 加性解释", 单位 = ""),
+      list(缩写词 = "MI", 对应英文 = "Multiple Imputation", 对应中文 = "多重插补", 单位 = "")
+    ),
+    chapters = chapters
+  )
+  cj <- file.path(sr, "content.json")
+  jsonlite::write_json(content, cj, auto_unbox = TRUE, pretty = TRUE)
+
+  eng <- file.path(
+    Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "."),
+    ".cursor/skills/Aiya-NB004-midterm-report/engine/build_report.py"
+  )
+  if (!file.exists(eng)) {
+    eng <- "/mnt/e/01block/01Block-new-Final/.cursor/skills/Aiya-NB004-midterm-report/engine/build_report.py"
+  }
+  if (!file.exists(eng)) {
+    warning("ml_dual midterm engine missing: ", eng)
+    return(invisible(list(ok = FALSE, reason = "no_engine")))
+  }
+  launcher <- file.path(
+    Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "."),
+    "python", "ckm_midterm_build.py"
+  )
+  if (!file.exists(launcher)) {
+    launcher <- "/mnt/e/01block/01Block-new-Final/python/ckm_midterm_build.py"
+  }
+  out_pdf <- file.path(sr, paste0(client, "老师中期分析结果.pdf"))
+  old_mid <- list.files(sr, pattern = "\u4e2d\u671f.*\\.pdf$", full.names = TRUE, ignore.case = TRUE)
+  if (length(old_mid)) unlink(old_mid, force = TRUE)
+
+  py <- Sys.which("python3")
+  if (!nzchar(py)) py <- Sys.which("python")
+  .run <- function(mode) {
+    old <- Sys.getenv(c(
+      "CKM_MIDTERM_ENGINE", "CKM_MIDTERM_PROJECT",
+      "CKM_MIDTERM_CONTENT", "CKM_MIDTERM_OUT"
+    ), unset = NA_character_)
+    on.exit({
+      for (nm in names(old)) {
+        if (is.na(old[[nm]])) Sys.unsetenv(nm) else do.call(Sys.setenv, setNames(list(old[[nm]]), nm))
+      }
+    }, add = TRUE)
+    Sys.setenv(
+      CKM_MIDTERM_ENGINE = eng,
+      CKM_MIDTERM_PROJECT = sr,
+      CKM_MIDTERM_CONTENT = cj,
+      CKM_MIDTERM_OUT = out_pdf
+    )
+    system2(py, c(launcher, mode), stdout = TRUE, stderr = TRUE)
+  }
+  try(.run("inspect"), silent = TRUE)
+  st <- .run("build")
+  ok <- file.exists(out_pdf)
+  if (requireNamespace("cli", quietly = TRUE)) {
+    if (ok) cli::cli_alert_success("ML 中期 PDF -> {out_pdf}")
+    else cli::cli_alert_warning("ML 中期失败: {paste(utils::tail(st, 12), collapse = ' | ')}")
+  }
+  invisible(list(ok = ok, pdf = out_pdf, log = st))
+}

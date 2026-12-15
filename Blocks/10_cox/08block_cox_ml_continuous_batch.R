@@ -434,8 +434,34 @@ block_cox_ml_continuous_batch <- function(ctx, ...) {
   ctx$results$cox_ml_continuous_batch_features <- ok_feats
   ctx$results$cox_ml_continuous_model1 <- model1
   ctx$results$cox_ml_continuous_model2_pool <- ml_pool
+  ## 权威路径戳：remirror / finalize 必须认此文件，禁止同目录「mtime 更新的旧轮 Table N」冒充
+  ctx$results$cox_ml_continuous_batch_path <- pub$filepath
+  ctx$results$cox_ml_continuous_batch_title <- pub$title
+  .meta <- list(
+    path = pub$filepath,
+    title = pub$title,
+    features = ok_feats,
+    method = method,
+    exported_at = as.character(Sys.time())
+  )
+  .meta_path <- file.path(tbl_dir, "cox_ml_continuous_batch_meta.rds")
+  tryCatch(saveRDS(.meta, .meta_path), error = function(e) invisible(NULL))
+  ## 导出后断言每个连续特征分位块完整（防后续脚注外科误删）
+  if (exists("pub_xlsx_assert_cox_quartile_sections", mode = "function")) {
+    tryCatch(
+      pub_xlsx_assert_cox_quartile_sections(
+        pub$filepath,
+        features = gsub("_", " ", ok_feats, fixed = TRUE)
+      ),
+      error = function(e) {
+        ## 展示名可能与段标题不完全一致时，至少断言现有 groups 块
+        pub_xlsx_assert_cox_quartile_sections(pub$filepath, features = NULL)
+        cli::cli_alert_warning("cox_ml_continuous_batch: 特征名断言放宽 — {e$message}")
+      }
+    )
+  }
   cli::cli_alert_success(
-    "cox_ml_continuous_batch: 已导出 {length(ok_feats)} 个连续特征的 Cox 表（{paste(ok_feats, collapse = ', ')}）。"
+    "cox_ml_continuous_batch: 已导出 {length(ok_feats)} 个连续特征的 Cox 表（{paste(ok_feats, collapse = ', ')}）→ {basename(pub$filepath)}。"
   )
   ctx
 }

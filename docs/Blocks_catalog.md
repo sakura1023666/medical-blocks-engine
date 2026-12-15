@@ -1,6 +1,6 @@
 # Blocks 选型目录（写 config 用）
 
-> 生成/同步：`python3 scripts/update_blocks_catalog.py`  ·  日期：2026-12-14  ·  register_block 数：617
+> 生成/同步：`python3 scripts/update_blocks_catalog.py`  ·  日期：2026-12-15  ·  register_block 数：617
 
 分工：`docs/block操作手册.md` = 怎么跑研究；本文件 = **选哪个 block / 改哪些 config 键**；`docs/block_catalog/` = 程序员 search_blocks 只读导出（另一套）。
 
@@ -107,7 +107,7 @@
 | `07_multivariate` | 8 | `multivariate_covariate_resolve`, `multivariate_incidence_binary`, `multivariate_incidence_harmonized`, `multivariate_incidence_multiclass`, `multivariate_nhanes`, `multivariate_nhanes_harmonized`, `multivariate_prognosis`, `multivariate_prognosis_harmonized` |
 | `08_vif` | 5 | `multicollinearity`, `multicollinearity_final`, `multicollinearity_nhanes_final`, `multicollinearity_nhanes_screen`, `multicollinearity_screen` |
 | `09_correlation` | 2 | `correlation`, `correlation_biomarker_grid` |
-| `10_cox` | 19 | `cox_allcause_sensitivity`, `cox_binary`, `cox_extreme_category_contrast`, `cox_frailty_baseline`, `cox_interaction`, `cox_mixed_effects`, `cox_ml_continuous_batch`, `cox_multi_horizon`, …(+11) |
+| `10_cox` | 20 | `cox_allcause_sensitivity`, `cox_binary`, `cox_extreme_category_contrast`, `cox_frailty_baseline`, `cox_interaction`, `cox_mixed_effects`, `cox_ml_continuous_batch`, `cox_multi_horizon`, …(+12) |
 | `11_logistic` | 29 | `logistic_binary_clogit`, `logistic_binary_glm`, `logistic_binary_glm_rcs`, `logistic_binary_iptw_weighted`, `logistic_binary_nhanes_weighted`, `logistic_binary_nhanes_weighted_rcs`, `logistic_environment_glm`, `logistic_nomogram`, …(+21) |
 | `12_obj` | 1 | `obj` |
 | `13_roc` | 4 | `ROC`, `clinical_threshold_dca`, `horizon_roc_youden`, `simple_ROC` |
@@ -115,7 +115,7 @@
 | `15_rcs` | 9 | `rcs_after_analysis_filter`, `rcs_incidence`, `rcs_iptw_weighted`, `rcs_nhanes`, `rcs_ns_continuous`, `rcs_ns_exposure`, `rcs_prognosis`, `rcs_prognosis_by_group`, …(+1) |
 | `16_weightcox` | 4 | `segmented_cox_binary`, `segmented_cox_quartile`, `segmented_cox_quintile`, `segmented_cox_tertile` |
 | `17_shap` | 3 | `shap`, `shap_dl_mlp`, `shap_glm` |
-| `18_subgroup` | 14 | `subgroup_cox_basic`, `subgroup_cox_binary_strata`, `subgroup_cox_extended`, `subgroup_cox_strata`, `subgroup_environment_or`, `subgroup_incidence`, `subgroup_incidence_continuous`, `subgroup_incidence_diff_by_db`, …(+6) |
+| `18_subgroup` | 15 | `subgroup_cox_basic`, `subgroup_cox_binary_strata`, `subgroup_cox_extended`, `subgroup_cox_strata`, `subgroup_environment_or`, `subgroup_incidence`, `subgroup_incidence_continuous`, `subgroup_incidence_diff_by_db`, …(+7) |
 | `19_feature_selection` | 11 | `feature_selection_bagged_trees`, `feature_selection_bayesian`, `feature_selection_boruta`, `feature_selection_consensus`, `feature_selection_entropy_stepwise`, `feature_selection_lasso`, `feature_selection_lasso_cox`, `feature_selection_lvq`, …(+3) |
 | `20_mediation` | 19 | `bayesian_mediation_horizon`, `mediation_bootstrap_ci`, `mediation_chain_bootstrap`, `mediation_chain_cox`, `mediation_cox_chain`, `mediation_ers_environment`, `mediation_incidence`, `mediation_longitudinal`, …(+11) |
 | `21_train_validation` | 1 | `train_validation` |
@@ -123,7 +123,7 @@
 | `23_ml_performance` | 1 | `performance_ml` |
 | `24_ml_dual` | 11 | `ml_assoc_bundle`, `ml_assoc_covariate_resolve`, `ml_eval_external`, `ml_feature_selection_bundle`, `ml_id_deduplicate`, `ml_inherit_primary_features`, `ml_logistic_multi_index_bundle`, `ml_models_bundle`, …(+3) |
 | `25_shiny` | 2 | `shiny_dynnom`, `shiny_ml_app` |
-| `26_trajectory` | 33 | `cftraj_lcmm_episodic`, `cftraj_lcmm_fit`, `competing_lmm_trajectory`, `competing_trajectory_cluster`, `kmeans_elbow_bivar`, `kmeans_trajectory_panels`, `multimorbidity_kml3d_trajectory`, `trajectory_baseline_by_class`, …(+25) |
+| `26_trajectory` | 35 | `cftraj_lcmm_episodic`, `cftraj_lcmm_fit`, `competing_lmm_trajectory`, `competing_trajectory_cluster`, `kmeans_elbow_bivar`, `kmeans_trajectory_panels`, `multimorbidity_kml3d_trajectory`, `tj_data_ingest`, …(+27) |
 | `27_KM` | 6 | `km_binary`, `km_by_treatment`, `km_chemo_treatment_strata`, `km_continuous_router`, `km_frailty_strata`, `km_strata` |
 | `28_plot` | 3 | `forest_or_subgroup`, `plot_cutoff`, `plot_histogram` |
 | `29_chord_diagram` | 1 | `chord_diagram` |
@@ -133,14 +133,14 @@
 | `33_composite_risk` | 2 | `composite_risk_cox`, `composite_risk_cox_lp` |
 | `34_IPTW` | 6 | `iptw_association`, `iptw_balance`, `ipw_overlap_weights`, `ipw_subgroup_km_pub`, `ipw_surv_calibration_roc`, `ipw_weighted_km_pub` |
 | `36_capability` | 1 | `sensitivity_scenarios` |
-| `36_sensitivity` | 3 | `sensitivity_admin_horizon_cox`, `sensitivity_exclude_early_death_cox`, `sensitivity_multi_scenario_cox` |
+| `36_sensitivity` | 4 | `sensitivity_admin_horizon_cox`, `sensitivity_exclude_early_death_cox`, `sensitivity_multi_scenario_cox`, `tj_sensitivity` |
 | `43_dynamic_causal` | 6 | `dynamic_causal_analysis_filter`, `dynamic_causal_cox_baseline`, `dynamic_causal_cox_total`, `dynamic_causal_index_compute`, `dynamic_causal_meta_merge`, `dynamic_causal_rcs_change` |
 | `44_multimorbidity` | 12 | `multimorbidity_baseline_category`, `multimorbidity_cognition_zscore`, `multimorbidity_define_exposures`, `multimorbidity_empirical_transition`, `multimorbidity_gee_cognition`, `multimorbidity_gee_interaction`, `multimorbidity_gee_stratified`, `multimorbidity_gee_trajectory`, …(+4) |
 | `45_multimodal` | 3 | `multimodal_dl_shap`, `multimodal_early_fusion`, `multimodal_omics_preprocess` |
 | `50_complex_network` | 16 | `clhls_bridge`, `clhls_centrality`, `clhls_network`, `clhls_network_pub`, `clhls_sex`, `clhls_sex_nct`, `clhls_stability`, `clhls_weighted`, …(+8) |
 | `51_bayesian_comorbidity` | 7 | `bayesian_bodn`, `bayesian_body_clock`, `bayesian_bsc_aging`, `bayesian_bsc_clocks`, `bayesian_health_octo_suite`, `bayesian_outcome_validate`, `bayesian_roc_calibration` |
 | `54_cross_lagged` | 21 | `cross_lagged_biomarker_cor`, `cross_lagged_change_logistic`, `cross_lagged_corr_table`, `cross_lagged_country_year_bar`, `cross_lagged_cox_frailty`, `cross_lagged_fi_compute`, `cross_lagged_fig1_group`, `cross_lagged_forest_or`, …(+13) |
-| `55_competing_risk_full` | 16 | `competing_baseline_quartile`, `competing_baseline_trajectory`, `competing_cif_plot`, `competing_cox_sensitivity`, `competing_finegray`, `competing_flowchart`, `competing_index_exposure`, `competing_mixed_cox`, …(+8) |
+| `55_competing_risk_full` | 17 | `competing_baseline_quartile`, `competing_baseline_trajectory`, `competing_cif_plot`, `competing_cox_sensitivity`, `competing_finegray`, `competing_flowchart`, `competing_index_exposure`, `competing_mixed_cox`, …(+9) |
 | `56_ai_clinical_eval` | 9 | `ai_cases_prepare`, `ai_guideline_audit`, `ai_lab_interpret`, `ai_llm_evaluate`, `ai_llm_multimodel`, `ai_multiround_sim`, `ai_order_robustness`, `ai_reader_comparison`, …(+1) |
 | `57_crm` | 14 | `crm_cox_mortality`, `crm_gout_strata`, `crm_mr_figures`, `crm_multivariate_prognosis`, `crm_nhanes_baseline_weighted`, `crm_nhanes_cox_pub`, `crm_nhanes_derive`, `crm_nhanes_km_pub`, …(+6) |
 | `57_dual_incidence_mr_full` | 5 | `mr_egger_presso`, `mr_pleiotropy`, `mr_sensitivity`, `mr_snp_screen`, `mr_twosample` |
@@ -178,9 +178,9 @@
 | `78_database_pooling_full` | 9 | `dbpool_batch_finalize`, `dbpool_cohort_ingest`, `dbpool_labels`, `dbpool_metrics`, `dbpool_preprocess`, `dbpool_pub_figures`, `dbpool_pub_tables`, `dbpool_split`, …(+1) |
 | `79_sleep_dyslipid` | 2 | `sleep_duration_range`, `sleep_dyslipid_cohort` |
 | `81_clhls_symptom_network_full` | 1 | `clhls_symptom_ingest` |
-| `82_trajectory_incidence_joint` | 8 | `tj_cox_rubin`, `tj_data_ingest`, `tj_finegray_rubin`, `tj_gbmtm_fit`, `tj_lit_export`, `tj_pub_export`, `tj_sensitivity`, `tj_subgroup` |
 | `83_latent_profile` | 2 | `latent_profile_domain_profiles`, `latent_profile_tidylpa` |
 | `84_dag` | 1 | `dag_minimal_adjust` |
+| `85_pub_export` | 2 | `tj_lit_export`, `tj_pub_export` |
 | `bkmr` | 2 | `bkmr_analysis`, `bkmr_fit` |
 | `descriptive` | 2 | `environment_characteristics`, `voc_correlation` |
 | `glm` | 2 | `ers_elastic_net`, `glm_environment_quartile` |
@@ -1135,6 +1135,11 @@
 - config 节: `config$prognosis_v2`
 - 回读: `Blocks/10_cox/10block_survival_fixed_horizon.R` 文件头注释
 
+#### `tj_cox_rubin`
+- 路径: `Blocks/10_cox/19block_cox_trajectory_class_rubin.R`
+- 用途: ##############################################################################
+- 回读: `Blocks/10_cox/19block_cox_trajectory_class_rubin.R` 文件头注释
+
 
 ### `11_logistic/`
 
@@ -1580,6 +1585,11 @@
 - 写出: ctx$results$subgroup_treatment_forest, subgroup_treatment_ref, subgroup_treatment_vars
 - config 节: `config$subgroup_treatment_forest`, `config$survival`
 - 回读: `Blocks/18_subgroup/07block_subgroup_treatment_forest.R` 文件头注释
+
+#### `tj_subgroup`
+- 路径: `Blocks/18_subgroup/16block_subgroup_trajectory_class.R`
+- 用途: ##############################################################################
+- 回读: `Blocks/18_subgroup/16block_subgroup_trajectory_class.R` 文件头注释
 
 #### `unsupervised_clustering_table`
 - 路径: `Blocks/18_subgroup/06block_subgroup_unsupervised_clustering.R`
@@ -2155,6 +2165,28 @@
 - 用途: ##############################################################################
 - 回读: `Blocks/26_trajectory/27block_trajectory_kml3d.R` 文件头注释
 
+#### `tj_data_ingest`
+- 路径: `Blocks/26_trajectory/34block_trajectory_joint_ingest.R`
+- 用途: ##############################################################################
+- config 节: `config$data`, `config$joint_trajectory`
+- 头部配置摘录:
+
+```r
+joint_trajectory = list(
+  id_column         = "id",
+  waves             = c(2, 4, 6),            # 轨迹测量波
+  index_pairs       = list(                  # 体系（联合轨迹对）
+    BMI_TyG   = c("TyG", "BMI"),
+    WHtR_TyG  = c("TyG", "WHtR")
+  ),
+```
+- 回读: `Blocks/26_trajectory/34block_trajectory_joint_ingest.R` 文件头注释
+
+#### `tj_gbmtm_fit`
+- 路径: `Blocks/26_trajectory/33block_trajectory_gbmtm_fit.R`
+- 用途: ##############################################################################
+- 回读: `Blocks/26_trajectory/33block_trajectory_gbmtm_fit.R` 文件头注释
+
 #### `trajectory_baseline_by_class`
 - 路径: `Blocks/26_trajectory/21block_trajectory_baseline_by_class.R`
 - 用途: ##############################################################################
@@ -2508,6 +2540,12 @@
 - 路径: `Blocks/36_sensitivity/02block_sensitivity_multi_scenario_cox.R`
 - 用途: ##############################################################################
 - 回读: `Blocks/36_sensitivity/02block_sensitivity_multi_scenario_cox.R` 文件头注释
+
+#### `tj_sensitivity`
+- 路径: `Blocks/36_sensitivity/05block_sensitivity_trajectory_class.R`
+- 用途: ##############################################################################
+- config 节: `config$joint_trajectory`
+- 回读: `Blocks/36_sensitivity/05block_sensitivity_trajectory_class.R` 文件头注释
 
 
 ### `43_dynamic_causal/`
@@ -2948,6 +2986,23 @@
 - 路径: `Blocks/55_competing_risk_full/01block_competing_tyg_compute.R`
 - 用途: ##############################################################################
 - 回读: `Blocks/55_competing_risk_full/01block_competing_tyg_compute.R` 文件头注释
+
+#### `tj_finegray_rubin`
+- 路径: `Blocks/55_competing_risk_full/21block_competing_trajectory_class_fg.R`
+- 用途: ##############################################################################
+- 头部配置摘录:
+
+```r
+joint_trajectory = list(
+  competing_risk = list(
+    enable = TRUE,
+    cause = 1L,                      # fstatus 中主事件编码（crr failcode）
+    cencode = 0L,                    # 删失编码
+    death_cause = 2L,                # 竞争事件编码（默认 2=死亡；多死因用向量）
+    event_col_overrides = list()     # 可选：结局名 -> c(event,cause编码) 覆盖
+  ),
+```
+- 回读: `Blocks/55_competing_risk_full/21block_competing_trajectory_class_fg.R` 文件头注释
 
 
 ### `56_ai_clinical_eval/`
@@ -4272,75 +4327,6 @@
 - 回读: `Blocks/81_clhls_symptom_network_full/01block_clhls_symptom_ingest.R` 文件头注释
 
 
-### `82_trajectory_incidence_joint/`
-
-#### `tj_cox_rubin`
-- 路径: `Blocks/82_trajectory_incidence_joint/03block_tj_cox_rubin.R`
-- 用途: ##############################################################################
-- 回读: `Blocks/82_trajectory_incidence_joint/03block_tj_cox_rubin.R` 文件头注释
-
-#### `tj_data_ingest`
-- 路径: `Blocks/82_trajectory_incidence_joint/01block_tj_data_ingest.R`
-- 用途: ##############################################################################
-- config 节: `config$data`, `config$joint_trajectory`
-- 头部配置摘录:
-
-```r
-joint_trajectory = list(
-  id_column         = "id",
-  waves             = c(2, 4, 6),            # 轨迹测量波
-  index_pairs       = list(                  # 体系（联合轨迹对）
-    BMI_TyG   = c("TyG", "BMI"),
-    WHtR_TyG  = c("TyG", "WHtR")
-  ),
-```
-- 回读: `Blocks/82_trajectory_incidence_joint/01block_tj_data_ingest.R` 文件头注释
-
-#### `tj_finegray_rubin`
-- 路径: `Blocks/82_trajectory_incidence_joint/07block_tj_finegray_rubin.R`
-- 用途: ##############################################################################
-- 头部配置摘录:
-
-```r
-joint_trajectory = list(
-  competing_risk = list(
-    enable = TRUE,
-    cause = 1L,                      # fstatus 中主事件编码（crr failcode）
-    cencode = 0L,                    # 删失编码
-    death_cause = 2L,                # 竞争事件编码（默认 2=死亡；多死因用向量）
-    event_col_overrides = list()     # 可选：结局名 -> c(event,cause编码) 覆盖
-  ),
-```
-- 回读: `Blocks/82_trajectory_incidence_joint/07block_tj_finegray_rubin.R` 文件头注释
-
-#### `tj_gbmtm_fit`
-- 路径: `Blocks/82_trajectory_incidence_joint/02block_tj_gbmtm_fit.R`
-- 用途: ##############################################################################
-- 回读: `Blocks/82_trajectory_incidence_joint/02block_tj_gbmtm_fit.R` 文件头注释
-
-#### `tj_lit_export`
-- 路径: `Blocks/82_trajectory_incidence_joint/08block_tj_lit_export.R`
-- 用途: ##############################################################################
-- config 节: `config$joint_trajectory`
-- 回读: `Blocks/82_trajectory_incidence_joint/08block_tj_lit_export.R` 文件头注释
-
-#### `tj_pub_export`
-- 路径: `Blocks/82_trajectory_incidence_joint/06block_tj_pub_export.R`
-- 用途: ##############################################################################
-- 回读: `Blocks/82_trajectory_incidence_joint/06block_tj_pub_export.R` 文件头注释
-
-#### `tj_sensitivity`
-- 路径: `Blocks/82_trajectory_incidence_joint/05block_tj_sensitivity.R`
-- 用途: ##############################################################################
-- config 节: `config$joint_trajectory`
-- 回读: `Blocks/82_trajectory_incidence_joint/05block_tj_sensitivity.R` 文件头注释
-
-#### `tj_subgroup`
-- 路径: `Blocks/82_trajectory_incidence_joint/04block_tj_subgroup.R`
-- 用途: ##############################################################################
-- 回读: `Blocks/82_trajectory_incidence_joint/04block_tj_subgroup.R` 文件头注释
-
-
 ### `83_latent_profile/`
 
 #### `latent_profile_domain_profiles`
@@ -4364,6 +4350,20 @@ joint_trajectory = list(
 - 典型位置: univariate_* → multicollinearity_screen → dag_minimal_adjust →
 - config 节: `config$dag_minimal_adjust`
 - 回读: `Blocks/84_dag/01block_dag_minimal_adjust.R` 文件头注释
+
+
+### `85_pub_export/`
+
+#### `tj_lit_export`
+- 路径: `Blocks/85_pub_export/02block_tj_lit_export.R`
+- 用途: ##############################################################################
+- config 节: `config$joint_trajectory`
+- 回读: `Blocks/85_pub_export/02block_tj_lit_export.R` 文件头注释
+
+#### `tj_pub_export`
+- 路径: `Blocks/85_pub_export/01block_tj_pub_export.R`
+- 用途: ##############################################################################
+- 回读: `Blocks/85_pub_export/01block_tj_pub_export.R` 文件头注释
 
 
 ### `bkmr/`

@@ -1,0 +1,40 @@
+loaded R/pub_delivery_prune.R
+ℹ Fig1: 调用 redraw_fcimb_fig1_trajectory.R（Sodium）
+ℹ Fig2: 调用 redraw_fcimb_fig2_landmark_km.R（Sodium）
+[1] TRUE
+[1] TRUE
+! Fig5 PAMM 缺失，回退个体动态预测
+[1] FALSE
+! Fig6 PAMM 缺失，回退亚组森林
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] TRUE
+[1] TRUE
+[1] TRUE
+[1] TRUE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+ℹ protect-tables：跳过引擎表汇集，保留 summary_results/Tables 现有 xlsx
+loaded R/pub_delivery_prune.R
+ℹ 已清空旧发表图导出 9 个: 'Figures'
+✔ 发表图已落入 pdf/image_information: 9 张
+✖ 发表图格式仍不完整: missing_png=0, missing_tiff=0, bad_dpi=0, bad_pdf_geometry=0, bad_pdf_raster=2, stale_raster=0 (require>=600), flat=0; raster_required=FALSE
+ℹ pub_xlsx_scrub_display.py: Table S9. Associations between Sodium exposure metrics and in-hospital mortality in the derivation cohort.xlsx	edits=0	fonts=22 | TOTAL_EDITS	0 | TIMES_FONT_EDITS	259
+ℹ 三线表强制闸门: 14 张 xlsx 已对齐 booktabs 三线
+Registered S3 method overwritten by 'lme4':
+  method           from
+  na.action.merMod car 
+✔ 交付修剪: 移出 3 项 -> /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results_delivery_workspace/20261204_100715
+Warning messages:
+1: In system2(py, c(launcher, mode), stdout = TRUE, stderr = TRUE) :
+  running command ''/usr/bin/python3' /mnt/e/01block/01Block-new-Final/python/ckm_midterm_build.py build 2>&1' had status 1
+2: In trajectory_fcimb_write_midterm_report(sr, index_lab = index_lab,  :
+  midterm build failed: 以下图文件未被 content.json 任何 section 的 figure 字段引用——规则要求所有图(含 Figure S 系列)全部插入报告正文,请补齐后重跑:
+  Figures/pdf/Figure S3. PAMM time-varying Log HR surface.pdf
+  Figures/pdf/Figure S12. Missing value overview.pdf
+✔ summary_results → '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results'
+ℹ Figures: 9 | Tables: 14

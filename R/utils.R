@@ -4906,6 +4906,23 @@ resolve_plot_font_family <- function(preferred = "Times New Roman") {
         grDevices::dev.off()
       })
       if (!isTRUE(file.info(tmp)$size > 1500)) return(FALSE)
+      ## 实测嵌入字体名必须与请求族一致：cairo 缺字时静默替身默认 sans（Windows 上
+      ## 常落 Arial），旧探测只看文件大小放行 → 发表 PDF 字体违约（22 实证）。
+      ## pdftools 可用时逐一核对 /BaseFont；别名族（serif/sans/mono）合法映射，跳过此检。
+      if (!tolower(ff) %in% c("serif", "sans", "mono") &&
+          requireNamespace("pdftools", quietly = TRUE)) {
+        emb <- tryCatch(
+          unique(as.character(pdftools::pdf_fonts(tmp)$name)),
+          error = function(e) character(0)
+        )
+        if (length(emb)) {
+          core <- tolower(gsub("[^A-Za-z0-9]", "", ff))
+          hit <- any(vapply(emb, function(nm) {
+            grepl(core, tolower(gsub("[^A-Za-z0-9]", "", nm)), fixed = TRUE)
+          }, logical(1)))
+          if (!hit) return(FALSE)
+        }
+      }
       if (exists("pub_pdf_has_unsafe_cjk_font", mode = "function")) {
         if (isTRUE(pub_pdf_has_unsafe_cjk_font(tmp))) return(FALSE)
       } else {
@@ -4926,10 +4943,19 @@ resolve_plot_font_family <- function(preferred = "Times New Roman") {
     ## 禁止裸 "Times"：Windows→Arial；中文 Linux→Noto CJK（Adobe 打不开）
     ## 拉丁衬线优先 Liberation/DejaVu，Times New Roman 放后
     cairo_cands <- if (times_like) {
-      c(
-        "Liberation Serif", "DejaVu Serif", "FreeSerif", "Nimbus Roman",
-        "Times New Roman", "serif"
-      )
+      ## Windows 原生 TNR 必须首位：Liberation/DejaVu 在 Windows 常缺字，
+      ## cairo 静默替身 Arial（旧序实证）；Linux 仍优先 Liberation（度量兼容 Times）。
+      if (identical(.Platform$OS.type, "windows")) {
+        c(
+          "Times New Roman", "Liberation Serif", "DejaVu Serif",
+          "FreeSerif", "Nimbus Roman", "serif"
+        )
+      } else {
+        c(
+          "Liberation Serif", "DejaVu Serif", "FreeSerif", "Nimbus Roman",
+          "Times New Roman", "serif"
+        )
+      }
     } else {
       c(pref0, "Liberation Serif", "DejaVu Serif", "serif")
     }

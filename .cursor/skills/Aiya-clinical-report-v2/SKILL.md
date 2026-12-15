@@ -25,6 +25,9 @@ description: >-
 - **表号**：补充表/图文件名与题名**禁止**字母后缀（`S16b`、`2B` 等）；冲突只向下整数顺延；不得两张同号主表。
 - **全文**：中英 docx 必须是 Intro–Methods–Results–Discussion–Refs 投稿级全文，**禁止**摘要短稿交差；出包前 `wc -m` 抽检（中文正文经验 ≥6000 汉字、英文 ≥10000 字符量级）。
 - 交付前：`资料03` 对 `S*b`/`2B` 的 grep 必须为空；字数不够 → 重写再 `md2docx`，不得进 12/交客户。
+- **一次达标总门控（2026-12-15；802）**：宣称可交付前必跑  
+  `python Project_files/check_clinical_report_p6_gate.py --project "<34项目根>"`（镜像 `run/pub/check_clinical_report_p6_gate.py`）退出码 0；规则见 `clinical_report_p6_gate.mdc`。覆盖包结构、**EN Title Page 417 字段**、TRIPOD 非空壳、10b A–G、第13步实质、EN/CN 补充表引用覆盖实体等。
+- **版式母本铁律（2026-12-15 二次裁定）**：**gate PASS ≠ 可交付**。必须对开 `417 …/园&园老师-交付-ELSA` 实核 Title Page（Running head + to be inserted + Summary + Trial registration）与 Figure 1（Exclude 在两主框正中）；禁止 Running title / [[CONFIRM]] / Exclude 贴上框仍交差。
 
 ---
 
@@ -63,7 +66,7 @@ description: >-
 | 步 | 产物（最低） | 放行条件 |
 |---|---|---|
 | **1** | `01方法与纳排.md`（六节）+ 开工判型入 changelog | 无模板残留；结局作者口径；统计参数写实 |
-| **2** | `第2步_统计审查与图表审计报告.md` + `Numbers_Master.md` + 补全后的 01 | **P0=0**（本仓库口径：独立 GLM 闭环到清零；API 坏才停） |
+| **2** | `第2步_…审计报告.md` + `Numbers_Master` + **`第2步_R*增量复审_*.md`（最新轮 P0=0）** + 补全后的 01 | **修→独立复审→再修** 直到复审件 P0=0；`check_step2_p0_reaudit.py` PASS；禁止只凭闭环记录放行（API 坏才停） |
 | **2B** | `Figures/png`+`tiff` 600dpi + `work/figures_1B_manifest_*.txt` | 退出码0；与 pdf 同名；tiff=LZW |
 | **3** | `交付报告/第3步_文献检索与证据整理.md` + `参考文献库.nbib` | C5=案例 PMID 必引；**正文 References 硬下限 ≥10 篇**（用户 2026-12-14；Intro+Discussion 须按 Claim 筛真相关，禁只留定义/数据源壳）；池可导 EndNote |
 | **4** | `第4步_论证骨架.md` | 判型一致 |
@@ -122,12 +125,17 @@ description: >-
 ```
 [ ] 已读 `/p6/`（或同源 md）本步节 + 本 SKILL
 [ ] 第1步 01方法与纳排.md 在
-[ ] 第2步 P0=0 + Numbers_Master
+[ ] 第2步 P0=0 + Numbers_Master + **最新 R* 复审落盘且门控 PASS**
+[ ] P0 清零后已重跑受影响下游（至少 md2docx/资料01；表图变过则含 2B）
 [ ] 2B png/tiff 与 pdf 对齐
 [ ] 第3步 nbib 多条 + C5 案例 PMID；非仅1条
 [ ] 第6步 列表↔正文双向；PMID 真实
 [ ] 11.9 delivery-qc 零 FAIL
-[ ] 12 包结构=母本/417；资料05无说明件；资料06英文全题
+[ ] 12 包结构=母本/417；资料05无说明件；资料06英文全题；**无自创资料目录/根 Methods_***
+[ ] `check_clinical_report_p6_gate.py --project …` **PASS**
+[ ] **对开 417**：EN Title Page 八要素一致；无 Running title / [[CONFIRM]]
+[ ] **Figure 1**：Exclude 在两主框正中间隙（引擎 CONSORT）；肉眼/raster 已核
+[ ] 10b 含 A–G 证据且总评 PASS；第13步非薄 stub（含 P0/P1/P2 表 + 相对417版式）
 [ ] 13/14 落盘；交付≠发送
 [ ] 133 `summary_results` 仅白名单七项（含 Data/项目信息/中期）；无 reports/案例 PDF/交付包
 [ ] 分析侧 P0 已在 133 修完并经 34 复审清零
@@ -145,6 +153,7 @@ description: >-
 - 资料05 塞 README / 项目说明 / 混放非基线结局
 - 11.9 FAIL「已登记」后直接 12
 - 第12步不 md5 校验就删源；或自创目录结构
+- gate PASS / 账本 complete，但 Title Page 未对标 417 或 Fig1 Exclude 重叠仍说可交付
 - 分析 P0 只改 34 不回 133 真源
 - `summary_results` 残留 reports / Numbers_Master / 案例 PDF / 交付包
 - 把客户交付包整包回传 133 课题根（包只留 34）

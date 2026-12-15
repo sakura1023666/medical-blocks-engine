@@ -1,0 +1,25 @@
+# Block 按方法归位（禁止套路目录当源码家）
+
+## 铁律
+
+1. **`Blocks/` 只按统计/工程方法分夹**（如 `10_cox`、`26_trajectory`、`55_competing_risk`、`85_pub_export`）。
+2. **套路**（一篇文献的完整分析链）放在：
+   - `Decisiontree/decision_tree_<routine>.md`
+   - `configs/templates/config_<routine>*.R`
+   - `run/<routine>/`
+   由 `pipeline$blocks` **串接**已有方法块；**禁止**再建 `Blocks/82_某病_某套路/`、`Blocks/69_ipw_糖尿病卒中_full/` 这类「整条流水线文件夹」作为正式源。
+3. **新方法块**：放入对应方法夹，文件名在该夹现有最大序号后接着排；`register_block` 名保持可复用语义（勿带病种前缀，除非真是病种特异且无法泛化）。
+4. **写新 block 前**须用户确认；确认后不得只为单篇文献开「套路号」目录堆源码。
+5. 历史误放在套路目录的源码：迁到方法夹后，旧路径可留 **薄 redirect**；`pipeline_block_sources` 必须指向正式路径。
+
+## 反例（禁止）
+
+- `Blocks/82_trajectory_incidence_joint/02block_tj_gbmtm_fit.R` 当正式 GBMTM 源（已迁 `26_trajectory/`）
+- 新建 `Blocks/86_pe_aspirin_joint_traj/` 再拷一套 Cox/亚组
+- 在 `*_full` / 病种名文件夹里改方法逻辑却不回写 `10_cox` / `26_trajectory` 等方法夹
+
+## 检查
+
+- [ ] 正式路径 ∈ 方法夹；套路目录若存在仅为 redirect/README
+- [ ] `pipeline_block_sources` 无指向「仅 redirect」以外的套路堆源
+- [ ] catalog 已 `python3 scripts/update_blocks_catalog.py`

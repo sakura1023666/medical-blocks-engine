@@ -446,13 +446,13 @@ circos.trackPlotRegion(track.index = 1, panel.fun = function(x, y) {
   xlim <- get.cell.meta.data("xlim")
   ylim <- get.cell.meta.data("ylim")
   sector <- get.cell.meta.data("sector.index")
-  circos.text(mean(xlim), ylim[1] + 0.12, sector,
-              facing = "clockwise", niceFacing = TRUE, adj = c(0, 0.5), cex = 0.32)
+  circos.text(mean(xlim), ylim[1] + 0.18, sector,
+              facing = "clockwise", niceFacing = TRUE, adj = c(0, 0.5), cex = 0.48)
 }, bg.border = NA)
 lgd <- Legend(
   labels = unique(fam_h),
   legend_gp = grid::gpar(fill = unname(fam_cols[unique(fam_h)])),
- labels_gp = grid::gpar(fontsize = 8),
+  labels_gp = grid::gpar(fontsize = 8),
   title_gp = grid::gpar(fontsize = 9, fontface = "bold")
 )
 draw(lgd, x = unit(0.02, "npc"), y = unit(0.02, "npc"), just = c("left", "bottom"))
@@ -485,7 +485,7 @@ p4b <- ggplot(ap, aes(alpha, cvm_rel)) +
   annotate("text", x = ers_fit$alpha, y = max(ap$hi_rel, na.rm = TRUE),
            label = sprintf("  α̂=%.2f", ers_fit$alpha),
            hjust = 0, vjust = 1.2, color = "#B2182B", family = .font, size = 3.2) +
-  scale_size_continuous(name = "n zero\nat λmin", range = c(2, 5.5)) +
+  scale_size_continuous(name = "Non-zero\ncoefs", range = c(2, 5.5)) +
   coord_cartesian(ylim = c(yr_b[1] - pad_b, yr_b[2] + pad_b)) +
   labs(x = expression(alpha), y = ylab_b) +
   theme_bw(base_family = .font, base_size = 11) +
@@ -661,6 +661,9 @@ writeLines(c(
   "out = fitz.open()",
   "page = out.new_page(width=W, height=H)",
   "labels = 'ABCDEF'",
+  "fontfile = '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf'",
+  "if not os.path.exists(fontfile):",
+  "    fontfile = '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'",
   "for i, fn in enumerate(files):",
   "    r, c = divmod(i, 3)",
   "    x0 = margin + c * (cw + margin)",
@@ -668,7 +671,7 @@ writeLines(c(
   "    rect = fitz.Rect(x0, y0 + 16, x0 + cw, y0 + ch)",
   "    src = fitz.open(os.path.join(base, fn))",
   "    page.show_pdf_page(rect, src, 0, keep_proportion=True)",
-  "    page.insert_text((x0 + 4, y0 + 12), labels[i], fontsize=14, fontname='times-bold')",
+  "    page.insert_text((x0 + 4, y0 + 12), labels[i], fontsize=14, fontfile=fontfile, fontname='liberationserif-bold')",
   "    src.close()",
   sprintf("out_path = os.path.join(base, 'Figure 4. ERS panels A-F.pdf')"),
   "out.save(out_path); out.close(); print('wrote', out_path)"

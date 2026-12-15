@@ -1,0 +1,18 @@
+{
+  "Figure 1": "分析样本纳排流程图",
+  "Figure 2": "TyG、BMI、WHtR 随波次的分布与变化",
+  "Figure 3": "GBMTM 模型选择曲线与联合轨迹组",
+  "Figure 4": "按联合轨迹组的累积发病曲线",
+  "Figure 5": "轨迹组与 CVD 结局的多模型森林图",
+  "Table 1": "按新发 CVD 分层的基线特征",
+  "Table 2": "按 BMI+TyG 联合轨迹组的基线特征与关联",
+  "Table 3": "按 WHtR+TyG 联合轨迹组的基线特征与关联",
+  "Table S1": "纳入与排除对象基线比较",
+  "Table S2": "基线协变量缺失比例",
+  "Table S3": "各波 TyG/BMI/WHtR 描述统计",
+  "Table S4": "GBMTM K=2–6 拟合优度",
+  "Table S5": "轨迹组与 CVD 结局详细 Cox 结果",
+  "Table S6": "亚组分析与交互 P",
+  "Table S7": "九项敏感性分析",
+  "Table S8": "两套轨迹体系判别性能比较"
+}

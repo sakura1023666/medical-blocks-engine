@@ -63,15 +63,23 @@ description: >-
 0) API 连通性探测（门户 + GLM）；失败→停并提醒用户
 1) 同步 summary_results → 34 Clinical/Project/<项>
 2) 第 1 步：01方法与纳排 + 开工判型（母本）
-3) 第 2 步环：
+3) 第 2 步环（**硬环，不可跳**）：
      a. 独立 GLM 审计 → 第2步_统计审查与图表审计报告.md + Numbers_Master
-     b. 本 AI 修 P0（重导图/表/改 Methods/如实披露）+ changelog
-     c. 再调独立 GLM 增量复审（R6）
-     d. 直到 P0=0
-4) 第 2B：figures_600dpi_from_pdf.py（PDF 唯一源）
-5) 第 3–14：按《Aiya-临床报告-第二版》自动接跑（会话隔离㉑；账本断点续跑）
+     b. 本 AI 修 P0（分析侧回 133 真源；同步 34）+ changelog
+     c. **再调独立 GLM 增量复审**（R6/R7/…；落盘 `第2步_R*增量复审_*.md`）
+     d. **直到复审件写明 P0=0**（禁止只用「闭环记录」放行）
+     e. 机器门控：`python run/pub/check_step2_p0_reaudit.py --project <34项目根>` 退出码 0
+4) 第 2B：figures_600dpi_from_pdf.py（PDF 唯一源）——**仅 P0=0 后门控通过后**
+5) 第 3–14：按《Aiya-临床报告-第二版》自动接跑；**若复审轮次中改过表/图/Methods，清零后须重跑受影响下游（至少 md2docx+资料01），不得沿用复审前旧 docx**
 6) 交付件 fix-doc-properties；提醒 WPS 打开保存一次
 ```
+
+### 反例（802 绮红 2026-12-15；357 魏魏魏神马 2026-12-14）
+
+- 写了 `第2步_P0闭环记录` / `第2步_P0裁决_闭环写作侧` 就标账本 complete，**未**跑 R6 → 后又发现 Methods 仍引用已删 Figure S2
+- R7 才 P0=0，但 **docx/资料01 仍是 R7 之前的旧件** 却当已交付
+- **357**：首轮审计有 P0-1~7，却用短 stub `第2步_独立复审_GLM.md`（几乎只写 P0_CLEAR=YES）+ 写作侧闭环就进 3–14；**未**证据级循环复审、**未**跑 `check_step2_p0_reaudit.py`。合格对照=418 的 `第2步_统计审查与图表审计报告(16).md`（多条带证据 P0 + 停点声明）
+
 
 ## 独立审计调用（摘要）
 

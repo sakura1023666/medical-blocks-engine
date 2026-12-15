@@ -1,0 +1,78 @@
+======== START Sodium Fri Dec  4 09:48:06 CST 2026 ========
+ng=2
+fig1 exit=0
+fig2 exit=0
+dynpred exit=0
+build1 exit=0
+tables exit=1
+s7s11 exit=0
+s2 exit=1
+s3 exit=0
+build_final exit=0
+======== DONE Sodium Fri Dec  4 10:07:15 CST 2026 ========
+Figures
+Methods_software_versions.txt
+Methods_statistical_analysis.md
+Tables
+Figure 1. Trajectory of Sodium latent classes.pdf
+Figure 2. Kaplan Meier survival by trajectory class.pdf
+Figure 3. Dynamic prediction of Sodium trajectory.pdf
+Figure 4. Dynamic prediction of Sodium trajectory.pdf
+Figure S1. Flowchart of patient selection.pdf
+Figure S12. Missing value overview.pdf
+Figure S2. Piecewise Cox cut point search.pdf
+Figure S3. Missing value overview.pdf
+Figure S3. PAMM time-varying Log HR surface.pdf
+Table 1. Baseline characteristics of the derivation and validation cohorts.xlsx
+Table S1. Included vs excluded baseline comparison in the derivation cohort.xlsx
+Table S10. Associations between Sodium exposure metrics and 28-day mortality in the validation cohort.xlsx
+Table S10. Associations between Sodium exposure metrics and in-hospital mortality in the validation cohort.xlsx
+Table S11. Association between Sodium trajectory classes and 28-day mortality.xlsx
+Table S2. Included vs excluded baseline comparison in the validation cohort.xlsx
+Table S3. Model fit metrics for determining the optimal number of classes in the derivation cohort.xlsx
+Table S4. Mean posterior probabilities for candidate latent class solutions in the derivation cohort.xlsx
+Table S5. Model fit metrics for determining the optimal number of classes in the validation cohort.xlsx
+Table S6. Mean posterior probabilities for candidate latent class solutions in the validation cohort.xlsx
+Table S7. Time-dependent HR for trajectory classes in the derivation cohort.xlsx
+Table S8. Time-dependent HR for trajectory classes in the validation cohort.xlsx
+Table S9. Associations between Sodium exposure metrics and 28-day mortality in the derivation cohort.xlsx
+Table S9. Associations between Sodium exposure metrics and in-hospital mortality in the derivation cohort.xlsx
+======== START eGFR Fri Dec  4 10:07:15 CST 2026 ========
+ng=3
+fig1 exit=0
+fig2 exit=0
+dynpred exit=0
+build1 exit=1
+tables exit=1
+s7s11 exit=1
+s2 exit=1
+s3 exit=0
+build_final exit=0
+======== DONE eGFR Fri Dec  4 10:27:39 CST 2026 ========
+Figures
+Methods_software_versions.txt
+Methods_statistical_analysis.md
+Tables
+Figure 1. Trajectory of eGFR latent classes.pdf
+Figure 2. Kaplan Meier survival by trajectory class.pdf
+Figure 3. Dynamic prediction of eGFR trajectory.pdf
+Figure 4. Dynamic prediction of eGFR trajectory.pdf
+Figure 5. PAMM time-varying association.pdf
+Figure 6. PAMM time-varying association.pdf
+Figure S1. Flowchart of patient selection.pdf
+Figure S12. Missing value overview.pdf
+Figure S2. Piecewise Cox cut point search.pdf
+Figure S3. Missing value overview.pdf
+Figure S3. PAMM time-varying Log HR surface.pdf
+Table 1. Baseline characteristics of the derivation and validation cohorts.xlsx
+Table S1. Included vs excluded baseline comparison in the derivation cohort.xlsx
+Table S10. Associations between eGFR exposure metrics and in-hospital mortality in the validation cohort.xlsx
+Table S2. Included vs excluded baseline comparison in the validation cohort.xlsx
+Table S3. Model fit metrics for determining the optimal number of classes in the derivation cohort.xlsx
+Table S4. Mean posterior probabilities for candidate latent class solutions in the derivation cohort.xlsx
+Table S5. Model fit metrics for determining the optimal number of classes in the validation cohort.xlsx
+Table S6. Mean posterior probabilities for candidate latent class solutions in the validation cohort.xlsx
+Table S7. Time-dependent HR for trajectory classes in the derivation cohort.xlsx
+Table S8. Time-dependent HR for trajectory classes in the validation cohort.xlsx
+Table S9. Associations between eGFR exposure metrics and in-hospital mortality in the derivation cohort.xlsx
+ALL_DONE Fri Dec 4 10:27:39 CST 2026

@@ -94,6 +94,46 @@ exwas_fmt_coef <- function(b, digits = 3L) {
 
 exwas_display_label <- function(x) {
   x <- as.character(x)
+  x <- sub("_(ln|bin)$", "", x)
+  # 规范化学名（禁倒装 / URX 码残留）
+  repl <- c(
+    "Napthol_1" = "1-Naphthol", "Napthol 1" = "1-Naphthol", "Naphthol_1" = "1-Naphthol",
+    "Napthol_2" = "2-Naphthol", "Napthol 2" = "2-Naphthol", "Naphthol_2" = "2-Naphthol",
+    "Toluidine_o" = "o-Toluidine", "Toluidine o" = "o-Toluidine",
+    "Anisidine_o" = "o-Anisidine", "Anisidine o" = "o-Anisidine",
+    "Dimethylaniline_2_6" = "2,6-Dimethylaniline", "Dimethylaniline 2 6" = "2,6-Dimethylaniline",
+    "Aminonaphthalene_1" = "1-Aminonaphthalene", "Aminonaphthalene 1" = "1-Aminonaphthalene",
+    "Aminonaphthalene_2" = "2-Aminonaphthalene", "Aminonaphthalene 2" = "2-Aminonaphthalene",
+    "Aminobiphenyl_4" = "4-Aminobiphenyl", "Aminobiphenyl 4" = "4-Aminobiphenyl",
+    "Hydroxyfluorene_2" = "2-Hydroxyfluorene", "Hydroxyfluorene 2" = "2-Hydroxyfluorene",
+    "Hydroxyfluorene_3" = "3-Hydroxyfluorene", "Hydroxyfluorene 3" = "3-Hydroxyfluorene",
+    "Hydroxypyrene_1" = "1-Hydroxypyrene", "Hydroxypyrene 1" = "1-Hydroxypyrene",
+    "Hydroxyphenanthrene_1" = "1-Hydroxyphenanthrene", "Hydroxyphenanthrene 1" = "1-Hydroxyphenanthrene",
+    "Hydroxyphenanthrene_2_3" = "2,3-Hydroxyphenanthrene",
+    "Hydroxyphenanthrene 2 3" = "2,3-Hydroxyphenanthrene",
+    "2&3-Hydroxyphenanthrene" = "2,3-Hydroxyphenanthrene",
+    "MHBMA_1" = "MHBMA1", "MHBMA 1" = "MHBMA1",
+    "MHBMA_2" = "MHBMA2", "MHBMA 2" = "MHBMA2",
+    "MHBMA_3" = "MHBMA3", "MHBMA 3" = "MHBMA3",
+    "HPMA_3" = "3-HPMA", "HPMA 3" = "3-HPMA",
+    "HP2MA" = "HP2MA", "2HPMA" = "HP2MA",
+    "TNE_2" = "TNE2", "TNE 2" = "TNE2", "TNE-2" = "TNE2",
+    "DCVMA_1_2" = "1,2-DCVMA", "DCVMA 1 2" = "1,2-DCVMA",
+    "DCVMA_2_2" = "2,2-DCVMA", "DCVMA 2 2" = "2,2-DCVMA",
+    "MHA_2" = "2-MHA", "MHA 2" = "2-MHA",
+    "MHA_3_4" = "3,4-MHA", "MHA 3 4" = "3,4-MHA", "3&4 MHA" = "3,4-MHA",
+    "NNitrosomorpholine" = "N-Nitrosomorpholine",
+    "Monomethylarsonic_Acid" = "Monomethylarsonic acid",
+    "Dimethylarsinic_Acid" = "Dimethylarsinic acid",
+    "Arsenous_Acid" = "Arsenous acid", "Arsenic_acid" = "Arsenic acid",
+    "Ethylene_Oxide" = "Ethylene oxide",
+    "Total_Cotinine" = "Total Cotinine",
+    "Total_Hydroxycotinine" = "Total Hydroxycotinine"
+  )
+  for (nm in names(repl)) {
+    hit <- x == nm | gsub(" ", "_", x, fixed = TRUE) == nm
+    x[hit] <- repl[[nm]]
+  }
   x <- gsub("_", " ", x, fixed = TRUE)
   x <- gsub("\\s+", " ", x)
   trimws(x)

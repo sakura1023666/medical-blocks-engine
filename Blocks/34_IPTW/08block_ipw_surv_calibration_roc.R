@@ -62,6 +62,16 @@
   if (isTRUE(bl_cfg$exclude_exposure %||% TRUE)) {
     cov <- setdiff(cov, expv)
   }
+  # 严禁生存时间/事件列进校准 Cox（否则预测近乎完美、分位坍缩 → 校准分组为空）
+  surv_ban <- unique(c(
+    as.character(cfg$survival$time_var %||% "")[1L],
+    as.character(cfg$survival$event_var %||% "")[1L],
+    "surv_time_28d", "surv_event_28d", "surv_time_21d", "surv_event_21d",
+    "hosp_survival_day", "hosp_day", "icu_day", "icu_survival_day",
+    "futime", "fustatus", "time", "status"
+  ))
+  surv_ban <- surv_ban[nzchar(surv_ban)]
+  cov <- setdiff(cov, surv_ban)
   unique(cov)
 }
 
@@ -90,7 +100,20 @@
 .scr08_calibration_df <- function(time, event, pred_surv, eval_time, n_groups = 3L) {
   ok <- is.finite(time) & !is.na(event) & is.finite(pred_surv)
   time <- time[ok]; event <- event[ok]; pred_surv <- pred_surv[ok]
-  n_groups <- max(2L, as.integer(n_groups)[1L])
+  n_groups <- max(1L, as.integer(n_groups)[1L])
+  if (n_groups == 1L || length(unique(pred_surv)) < 2L) {
+    fit <- survival::survfit(survival::Surv(time, event) ~ 1)
+    s <- summary(fit, times = eval_time, extend = TRUE)
+    return(data.frame(
+      group = 1L,
+      n = length(time),
+      predicted = mean(pred_surv, na.rm = TRUE),
+      observed = as.numeric(s$surv)[1L],
+      lower = as.numeric(s$lower)[1L],
+      upper = as.numeric(s$upper)[1L],
+      stringsAsFactors = FALSE
+    ))
+  }
   qs <- stats::quantile(pred_surv, probs = seq(0, 1, length.out = n_groups + 1L), na.rm = TRUE)
   qs <- unique(qs)
   if (length(qs) < 3L) {
@@ -100,7 +123,7 @@
   rows <- list()
   for (g in sort(unique(grp[!is.na(grp)]))) {
     idx <- which(grp == g)
-    if (length(idx) < 5L) next
+    if (length(idx) < 3L) next
     pred_mean <- mean(pred_surv[idx], na.rm = TRUE)
     fit <- survival::survfit(survival::Surv(time[idx], event[idx]) ~ 1)
     s <- summary(fit, times = eval_time, extend = TRUE)
@@ -277,9 +300,21 @@ block_ipw_surv_calibration_roc <- function(ctx, ...) {
     pred_surv <- s0^exp(lp)
   }
 
-  cal_df <- .scr08_calibration_df(
-    d$.scr_time, d$.scr_event, pred_surv, eval_time, n_groups = n_groups
-  )
+  cal_df <- data.frame()
+  for (ng_try in unique(c(n_groups, 2L, 1L))) {
+    if (!is.finite(ng_try) || ng_try < 1L) next
+    cal_df <- .scr08_calibration_df(
+      d$.scr_time, d$.scr_event, pred_surv, eval_time, n_groups = as.integer(ng_try)
+    )
+    if (nrow(cal_df) > 0L) {
+      if (!identical(as.integer(ng_try), as.integer(n_groups))) {
+        cli::cli_alert_warning(
+          "ipw_surv_calibration_roc: n_cal_groups={n_groups} 空组 → 回退 {ng_try} 组"
+        )
+      }
+      break
+    }
+  }
   if (!nrow(cal_df)) {
     stop("ipw_surv_calibration_roc: 校准分组为空", call. = FALSE)
   }

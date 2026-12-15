@@ -188,9 +188,27 @@
   data_work
 }
 
+.imp01_exposure_cols_for_mice_skip <- function(cfg) {
+  unique(c(
+    if (exists("pipeline_index_exposure_var", mode = "function")) {
+      as.character(pipeline_index_exposure_var(cfg) %||% character(0))
+    } else {
+      character(0)
+    },
+    as.character((cfg$incidence %||% list())$index_var %||% character(0)),
+    as.character((cfg$survival %||% list())$index_var %||% character(0)),
+    as.character((cfg$logistic %||% list())$index_var %||% character(0)),
+    as.character((cfg$project %||% list())$index_var %||% character(0)),
+    as.character((cfg$prediction %||% list())$index_vars %||% character(0)),
+    as.character((cfg$analysis_exclusion %||% list())$current_index_vars %||% character(0))
+  ))
+}
+
 .imp01_build_mice_inputs <- function(data_work, cfg, imp_cfg, id_cols_present, outcome_col) {
+  ## 暴露不插补：先剔暴露 NA 行后，列本身也不进 MICE（即便仍有残留 NA）
   mice_skip <- unique(c(
     as.character(imp_cfg$exclude_from_mice_cols %||% character(0)),
+    .imp01_exposure_cols_for_mice_skip(cfg),
     if (exists("nhanes_survey_weight_source_cols", mode = "function")) {
       nhanes_survey_weight_source_cols(cfg)
     } else {
@@ -1586,8 +1604,10 @@ block_imputation <- function(ctx, ...) {
   }
 
   id_for_attach <- NULL
+  exposure_skip <- intersect(.imp01_exposure_cols_for_mice_skip(cfg), names(data_work))
   mice_skip <- unique(c(
     as.character(imp_cfg$exclude_from_mice_cols %||% character(0)),
+    exposure_skip,
     if (exists("nhanes_survey_weight_source_cols", mode = "function")) {
       nhanes_survey_weight_source_cols(cfg)
     } else {
@@ -1613,9 +1633,14 @@ block_imputation <- function(ctx, ...) {
     data_mice <- data_mice[, setdiff(names(data_mice), outcome_col), drop = FALSE]
     cli::cli_alert_info("MICE 不插补结局列: {outcome_col}")
   }
-  if (length(mice_skip)) {
+  if (length(exposure_skip)) {
     cli::cli_alert_info(
-      "MICE 排除调查设计/权重列: {paste(intersect(mice_skip, names(data_work)), collapse = ', ')}"
+      "MICE 不插补暴露列（完整病例入组）: {paste(exposure_skip, collapse = ', ')}"
+    )
+  }
+  if (length(setdiff(mice_skip, exposure_skip))) {
+    cli::cli_alert_info(
+      "MICE 排除调查设计/权重等列: {paste(setdiff(mice_skip, exposure_skip), collapse = ', ')}"
     )
   }
 

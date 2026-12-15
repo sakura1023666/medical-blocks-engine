@@ -95,6 +95,38 @@ def main(path):
                 for attr in list(el.attrib):
                     if attr.endswith("}Ignorable") or attr == "Ignorable":
                         del el.attrib[attr]; changed = True
+            # Fix false empty-shell dimension (sci_xlsx/openxlsx often writes
+            # <dimension ref="A1"/> while sheetData has many rows → openpyxl
+            # read_only only sees title; 802 绮红 S15–S20, 2026-12-15).
+            refs = []
+            for c in xml.findall(f".//{M}c"):
+                ref = c.get("r")
+                if ref:
+                    refs.append(ref)
+            if refs:
+                def _col_row(a1: str):
+                    m = re.match(r"^([A-Z]+)(\d+)$", a1)
+                    if not m:
+                        return ("A", 1)
+                    return m.group(1), int(m.group(2))
+
+                def _col_key(col: str) -> int:
+                    n = 0
+                    for ch in col:
+                        n = n * 26 + (ord(ch) - 64)
+                    return n
+
+                max_row = max(_col_row(r)[1] for r in refs)
+                max_col = max((_col_key(_col_row(r)[0]), _col_row(r)[0]) for r in refs)[1]
+                new_dim = f"A1:{max_col}{max_row}"
+                dim_el = xml.find(f"{M}dimension")
+                if dim_el is None:
+                    dim_el = etree.Element(f"{M}dimension")
+                    xml.insert(0, dim_el)
+                    changed = True
+                if dim_el.get("ref") != new_dim:
+                    dim_el.set("ref", new_dim)
+                    changed = True
             s = etree.tostring(xml, xml_declaration=True, encoding="UTF-8").decode("utf-8")
             s2 = s.replace(' xml:space="preserve"', "")
             if s2 != s:

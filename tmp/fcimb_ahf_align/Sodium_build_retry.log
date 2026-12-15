@@ -1,0 +1,63 @@
+loaded R/pub_delivery_prune.R
+ℹ Fig1: 调用 redraw_fcimb_fig1_trajectory.R（Sodium）
+Warning message:
+In system2(rbin, args = c("--vanilla", redraw_script, "--index",  :
+  running command ''/usr/lib/R/bin/Rscript' --vanilla /mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_fcimb_fig1_trajectory.R --index Sodium --proj /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3 2>&1' had status 1
+ℹ Fig2: 调用 redraw_fcimb_fig2_landmark_km.R（Sodium）
+Warning message:
+In system2(rbin, args = c("--vanilla", redraw_km, "--index", ix,  :
+  running command ''/usr/lib/R/bin/Rscript' --vanilla /mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_fcimb_fig2_landmark_km.R --index Sodium --proj /mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3 2>&1' had status 1
+[1] FALSE
+Warning message:
+In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure 3. Dynamic prediction of Sodium trajectory.pdf', reason 'Permission denied'
+[1] FALSE
+Warning message:
+In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure 4. Dynamic prediction of Sodium trajectory.pdf', reason 'Permission denied'
+Warning message:
+In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure 5. PAMM time-varying association.pdf', reason 'Permission denied'
+Warning message:
+In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure 6. PAMM time-varying association.pdf', reason 'Permission denied'
+! Fig5 PAMM 缺失，回退个体动态预测
+[1] FALSE
+! Fig6 PAMM 缺失，回退亚组森林
+[1] FALSE
+[1] FALSE
+[1] FALSE
+stack failed: cannot open the connection
+[1] FALSE
+Warning messages:
+1: In file(con, "wb") :
+  cannot open file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S1. Flowchart of patient selection.pdf': Permission denied
+2: In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S1. Flowchart of patient selection.pdf', reason 'Permission denied'
+[1] FALSE
+Warning message:
+In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S1. Flowchart of patient selection.pdf', reason 'Permission denied'
+[1] FALSE
+Warning message:
+In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S2. Piecewise Cox cut point search.pdf', reason 'Permission denied'
+stack failed: cannot open the connection
+[1] FALSE
+Warning messages:
+1: In file(con, "wb") :
+  cannot open file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S3. Missing value overview.pdf': Permission denied
+2: In file.create(to[okay]) :
+  cannot create file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S3. Missing value overview.pdf', reason 'Permission denied'
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] FALSE
+ℹ protect-tables：跳过引擎表汇集，保留 summary_results/Tables 现有 xlsx
+Error in file(con, "w") : cannot open the connection
+Calls: .write_md -> writeLines -> file
+In addition: Warning message:
+In file(con, "w") :
+  cannot open file '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/image_information/Figure 1. Trajectory of Sodium latent classes.md': Permission denied
+Execution halted

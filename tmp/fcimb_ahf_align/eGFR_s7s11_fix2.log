@@ -1,0 +1,18 @@
+Error in `cli::cli_alert_info("JLCM primary ng={.opt_ng}")`:
+! Invalid cli literal: `{.opt_ng}` starts with a dot.
+ℹ Interpreted literals must not start with a dot in cli >= 3.4.0.
+ℹ `{}` expressions starting with a dot are now only used for cli styles.
+ℹ To avoid this error, put a space character after the starting `{` or use
+  parentheses: `{(.opt_ng)}`.
+---
+Backtrace:
+1. cli::cli_alert_info("JLCM primary ng={.opt_ng}")
+2. cli:::cli__message("alert_info", list(text = glue_cmd(text, .envir = .envir, …
+3. "id" %in% names(args)
+4. cli:::glue_cmd(text, .envir = .envir, .call = sys.call())
+5. cli:::glue(str, .envir = .envir, .transformer = transformer, .cli = TRUE, …
+6. (function (expr) …
+7. .transformer(expr, .envir) %||% character()
+8. local .transformer(expr, .envir)
+9. cli:::throw(cli_error(call. = caller, "Invalid cli literal: {.code {{{abbrev(cod…
+Execution halted

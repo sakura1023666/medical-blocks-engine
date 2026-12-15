@@ -12,6 +12,13 @@
 4. 改号后必须同步：文件名、xlsx A1 标题、Methods、Results 引用、图注/`image_information`、重建脚本、客户包 `资料03`、中英正文。
 5. 交付前硬检：`ls 资料03-Tables` / `Tables` 对 `grep -Ei 'S[0-9]+[a-zA-Z]|[0-9]+[Bb]\\.|2B'` 必须为空。
 
+## A2. 补充图/表整数号必须连续（用户 2026-12-15；802 跳号教训）
+
+1. 交付 `Figures/pdf` 中 **Figure S\*** 的编号集合必须是从 **S1 起的连续整数**（允许只有 S1；禁止 S1+S3 无 S2）。
+2. 删掉某张补充图（如中介 NS 删路径图）后：**必须把后续 S 图向下顶格重排**（原 S3→S2），并同步文件名、图内标题、`image_information`、Methods、正文、客户包。
+3. 主文 Figure 1…N 同理连续；拼图面板用图内 A/B，不占 S 号。
+4. 机器门控：`python run/pub/check_supp_numbering.py --project <根>`（Figure S\* 或 Table S\* 缺号 = **P0**）。**补充图与补充表均不可跳号**；删表/删图后必须顶格重排并同步 Methods/正文/客户包。
+
 ## B. 报告必须是投稿级全文（禁止摘要短稿交差）
 
 1. 中英文 `资料01` docx / `_docx_*_source.md` **必须**含完整结构：Title page、Abstract、Intro、Methods、Results、Discussion、Declarations、Abbreviations、References（对齐 `/p6/` 与 417 合格包）。
@@ -28,6 +35,17 @@
 5. 建 `work/fig_mirror/`；`md2docx_交付版.py` 出双 docx 后核 `image_rels ≥ 主图数`；资料01 覆盖前体积应接近「有图」量级（对照 417）。
 6. **禁止**跳过 11.0、直接把无 `![]()` 的短 md 转 docx 交客户。
 
+## D. 第2步审计报告必须像 418 样例（禁止「P0=0 一句话进第3步」）
+
+踩坑：802 绮红旧第2步只有 BMI 一条、写「P0=0 可以进第3步」；用户对照 `第2步_统计审查与图表审计报告(16).md`（418）指出正常首轮常有 **≥5 条带证据的 P0**。
+
+1. **结构硬套样例**：执行头 → `## 1. P0 清单`（每条：证据 / 为何要紧 / 二选一）→ P1 表 → P2 → 一致性通过项 → 作者待答 → **停点声明**。
+2. **禁止**用本机自审把问题压成 P1 后宣称 P0=0；须对 `Tables/` 逐表 dump、`Figures/pdf` pdftotext/看图。
+3. **必查空壳表**：openpyxl 非空行数=1（仅题名）= **P0 交付阻断**（802：S15–S20）。
+4. **必查** R12、Fig1 纳排链、跨图表三连、主模型选模口径、中介门控、分母 N。
+5. 第2步落盘后默认**停**；未裁决/未复审清零前不得进 2B/第3步、不得写「全链完成」。
+6. **修回后必须再独立复审**（R6/R7/…）直到最新复审件 **P0=0**；机器门控 `run/pub/check_step2_p0_reaudit.py`；清零后下游（md2docx/资料01 等）须按变动重跑（见 `clinical_report_step2_gate.mdc`）。
+
 ## 反例（禁止）
 
 - 两个 Table 2 用 `2B`「对齐」
@@ -36,3 +54,5 @@
 - 改了表号却不改正文引用与 Methods
 - 对照 417 有插图，本包 EN/ZH docx `image_rels=0` 仍交差
 - 账本写「全链完成」却无 `审校版_docx转换稿.md` / 无 fig_mirror
+- 第2步只有「P0=0」摘要、无 P0-1…逐条证据与二选一，却进第3步
+- 交付/引用 Table S* 实为空壳题名文件

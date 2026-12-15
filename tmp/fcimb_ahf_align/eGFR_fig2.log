@@ -1,0 +1,11 @@
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+ℹ landmark cut = 11 天（与 piecewise Cox 最优一致）
+ℹ MIMIC n=4763 classes=Class 1,Class 2,Class 3
+ℹ eICU  n=127 classes=Class 2,Class 3
+Warning message:
+In pchisq(chi, df, lower.tail = FALSE) : NaNs produced
+null device 
+          1 
+✔ 已重画 Fig2 landmark KM → '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/summary_results/Figures/pdf/Figure 2. Kaplan Meier survival by trajectory class.pdf'

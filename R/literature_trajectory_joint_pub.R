@@ -103,8 +103,19 @@ tj_panel_select <- function(tab, k_opt = NULL, fam = "serif", lab = NULL,
 }
 
 ## ── 面板：双指标原始尺度类别均值轨迹（每指标一 y 轴，同面板）────────────────
+.tj_resolve_wave_col <- function(df, ind, w, wave_suffix = "_w") {
+  cands <- c(
+    paste0(ind, wave_suffix, w),
+    paste0(ind, "_", w),
+    paste0(ind, w)
+  )
+  hit <- cands[cands %in% names(df)]
+  if (length(hit)) hit[[1L]] else NA_character_
+}
+
 tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_",
-                                sys = NULL, fam = "serif", lab = NULL) {
+                                sys = NULL, fam = "serif", lab = NULL,
+                                wave_suffix = "_w") {
   gv <- paste0(prefix, sys)
   if (is.null(df[[gv]])) return(NULL)
   lv <- unique(as.character(df[[gv]]))
@@ -116,8 +127,8 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
     for (cl in names(cls_lab)) {
       ids <- as.character(df[[id_col]][!is.na(df[[gv]]) & df[[gv]] == cl])
       for (w in waves) {
-        cn <- paste0(ind, "_", w)
-        if (!cn %in% names(df)) next
+        cn <- .tj_resolve_wave_col(df, ind, w, wave_suffix = wave_suffix)
+        if (is.na(cn) || !nzchar(cn)) next
         v <- suppressWarnings(as.numeric(df[[cn]]))[match(ids, df[[id_col]])]
         v <- v[!is.na(v)]
         if (!length(v)) next
@@ -370,11 +381,12 @@ tj_lit_missing_table <- function(df, vars, labels = NULL) {
 }
 
 ## ── 表：各指标逐波描述统计（ST3 对标）──────────────────────────────────────
-tj_lit_wave_desc_table <- function(df, inds, waves, id_col = "id") {
+tj_lit_wave_desc_table <- function(df, inds, waves, id_col = "id",
+                                   wave_suffix = "_w") {
   rows <- list()
   for (ind in inds) for (w in waves) {
-    cn <- paste0(ind, "_", w)
-    if (!cn %in% names(df)) next
+    cn <- .tj_resolve_wave_col(df, ind, w, wave_suffix = wave_suffix)
+    if (is.na(cn) || !nzchar(cn) || !cn %in% names(df)) next
     x <- suppressWarnings(as.numeric(df[[cn]]))
     if (all(is.na(x))) next
     q <- stats::quantile(x, c(0.25, 0.5, 0.75), na.rm = TRUE)
@@ -444,6 +456,11 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
   }
   d <- d[!is.na(d$.tm) & d$.tm > 0 & !is.na(d$.ev), , drop = FALSE]
   bc <- intersect(as.character(base_covs), names(d))
+  # M1 不调整（空）时，判别基线回退 Age / age（文献 ST8 = age-only）
+  if (!length(bc)) {
+    bc <- intersect(c("Age", "age"), names(d))
+  }
+  if (!length(bc)) return(NULL)
   base_f <- stats::as.formula(paste0(
     "survival::Surv(.tm, .ev) ~ ", paste(bc, collapse = " + ")))
   bfit <- tryCatch(survival::coxph(base_f, data = d, x = TRUE), error = function(e) NULL)

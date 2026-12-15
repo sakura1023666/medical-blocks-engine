@@ -469,6 +469,8 @@ incidence_batch_resolve_from_shared_ck <- function(config, candidate_vars,
   }
   bc   <- config$incidence_batch %||% config$ml_batch %||% list()
   min_valid <- as.integer(bc$min_valid_per_db %||% 50L)
+  ## 注意：勿用「全队列上暴露缺失率」筛指标。正确顺序是 worker 先删暴露 NA，
+  ## 再在暴露完整子集上用 imputation$missing_col_threshold 剔协变量（暴露本身不插补）。
   db_seq <- switch(db_mode, nhanes="nhanes", mimic="mimic", c("nhanes","mimic"))
 
   ## ALLVARS：只要各库共享层 index.rds 可读，即保留单任务（无需列存在）
@@ -537,7 +539,7 @@ incidence_batch_resolve_from_shared_ck <- function(config, candidate_vars,
 
     col_sets_by_db[[db]] <- available
     cli::cli_alert_success(
-      "  [{toupper(db)}] 可用指标 (n_valid>={min_valid}): {length(available)} 个: {paste(available, collapse=', ')}"
+      "  [{toupper(db)}] 可用指标 (n_valid>={min_valid}): {length(available)} 个: {paste(available, collapse = ', ')}"
     )
   }
 

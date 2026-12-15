@@ -122,7 +122,7 @@ if (dir.exists(root_tbl)) {
     } else if (grepl("IPTW Subgroup Analysis", bn, ignore.case = TRUE) && grepl("^Table [24]-", bn)) {
       clean_map[[f]] <- paste0("Table 2-", db_lab, ". IPTW Subgroup Analysis.xlsx")
     } else if (grepl("Multivariable Cox", bn, ignore.case = TRUE)) {
-      clean_map[[f]] <- paste0("Table Sens-", db_lab, ". Multivariable Cox for Alteplase and 28-day mortality.xlsx")
+      clean_map[[f]] <- paste0("Table Sens-", db_lab, ". Multivariable Cox for Alteplase and 21-day mortality.xlsx")
     } else if (grepl("Overlap Weights", bn, ignore.case = TRUE)) {
       clean_map[[f]] <- paste0("Table Sens-", db_lab, ". Overlap Weights.xlsx")
     } else if (grepl("imputation", bn, ignore.case = TRUE) && grepl("Baseline", bn, ignore.case = TRUE)) {
@@ -132,7 +132,7 @@ if (dir.exists(root_tbl)) {
     } else if (grepl("Multicollinearity|VIF", bn, ignore.case = TRUE)) {
       clean_map[[f]] <- paste0("Table S3-", db_lab, ". Multicollinearity Analysis VIF screen.xlsx")
     } else if (grepl("Association between", bn, ignore.case = TRUE)) {
-      clean_map[[f]] <- paste0("Table S4-", db_lab, ". Association between Alteplase and 28-day mortality before and after IPTW.xlsx")
+      clean_map[[f]] <- paste0("Table S4-", db_lab, ". Association between Alteplase and 21-day mortality before and after IPTW.xlsx")
     } else if (grepl("STEPP|CompositeRisk", bn, ignore.case = TRUE)) {
       if (grepl("\\.csv$", bn, ignore.case = TRUE)) {
         clean_map[[f]] <- paste0("Table S5-", db_lab, ". STEPP CompositeRisk Definition.csv")
@@ -142,7 +142,7 @@ if (dir.exists(root_tbl)) {
     } else if (grepl("Proportional hazards|Schoenfeld", bn, ignore.case = TRUE)) {
       clean_map[[f]] <- paste0("Table S6-", db_lab, ". Proportional hazards assumption test.xlsx")
     } else if (grepl("Uno|concordance", bn, ignore.case = TRUE)) {
-      clean_map[[f]] <- paste0("Table S7-", db_lab, ". Uno concordance index at 28-day.xlsx")
+      clean_map[[f]] <- paste0("Table S7-", db_lab, ". Uno concordance index at 21-day.xlsx")
     }
   }
 
@@ -164,7 +164,7 @@ if (dir.exists(root_tbl)) {
   dir.create(root_tbl, recursive = TRUE, showWarnings = FALSE)
   for (bn in c(
     paste0("Table 1-", db_lab, ". Baseline characteristics before and after sIPTW.xlsx"),
-    paste0("Table Sens-", db_lab, ". Multivariable Cox for Alteplase and 28-day mortality.xlsx"),
+    paste0("Table Sens-", db_lab, ". Multivariable Cox for Alteplase and 21-day mortality.xlsx"),
     paste0("Table Sens-", db_lab, ". Overlap Weights.xlsx")
   )) {
     src <- file.path(tbl, bn)

@@ -1,0 +1,25 @@
+VIF threshold= 4 
+流程: pool45 → UV P<0.05 → VIF<4 → backward α=0.05 不封顶
+
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+==== hosp ====
+  pool45=45 → UV<0.05=38 → VIF保留=38 (踢0: -)
+  backward不封顶 → 22 | eICU缺=0
+   HHR, SOFA, Age, AnionGap, BUN, Cancer, Chloride, Creatinine, CRP, Myocardial_Infarction, Neutrophil_Count, PH, Pneumonia, RR, Temperature, RDW, PaO2, PT, Heart_Failure, Stroke, Hyperlipidemia, CalciumTotal 
+
+==== d30 ====
+  pool45=45 → UV<0.05=37 → VIF保留=37 (踢0: -)
+  backward不封顶 → 26 | eICU缺=0
+   HHR, SOFA, Age, Gender, AnionGap, BMI, BUN, Cancer, Chloride, Creatinine, CRP, Glucose, Liver_cirrhosis, Myocardial_Infarction, Neutrophil_Count, PH, Pneumonia, HR, RR, Temperature, RDW, PaO2, PT, Heart_Failure, Stroke, Hyperlipidemia 
+
+==== d365 ====
+  pool45=45 → UV<0.05=39 → VIF保留=39 (踢0: -)
+  backward不封顶 → 27 | eICU缺=1 (TotalCo2)
+   HHR, SOFA, Age, AnionGap, BMI, BUN, Cancer, Chloride, Creatinine, CRP, Hypertension, Liver_cirrhosis, Myocardial_Infarction, Neutrophil_Count, PH, Pneumonia, HR, RR, Temperature, RDW, Potassium, PaO2, TotalCo2, PT, Ventilation, Stroke, Hyperlipidemia 
+
+---- 仅 UV→VIF（不做 backward）----
+hosp: UV=38 → VIF=38 | eICU缺=1 (TotalCo2)
+d30: UV=37 → VIF=37 | eICU缺=1 (TotalCo2)
+d365: UV=39 → VIF=39 | eICU缺=1 (TotalCo2)

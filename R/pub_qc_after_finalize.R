@@ -191,6 +191,24 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
   }
   if (!isTRUE(font_scan$ok)) n_fail <- n_fail + as.integer(font_scan$n_bad %||% 1L)
 
+  ## 空壳表门控（仅题名 / nonempty_rows<2 → STRUCT_FAIL / P0；802 绮红 2026-12-15）
+  if (nzchar(eng) && !exists("pub_qc_scan_table_shells", mode = "function")) {
+    p_shell <- file.path(eng, "R/pub_qc_table_shell.R")
+    if (file.exists(p_shell)) try(source(p_shell, local = FALSE), silent = TRUE)
+  }
+  shell_scan <- list(ok = TRUE, n_bad = 0L, hits = data.frame())
+  if (exists("pub_qc_scan_table_shells", mode = "function")) {
+    shell_scan <- tryCatch(
+      pub_qc_scan_table_shells(project_root),
+      error = function(e) list(ok = FALSE, n_bad = 1L, hits = data.frame(
+        file = "scan_error", path = NA_character_, nonempty_rows = NA_integer_,
+        bytes = NA_integer_, reason = e$message, tables_dir = NA_character_,
+        stringsAsFactors = FALSE
+      ))
+    )
+  }
+  if (!isTRUE(shell_scan$ok)) n_fail <- n_fail + as.integer(shell_scan$n_bad %||% 1L)
+
   reports <- file.path(project_root, "reports")
   dir.create(reports, recursive = TRUE, showWarnings = FALSE)
   day <- .pub_qc_today()
@@ -209,6 +227,7 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
     paste0("- 展示禁下划线门控：", if (isTRUE(und_scan$ok)) "PASS" else paste0("FAIL (n=", und_scan$n_bad %||% "?", ")")),
     paste0("- 禁内部结局码/分层模板句：", if (isTRUE(int_scan$ok)) "PASS" else paste0("FAIL (n=", int_scan$n_bad %||% "?", ")")),
     paste0("- 发表字体 Times 门控：", if (isTRUE(font_scan$ok)) "PASS" else paste0("FAIL (n=", font_scan$n_bad %||% "?", ")")),
+    paste0("- 空壳表门控：", if (isTRUE(shell_scan$ok)) "PASS" else paste0("FAIL (n=", shell_scan$n_bad %||% "?", ")")),
     "",
     "## Layer A — pdf + image_information（默认不要求 png/tiff）",
     ""
@@ -348,6 +367,37 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
 
   lines <- c(
     lines,
+    "## Layer A5 — 空壳发表表（pub_qc_table_shell）",
+    "",
+    "- 规则：`.cursor/rules/clinical_report_table_numbering.mdc` §空壳表；实现：`R/pub_qc_table_shell.R` + `python/pub_qc_table_shell.py`",
+    "- 扫描：`Tables/` / `summary_results/Tables` / success 指标 Tables；非空行数 < 2（通常仅题名）→ **FAIL / P0**",
+    "- CLI：`Rscript run/pub/check_table_shells.R --project <root>`",
+    ""
+  )
+  if (isTRUE(shell_scan$ok)) {
+    lines <- c(lines, "- 结论：**PASS**（未检出空壳表）", "")
+  } else {
+    lines <- c(lines, "- 结论：**FAIL / P0**", "")
+    ht <- shell_scan$hits
+    if (is.data.frame(ht) && nrow(ht)) {
+      for (i in seq_len(min(40L, nrow(ht)))) {
+        lines <- c(
+          lines,
+          paste0(
+            "  - `", ht$file[i], "`: nonempty_rows=",
+            ht$nonempty_rows[i], "; ", ht$reason[i]
+          )
+        )
+      }
+      if (nrow(ht) > 40L) {
+        lines <- c(lines, paste0("  - … 另有 ", nrow(ht) - 40L, " 处"))
+      }
+    }
+    lines <- c(lines, "")
+  }
+
+  lines <- c(
+    lines,
     "## Layer D stubs",
     "",
     paste0("- 若尚无正式报告，请按 `.cursor/skills/pub-qc-after-project` 填实："),
@@ -359,6 +409,7 @@ pub_qc_run_after_project <- function(project_root, config = NULL, force = FALSE)
     "- **表数字格式 FAIL = P0**（裸 0/0.000）；修完再宣称 PASS。",
     "- **展示下划线 FAIL = P0**（Tables/Figures/image_information）；修完再宣称 PASS。",
     "- **发表字体 FAIL = P0**（Helvetica/Arial/sans）；须 Times 系重导。",
+    "- **空壳表 FAIL = P0**（仅题名 xlsx）；须重导填实或从交付删除并同步正文引用。",
     ""
   )
 

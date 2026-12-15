@@ -1,0 +1,35 @@
+# 临床报告 /p6/ 一次达标门控（全项目；用户 2026-12-15）
+
+踩坑：802 绮红——账本写 complete 但客户包自创目录、TRIPOD 空壳、10b/13 薄 stub、英文补充表错号、Declarations 缺子节；**二次踩坑（同日）**：gate PASS 后宣称可交付，但 Title Page / Figure 1 未对标 417，Exclude 框与上主框重叠。
+
+## 铁律
+
+1. **客户包只能从** `Project_files/00-XXX老师-交付-数据库名` **复制改名**，禁止自创 `资料04-参考文献` / `资料06-案例文献` / 根目录 `Methods_*`。
+2. **版式唯一母本 = 417**（用户 2026-12-15 二次裁定）：  
+   `/home/ps/Project/Report/Clinical/Project/417 园&园/2/园&园老师-交付-ELSA/`  
+   **gate PASS ≠ 格式对齐**。宣称可交付前必须实核：
+   - EN Title Page 八要素对齐 417：`Title` / `Running head (N characters)` / `Authors: [to be inserted at submission]` / `Correspondence: [to be inserted at submission]` / `Word count: … (Introduction–Discussion); … (Abstract)` / `Tables and figures: …` / `Trial registration:` / `Summary:`  
+   - **禁止** `Running title`、`Corresponding author`、`[[CONFIRM:…]]` 当题名页占位  
+   - Figure 1：引擎 `attrition_draw_pdf` + CSV 含 `exclude_label`（及 fork）；**Exclude 框必须落在两主框正中间隙**，禁止贴上/下主框或与主框重叠；肉眼或 raster 核对后再交差  
+   - Declarations 九子节 + `[… to be inserted …]` 中性占位（见母本 ㉛）
+3. **出厂前必跑**（退出码 0 才宣称可交付；且须同时过第 2 条实核）：
+
+```bash
+python Project_files/check_clinical_report_p6_gate.py --project "<34项目根>"
+# 仓库镜像：run/pub/check_clinical_report_p6_gate.py
+```
+
+4. 门控覆盖：包结构、**EN Title Page 题名页字段**、TRIPOD/STROBE 非空壳、Figure_Legends、Table S 连续且无字母后缀、第2步复审、10b A–G、第13步实质件、EN/CN 补充表引用覆盖实体、待确认清单四固定项。
+5. **第9步**：优先三模型；配额不足须 WARN 留痕，禁止用自评分冒充三模型；能跑尽跑。
+6. **第13步**：须有结论摘要 + P0/P1/P2 表 + 作者项；禁止「结构合格」一句话 stub；须点名核对「相对 417 的版式差异」。
+7. **第10b**：须 A–G 逐项 + 证据；禁止仅写编号 PASS。
+
+## 反例
+
+- 包根塞 Methods_statistical_analysis.md
+- TRIPOD 88 字节「pending author fill」
+- 10b/13 各不足 200 字仍账本 complete
+- EN 仍写 Tables S10–S13 而实体已是 S8–S11
+- **gate PASS / 账本 complete，但 Title Page 仍是 Running title / [[CONFIRM]] / 无 Summary**
+- **Figure 1 Exclude 贴上框或与主框重叠仍交差**
+- 只跑门控脚本、不对开 417 题名页与 Fig1 实核就说「可交付」

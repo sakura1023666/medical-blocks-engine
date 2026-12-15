@@ -14,10 +14,16 @@
 #' @param skip_missing_overview TRUE 时不把 Missing 图纳入拼图
 ipw_jin_role_spec <- function(exposure_lab = "Alteplase",
                               cohort_lab = "IPW alteplase cohort",
-                              outcome_lab = "28-day all-cause mortality",
+                              outcome_lab = NULL,
+                              followup_days = 28L,
                               skip_missing_overview = TRUE) {
   exposure_lab <- as.character(exposure_lab)[1L]
   cohort_lab <- as.character(cohort_lab)[1L]
+  days <- as.integer(followup_days %||% 28L)[1L]
+  if (!is.finite(days) || days <= 0L) days <- 28L
+  if (is.null(outcome_lab) || !nzchar(as.character(outcome_lab)[1L])) {
+    outcome_lab <- sprintf("%d-day all-cause mortality", days)
+  }
   outcome_lab <- as.character(outcome_lab)[1L]
   dest <- list(
     fig1_flowchart = sprintf(
@@ -31,11 +37,12 @@ ipw_jin_role_spec <- function(exposure_lab = "Alteplase",
       "Figure 3. Subgroup analysis of %s (IPTW-adjusted).pdf", exposure_lab
     ),
     fig4_age_km = sprintf(
-      "Figure 4. Subgroup Kaplan–Meier curves of 28-day mortality by age.pdf"
+      "Figure 4. Subgroup Kaplan–Meier curves of %d-day mortality by age.pdf",
+      days
     ),
     fig5_stepp = sprintf(
-      "Figure 5. STEPP of 28-day survival by %s across composite risk.pdf",
-      exposure_lab
+      "Figure 5. STEPP of %d-day survival by %s across composite risk.pdf",
+      days, exposure_lab
     ),
     supp_ps_smd = paste0(
       "Figure S1. The distribution of propensity score and standardized mean ",
@@ -45,13 +52,18 @@ ipw_jin_role_spec <- function(exposure_lab = "Alteplase",
       "Figure S2. Unweighted Kaplan–Meier curves of %s by %s.pdf",
       outcome_lab, exposure_lab
     ),
-    supp_calib = paste0(
-      "Figure S3. Calibration and receiver operating characteristic curves of ",
-      "the prediction model at 28-day.pdf"
+    supp_calib = sprintf(
+      paste0(
+        "Figure S3. Calibration and receiver operating characteristic curves of ",
+        "the prediction model at %d-day.pdf"
+      ),
+      days
     )
   )
   list(
     exposure_lab = exposure_lab,
+    outcome_lab = outcome_lab,
+    followup_days = days,
     skip_missing_overview = isTRUE(skip_missing_overview),
     pub_roles = names(dest),
     dest_name = dest,
@@ -356,11 +368,14 @@ ipw_finalize_summary_result <- function(project_root,
                                         write_midterm = TRUE,
                                         midterm_client = "享受呼吸的快乐",
                                         midterm_no_date = TRUE,
-                                        prune_delivery = TRUE) {
+                                        prune_delivery = TRUE,
+                                        followup_days = 28L) {
   project_root <- as.character(project_root)[1L]
   stopifnot(dir.exists(project_root))
   if (!requireNamespace("cli", quietly = TRUE)) stop("need cli", call. = FALSE)
   table_keep_mode <- match.arg(table_keep_mode)
+  followup_days <- as.integer(followup_days %||% 28L)[1L]
+  if (!is.finite(followup_days) || followup_days <= 0L) followup_days <- 28L
 
   sum_root <- file.path(project_root, "summary_result")
   tab_dir <- file.path(sum_root, "Tables")
@@ -395,7 +410,7 @@ ipw_finalize_summary_result <- function(project_root,
   }
   # 双库连续编号：外验 Table1→Table2，Uno S1→S3（文件名+后续 A1 同步）
   if (identical(table_keep_mode, "jin_main")) {
-    .ipw_renumber_dual_jin_tables(tab_dir)
+    .ipw_renumber_dual_jin_tables(tab_dir, followup_days = followup_days)
   }
   cli::cli_alert_success(
     "Tables -> {tab_dir} ({length(list.files(tab_dir))} files; mode={table_keep_mode})"
@@ -501,9 +516,10 @@ ipw_finalize_summary_result <- function(project_root,
         client = midterm_client,
         no_date = isTRUE(midterm_no_date),
         exposure_lab = "阿替普酶（处方∪输液）",
-        outcome_lab = "28天全因死亡",
+        outcome_lab = sprintf("%d天全因死亡", followup_days),
         datasets = "MIMIC-IV、eICU",
-        methods_lab = "IPW（sIPTW）预后关联"
+        methods_lab = "IPW（sIPTW）预后关联",
+        followup_days = followup_days
       ),
       error = function(e) {
         cli::cli_alert_warning("midterm: {e$message}")
@@ -529,9 +545,12 @@ ipw_finalize_summary_result <- function(project_root,
 #' 双库 Jin 表连续编号：主库 Table1+S1；外验 Table2+S3（Uno 可能源号为 S1/S2）
 .ipw_renumber_dual_jin_tables <- function(tab_dir,
                                           primary_lab = "MIMIC",
-                                          ext_lab = "eICU") {
+                                          ext_lab = "eICU",
+                                          followup_days = 28L) {
   tab_dir <- as.character(tab_dir)[1L]
   if (!dir.exists(tab_dir)) return(invisible(FALSE))
+  days <- as.integer(followup_days %||% 28L)[1L]
+  if (!is.finite(days) || days <= 0L) days <- 28L
   fs <- list.files(tab_dir, pattern = "\\.xlsx$", full.names = TRUE)
   .pick <- function(lab, kind) {
     hits <- fs
@@ -565,21 +584,20 @@ ipw_finalize_summary_result <- function(project_root,
   )
   .move_to(
     .pick(primary_lab, "uno"),
-    sprintf("Table S1-%s. The Uno's concordance index at 28-day.xlsx", primary_lab)
+    sprintf("Table S1-%s. The Uno's concordance index at %d-day.xlsx", primary_lab, days)
   )
   .move_to(
     .pick(ext_lab, "uno"),
-    sprintf("Table S3-%s. The Uno's concordance index at 28-day.xlsx", ext_lab)
+    sprintf("Table S3-%s. The Uno's concordance index at %d-day.xlsx", ext_lab, days)
   )
   # drop any leftover non-canonical Jin tables
   left <- list.files(tab_dir, pattern = "\\.xlsx$", full.names = TRUE)
-  keep <- vapply(basename(left), ipw_jin_table_basename_ok, logical(1), mode = "jin_main")
   # after rename, only canonical names should remain; remove stray Uno S2 etc. if duplicate
   canon <- c(
     sprintf("Table 1-%s. Baseline characteristics before and after sIPTW.xlsx", primary_lab),
     sprintf("Table 2-%s. Baseline characteristics before and after sIPTW.xlsx", ext_lab),
-    sprintf("Table S1-%s. The Uno's concordance index at 28-day.xlsx", primary_lab),
-    sprintf("Table S3-%s. The Uno's concordance index at 28-day.xlsx", ext_lab)
+    sprintf("Table S1-%s. The Uno's concordance index at %d-day.xlsx", primary_lab, days),
+    sprintf("Table S3-%s. The Uno's concordance index at %d-day.xlsx", ext_lab, days)
   )
   for (f in left) {
     if (!(basename(f) %in% canon)) unlink(f)
@@ -797,12 +815,19 @@ ipw_write_midterm_report <- function(summary_root,
                                      client = "享受呼吸的快乐",
                                      no_date = TRUE,
                                      exposure_lab = "阿替普酶（处方∪输液）",
-                                     outcome_lab = "28天全因死亡",
+                                     outcome_lab = NULL,
                                      datasets = "MIMIC-IV、eICU",
                                      methods_lab = "IPW（sIPTW）预后关联",
-                                     report_title = NULL) {
+                                     report_title = NULL,
+                                     followup_days = 28L) {
   sr <- as.character(summary_root)[1L]
   stopifnot(dir.exists(sr))
+  days <- as.integer(followup_days %||% 28L)[1L]
+  if (!is.finite(days) || days <= 0L) days <- 28L
+  if (is.null(outcome_lab) || !nzchar(as.character(outcome_lab)[1L])) {
+    outcome_lab <- sprintf("%d天全因死亡", days)
+  }
+  outcome_lab <- as.character(outcome_lab)[1L]
   client <- as.character(client %||% "享受呼吸的快乐")[1L]
   if (!nzchar(client)) client <- "享受呼吸的快乐"
   if (is.null(report_title) || !nzchar(as.character(report_title)[1L])) {
@@ -810,6 +835,7 @@ ipw_write_midterm_report <- function(summary_root,
       "指南D/E组肺栓塞患者%s与%s的IPW关联分析", exposure_lab, outcome_lab
     )
   }
+  outcome_en <- sprintf("%d-day all-cause mortality", days)
   # 展示层公式：禁止 Alteplase_rx / 下划线代码腔
   formula_display <- paste0(
     "阿替普酶暴露：处方记录或静脉输注记录任一阳性计为暴露（是），",
@@ -878,7 +904,7 @@ ipw_write_midterm_report <- function(summary_root,
         title = "研究设计与纳排",
         intro = paste0(
           "本分析在 MIMIC（开发）与 eICU（外验）中，于指南风险分组 D/E 的肺栓塞 ICU 患者里，",
-          "估计阿替普酶（处方或输液）与 28 天全因死亡的关联。缺生存时间/状态者在进入加权前剔除，",
+          sprintf("估计阿替普酶（处方或输液）与 %d 天全因死亡的关联。缺生存时间/状态者在进入加权前剔除，", days),
           "使纳排图、基线表与生存曲线共用同一分析分母。"
         ),
         formula = formula_display,
@@ -921,18 +947,24 @@ ipw_write_midterm_report <- function(summary_root,
       list(
         title = "主要关联结果",
         intro = paste0(
-          "图2 为 IPW 加权 Kaplan–Meier。MIMIC 加权 Cox HR 约 0.56（95%CI 0.41–0.76）；",
-          "eICU 约 0.77（95%CI 0.43–1.40）。图 S2 为未加权敏感性展示。"
+          sprintf("图2 为 IPW 加权 Kaplan–Meier（%d 天全因死亡）。", days),
+          "具体 HR 与置信区间见图面标注。图 S2 为未加权敏感性展示。"
         ),
         sections = list(
           list(
             title = "加权生存曲线",
-            figure = .fig("Figure 2. IPW-weighted Kaplan–Meier curves of 28-day all-cause mortality by Alteplase.pdf"),
-            caption = "IPW 加权 Kaplan–Meier 曲线（28 天全因死亡）"
+            figure = .fig(sprintf(
+              "Figure 2. IPW-weighted Kaplan–Meier curves of %s by Alteplase.pdf",
+              outcome_en
+            )),
+            caption = sprintf("IPW 加权 Kaplan–Meier 曲线（%d 天全因死亡）", days)
           ),
           list(
             title = "未加权生存曲线",
-            figure = .fig("Figure S2. Unweighted Kaplan–Meier curves of 28-day all-cause mortality by Alteplase.pdf"),
+            figure = .fig(sprintf(
+              "Figure S2. Unweighted Kaplan–Meier curves of %s by Alteplase.pdf",
+              outcome_en
+            )),
             caption = "未加权 Kaplan–Meier 曲线"
           )
         )
@@ -948,36 +980,52 @@ ipw_write_midterm_report <- function(summary_root,
           ),
           list(
             title = "年龄分层生存曲线",
-            figure = .fig("Figure 4. Subgroup Kaplan–Meier curves of 28-day mortality by age.pdf"),
+            figure = .fig(sprintf(
+              "Figure 4. Subgroup Kaplan–Meier curves of %d-day mortality by age.pdf",
+              days
+            )),
             caption = "按年龄分层的加权 KM"
           ),
           list(
             title = "STEPP",
-            figure = .fig("Figure 5. STEPP of 28-day survival by Alteplase across composite risk.pdf"),
-            caption = "复合风险轴上的 STEPP（28 天生存）"
+            figure = .fig(sprintf(
+              "Figure 5. STEPP of %d-day survival by Alteplase across composite risk.pdf",
+              days
+            )),
+            caption = sprintf("复合风险轴上的 STEPP（%d 天生存）", days)
           ),
           list(
             title = "校准与 ROC",
-            figure = .fig("Figure S3. Calibration and receiver operating characteristic curves of the prediction model at 28-day.pdf"),
-            caption = "28 天预测模型校准与 ROC"
+            figure = .fig(sprintf(
+              "Figure S3. Calibration and receiver operating characteristic curves of the prediction model at %d-day.pdf",
+              days
+            )),
+            caption = sprintf("%d 天预测模型校准与 ROC", days)
           )
         )
       ),
       list(
         title = "补充：Uno 一致性指数",
-        intro = "表 S1、表 S3 对齐 Jin 补充表：28 天 Uno 一致性指数及扰动置信区间。",
+        intro = sprintf(
+          "表 S1、表 S3 对齐 Jin 补充表：%d 天 Uno 一致性指数及扰动置信区间。",
+          days
+        ),
         sections = list(
           list(
             title = "MIMIC Uno 指数（表 S1）",
-            intro = "28 天 C=0.76（0.74–0.79）。",
-            table = .tab("Table S1-MIMIC. The Uno's concordance index at 28-day.xlsx"),
-            caption = "MIMIC：28 天 Uno 一致性指数"
+            intro = sprintf("%d 天 Uno 指数见下表。", days),
+            table = .tab(sprintf(
+              "Table S1-MIMIC. The Uno's concordance index at %d-day.xlsx", days
+            )),
+            caption = sprintf("MIMIC：%d 天 Uno 一致性指数", days)
           ),
           list(
             title = "eICU Uno 指数（表 S3）",
-            intro = "28 天 C=0.84（0.82–0.87）。",
-            table = .tab("Table S3-eICU. The Uno's concordance index at 28-day.xlsx"),
-            caption = "eICU：28 天 Uno 一致性指数"
+            intro = sprintf("%d 天 Uno 指数见下表。", days),
+            table = .tab(sprintf(
+              "Table S3-eICU. The Uno's concordance index at %d-day.xlsx", days
+            )),
+            caption = sprintf("eICU：%d 天 Uno 一致性指数", days)
           )
         )
       )

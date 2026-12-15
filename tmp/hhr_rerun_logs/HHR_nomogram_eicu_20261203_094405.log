@@ -1,0 +1,17 @@
+[worker-env] INCIDENCE_BATCH_ROOT= MEDICAL_BLOCKS_ROOT=/mnt/e/01block/01Block-new-Final study_root=/mnt/g/02block_result/36_sepsis/prediction_41194138
+[composite_index_vars] 已加载：全量 142 个指标 / 双库安全子集 103 个 / 轨迹APRI子集 6 个
+ℹ Gate A 自缓存加载（共享非人口学 112 列）
+
+── Survival Worker: index=HHR, db=mimic, ptrim=0% ──────────────────────────────
+
+── [HHR] 定向重跑: from=- to=- blocks=logistic_nomogram ────────────────────────
+ℹ [HHR/MIMIC] 定向续跑 from=-
+
+── Pipeline: survival_dual_batch_regular ───────────────────────────────────────
+ℹ 检查点: '/mnt/g/02block_result/36_sepsis/prediction_41194138/checkpoints/by_index/HHR/eICU'（关闭: pipeline$checkpoint$enable = FALSE）
+ℹ 仅执行: logistic_nomogram
+ℹ Output: '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU'
+── Block: logistic_nomogram ────────────────────────────────────────────────────
+ℹ Block output directory: '/mnt/g/02block_result/36_sepsis/prediction_41194138/by_index/HHR/eICU/step01_logistic_nomogram'
+✖ [HHR] 定向重跑错误: logistic_nomogram: 无数据
+✔ 飞书已更新 [HHR] → 失败指标表（第三次失败）

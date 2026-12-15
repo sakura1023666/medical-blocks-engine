@@ -1,0 +1,18 @@
+===== START ANLR eICU 2026-11-19T17:25:20+08:00 =====
+===== END ANLR exit=0 2026-11-19T17:27:56+08:00 =====
+ℹ 外验 PAMM 锁定阈值: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/【failed】ANLR/mimic/Tables/PAMM/PAMM_thresholds_ANLR_locked.rds'
+✔ 外验 predictClass 完成 [ANLR]: n=816, ng=4, model=D01_jlcm_ANLR_models.RData
+ℹ trajectory_pamm [ANLR]: 使用发现集锁定阈值 lo=0.0523119415132785, hi=4.88116129032257
+✔ [ANLR] 完成！已跑库: EICU
+===== START HALP eICU 2026-11-19T17:27:56+08:00 =====
+===== END HALP exit=0 2026-11-19T17:30:35+08:00 =====
+ℹ 外验 PAMM 锁定阈值: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/【failed】HALP/mimic/Tables/PAMM/PAMM_thresholds_HALP_locked.rds'
+✔ 外验 predictClass 完成 [HALP]: n=879, ng=4, model=D01_jlcm_HALP_models.RData
+ℹ trajectory_pamm [HALP]: 使用发现集锁定阈值 lo=2.57352941176471, hi=96.6513157894737
+✔ [HALP] 完成！已跑库: EICU
+===== START NLR eICU 2026-11-19T17:30:36+08:00 =====
+===== END NLR exit=0 2026-11-19T17:34:04+08:00 =====
+ℹ 外验 PAMM 锁定阈值: 'G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177/by_index/【failed】NLR/mimic/Tables/PAMM/PAMM_thresholds_NLR_locked.rds'
+✔ 外验 predictClass 完成 [NLR]: n=1984, ng=4, model=D01_jlcm_NLR_models.RData
+ℹ trajectory_pamm [NLR]: 使用发现集锁定阈值 lo=0.633014354066986, hi=43.0648148148148
+✔ [NLR] 完成！已跑库: EICU

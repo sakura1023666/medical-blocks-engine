@@ -6,11 +6,15 @@
 # 对标文献: Liu et al. Cardiovasc Diabetol 2026;25:207 (PMID 串 13393250 课题)
 # 验证跑通: ELSA Wave 2-9, N=2,849, TyG×BMI / TyG×WHtR 双体系 K=4, 2026-11
 #
-# 引擎链 Blocks/82_trajectory_incidence_joint:
-#   01 tj_data_ingest -> 02 tj_gbmtm_fit -> imputation -> 03 tj_cox_rubin
-#   -> 04 tj_subgroup -> 05 tj_sensitivity -> 06 tj_pub_export
+# 引擎方法块（按方法夹，非 82 套路目录）:
+#   26_trajectory: tj_data_ingest / tj_gbmtm_fit
+#   10_cox: tj_cox_rubin | 18_subgroup: tj_subgroup | 36_sensitivity: tj_sensitivity
+#   55_competing_risk: tj_finegray_rubin | 85_pub_export: tj_pub_export / tj_lit_export
+#   pipeline: tj_data_ingest -> tj_gbmtm_fit -> imputation -> tj_cox_rubin
+#             -> [tj_finegray_rubin] -> tj_subgroup -> tj_sensitivity -> tj_pub_export
 # 入口: run/trajectory_incidence/run_trajectory_incidence_joint.R
 # 指标预检: run/trajectory_incidence/screen_trajectory_joint_index_pool.R
+# 旧路径 Blocks/82_* 仅 redirect，见该目录 README
 #
 # 换项目只需改本文件：疾病 / 数据库 / 指标体系(index_pairs) / 波次 / 协变量集 / 结局列
 # 铁律联动：

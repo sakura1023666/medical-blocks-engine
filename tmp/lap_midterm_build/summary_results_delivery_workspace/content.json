@@ -1,0 +1,198 @@
+{
+  "abbreviations": [
+    {
+      "缩写词": "LAP",
+      "对应英文": "Lipid accumulation product",
+      "对应中文": "脂质蓄积指数",
+      "单位": ""
+    },
+    {
+      "缩写词": "OR",
+      "对应英文": "Odds ratio",
+      "对应中文": "比值比",
+      "单位": ""
+    },
+    {
+      "缩写词": "CI",
+      "对应英文": "Confidence interval",
+      "对应中文": "置信区间",
+      "单位": ""
+    },
+    {
+      "缩写词": "AUC",
+      "对应英文": "Area under the ROC curve",
+      "对应中文": "受试者工作特征曲线下面积",
+      "单位": ""
+    },
+    {
+      "缩写词": "NHANES",
+      "对应英文": "National Health and Nutrition Examination Survey",
+      "对应中文": "美国国家健康与营养调查",
+      "单位": ""
+    },
+    {
+      "缩写词": "CHARLS",
+      "对应英文": "China Health and Retirement Longitudinal Study",
+      "对应中文": "中国健康与养老追踪调查",
+      "单位": ""
+    },
+    {
+      "缩写词": "MICE",
+      "对应英文": "Multiple imputation by chained equations",
+      "对应中文": "多重插补",
+      "单位": ""
+    },
+    {
+      "缩写词": "LASSO",
+      "对应英文": "Least absolute shrinkage and selection operator",
+      "对应中文": "套索回归",
+      "单位": ""
+    },
+    {
+      "缩写词": "SHAP",
+      "对应英文": "SHapley Additive exPlanations",
+      "对应中文": "沙普利加性解释",
+      "单位": ""
+    },
+    {
+      "缩写词": "VIF",
+      "对应英文": "Variance inflation factor",
+      "对应中文": "方差膨胀因子",
+      "单位": ""
+    }
+  ],
+  "chapters": [
+    {
+      "title": "研究背景与数据来源",
+      "intro": "本中期汇总 LAP 与糖尿病在 NHANES 开发队列及 CHARLS 外验队列中的关联与机器学习预测结果。分析人群为年龄≥20 岁成人。NHANES 加权分析集未加权人数为 45,035（糖尿病 7,127；非糖尿病 37,908）；CHARLS 分析集为 8,696（糖尿病 2,455；非糖尿病 6,241）。",
+      "sections": [
+        {
+          "title": "纳排流程",
+          "intro": "图1给出双库纳排路径。NHANES 在排除 LAP 成分缺失后为 46,651，经调查权重对齐后进入加权分析集 45,035。",
+          "figure": "Figures/pdf/Figure 1. Flowchart.pdf",
+          "caption": "研究对象纳排流程（NHANES 与 CHARLS）",
+          "annotation": "左侧为 NHANES：起点 62,727，Age≥20 后仍为 62,727；剔除 LAP 不可算后 46,651；调查权重缺失/非正后分析集 45,035（Yes 7,127 / No 37,908）。右侧为 CHARLS 外验纳排，终末分析集 8,696。"
+        }
+      ]
+    },
+    {
+      "title": "暴露定义与统计分析",
+      "intro": "主要暴露为脂质蓄积指数 LAP。缺失协变量采用多重插补（m=5），推断性 logistic / 加权 logistic 按 Rubin 规则合并。发表表效应量保留三位小数，P 值固定三位（极小值写 <0.001）。展示层去掉编程下划线，字体为 Times 系衬线。",
+      "formula": [
+        "男性：LAP = (腰围[cm] − 65) × 甘油三酯[mg/dL] / 88.57",
+        "女性：LAP = (腰围[cm] − 58) × 甘油三酯[mg/dL] / 88.57"
+      ],
+      "sections": [
+        {
+          "title": "基线特征",
+          "intro": "表1分别给出 NHANES 加权基线与 CHARLS 基线。NHANES 中糖尿病组年龄中位数更高（61 vs 44 岁），LAP 中位数更高（56.54 vs 24.93）。CHARLS 中糖尿病组 LAP 中位数为 14.62，高于非糖尿病组 8.06。",
+          "table": "Table 1-NHANES. Baseline characteristics by Diabetes mellitus status.xlsx",
+          "caption": "基线特征（按糖尿病状态分层）",
+          "annotation": "NHANES Overall 未加权 N=45,035；CHARLS Overall N=8,696。连续变量以中位数（四分位间距）或加权相应统计量报告，分类变量为计数（百分比）。"
+        },
+        {
+          "title": "基线特征（续）",
+          "intro": "",
+          "table": "Table 1-CHARLS. Baseline characteristics by Diabetes mellitus status.xlsx",
+          "caption": "基线特征（按糖尿病状态分层）",
+          "annotation": ""
+        },
+        {
+          "title": "关联分析",
+          "intro": "表2为 LAP 四分位及连续项与糖尿病的 logistic 结果。NHANES Model2 中 Q4 vs Q1 的 OR 为 8.531（7.689–9.464），连续项 OR 为 1.009（1.008–1.009），趋势 P<0.001。CHARLS Model2 中 Q4 vs Q1 的 OR 为 3.224（2.764–3.763），连续项 OR 为 1.017（1.015–1.020）。",
+          "table": "Table 2-NHANES. Logistic regression of LAP quartile.xlsx",
+          "caption": "LAP 与糖尿病的 logistic 回归",
+          "annotation": "Crude 未调整；Model1 调整 Age；Model2 调整 Age、Education、Smoking、Alcohol drinking、PP、WBC、Hematocrit、BUN、Uric Acid、Total Cholesterol。估计经 m=5 插补后按 Rubin 规则合并。"
+        },
+        {
+          "title": "关联分析（续）",
+          "intro": "",
+          "table": "Table 2-CHARLS. Logistic regression of LAP quartile.xlsx",
+          "caption": "LAP 与糖尿病的 logistic 回归",
+          "annotation": ""
+        }
+      ]
+    },
+    {
+      "title": "机器学习预测表现",
+      "intro": "在 NHANES 训练集（事件 5,287/32,655）与内验集（2,266/13,996）以及 CHARLS 外验集（2,455/8,696）上比较多算法表现。",
+      "sections": [
+        {
+          "title": "特征选择",
+          "intro": "图2为 LASSO 特征选择路径。",
+          "figure": "Figures/pdf/Figure 2. Feature selection LASSO.pdf",
+          "caption": "LASSO 特征选择",
+          "annotation": "展示惩罚路径与所选特征集合，供后续分类器共用。"
+        },
+        {
+          "title": "判别与校准",
+          "intro": "表3–表5给出训练、内验与外验宽表。内验集上 XGBoost AUC 为 0.836，RF 为 0.831；外验集上 XGBoost AUC 为 0.623。图3–图6对应 ROC、校准、综合指标与 DCA。",
+          "table": "Table 3-NHANES. ML performance wide training.xlsx",
+          "caption": "机器学习性能宽表（训练 / 内验 / 外验）",
+          "annotation": "AUC、准确度、灵敏度、特异度、F1、Kappa、MCC 按三位小数报告。外验判别低于内验，提示跨库漂移，解读时需谨慎。",
+          "figure": "Figures/pdf/Figure 3. ML ROC training internal and external.pdf"
+        },
+        {
+          "title": "判别与校准（续）",
+          "intro": "",
+          "table": "Table 4-NHANES. ML performance wide validation.xlsx",
+          "caption": "机器学习性能宽表（训练 / 内验 / 外验）",
+          "annotation": ""
+        },
+        {
+          "title": "判别与校准（续）",
+          "intro": "",
+          "table": "Table 5-CHARLS. ML performance wide external validation.xlsx",
+          "caption": "机器学习性能宽表（训练 / 内验 / 外验）",
+          "annotation": ""
+        },
+        {
+          "title": "判别与校准（图续1）",
+          "intro": "",
+          "figure": "Figures/pdf/Figure 4. ML calibration training internal and external.pdf",
+          "caption": "机器学习性能宽表（训练 / 内验 / 外验）",
+          "annotation": ""
+        },
+        {
+          "title": "判别与校准（图续2）",
+          "intro": "",
+          "figure": "Figures/pdf/Figure 5. ML metrics training internal and external.pdf",
+          "caption": "机器学习性能宽表（训练 / 内验 / 外验）",
+          "annotation": ""
+        },
+        {
+          "title": "判别与校准（图续3）",
+          "intro": "",
+          "figure": "Figures/pdf/Figure 6. ML DCA training internal and external.pdf",
+          "caption": "机器学习性能宽表（训练 / 内验 / 外验）",
+          "annotation": ""
+        },
+        {
+          "title": "SHAP 解释",
+          "intro": "图7给出 NHANES 上所选模型的 SHAP 汇总，用于提示特征贡献方向与相对幅度。",
+          "figure": "Figures/pdf/Figure 7-NHANES. SHAP.pdf",
+          "caption": "SHAP 特征贡献（NHANES）",
+          "annotation": "条形/蜂群图展示各特征对模型输出的平均绝对贡献；具体算法以图题为准。"
+        }
+      ]
+    },
+    {
+      "title": "亚组分析",
+      "intro": "图8为双库亚组森林图，对比 LAP 最高与最低四分位。NHANES 分析集分层人数与 Table 1 一致（Age 两层合计 45,035）。",
+      "sections": [
+        {
+          "title": "亚组森林图",
+          "intro": "NHANES 中 Age<65 的 OR 为 8.92（7.86–10.12），Age≥65 为 4.06（3.51–4.70），交互 P<0.001；无高血压者为 6.68（5.81–7.68），有高血压者为 4.10（3.60–4.68）。CHARLS 同名分层效应较弱但仍大于 1。",
+          "figure": "Figures/pdf/Figure 8. Subgroup Forest analyses of LAP.pdf",
+          "caption": "LAP 亚组森林图（NHANES | CHARLS）",
+          "annotation": "左面板 NHANES：Age <65 N=34,477，≥65 N=10,558；Hypertension No N=29,816，Yes N=15,219。右面板 CHARLS：Age <65 N=6,356，≥65 N=2,340。对比为 Q4 vs Q1。"
+        }
+      ]
+    },
+    {
+      "title": "小结",
+      "intro": "在 NHANES 加权分析与 CHARLS 外验中，较高 LAP 与糖尿病患病相关；机器学习模型在内验判别尚可，外验 AUC 下降。后续可按期刊要求补充敏感性与完整 Methods 定稿。",
+      "sections": []
+    }
+  ]
+}

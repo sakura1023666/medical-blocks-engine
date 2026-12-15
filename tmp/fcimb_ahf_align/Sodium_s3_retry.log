@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_wpr_fig_s3_fcimb_contour.py", line 274, in <module>
+    main()
+  File "/mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_wpr_fig_s3_fcimb_contour.py", line 212, in main
+    _relocate_missing()
+  File "/mnt/e/01block/01Block-new-Final/run/trajectory_prognosis/redraw_wpr_fig_s3_fcimb_contour.py", line 200, in _relocate_missing
+    OLD_S3_PDF.replace(NEW_MISS_PDF)
+  File "/usr/lib/python3.10/pathlib.py", line 1247, in replace
+    self._accessor.replace(self, target)
+PermissionError: [Errno 13] Permission denied: '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S3. Missing value overview.pdf' -> '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】Sodium/summary_results/Figures/pdf/Figure S12. Missing value overview.pdf'

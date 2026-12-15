@@ -16,7 +16,7 @@
     - 识别表头行 = 表注块之后首个 ≥2 非空单元格行；表体末行 = 单脚注块（首个单格长文本 ≥50 字符或 ≥15 字符且句读结尾）之前；
     - 清空全部旧边框后重画三线 + `showGridLines=False`；只动版式层，数值零改动；openpyxl 往返后自动 `xlsx_strip.py`；
     - 单跑：`Rscript run/pub/finalize_delivery_root.R --dir …/summary_results`（内含本闸门）。
-5. **Block 级挂点**：`tj_pub_export`（`Blocks/82_trajectory_incidence_joint/06block_tj_pub_export.R`）收尾已显式 source `R/pub_delivery_prune.R` 并调 `pub_delivery_scrub_display(DR, root=root)`。新套路收口若未走 `finalize_delivery_root.R`，同样必须调 `pub_delivery_scrub_display`。
+5. **Block 级挂点**：`tj_pub_export`（`Blocks/85_pub_export/01block_tj_pub_export.R`）收尾已显式 source `R/pub_delivery_prune.R` 并调 `pub_delivery_scrub_display(DR, root=root)`。新套路收口若未走 `finalize_delivery_root.R`，同样必须调 `pub_delivery_scrub_display`。
 6. **手工返工已交付表**：改完值后必须再跑一次 `python3 python/pub_xlsx_enforce_three_line.py <file>.xlsx`，再 `pub_xlsx_verify`（readable=TRUE, corrupt=0）。
 7. **中期报告同步**：xlsx 表版式改变后须重出中期 PDF。`Aiya-NB004-midterm-report/engine/build_report.py` 已适配：表头上方通栏长文本 = 表注，渲染在 PDF 表格下方（中文报告惯例），标题行渲染为 caption；inspect dump 的「标题行」即表题+表注块。
 
@@ -41,6 +41,6 @@
 ## 实现入口
 
 - 闸门：`python/pub_xlsx_enforce_three_line.py`（`relocate_annotations_to_top` + `find_layout` + Border 重画）
-- 挂点：`R/pub_delivery_prune.R` → `pub_delivery_scrub_display`；`Blocks/82_trajectory_incidence_joint/06block_tj_pub_export.R`
+- 挂点：`R/pub_delivery_prune.R` → `pub_delivery_scrub_display`；`Blocks/85_pub_export/01block_tj_pub_export.R`
 - 写出：`R/utils.R` → `.sci_xlsx_write_three_line_workbook`
 - 中期渲染：`.cursor/skills/Aiya-NB004-midterm-report/engine/build_report.py`（`split_caption` / `grid_to_html_table` / `p.table-note`）

@@ -1275,6 +1275,44 @@ ml_finalize_index_summary_results <- function(index_root,
       }
     )
   }
+  ## 自动中期：必须落在 summary_results/ 根目录（禁止只写 reports/）
+  .mid_src <- file.path(
+    Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "."),
+    "R", "ml_dual_midterm.R"
+  )
+  if (!file.exists(.mid_src)) {
+    .mid_src <- file.path(getwd(), "R", "ml_dual_midterm.R")
+  }
+  if (file.exists(.mid_src) && !exists("ml_dual_write_midterm_report", mode = "function")) {
+    try(source(.mid_src, local = FALSE), silent = TRUE)
+  }
+  if (exists("ml_dual_midterm_enabled", mode = "function") &&
+      isTRUE(ml_dual_midterm_enabled(config)) &&
+      exists("ml_dual_write_midterm_report", mode = "function")) {
+    .ix_nm <- basename(index_root)
+    .ix_nm <- sub("^\u3010success\u3011", "", .ix_nm)
+    .ix_nm <- sub("^【success】", "", .ix_nm)
+    .already <- length(list.files(sum_root, pattern = "\u4e2d\u671f.*\\.pdf$", ignore.case = TRUE)) > 0L
+    if (!isTRUE(.already)) {
+      tryCatch(
+        ml_dual_write_midterm_report(
+          sum_root,
+          config = config,
+          index_name = .ix_nm,
+          client = (config$project %||% list())$client %||%
+            config$midterm_client %||% NULL,
+          outcome_lab = (config$project %||% list())$disease %||%
+            config$disease %||% NULL,
+          no_date = isTRUE((config$pub %||% list())$midterm_no_date %||% TRUE)
+        ),
+        error = function(e) {
+          if (requireNamespace("cli", quietly = TRUE)) {
+            cli::cli_alert_warning("summary_results midterm: {e$message}")
+          }
+        }
+      )
+    }
+  }
   if (exists("pub_prune_delivery_root", mode = "function")) {
     tryCatch(
       pub_prune_delivery_root(

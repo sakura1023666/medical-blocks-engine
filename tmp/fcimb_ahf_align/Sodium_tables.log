@@ -1,0 +1,45 @@
+ℹ 归档 34 → 'tables_archive_20261204_100620'
+
+── Table 1 · dual shared baseline (SCI booktabs) ───────────────────────────────
+ℹ 共享分类 15 + 连续 36
+ℹ 未归类变量补入 Other clinical variables: icu_los_day
+✔ Table 1. Baseline characteristics of the derivation and validation cohorts.xlsx
+ℹ 小节: Demographics | Vital Signs | Laboratory Tests | Clinical Scores | Comorbidities | Interventions and Hospital Course | Other clinical variables | Outcomes | Exposure; level rows=35
+
+── Table S1/S2 Included vs Excluded ────────────────────────────────────────────
+✔ Table S1. Included vs excluded baseline comparison in the derivation cohort.xlsx
+✔ Table S2. Included vs excluded baseline comparison in the validation cohort.xlsx
+
+── Table S3–S6 (data-sheet layout) ─────────────────────────────────────────────
+✔ Table S3. Model fit metrics for determining the optimal number of classes in the derivation cohort.xlsx
+✔ Table S4. Mean posterior probabilities for candidate latent class solutions in the derivation cohort.xlsx
+ℹ S5/S6: predictClass on eICU for ng=1..5
+✔ ng=1: n=1493, entropy=1 (single class)
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=2: n=1441, entropy=0.914427
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=3: n=1441, entropy=0.55713
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=4: n=1441, entropy=0.02405
+Warning in Surv(time = c(28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,  :
+  type= 'mstate' is deprecated, use a factor variable as status
+✔ ng=5: n=1441, entropy=0.029552
+✔ Table S5. Model fit metrics for determining the optimal number of classes in the validation cohort.xlsx
+✔ Table S6. Mean posterior probabilities for candidate latent class solutions in the validation cohort.xlsx
+
+── Table S7/S8 ─────────────────────────────────────────────────────────────────
+✔ Table S7
+✔ Table S8
+
+── Table S9/S10 ────────────────────────────────────────────────────────────────
+✔ Table S9. Associations between Sodium exposure metrics and in-hospital mortality in the derivation cohort.xlsx
+✔ Table S10. Associations between Sodium exposure metrics and in-hospital mortality in the validation cohort.xlsx
+
+── Table S11 ───────────────────────────────────────────────────────────────────
+Error in `$<-.data.frame`(`*tmp*`, fstatus, value = 0L) : 
+  replacement has 1 row, data has 0
+Calls: $<- -> $<-.data.frame
+Execution halted

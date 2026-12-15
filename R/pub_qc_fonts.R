@@ -48,7 +48,15 @@ pub_pdf_font_names <- function(path) {
       return(unique(stats::na.omit(nms)))
     }
   }
-  # 兜底：字节里搜常见坏字体 token（null 安全）
+  # 兜底 1:pdftools::pdf_fonts(Windows 无 poppler/pdffonts 时的精确字体名来源)
+  if (requireNamespace("pdftools", quietly = TRUE)) {
+    fl <- tryCatch(pdftools::pdf_fonts(path), error = function(e) NULL)
+    if (!is.null(fl) && is.data.frame(fl) && nrow(fl)) {
+      nms <- unique(fl$name[!is.na(fl$name) & nzchar(fl$name)])
+      if (length(nms)) return(nms)
+    }
+  }
+  # 兜底 2：字节里搜常见坏字体 token（null 安全）
   n <- min(as.integer(file.info(path)$size %||% 0L), 4e6L)
   if (!is.finite(n) || n < 32L) return(character(0))
   raw <- tryCatch(readBin(path, what = "raw", n = n), error = function(e) raw(0))
@@ -140,15 +148,23 @@ pub_qc_scan_fonts <- function(project_root, pdf_dirs = NULL) {
       }
     }
   }
+  use_pdf_fonts <- FALSE
   if ((!nzchar(pdffonts) || (!use_wsl && !file.exists(pdffonts)))) {
-    return(list(
-      ok = FALSE, n_bad = 1L,
-      hits = data.frame(
-        file = "(scanner)", font = "pdffonts_missing", source = "pub_qc_fonts",
-        stringsAsFactors = FALSE
-      ),
-      note = "pdffonts_missing_fail"
-    ))
+    ## Windows 无 poppler/pdffonts 时：回退 pdftools::pdf_fonts()
+    ## （同样给出 name + embedded，判定逻辑不变；22_赵丽 2026-12-15 实证
+    ##   三台开发机均无 pdffonts，曾致字体门恒 FAIL(scanner) 掩盖真实 Arial 命中）
+    if (requireNamespace("pdftools", quietly = TRUE)) {
+      use_pdf_fonts <- TRUE
+    } else {
+      return(list(
+        ok = FALSE, n_bad = 1L,
+        hits = data.frame(
+          file = "(scanner)", font = "pdffonts_missing", source = "pub_qc_fonts",
+          stringsAsFactors = FALSE
+        ),
+        note = "pdffonts_missing_fail"
+      ))
+    }
   }
 
   .win_to_wsl_path <- function(p) {
@@ -184,22 +200,35 @@ pub_qc_scan_fonts <- function(project_root, pdf_dirs = NULL) {
   for (d in pdf_dirs) {
     pdfs <- list.files(d, pattern = "(?i)\\.pdf$", full.names = TRUE)
     for (fp in pdfs) {
-      out <- .run_pdffonts(fp)
-      if (!length(out) || length(out) < 3L) next
-      # skip header lines (usually 2)
-      body <- out[-(1:2)]
-      # cairo/pdf 常挂未嵌入 Helvetica 空壳；若同文件已嵌入 Times* 则忽略
-      # 未嵌入 Helvetica/Courier。仍拒 NimbusSans/Arial 等正文 sans。
       parsed <- list()
-      for (ln in body) {
-        cols <- strsplit(trimws(ln), "\\s{2,}")[[1]]
-        if (!length(cols)) next
-        nm <- cols[[1L]]
-        if (!nzchar(nm) || grepl("^-+$", nm) || identical(nm, "name")) next
-        # pdffonts 在 emb/sub/uni 之间有时只有单空格，会并成 "yes yes yes"
-        emb_raw <- if (length(cols) >= 4L) tolower(cols[[4L]]) else ""
-        emb_flag <- identical(emb_raw, "yes") || startsWith(emb_raw, "yes ")
-        parsed[[length(parsed) + 1L]] <- list(nm = nm, emb = emb_flag)
+      if (isTRUE(use_pdf_fonts)) {
+        ## pdftools 回退路径：pdf_fonts() 直接给 name/embedded，语义与 pdffonts 表等价
+        fl <- tryCatch(pdftools::pdf_fonts(fp), error = function(e) NULL)
+        if (is.null(fl) || !is.data.frame(fl) || !nrow(fl)) next
+        nms <- as.character(fl[["name"]])
+        emb_vec <- vapply(fl[["embedded"]], isTRUE, logical(1))
+        for (i in seq_len(nrow(fl))) {
+          nm <- nms[i]
+          if (is.na(nm) || !nzchar(nm)) next
+          parsed[[length(parsed) + 1L]] <- list(nm = nm, emb = emb_vec[i])
+        }
+      } else {
+        out <- .run_pdffonts(fp)
+        if (!length(out) || length(out) < 3L) next
+        # skip header lines (usually 2)
+        body <- out[-(1:2)]
+        # cairo/pdf 常挂未嵌入 Helvetica 空壳；若同文件已嵌入 Times* 则忽略
+        # 未嵌入 Helvetica/Courier。仍拒 NimbusSans/Arial 等正文 sans。
+        for (ln in body) {
+          cols <- strsplit(trimws(ln), "\\s{2,}")[[1]]
+          if (!length(cols)) next
+          nm <- cols[[1L]]
+          if (!nzchar(nm) || grepl("^-+$", nm) || identical(nm, "name")) next
+          # pdffonts 在 emb/sub/uni 之间有时只有单空格，会并成 "yes yes yes"
+          emb_raw <- if (length(cols) >= 4L) tolower(cols[[4L]]) else ""
+          emb_flag <- identical(emb_raw, "yes") || startsWith(emb_raw, "yes ")
+          parsed[[length(parsed) + 1L]] <- list(nm = nm, emb = emb_flag)
+        }
       }
       has_times_emb <- any(vapply(parsed, function(x) {
         grepl("(?i)times|liberation.?serif|nimbus.?roman", x$nm) && isTRUE(x$emb)
@@ -215,7 +244,8 @@ pub_qc_scan_fonts <- function(project_root, pdf_dirs = NULL) {
           next
         }
         rows[[length(rows) + 1L]] <- data.frame(
-          file = basename(fp), font = nm, source = "pdffonts",
+          file = basename(fp), font = nm,
+          source = if (isTRUE(use_pdf_fonts)) "pdftools" else "pdffonts",
           stringsAsFactors = FALSE
         )
       }

@@ -1,0 +1,109 @@
+[composite_index_vars] 已加载：全量 142 个指标 / 双库安全子集 103 个 / 轨迹APRI子集 6 个
+[composite_index_vars] 已加载：全量 142 个指标 / 双库安全子集 103 个 / 轨迹APRI子集 6 个
+[AHF config] cohort=intersect_ge3 root=/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3
+
+── dynpred MIMIC ───────────────────────────────────────────────────────────────
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+ℹ 已加载发现模型 '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/mimic/step14_trajectory_jlcm/Data/D01_jlcm_eGFR_models.RData' (prefer_ng=3)
+
+── dynpred: eGFR ───────────────────────────────────────────────────────────────
+ℹ dynpred [eGFR]: 使用 ng=3
+ℹ 使用模型 ng=3，conv=1
+
+── landmark = 3d ──
+
+ℹ   类别 1
+✔   预测完成（25 行）
+ℹ   类别 2
+✔   预测完成（25 行）
+ℹ   类别 3
+✔   预测完成（25 行）
+
+── landmark = 5d ──
+
+ℹ   类别 1
+✔   预测完成（23 行）
+ℹ   类别 2
+✔   预测完成（23 行）
+ℹ   类别 3
+✔   预测完成（23 行）
+
+── landmark = 7d ──
+
+ℹ   类别 1
+✔   预测完成（21 行）
+ℹ   类别 2
+✔   预测完成（21 行）
+ℹ   类别 3
+✔   预测完成（21 行）
+
+── landmark = 12d ──
+
+ℹ   类别 1
+✔   预测完成（16 行）
+ℹ   类别 2
+✔   预测完成（16 行）
+ℹ   类别 3
+✔   预测完成（16 行）
+Warning: The `trans` argument of `sec_axis()` is deprecated as of ggplot2 3.5.0.
+ℹ Please use the `transform` argument instead.
+ℹ Queued figure task: 'Figure Dynpred eGFR D3.pdf'
+✔ eGFR: dynpred 图已入队 → Figure_Dynpred_eGFR_D3.pdf
+✔ trajectory_dynpred 完成：1 张图入队。
+ℹ 字体 'Times New Roman' 在当前 PDF 设备不可用，已使用 'Liberation Serif'（Times 系，接近新罗马）。
+✔ Figure saved: 'Figure Dynpred eGFR D3.pdf'
+ℹ Mirrored to root: 'Figures/Figure Dynpred eGFR D3.pdf'
+✔ MIMIC → '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/mimic/Figures/Figure 3-MIMIC. Dynamic prediction of eGFR trajectory.pdf' (from Figure Dynpred eGFR D3.pdf)
+
+── dynpred EICU ────────────────────────────────────────────────────────────────
+ℹ 已加载发现模型 '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/mimic/step14_trajectory_jlcm/Data/D01_jlcm_eGFR_models.RData' (prefer_ng=3)
+! eICU APSIII 部分 NA，已用发现集中位数填补
+! eICU CHARLSON 部分 NA，已用发现集中位数填补
+! eICU Weight 部分 NA，已用发现集中位数填补
+! eICU HR 部分 NA，已用发现集中位数填补
+ℹ eICU cov_need=[APSIII, CHARLSON, Weight, HR]; md cols=[subject_id, subject_id_num, time_day, scr_std, APSIII, CHARLSON, Weight, HR, survival_time_28d, survival_28d, surv_time, surv_event]
+ℹ eICU newdata: rows=13040, ids=1493, classed=127
+
+── dynpred: eGFR ───────────────────────────────────────────────────────────────
+ℹ dynpred [eGFR]: 使用覆盖 model_data_final（n=13040）
+ℹ dynpred [eGFR]: 使用 ng=3
+ℹ 使用模型 ng=3，conv=1
+ℹ dynpred [eGFR]: 使用覆盖 class_df（n=127, classes=2,3）
+
+── landmark = 3d ──
+
+ℹ   类别 2
+✔   预测完成（25 行）
+ℹ   类别 3
+✔   预测完成（25 行）
+
+── landmark = 5d ──
+
+ℹ   类别 2
+✔   预测完成（23 行）
+ℹ   类别 3
+✔   预测完成（23 行）
+
+── landmark = 7d ──
+
+ℹ   类别 2
+✔   预测完成（21 行）
+ℹ   类别 3
+✔   预测完成（21 行）
+
+── landmark = 12d ──
+
+ℹ   类别 2
+✔   预测完成（16 行）
+ℹ   类别 3
+✔   预测完成（16 行）
+ℹ Queued figure task: 'Figure Dynpred eGFR D3.pdf'
+✔ eGFR: dynpred 图已入队 → Figure_Dynpred_eGFR_D3.pdf
+✔ trajectory_dynpred 完成：1 张图入队。
+ℹ 字体 'Times New Roman' 在当前 PDF 设备不可用，已使用 'Liberation Serif'（Times 系，接近新罗马）。
+✔ Figure saved: 'Figure Dynpred eGFR D3.pdf'
+ℹ Mirrored to root: 'Figures/Figure Dynpred eGFR D3.pdf'
+✔ EICU → '/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/by_index/【success】eGFR/eicu/Figures/Figure 4-eICU. Dynamic prediction of eGFR trajectory.pdf' (from Figure Dynpred eGFR D3.pdf)
+✔ dynpred 双库重跑完成（eGFR: Fig3=MIMIC, Fig4=eICU）

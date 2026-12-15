@@ -50,8 +50,16 @@ feishu_load_dotenv <- function(root = getwd()) {
       kv <- .feishu_parse_dotenv_line(line)
       if (is.null(kv)) next
       if (!nzchar(Sys.getenv(kv$key, unset = ""))) {
+        val <- kv$value
+        # Windows R：.env 里的 /mnt/g|/mnt/e 会 normalize 成 E:/mnt/g 假目录
+        if (identical(.Platform$OS.type, "windows") &&
+            grepl("^(BLOCK_|.*_ROOT$|.*_PATH$)", kv$key)) {
+          val <- sub("^/mnt/g/", "G:/", val)
+          val <- sub("^/mnt/e/", "E:/", val)
+          val <- sub("^/mnt/c/", "C:/", val)
+        }
         args <- list()
-        args[[kv$key]] <- kv$value
+        args[[kv$key]] <- val
         do.call(Sys.setenv, args)
         loaded <- TRUE
       }

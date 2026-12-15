@@ -1089,7 +1089,12 @@ attrition_key_missing_label_from_index <- function(df, index_name) {
 }
 
 .attrition_pv2_draw_panel <- function(p) {
-  ff <- "Times"
+  ## Windows cairo:裸 "Times" 常映射成 Arial;发表必须 Times New Roman(不可用时回退 PostScript 名)
+  ff <- if (exists("resolve_plot_font_family", mode = "function")) {
+    tryCatch(resolve_plot_font_family("Times New Roman"), error = function(e) "Times New Roman")
+  } else {
+    "Times New Roman"
+  }
   box <- function(x0, y0, x1, y1, lab, fs = 7.2, just = "centre") {
     if (!nzchar(lab %||% "")) return(invisible(NULL))
     grid::grid.roundrect(
@@ -1220,7 +1225,12 @@ attrition_draw_pv2_pdf <- function(rows_by_db, pdf_path, cohort = NULL, width = 
   w <- if (is.numeric(width) && is.finite(width[1L])) width[1L] else if (n == 1L) 5.6 else 5.2 * n
   h <- 6.35
   ok <- tryCatch({
-    grDevices::cairo_pdf(pdf_path, width = w, height = h, family = "Times")
+    ## Windows cairo:裸 "Times" 常映射成 Arial;发表必须 Times New Roman
+    if (exists("pipeline_pdf_device", mode = "function")) {
+      pipeline_pdf_device(pdf_path, width = w, height = h, family = "Times New Roman")
+    } else {
+      grDevices::cairo_pdf(pdf_path, width = w, height = h, family = "Times New Roman")
+    }
     TRUE
   }, error = function(e) {
     tryCatch({
@@ -1505,6 +1515,9 @@ attrition_draw_box_text <- function(text, x0, y0, x1, y1, fontsize = 10,
   ll <- as.character(rows$fork_left_label[last])[1L]
   rl <- as.character(rows$fork_right_label[last])[1L]
   if (!is.finite(ln) || !is.finite(rn) || !nzchar(ll) || !nzchar(rl)) return(NULL)
+  ## 显示层去下划线（如 No_POI group → No POI group）；CSV 原始数据不改
+  ll <- gsub("_", " ", ll, fixed = TRUE)
+  rl <- gsub("_", " ", rl, fixed = TRUE)
   list(left_label = ll, left_n = ln, right_label = rl, right_n = rn)
 }
 
@@ -1791,10 +1804,13 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
     if (has_fork) 2.05 else 0.20 +
     if (has_mid) 1.50 else 0 +
     if (length(footnote)) 0.55 else 0.08
-  # 单纳入框 + 底部分叉：旧 max(3.4,…) 底部大片留白（Tinetti 2026-12）
+  # 少步数 + 底部分叉：旧 max(3.4,…) / 两步未封顶 → 底部大片留白、Exclude 贴上框
   if (n_box <= 1L && isTRUE(has_fork) && !isTRUE(has_mid) && !length(footnote)) {
     need_h <- min(need_h, 2.20)
     h <- max(2.00, need_h)
+  } else if (n_box <= 2L && isTRUE(has_fork) && !isTRUE(has_mid) && !length(footnote)) {
+    need_h <- min(need_h, 4.20)
+    h <- max(3.60, need_h)
   } else {
     h <- max(3.4, need_h)
   }
@@ -1827,13 +1843,19 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
   mid_slot <- if (has_mid) 0.20 else 0
   # 铁律：有结局分叉时先预留下方带宽，再把主列塞进剩余 span。
   # 旧算法在步数多时把 y_fork_top 压到 ~0.04，末框与粉/绿分叉重叠（P0）。
-  fork_reserve <- if (has_fork) 0.22 else 0.06
+  # 两步+分叉：多分给间隙，Exclude 落在两主框正中（勿贴上框；绮红 Fig1 2026-12）。
+  fork_reserve <- if (has_fork) {
+    if (n_box <= 2L) 0.28 else 0.22
+  } else {
+    0.06
+  }
   y_fork_top <- max(
     if (length(footnote)) y_foot + 0.02 else 0.03,
     fork_reserve
   )
   span <- max(0.18, y_top - y_fork_top - 0.02 - mid_slot)
   # 主框 + 间隙必须落入 span；Exclude 框高度 ≤ gap
+  gap_cap <- if (n_box <= 2L && isTRUE(has_fork)) 0.155 else 0.090
   box_h <- span / (n_box + max(n_gap, 0L) * 0.78)
   box_h <- max(0.048, min(0.105, box_h))
   gap <- if (n_gap > 0L) {
@@ -1841,7 +1863,13 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
   } else {
     0.06
   }
-  gap <- max(0.048, min(0.090, gap))
+  gap <- max(0.048, min(gap_cap, gap))
+  # 两步时优先拉大间隙：缩主框，保证 Exclude 上下留白
+  if (n_box <= 2L && n_gap > 0L && isTRUE(has_fork) && gap < 0.12 && box_h > 0.070) {
+    box_h <- max(0.070, min(0.095, (span - 0.12 * n_gap) / n_box))
+    gap <- (span - n_box * box_h) / n_gap
+    gap <- max(0.100, min(gap_cap, gap))
+  }
   # 溢出则等比收缩
   while (n_gap > 0L &&
            (n_box * box_h + n_gap * gap) > span + 1e-6 &&
@@ -1851,6 +1879,14 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
   }
   if (!is.finite(box_h) || box_h < 0.045) box_h <- 0.05
   if (!is.finite(gap) || gap < 0.045) gap <- 0.048
+  # 封顶后若还有剩余 span，把空隙还给间隙（否则主列挤在顶部、Exclude 贴上框）
+  if (n_gap > 0L) {
+    used <- n_box * box_h + n_gap * gap
+    leftover <- span - used
+    if (is.finite(leftover) && leftover > 0.02) {
+      gap <- gap + leftover / n_gap
+    }
+  }
   # 若全程无右侧 Exclude（相邻步 n 不降且无权重步），主列居中，避免左偏留白
   .need_exclude_col <- FALSE
   if (n_box >= 2L) {
@@ -2006,12 +2042,12 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
         } else {
           sprintf("Exclude: %s\n(n = %s)", el, n_txt)
         }
-        # Exclude 框高不得超过 gap，否则会压进上下主框（多步 Fig1 P0）
+        # Exclude 框高须明显小于 gap，上下留白落在两主框正中（禁贴上/下主框）
         eh <- min(
-          gap * 0.90,
-          if (nchar(el) > 56L) 0.095 else if (nchar(el) > 36L) 0.078 else 0.068
+          gap * 0.52,
+          if (nchar(el) > 56L) 0.095 else if (nchar(el) > 36L) 0.078 else 0.062
         )
-        eh <- max(0.048, eh)
+        eh <- max(0.042, eh)
         .attrition_grid_roundbox(
           ex0, ymid - eh / 2, ex1, ymid + eh / 2,
           "#f7f7f7", ff, ex_lab, fontsize = 8, fontface = "plain",

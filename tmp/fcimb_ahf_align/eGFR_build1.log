@@ -1,0 +1,15 @@
+loaded R/pub_delivery_prune.R
+ℹ Fig1: 调用 redraw_fcimb_fig1_trajectory.R（eGFR）
+ℹ Fig2: 调用 redraw_fcimb_fig2_landmark_km.R（eGFR）
+[1] TRUE
+[1] TRUE
+! Fig5 PAMM 缺失，回退个体动态预测
+[1] FALSE
+! Fig6 PAMM 缺失，回退亚组森林
+[1] FALSE
+[1] FALSE
+[1] FALSE
+[1] TRUE
+[1] FALSE
+Error: unexpected '}' in "}"
+Execution halted

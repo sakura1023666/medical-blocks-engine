@@ -1,0 +1,22 @@
+ℹ JLCM primary ng=3
+ℹ MICE m=5 (mimic); m=5 (eicu)
+
+── S7/S8 Rubin adjusted piecewise ──────────────────────────────────────────────
+✔ S7 Rubin early=rubin late=rubin
+✔ S8 Rubin early=rubin late=rubin
+
+── S9/S10 Rubin PAMM burden Cox ────────────────────────────────────────────────
+✔ S9/S10 Rubin done
+
+── S11 Rubin cause-specific ────────────────────────────────────────────────────
+✔ S11 Rubin=rubin
+Registered S3 method overwritten by 'car':
+  method           from
+  na.action.merMod lme4
+✔ Methods updated → Rubin for S7–S11
+✔ S7–S11 Rubin rebuild complete
+[1] "Table S10. Associations between eGFR exposure metrics and 28-day mortality in the validation cohort.xlsx"
+[2] "Table S11. Association between eGFR trajectory classes and 28-day mortality.xlsx"                        
+[3] "Table S7. Time-dependent HR for trajectory classes in the derivation cohort.xlsx"                        
+[4] "Table S8. Time-dependent HR for trajectory classes in the validation cohort.xlsx"                        
+[5] "Table S9. Associations between eGFR exposure metrics and 28-day mortality in the derivation cohort.xlsx" 

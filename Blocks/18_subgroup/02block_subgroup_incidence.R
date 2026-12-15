@@ -202,6 +202,20 @@ block_subgroup_incidence <- function(ctx, ...) {
   data_imp <- ctx$data$imputed %||% ctx$data$cleaned
   if (is.null(data_imp)) stop("No data found. Run 'imputation' or 'data_clean' first.")
   data_imp <- as.data.frame(data_imp)
+  # NHANES / 调查加权课题：亚组 N 与 Table1 / Fig1 分析集同口径（剔缺失/非正权重）
+  # 否则 ML 发病森林会出现 46651 vs 加权 Table1 45035 分母分裂（P0）
+  if (!exists("pipeline_align_survey_analytic_rows", mode = "function")) {
+    .er <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+    if (!nzchar(.er)) .er <- as.character((cfg$project$root %||% getwd())[1L])
+    .p <- file.path(.er, "R", "nhanes_survey_weight.R")
+    if (!file.exists(.p)) .p <- file.path(getwd(), "R", "nhanes_survey_weight.R")
+    if (file.exists(.p)) suppressWarnings(source(.p, local = FALSE))
+  }
+  if (exists("pipeline_align_survey_analytic_rows", mode = "function")) {
+    data_imp <- pipeline_align_survey_analytic_rows(
+      data_imp, ctx = ctx, cfg = cfg, label = "subgroup_incidence"
+    )
+  }
 
   log_idx <- cfg$logistic$index_var
   if (is.null(log_idx)) stop("index_var is required in config$logistic")
@@ -739,8 +753,18 @@ block_subgroup_incidence <- function(ctx, ...) {
       rt, index_var, final_subgroup_vars, adj_covs, total_n = nrow(rt)
     )
   } else {
-    glm_formula <- stats::reformulate(termlabels = index_var, response = disease_col)
-    cli::cli_alert_info("Running TableSubgroupMultiGLM (family = {glm_fam})...")
+    # Crude：强制 0/1 数值结局列进 jstable。字符/因子结局在部分 jstable
+    # 版本 + Middle 折叠分位下会不收敛 → OR=1、CI 0–Inf → 图面全 NE（LAP P0）。
+    rt$.y01 <- if (is.numeric(rt[[disease_col]]) &&
+                   all(stats::na.omit(rt[[disease_col]]) %in% c(0, 1))) {
+      as.integer(rt[[disease_col]])
+    } else if (exists("pipeline_outcome_as_01", mode = "function")) {
+      as.integer(pipeline_outcome_as_01(rt[[disease_col]], cfg))
+    } else {
+      as.integer(as.character(rt[[disease_col]]) == disease_label)
+    }
+    glm_formula <- stats::reformulate(termlabels = index_var, response = ".y01")
+    cli::cli_alert_info("Running TableSubgroupMultiGLM (family = {glm_fam}; outcome=.y01)...")
     res <- tryCatch(
       TableSubgroupMultiGLM(
         formula = glm_formula,

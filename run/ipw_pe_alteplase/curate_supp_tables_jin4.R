@@ -82,7 +82,7 @@ dir.create(arch, recursive = TRUE, showWarnings = FALSE)
 
   dest_names <- list(
     t1 = sprintf("Table 1-%s. Baseline characteristics before and after sIPTW.xlsx", db_lab),
-    s1_uno = sprintf("Table S1-%s. The Uno's concordance index at 28-day.xlsx", db_lab),
+    s1_uno = sprintf("Table S1-%s. The Uno's concordance index at 21-day.xlsx", db_lab),
     s2_imp = sprintf(
       "Table S2-%s. Baseline characteristics of patients before and after multiple imputation.xlsx",
       db_lab
@@ -93,7 +93,7 @@ dir.create(arch, recursive = TRUE, showWarnings = FALSE)
       db_lab
     ),
     sens_cox = sprintf(
-      "Table Sens-%s. Multivariable Cox for Alteplase and 28-day mortality.xlsx", db_lab
+      "Table Sens-%s. Multivariable Cox for Alteplase and 21-day mortality.xlsx", db_lab
     ),
     sens_ow = sprintf("Table Sens-%s. Overlap Weights.xlsx", db_lab)
   )
@@ -176,7 +176,7 @@ dir.create(arch, recursive = TRUE, showWarnings = FALSE)
 
   dest <- list(
     t1 = sprintf("Table 1-%s. Baseline characteristics before and after sIPTW.xlsx", db_lab),
-    s1 = sprintf("Table S1-%s. The Uno's concordance index at 28-day.xlsx", db_lab),
+    s1 = sprintf("Table S1-%s. The Uno's concordance index at 21-day.xlsx", db_lab),
     s2 = sprintf(
       "Table S2-%s. Baseline characteristics of patients before and after multiple imputation.xlsx",
       db_lab
@@ -186,7 +186,7 @@ dir.create(arch, recursive = TRUE, showWarnings = FALSE)
       "Table S4-%s. Multicollinearity Analysis (VIF, univariate screen) for pe_ipw_alteplase.xlsx",
       db_lab
     ),
-    cox = sprintf("Table Sens-%s. Multivariable Cox for Alteplase and 28-day mortality.xlsx", db_lab),
+    cox = sprintf("Table Sens-%s. Multivariable Cox for Alteplase and 21-day mortality.xlsx", db_lab),
     ow = sprintf("Table Sens-%s. Overlap Weights.xlsx", db_lab)
   )
 
