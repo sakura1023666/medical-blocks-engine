@@ -17,8 +17,17 @@ description: >-
 3. 落盘兜底（离线/网页挂时）：本技能 `reference-母本全文.md` 与 34  
    `/home/ps/Project/Report/Clinical/Project_files/Aiya-临床报告-第二版.md`（冲突以 **/p6/ 现行页**为准）
 4. 配套薄技能：`.cursor/skills/aiya-report-after-midterm/SKILL.md`（双 AI 隔离 + 第2步 P0 闭环）
+5. **第1–2步执行岗**：`.cursor/skills/wx04-check-result/SKILL.md`（查结果；强制 nature-statistics + nature-figure 实核）
 
 **铁律：先打开/抓取 `/p6/`（或 Read 同源 md 对应步骤节）+ 本 SKILL，再动手。账本有行≠合格；闸门 FAIL 不得进下一步。**
+
+### 第 2 步审计铁律（用户 2026-12-16；802 Flash 速写事故）
+
+- **唯一合法路径**：`wx04-check-result` + **`nature-statistics`** + **`nature-figure`** 实核（xlsx 逐件 dump、`Figures/pdf/` pdftoppm 逐张看 + pdftotext、R12 同数据一律 P0、跨图表 P0 三连）。
+- **禁止** `GLM-*-Flash`（或任意模型）只读 evidence 文本包 / `table_dump` / 摘要后「速写」`第2步_统计审查与图表审计报告.md`。
+- **禁止**写作会话自审、自拟「诚实复盘」替代 wx04；修完后必须 **wx04 复审模式** 或独立 R* 复审落盘。
+- 合格对照严口径：418 `第2步_统计审查与图表审计报告(16).md`；规则 `clinical_report_step2_wx04_nature_only.mdc`。
+- 报告头须写明：`执行: wx04-check-result` + `nature-statistics` + `nature-figure`。
 
 ### 表号与全文篇幅（用户 2026-12-14；802 教训；规则 `clinical_report_table_numbering.mdc`）
 
@@ -45,8 +54,9 @@ description: >-
 
 | 落点 | 用途 |
 |---|---|
-| **34 API**（`Project/zy/API.md` → GLM / 评分三模型 / `claude -p --settings …/zy/API.md`） | **报告全链默认**：第2步独立审计与复审、第3–8/10b 写作与核查子会话、第9步评分、第13步客户包检查；凡「要调大模型」的报告步骤优先在 **34 上调 API**，禁止改用本机 Cursor 模型冒充 34 审计/评分 |
-| **本机 Cursor（经 133/`/mnt/g` 分析根）** | **仅**在第2步审计打出分析侧 P0 后：**回 133 修表/图/Methods/重导分析产物**，再同步回 34 报告工程并触发 34 API 复审 |
+| **wx04 + nature（第1–2步）** | **第2步唯一合法审计**：`wx04-check-result` 实核 + nature-statistics/nature-figure；可在 34 宿主或便携模式跑；**禁止 Flash 文本包速写** |
+| **34 API**（`Project/zy/API.md` → GLM / 评分三模型 / `claude -p --settings …/zy/API.md`） | **第3步起默认**：写作与核查子会话、第9步评分、第13步客户包检查；第2步**不得**用 Flash 读文本包替代 wx04 |
+| **本机 Cursor（经 133/`/mnt/g` 分析根）** | **仅**在第2步审计打出分析侧 P0 后：**回 133 修表/图/Methods/重导分析产物**，再同步回 34 并 **wx04 复审** |
 | **非 LLM** | PubMed efetch、md2docx、figures_600dpi、delivery-qc 机检、md5 打包：在 34 项目目录跑脚本即可，不占「133 API」 |
 
 **34 登录（用户 2026-12-14）**：临床报告默认自动 SSH 34 + 调 `zy/API.md`，**禁止再向用户逐次索要授权**（规则 `lab_34_clinical_report_auto_auth.mdc`）。
@@ -66,7 +76,7 @@ description: >-
 | 步 | 产物（最低） | 放行条件 |
 |---|---|---|
 | **1** | `01方法与纳排.md`（六节）+ 开工判型入 changelog | 无模板残留；结局作者口径；统计参数写实 |
-| **2** | `第2步_…审计报告.md` + `Numbers_Master` + **`第2步_R*增量复审_*.md`（最新轮 P0=0）** + 补全后的 01 | **修→独立复审→再修** 直到复审件 P0=0；`check_step2_p0_reaudit.py` PASS；禁止只凭闭环记录放行（API 坏才停） |
+| **2** | `第2步_…审计报告.md`（头标 wx04+nature）+ `Numbers_Master` + **`第2步_R*增量复审_*.md`（最新轮 P0=0）** + 补全后的 01 | **wx04 实核→修→wx04 复审** 直到 P0=0；`check_step2_p0_reaudit.py` PASS；禁 Flash 文本包速写；禁只凭闭环记录放行（API 坏才停） |
 | **2B** | `Figures/png`+`tiff` 600dpi + `work/figures_1B_manifest_*.txt` | 退出码0；与 pdf 同名；tiff=LZW |
 | **3** | `交付报告/第3步_文献检索与证据整理.md` + `参考文献库.nbib` | C5=案例 PMID 必引；**正文 References 硬下限 ≥10 篇**（用户 2026-12-14；Intro+Discussion 须按 Claim 筛真相关，禁只留定义/数据源壳）；池可导 EndNote |
 | **4** | `第4步_论证骨架.md` | 判型一致 |

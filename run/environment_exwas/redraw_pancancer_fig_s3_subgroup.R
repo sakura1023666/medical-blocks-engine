@@ -282,7 +282,8 @@ utils::write.csv(
 
 # ---- forestploter（原文：绿方块 + 蓝 CI；列 Character / OR / p / p for interaction）----
 disp <- dt[, c("Character", "OR (95% CI)", "p", "p for interaction")]
-disp$` ` <- paste(rep(" ", 24), collapse = "")
+# CI 列留白收紧，避免画布过宽
+disp$` ` <- paste(rep(" ", 16), collapse = "")
 est <- dt$est
 lo <- dt$lo
 hi <- dt$hi
@@ -296,22 +297,22 @@ hi_draw[!is.finite(hi)] <- NA_real_
 est[!is.finite(est)] <- NA_real_
 
 tm <- forestploter::forest_theme(
-  base_size = 10,
+  base_size = 9,
   refline_gp = grid::gpar(lty = "dashed", col = "grey40", lwd = 1),
   ci_pch = 15,
   ci_col = "#2E75B6",
   ci_fill = "#70AD47",
   ci_alpha = 1,
   ci_lty = 1,
-  ci_lwd = 1.8,
-  ci_Theight = 0.18,
-  xaxis_gp = grid::gpar(fontsize = 9, fontfamily = "serif"),
+  ci_lwd = 1.6,
+  ci_Theight = 0.15,
+  xaxis_gp = grid::gpar(fontsize = 8, fontfamily = "serif"),
   core = list(
-    fg_params = list(hjust = 0, x = 0.01, fontfamily = "serif", fontsize = 9),
+    fg_params = list(hjust = 0, x = 0.01, fontfamily = "serif", fontsize = 8),
     bg_params = list(fill = c("#FFFFFF", "#F2F2F2"))
   ),
   colhead = list(
-    fg_params = list(hjust = 0, x = 0.01, fontface = "bold", fontfamily = "serif", fontsize = 10)
+    fg_params = list(hjust = 0, x = 0.01, fontface = "bold", fontfamily = "serif", fontsize = 9)
   )
 )
 
@@ -320,7 +321,7 @@ p <- forestploter::forest(
   est = est,
   lower = lo_draw,
   upper = hi_draw,
-  sizes = 0.35,
+  sizes = 0.32,
   ci_column = which(names(disp) == " ")[1L],
   ref_line = 1,
   xlim = xlim,
@@ -335,17 +336,16 @@ if (length(hdr)) {
 }
 
 out <- file.path(fig_pdf, "Figure S3. ERS subgroup forest.pdf")
-# 高度随行数
+# 按内容紧排：用 get_wh，去掉额外放大边距
 n_row <- nrow(disp)
-h_in <- max(7.5, 1.2 + n_row * 0.28)
-wh <- tryCatch(forestploter::get_wh(p, unit = "in"), error = function(e) c(10.5, h_in))
-w_in <- max(10.2, as.numeric(wh[1]))
-h_in <- max(h_in, as.numeric(wh[2]))
+wh <- tryCatch(forestploter::get_wh(p, unit = "in"), error = function(e) c(9.2, 1.0 + n_row * 0.24))
+w_in <- min(10.0, max(8.4, as.numeric(wh[1]) * 0.92))
+h_in <- min(9.5, max(5.8, as.numeric(wh[2]) * 0.95, 0.95 + n_row * 0.22))
 grDevices::cairo_pdf(out, width = w_in, height = h_in, family = "serif")
 grid::grid.newpage()
 grid::grid.draw(p)
 grDevices::dev.off()
-message("wrote ", out, " rows=", n_row)
+message("wrote ", out, " rows=", n_row, " size=", round(w_in, 2), "x", round(h_in, 2), "in")
 
 # 同步归档面板（不改 Fig4 拼图里的紧凑 4F；S3 独立交付）
 arch <- file.path(out_ds, "fig4_panels")

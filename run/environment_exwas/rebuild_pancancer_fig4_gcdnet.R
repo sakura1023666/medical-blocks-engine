@@ -482,9 +482,12 @@ p4b <- ggplot(ap, aes(alpha, cvm_rel)) +
   geom_point(aes(size = pmax(1, nzero)), color = "#08519C", na.rm = TRUE) +
   geom_vline(xintercept = ers_fit$alpha, linetype = 2, color = "#B2182B") +
   geom_hline(yintercept = 0, linetype = 3, color = "grey55") +
-  annotate("text", x = ers_fit$alpha, y = max(ap$hi_rel, na.rm = TRUE),
-           label = sprintf("  α̂=%.2f", ers_fit$alpha),
-           hjust = 0, vjust = 1.2, color = "#B2182B", family = .font, size = 3.2) +
+  # ASCII；竖线左侧略靠右贴近竖线
+  annotate("text",
+           x = ers_fit$alpha - 0.055,
+           y = max(ap$hi_rel, na.rm = TRUE) * 0.88,
+           label = sprintf("alpha-hat=%.2f", ers_fit$alpha),
+           hjust = 1, vjust = 0.5, color = "#B2182B", family = .font, size = 2.2) +
   scale_size_continuous(name = "Non-zero\ncoefs", range = c(2, 5.5)) +
   coord_cartesian(ylim = c(yr_b[1] - pad_b, yr_b[2] + pad_b)) +
   labs(x = expression(alpha), y = ylab_b) +

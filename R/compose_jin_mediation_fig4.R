@@ -162,6 +162,7 @@ hz <- list(
   hi <- as.numeric(stats::quantile(draws, 0.975, names = FALSE))
   df <- data.frame(x = draws)
   ann <- sprintf(
+    # 禁止拼成 Estimatd（357 交付 OCR 硬伤）；必须完整 Estimate
     "Estimate = %.3f\n95%% CI: (%.3f, %.3f)",
     est, lo, hi
   )

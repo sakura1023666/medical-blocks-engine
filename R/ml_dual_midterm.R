@@ -144,11 +144,27 @@ ml_dual_write_midterm_report <- function(summary_root,
   t1b <- .tab("^Table 1-.*(KNHANES|CHARLS|eICU|MIMIC)", "^Table 1-")
   t2a <- .tab("^Table 2-.*NHANES", "^Table 2\\.")
   t2b <- .tab("^Table 2-.*(KNHANES|CHARLS|eICU|MIMIC)", "^Table 2-")
+  ## ACAG / ml_dual_dev_ext：Fig2=LASSO，Fig3–6=三集 ML，Fig7=SHAP，Fig8=亚组（无 RCS）
+  sch <- as.character(
+    cfg$ml_batch$pub_figure_scheme %||% cfg$pub_figure_scheme %||% ""
+  )[1L]
+  dev_ext <- identical(sch, "ml_dual_dev_ext")
   f1 <- .fig("^Figure 1\\.")
-  f2 <- .fig("^Figure 2\\.")
-  f3 <- .fig("^Figure 3\\.")
-  f4 <- .fig("^Figure 4\\.")
-  f5 <- .fig("^Figure 5\\.")
+  f_lasso <- .fig("Feature selection|Figure 2\\..*LASSO")
+  f_rcs <- .fig("RCS of|RCS plot|Weighted RCS")
+  f_roc <- .fig("ML ROC training internal and external")
+  f_cal <- .fig("ML calibration training internal and external")
+  f_met <- .fig("ML metrics training internal and external")
+  f_dca <- .fig("ML DCA training internal and external")
+  f_shap <- .fig("SHAP")
+  f_sg <- .fig("Subgroup Forest|Subgroup analyses")
+  f2 <- if (isTRUE(dev_ext)) f_lasso else if (!is.na(f_rcs)) f_rcs else f_lasso
+  f3 <- if (isTRUE(dev_ext)) f_roc else .fig("^Figure 3\\.")
+  f4 <- if (isTRUE(dev_ext)) f_cal else .fig("^Figure 4\\.")
+  f5 <- if (isTRUE(dev_ext)) f_met else .fig("^Figure 5\\.")
+  f6 <- if (isTRUE(dev_ext)) f_dca else .fig("^Figure 6\\.")
+  f7 <- if (isTRUE(dev_ext)) f_shap else NA_character_
+  f8 <- if (isTRUE(dev_ext)) f_sg else NA_character_
   fs1 <- .fig("^Figure S1\\.")
 
   sec <- function(title, table = NULL, figure = NULL, caption = "", annotation = "", intro = NULL) {
@@ -174,10 +190,18 @@ ml_dual_write_midterm_report <- function(summary_root,
   )
 
   body <- list()
+  used_figs <- character(0)
+  .add_fig <- function(title, figure, caption, annotation) {
+    if (is.na(figure) || !nzchar(figure)) return(invisible(NULL))
+    body[[length(body) + 1L]] <<- sec(
+      title, figure = figure, caption = caption, annotation = annotation
+    )
+    used_figs <<- c(used_figs, basename(figure))
+  }
   if (!is.na(f1)) {
-    body[[length(body) + 1L]] <- sec(
-      "纳排流程", figure = f1, caption = "研究对象纳排流程",
-      annotation = "双库纳排见图面 Exclude 与终步人数；须与 Table 1 总体 N 对齐。"
+    .add_fig(
+      "纳排流程", f1, "研究对象纳排流程",
+      "双库纳排见图面 Exclude 与终步人数；须与 Table 1 总体 N 对齐。"
     )
   }
   if (!is.na(t1a)) {
@@ -204,35 +228,74 @@ ml_dual_write_midterm_report <- function(summary_root,
       annotation = "与主库同 Model 结构；方向与显著性见表内。"
     )
   }
-  if (!is.na(f2)) {
-    body[[length(body) + 1L]] <- sec(
-      "RCS", figure = f2, caption = "限制性立方样条",
-      annotation = "图面 P 与竖线切点以 PDF 为准，并与 Table 2 连续项对照。"
+  if (isTRUE(dev_ext)) {
+    .add_fig(
+      "特征选择 LASSO", f2, "LASSO 特征选择",
+      "开发集 LASSO 路径/系数；超参见补充表。"
     )
+    .add_fig(
+      "机器学习 ROC", f3, "训练 / 内验 / 外验 ROC",
+      "三集横排；AUC 读图面，勿与关联 OR 混读。"
+    )
+    .add_fig(
+      "校准曲线", f4, "训练 / 内验 / 外验校准",
+      "三集校准曲线；截距/斜率以图面与补充表为准。"
+    )
+    .add_fig(
+      "性能指标", f5, "训练 / 内验 / 外验性能指标",
+      "三集指标条形图；与 Table 3–5 对照。"
+    )
+    .add_fig(
+      "决策曲线", f6, "训练 / 内验 / 外验决策曲线",
+      "三集 DCA；净获益读图面。"
+    )
+    .add_fig(
+      "SHAP", f7, "SHAP 解释",
+      "图题标明被解释算法；特征贡献以图面为准。"
+    )
+    .add_fig(
+      "亚组森林", f8, "亚组森林图",
+      "双库拼图；最高 vs 最低分位；交互 P 见图面。"
+    )
+  } else {
+    if (!is.na(f2)) {
+      .add_fig(
+        if (!is.na(f_rcs) && identical(f2, f_rcs)) "RCS" else "特征选择",
+        f2,
+        if (!is.na(f_rcs) && identical(f2, f_rcs)) "限制性立方样条" else "特征选择",
+        "图面数字以 PDF 为准。"
+      )
+    }
+    if (!is.na(f_sg)) {
+      .add_fig("亚组森林", f_sg, "亚组森林图",
+               "双库拼图；最高 vs 最低分位；交互 P 见图面。")
+    }
+    if (!is.na(f3)) {
+      .add_fig("机器学习表现", f3, "机器学习综合表现",
+               "分库面板；AUC 等读图面数字，勿与关联 OR 混读。")
+    }
+    if (!is.na(f_shap)) {
+      .add_fig("SHAP", f_shap, "SHAP 解释",
+               "图题标明被解释算法；特征贡献以图面为准。")
+    } else if (!is.na(f4)) {
+      .add_fig("SHAP", f4, "SHAP 解释",
+               "图题标明被解释算法；特征贡献以图面为准。")
+    }
+    if (!is.na(fs1)) {
+      .add_fig("LASSO", fs1, "LASSO 路径", "特征筛选路径；超参见补充表。")
+    }
   }
-  if (!is.na(f5)) {
-    body[[length(body) + 1L]] <- sec(
-      "亚组森林", figure = f5, caption = "亚组森林图",
-      annotation = "双库拼图；最高 vs 最低分位；交互 P 见图面。"
-    )
-  }
-  if (!is.na(f3)) {
-    body[[length(body) + 1L]] <- sec(
-      "机器学习表现", figure = f3, caption = "机器学习综合表现",
-      annotation = "分库面板；AUC 等读图面数字，勿与关联 OR 混读。"
-    )
-  }
-  if (!is.na(f4)) {
-    body[[length(body) + 1L]] <- sec(
-      "SHAP", figure = f4, caption = "SHAP 解释",
-      annotation = "图题标明被解释算法；特征贡献以图面为准。"
-    )
-  }
-  if (!is.na(fs1)) {
-    body[[length(body) + 1L]] <- sec(
-      "LASSO", figure = fs1, caption = "LASSO 路径",
-      annotation = "特征筛选路径；超参见补充表。"
-    )
+  ## NB004：Figures/pdf 下每一张都必须被 content.json 引用
+  leftover <- setdiff(figs, used_figs)
+  if (length(leftover)) {
+    for (bn in sort(leftover)) {
+      .add_fig(
+        sub("\\.pdf$", "", bn, ignore.case = TRUE),
+        file.path("Figures/pdf", bn),
+        sub("\\.pdf$", "", bn, ignore.case = TRUE),
+        "补充图；数字以图面为准。"
+      )
+    }
   }
   if (length(body)) {
     chapters[[length(chapters) + 1L]] <- list(title = "主要结果", sections = body)

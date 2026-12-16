@@ -1,0 +1,20 @@
+Methods software versions
+Project: 357 Wei (HHR sepsis multi-horizon mortality; MIMIC-IV + eICU)
+Updated: 2026-12-16
+
+R version 4.6.1 (2026-06-24) — as cited in manuscript Methods.
+
+Key packages (manuscript Methods):
+survival 3.8.6
+survminer 0.5.2
+mice 3.19.0
+rms 8.1.1
+ggplot2 4.0.4
+dplyr 1.2.1
+shapviz 0.10.3
+fastshap 0.1.1
+mediation 4.5.1   # NOTE: CRAN stable public tag commonly listed as 4.5.0 (2019); 4.5.1 is the version string reported by the analysis environment / manuscript. If re-running, replace this file with sessionInfo() and sync Methods.
+openxlsx 4.2.8.1
+
+Also used for figures/tables delivery tooling (as applicable):
+grid / gridExtra (base/recommended)

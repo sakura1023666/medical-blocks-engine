@@ -102,8 +102,11 @@ stopifnot(dir.exists(.sr))
   "",
   "## Covariates",
   paste0(
-    "Adjusted Cox models for joint and eGFR-focused associations included ",
-    paste(.cov, collapse = ", "), "."
+    "Adjusted Cox models for joint / eGFR-focused associations, exposure-burden metrics ",
+    "(Tables S15–S18), single-index trajectory-class Cox (Tables S19–S20), time-dependent piecewise Cox ",
+    "(Tables S11–S14), interaction / incremental discrimination / Fine–Gray sensitivities used the same ",
+    "dual-database locked set: ", paste(.cov, collapse = ", "),
+    ". This set is not the COPD/WPR template (CHARLSON, Age, RDW, Neutrophil count)."
   ),
   "",
   "## Imputation",

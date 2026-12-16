@@ -1341,13 +1341,26 @@ attrition_weight_footnote <- function(ctx) {
   wt <- as.character(wi$weight_col %||% "")[1L]
   if (!nzchar(wt)) return(character(0))
   src <- as.character(wi$source %||% "")[1L]
+  # 图面/脚注禁下划线：new_Weight → new Weight（列名仍可保留编程名）
+  .disp <- function(x) {
+    x <- as.character(x %||% "")[1L]
+    if (!nzchar(x)) return("")
+    if (exists("pipeline_display_label", mode = "function")) {
+      as.character(pipeline_display_label(x))[1L]
+    } else {
+      gsub("_", " ", x, fixed = TRUE)
+    }
+  }
+  wt_disp <- .disp(wt)
+  src_disp <- .disp(src)
   ncyc <- suppressWarnings(as.integer(wi$n_cycles %||% NA_integer_)[1L])
   cyc_txt <- if (is.finite(ncyc) && ncyc > 0L) sprintf("%d NHANES cycles", ncyc) else ""
   desc <- as.character(wi$source_desc %||% "")[1L]
+  desc_disp <- .disp(desc)
   used <- if (is.finite(wi$n_used %||% NA_integer_)) sprintf("n = %s weighted", format(as.integer(wi$n_used), big.mark = ",")) else ""
   line1 <- paste(Filter(nzchar, c(
-    "Survey weights:", wt, if (nzchar(src)) paste0("(from ", src, ")"),
-    if (nzchar(desc)) paste0("[", desc, "]"), cyc_txt, used
+    "Survey weights:", wt_disp, if (nzchar(src_disp)) paste0("(from ", src_disp, ")"),
+    if (nzchar(desc_disp)) paste0("[", desc_disp, "]"), cyc_txt, used
   )), collapse = " ")
   if (isTRUE(wi$dropped_any %||% FALSE)) {
     nd <- as.integer(wi$n_dropped %||% 0L)

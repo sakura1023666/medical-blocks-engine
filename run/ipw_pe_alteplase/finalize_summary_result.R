@@ -50,7 +50,7 @@ methods_lines <- c(
   paste0(
     "Among adults with pulmonary embolism (PE) classified as guideline risk groups D or E ",
     "(D1/D2/E1/E2) in ICU databases (MIMIC and eICU), we estimated the association between ",
-    "alteplase exposure (prescription or infusion; yes vs no) and 21-day all-cause mortality, ",
+    "alteplase exposure (prescription or infusion; yes vs no) and 28-day all-cause mortality, ",
     "using propensity-score inverse probability weighting (IPW) aligned with Jin et al. (2026) ",
     "medication-regimen / sIPTW reporting."
   ),
@@ -60,12 +60,12 @@ methods_lines <- c(
   paste0(
     "- **Primary database:** MIMIC-IV ICU; acute PE extraction restricted to guideline D/E ",
     "(D1/D2/E1/E2); D/E pool N=1,158 (D1=186, D2=592, E1=168, E2=212); after dropping missing ",
-    "21-day survival time (n=14), analytic N=1,144 (alteplase n=317). Table 1 / KM / Cox share ",
+    "28-day survival time (n=14), analytic N=1,144 (alteplase n=317). Table 1 / KM / Cox share ",
     "this complete-case N."
   ),
   paste0(
     "- **External database:** eICU; same D/E restriction among stays with available ICU baseline ",
-    "(D/E with baseline N=1,620; D1=566, D2=354, E1=663, E2=37); after dropping missing 21-day ",
+    "(D/E with baseline N=1,620; D1=566, D2=354, E1=663, E2=37); after dropping missing 28-day ",
     "survival status (n=15), analytic N=1,605 (alteplase n=103)."
   ),
   paste0(
@@ -73,7 +73,7 @@ methods_lines <- c(
     "infusion record is positive; otherwise no. Prescription-only coding is reserved for ",
     "sensitivity if needed."
   ),
-  "- **Outcome:** 21-day all-cause death (hospital survival time censored at 21 days).",
+  "- **Outcome:** 28-day all-cause death (hospital survival time censored at 28 days).",
   "- Dual-database column harmonization preceded modeling; Table 1 variables were locked to a shared list and order.",
   "- Guideline D/E labels define the analysis population and are excluded from propensity covariates.",
   "",
@@ -111,8 +111,8 @@ methods_lines <- c(
   "",
   "- **Figure 3:** IPTW-adjusted subgroup forest (locked variables dual-DB aligned).",
   "- **Figure 4:** Age-stratified IPW KM (<65 / ≥65), dual-panel stacked.",
-  "- **Figure 5:** STEPP of 21-day survival across Cox linear-predictor composite risk, dual-panel stacked.",
-  "- **Figure S3:** Calibration and ROC of the 21-day prediction model, dual-panel stacked.",
+  "- **Figure 5:** STEPP of 28-day survival across Cox linear-predictor composite risk, dual-panel stacked.",
+  "- **Figure S3:** Calibration and ROC of the 28-day prediction model, dual-panel stacked.",
   "",
   "## Publication tables (Jin pack) and digit style",
   "",
@@ -122,8 +122,8 @@ methods_lines <- c(
   "|-------|---------|",
   "| Table 1-MIMIC | Baseline characteristics before and after sIPTW (development) |",
   "| Table 2-eICU | Baseline characteristics before and after sIPTW (external validation) |",
-  "| Table S1-MIMIC | Uno's concordance index at 21 days |",
-  "| Table S3-eICU | Uno's concordance index at 21 days |",
+  "| Table S1-MIMIC | Uno's concordance index at 28 days |",
+  "| Table S3-eICU | Uno's concordance index at 28 days |",
   "",
   paste0(
     "Digit style (engine-locked to Jin): categorical % one decimal; continuous mean (SD) two decimals; ",
@@ -141,7 +141,7 @@ methods_lines <- c(
 
 res <- ipw_finalize_summary_result(
   project_root = proj,
-  followup_days = 21L,
+  followup_days = 28L,
   methods_lines = methods_lines,
   readme_lines = NULL,
   table_keep_mode = "jin_main",

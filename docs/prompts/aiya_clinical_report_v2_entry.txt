@@ -14,9 +14,11 @@
 - 从进度账本断点续跑；缺步必须补齐产物与闸门，禁止跳步、禁止只改交付包交差
 
 【API / 算力】
-- 报告链调模型（审计/写作/评分/第13步）一律走 34：Project/zy/API.md
-- 仅当第2步打出「分析侧 P0」时：回 133 修表/图/Methods/Data 真源 → 再同步 34 → 用 34 API 复审
-- 禁止用本机 Cursor 会话模型冒充 34 独立审计/评分
+- 报告链写作/评分/第13步调模型一律走 34：Project/zy/API.md
+- **第2步审计（2026-12-16 铁律）**：必须 `wx04-check-result` + `nature-statistics` + `nature-figure` **实核**（xlsx 逐件 dump、Figures/pdf pdftoppm 逐张看、R12/跨图三连）；合格对照=418 `第2步_统计审查与图表审计报告(16).md`
+- **禁止** `GLM-*-Flash`（或任意模型）只读 evidence 文本包/`table_dump`/pdftotext 摘要后「速写」第2步报告
+- **禁止**本机 Cursor 会话自审冒充独立审计；仅当第2步打出「分析侧 P0」时：回 133 修真源 → 同步 34 → **再走 wx04 复审模式**
+- 规则：`.cursor/rules/clinical_report_step2_wx04_nature_only.mdc`
 
 【summary_results 白名单（133；同步到 34 的分析源）】
 只允许：Figures/、Tables/、Methods_statistical_analysis.md、Methods_software_versions.txt、*中期*.pdf、项目信息.md、Data/
@@ -24,7 +26,7 @@
 客户交付包（*老师-交付-*）只留 34，整包不回传 133
 
 【硬闸门】
-1) 第2步：独立 GLM 审计 → P0 闭环到 0（分析侧回 133 修）
+1) 第2步：wx04 + nature 实核 → P0 呈报/闭环到 0（分析侧回 133 修；复审仍走 wx04）；禁 Flash 文本包速写
 2) 正文 References ≥10；资料04=nbib，资料06=案例 PDF（英文全题），禁止混用
 3) 11.9 delivery-qc 零 FAIL 才进 12
 4) 12.1–12.6 对齐母本 + 417 样例；资料05 仅基线+结局
@@ -33,3 +35,4 @@
 
 【开跑时请替换尖括号并开干】
 项目 <34路径>；分析源 <133 summary_results路径>；从账本断点续跑。
+7) 第2步：用户已授「不停人审」时，wx04 呈报后由本 AI 代裁放行（P0 须有证据闭环），禁止再停人索确认（API坏/用户当口停除外）

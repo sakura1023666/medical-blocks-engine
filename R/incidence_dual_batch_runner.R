@@ -3071,14 +3071,20 @@ incidence_batch_curate_ml_pub_figures_dir <- function(figures_dir, cfg = list())
   ## 发病/预后 NHANES 等非 ML：默认保留 Boxplot / ROC / 中介路径图（COPD MCMI 2026-11
   ## 踩坑：定向重跑 finalize 误用 ML 默认 TRUE 把 S1 箱线、S2 ROC、中介图删光）。
   ## 勿用 write_index_summary_results 判断 ML：发病课题也会开指标级 summary_results
+  ## 赵丽 POI 2026-12：study_type=incidence 且 scheme 只在 ml_batch$pub_figure_scheme
+  ## 时，旧逻辑误判非 ML → 跳过 curate，RCS/S* 草稿残留进 summary_results。
   .study <- tolower(trimws(as.character(cfg$project$study_type %||% "")[1L]))
+  .sch <- incidence_batch_pub_figure_scheme(cfg)
   .is_ml_pub <- isTRUE(cfg$ml_batch$enable) ||
     grepl("^ml", .study) ||
     grepl("machine.?learn|ml_dual|ml_single", .study) ||
+    .sch %in% c("ml_dual_standard", "ml_dual_dev_ext", "ml_single_standard", "ml_with_correlation") ||
     identical(as.character(cfg$pub_figure_scheme %||% ""), "ml_dual_standard") ||
     identical(as.character(cfg$pub_figure_scheme %||% ""), "ml_dual_dev_ext") ||
     identical(as.character(cfg$pub_figures$scheme %||% ""), "ml_dual_standard") ||
-    identical(as.character(cfg$pub_figures$scheme %||% ""), "ml_dual_dev_ext")
+    identical(as.character(cfg$pub_figures$scheme %||% ""), "ml_dual_dev_ext") ||
+    (exists("incidence_batch_is_ml_pub_scheme", mode = "function") &&
+       isTRUE(incidence_batch_is_ml_pub_scheme(cfg)))
   ## 发病 / 预后关联图不是 ML 定稿：禁止在这里删 ROC、箱线、中介，或把亚组改号成 Figure 5
   if (!isTRUE(.is_ml_pub)) return(invisible(0L))
   omit_s2 <- !isFALSE(cfg$omit_figure_s2 %||% cfg$ml_batch$omit_figure_s2 %||%

@@ -1,0 +1,19 @@
+Methods software versions
+Project: 357 Wei (HHR sepsis multi-horizon mortality; MIMIC-IV + eICU)
+Verified: 2026-12-16 via R sessionInfo() / packageVersion() on analysis host.
+
+R version 4.6.1 (2026-06-24)
+
+Key packages:
+survival 3.8.6
+survminer 0.5.2
+mice 3.19.0
+rms 8.1.1
+ggplot2 4.0.4
+dplyr 1.2.1
+shapviz 0.10.3
+fastshap 0.1.1
+mediation 4.5.1
+openxlsx 4.2.8.1
+
+Note: mediation 4.5.1 confirmed by packageVersion("mediation") on this host (package Date 2025-6-6).

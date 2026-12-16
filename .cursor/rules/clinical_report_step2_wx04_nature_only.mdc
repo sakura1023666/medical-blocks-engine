@@ -1,0 +1,32 @@
+# 临床报告第 2 步：强制 wx04 + nature 实核（全项目）
+
+凡 **Aiya 临床出厂报告 / NB005 / 第1–2 步查结果**，第 2 步统计审查与图表审计必须按本规则。用户 2026-12-16（802 vivili-RFM Flash 速写事故）定版。
+
+## 铁律
+
+1. **唯一合法执行岗**：技能 **`wx04-check-result`**（查结果·第1–2步段）+ 显式调用 **`nature-statistics`** + **`nature-figure`**。
+2. **禁止**用 `GLM-*-Flash`（或任意模型）**只读 evidence 文本包 / table_dump / pdftotext 摘要**后「速写」出 `第2步_统计审查与图表审计报告.md` 冒充独立审计。
+3. **禁止**写作会话（Cursor / 本 AI）自审、自拟「诚实复盘 / 严重度重判」替代 wx04 产出；修完后须再走 **wx04 复审模式** 或独立 R* 复审落盘。
+4. **实核最低动作**（对标严审计如 418 筱筱 / `第2步_统计审查与图表审计报告(16).md`）：
+   - Tables：xlsx **逐件 dump 实测**
+   - Figures：`Figures/pdf/` **pdftoppm 转图逐张看** + `pdftotext`（不预派生 600dpi）
+   - 能加载则 **Data/R 逐格或关键表交叉核验**（有 RData/关键 CSV 时）
+   - R12：任意两列/两区块/两模型结果数据完全相同 → **一律 P0 呈报**，禁降 P1 自决
+   - 跨图表 P0 三连：时点 / 图内数值 vs 表 / 表题 vs 内容
+   - 输出：P0 逐条二选一 + **呈报后停**（不进 2B、不进第 3 步，直到裁决/闭环协议满足）
+5. **34 API**：若 wx04 内需调模型辅助，仍走 `zy/API.md`；但**不得**用 Flash 文本包速写替代上述实核步骤与 nature 技能。
+6. 入口文案：`docs/prompts/aiya_clinical_report_v2_entry.txt`、技能 `Aiya-clinical-report-v2` / `aiya-report-after-midterm` 与本规则冲突时，**以本规则 + wx04 SKILL 为准**。
+
+## 反例（禁止）
+
+- `work/step2_evidence_pack.md` + 单次 Flash → 直接落盘「无新增 P0」
+- 把 Methods/图注矛盾标成 P1「作者确认」却跳过 R12/图文矛盾 P0 口径
+- 写作 AI 手改 Fig1/表后自己写「P0=0」放行，不经 wx04 复审
+- 账本第 2 步 complete 但无 wx04 执行痕迹（无 fig_inspect / 无逐表 dump 路径 / 报告头未写 wx04+nature）
+
+## 新课题检查
+
+- [ ] 报告头写明：`执行: wx04-check-result` + `nature-statistics` + `nature-figure`
+- [ ] 有图面 inspect 目录或等价 pdftoppm 留痕
+- [ ] P0 节为编号清单（或明确「无 P0」且附 R12/三连实测通过证据），非空喊
+- [ ] 未使用 Flash 文本包速写路径

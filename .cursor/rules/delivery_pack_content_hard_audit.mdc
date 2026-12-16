@@ -1,0 +1,44 @@
+# 客户交付包内容硬审铁律（全项目）
+
+凡 **客户交付包终检 / 第13步包检 / 「还有问题吗」/ 投稿前终检**，禁止只做 p6/417 **结构门控** 就宣称「无问题 / 可交稿」。
+
+踩坑：357 魏神马第2轮（2026-12）——结构 PASS 后仍漏 A1（正文 365 天 Model I 冒充 Model III）、A2（Fig S1 Combined 与 Q1/Q4 加和不齐）、A3（Fig S2 图文不符）。
+
+## 铁律
+
+1. **结构门控 ≠ 内容终检**。p6 六大件 / 图三格式 / 版式只算开工条件；终检必须做 **正文数字 ↔ Table 单元格 ↔ 图面（pdftotext / OCR）** 三方对账。
+2. **合法审计路径**：`wx04-check-result` 第2步 + `nature-statistics` + `nature-figure`；交付包另走第13步「图–表–文三方连贯性」。禁止只读摘要/table_dump 速写 PASS。
+3. **必查硬项（有则必核）**：
+   - 正文「fully adjusted / Model III / 完全调整」引用的 HR/OR **必须**等于对应表 **Model III** 单元格（禁止 Model I 串台）
+   - Flowchart Combined / 分层框：G 加和 = 声明的分位 N；与 dabiao 可复现
+   - 图注 / Results / 图面分组口径一致（quartile vs Combined vs SOFA strata）
+   - 爆炸 HR / NE / 稀疏层：表脚注或 NE，且与正文「已说明不稳定」一致
+   - 正文若承诺某附件，该附件必须在**正确包类型**内；禁止承诺了客户包不收的文件
+4. **未清 A/P0 不得说「可交稿 / 没有任何问题」**。B/D 建议项可列残留，但须显式清单，禁止暗示已全部解决。
+5. **改完复审**：修 docx/xlsx/pdf 后至少复扫：坏 token（如旧 HR）、图面 OCR 关键拼写、脚注是否落盘。
+
+## Aiya p6 客户交付包（`*老师-交付-*`）结构（与 summary_results 分开）
+
+对照干净包（374/420/426）与 p6 第12步：
+
+| 位置 | 允许 |
+|---|---|
+| 根目录 | 资料01–07 + STROBE/TRIPOD 清单 |
+| `资料01-Report/` | **仅中英两份 docx** |
+| `资料02-Figures/` | `pdf/` `png/` `tiff/` + `Figure_Legends.txt` |
+
+**禁止**进老师-交付包：`Methods_software_versions.txt`、`README*`、`image_information/`、`*.bak*`、内部锁文件。  
+软件版本写在 Methods 正文；`Methods_software_versions.txt` 只属于分析侧 `summary_results` / 工作区。
+
+**Methods「统计分析与软件」硬要求（2026-12 绮红踩坑）：**  
+中英稿 Methods 必须**直接写出** R/Python 版本与关键包名/版本（及本分析用到的 seed、CV、bootstrap B、MICE 等），读者打开 Word 即可核对。  
+**禁止**写「见随交付 / 见 Methods_software_versions.txt / 见项目根/交付报告」让老师再翻外部文件。  
+分析侧可另留 `Methods_software_versions.txt` 作存档，但不得作为客户稿的唯一版本出处，也不得放进老师-交付包。
+
+## 反例（禁止）
+
+- 只跑 p6_gate / 文件清单齐全就回复「交付包没有任何问题」
+- 用 image_information 或图注代替图面 OCR/pdftotext
+- A 级未改完却写「修复 A 级后可投稿」当作已经修完
+- 把 `Methods_software_versions.txt` 塞进 `资料01-Report/`（混淆 summary_results 与客户交付包）
+- Methods 写「具体版本见 Methods_software_versions.txt」而不在正文列出版本

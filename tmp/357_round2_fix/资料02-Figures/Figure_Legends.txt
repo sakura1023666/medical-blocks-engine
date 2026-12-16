@@ -1,0 +1,9 @@
+Figure Legends
+
+Figure 1. Restricted cubic spline association between HHR and mortality stratified by SOFA (MIMIC-IV and eICU).
+Figure 2. Nomograms for in-hospital, 30-day, and 365-day mortality (MIMIC-IV A–C; eICU D–F inherited features).
+Figure 3. SHAP summary and dependence plots for per-horizon nomogram features.
+Figure 4. Mediation path of HHR via blood pH with bootstrap distributions (MIMIC-IV; B=1000).
+Figure S1. Inclusion–exclusion flowchart.
+Figure S2. Kaplan–Meier curves by HHR quartile (per mortality horizon). eICU 30-/365-day panels use hospital-stay landmark censoring (see Methods).
+Figure S3. Calibration curves of the logistic nomograms (database sections A–C; within each section, panels are In-hospital / 30-day / 365-day).

@@ -25,17 +25,18 @@ ff <- tryCatch({
   if (exists("resolve_plot_font_family", mode = "function")) resolve_plot_font_family() else "Liberation Serif"
 }, error = function(e) "Liberation Serif")
 
-## 发表锁定人数（与 Table1 / image_information 一致；不依赖 by_index RData）
+## 发表锁定人数（与 Table1 四分位一致；Combined = Q1/Q4 × SOFA≥5，SOFA 缺失按 Low）
+## 2026-12-16 自 D04_dabiao / D04_dabiao_eICU 重算，保证 G1+G2=Q1、G3+G4=Q4
 specs <- list(
   MIMIC = list(
     panel = "A", n0 = 20450L, n_an = 20432L,
     q = c(Q1 = 5108L, Q2 = 5087L, Q3 = 5125L, Q4 = 5112L),
-    g = list(LL = 2381L, LH = 2727L, HL = 1807L, HH = 3300L)
+    g = list(LL = 2390L, LH = 2718L, HL = 1820L, HH = 3292L)
   ),
   eICU = list(
     panel = "B", n0 = 5626L, n_an = 5581L,
     q = c(Q1 = 1394L, Q2 = 1395L, Q3 = 1394L, Q4 = 1398L),
-    g = list(LL = 283L, LH = 1126L, HL = 274L, HH = 1120L)
+    g = list(LL = 285L, LH = 1109L, HL = 274L, HH = 1124L)
   )
 )
 
@@ -179,9 +180,9 @@ draw_one <- function(path, db, sp) {
   arr(right_hdr$cx, right_hdr$y0, right_hdr$cx, comb_top + edge)
 
   grid.text(
-    "SOFA cutoff = 5; Groups 1-4 use quartile extremes of HHR (Q1/Q4) \u00d7 SOFA; middle quartiles excluded from Groups",
+    "SOFA cutoff = 5; Groups 1-4 = HHR Q1/Q4 \u00d7 SOFA (missing SOFA counted as Low); Q2\u2013Q3 excluded from Groups; G1+G2=Q1, G3+G4=Q4",
     x = 0.5, y = max(0.035, comb_bot - 0.045),
-    gp = gpar(fontsize = 7, col = "grey35", fontfamily = ff)
+    gp = gpar(fontsize = 6.5, col = "grey35", fontfamily = ff)
   )
 }
 

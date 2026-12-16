@@ -37,8 +37,8 @@ source(file.path(engine, "R/ipw_dual_db_pub.R"), local = TRUE)
 spec <- ipw_jin_role_spec(
   exposure_lab = "Alteplase",
   cohort_lab = "IPW alteplase cohort",
-  followup_days = 21L,
-  outcome_lab = "21-day all-cause mortality",
+  followup_days = 28L,
+  outcome_lab = "28-day all-cause mortality",
   skip_missing_overview = TRUE
 )
 res <- ipw_dual_panel_remirror(

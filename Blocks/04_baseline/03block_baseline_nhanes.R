@@ -464,9 +464,9 @@ block_baseline_nhanes <- function(ctx, ...) {
   cli::cli_h2("baseline_nhanes: weighted Table 1")
   options(survey.lonely.psu = "adjust")
   tryCatch({
+    ## 发表题名禁悬空 "by -"；与 ml_dual_dev_ext Table1 口径对齐
     w_cap <- paste0(
-      "Weighted Baseline Characteristics of Participants Categorized by - ",
-      disease_lbl, " Status"
+      "Baseline characteristics by ", disease_lbl, " status"
     )
     paths_w <- pub_paths(ctx, ctx$output_dir_tables, "main_table", w_cap, "xlsx")
     skewed_hit <- intersect(skewed_vars, names(design_tbl$variables))

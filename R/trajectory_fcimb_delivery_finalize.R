@@ -513,7 +513,21 @@ trajectory_fcimb_write_midterm_report <- function(
     if (!is.null(figure) && !is.na(figure)) out$figure <- figure
     out
   }
+  # AHF Sodium+eGFR 双指标交付：强制走角色绑定 builder（禁 WPR/COPD 的 S7–S11 错贴）
+  .ahf_dual_src <- file.path(
+    Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "/mnt/e/01block/01Block-new-Final"),
+    "R", "trajectory_ahf_dual_midterm.R"
+  )
+  if (file.exists(.ahf_dual_src)) {
+    tryCatch(source(.ahf_dual_src, local = FALSE), error = function(e) {
+      warning("source trajectory_ahf_dual_midterm.R failed: ", conditionMessage(e))
+    })
+  }
+  .is_ahf_dual <- exists("trajectory_ahf_dual_is_delivery", mode = "function") &&
+    isTRUE(trajectory_ahf_dual_is_delivery(sr))
+
   # 优先复用已有完整 content.json（含「主要结论」与长注释），避免 finalize 再写成空壳
+  # AHF 双指标：复用前必须过角色校验，否则强制重建
   cj_existing <- file.path(sr, "content.json")
   .keep_rich <- identical(toupper(Sys.getenv("MEDICAL_BLOCKS_MIDTERM_KEEP_CONTENT", "1")), "1") ||
     identical(toupper(Sys.getenv("MEDICAL_BLOCKS_MIDTERM_KEEP_CONTENT", "1")), "TRUE")
@@ -526,10 +540,26 @@ trajectory_fcimb_write_midterm_report <- function(
       character(0)
     }
     .has_rich <- any(grepl("结论", .ch_titles))
+    if (isTRUE(.has_rich) && isTRUE(.is_ahf_dual) &&
+          exists("trajectory_ahf_dual_content_ok", mode = "function") &&
+          !isTRUE(trajectory_ahf_dual_content_ok(.cj0, sr))) {
+      message("midterm: AHF 双指标旧 content.json 表角色校验失败（时依/暴露错贴或缩略词残留），强制重建")
+      .has_rich <- FALSE
+    }
     if (isTRUE(.has_rich)) {
       message("midterm: 复用已有 content.json（含结论章），不覆盖为空壳模板")
       content <- .cj0
     }
+  }
+  if (isTRUE(.is_ahf_dual) && !isTRUE(.has_rich) &&
+        exists("trajectory_ahf_dual_build_midterm_content", mode = "function")) {
+    message("midterm: 使用 AHF Sodium+eGFR 专用 content builder（按文件名角色绑表）")
+    content <- trajectory_ahf_dual_build_midterm_content(
+      sr,
+      client = client,
+      formula_lines = formula_lines
+    )
+    .has_rich <- TRUE
   }
   if (!isTRUE(.has_rich)) {
   # 读表补关键数字进注释（无表则退回定性句，禁止编造）
@@ -586,7 +616,11 @@ trajectory_fcimb_write_midterm_report <- function(
       annotation = paste0(
         "发现集与外验分析集",
         if (!is.na(n_der) && !is.na(n_val)) sprintf("分别为 %s 与 %s。", n_der, n_val) else "人数见表头。",
-        "两库在人口学、实验室与评分上多有差异；调整集双库锁定为 CHARLSON、Age、RDW、Neutrophil count。"
+        if (ix %in% c("Sodium", "eGFR") || grepl("Sodium|eGFR|AHF", ix, ignore.case = TRUE)) {
+          "两库在人口学、实验室与评分上多有差异；调整集双库锁定为 APSIII、CHARLSON、Weight、HR。"
+        } else {
+          "两库在人口学、实验室与评分上多有差异；调整集双库锁定为 CHARLSON、Age、RDW、Neutrophil count。"
+        }
       )
     )
   }
@@ -635,7 +669,11 @@ trajectory_fcimb_write_midterm_report <- function(
     }
   }
   .add_fig("^Figure S1\\.", "纳排流程", "研究对象纳排流程",
-           "双库 CONSORT：顶框为 COPD ICU 提取合计，Exclude 为轨迹不可分析人数，底部分叉为发现集与外验最终 n。")
+           if (ix %in% c("Sodium", "eGFR") || grepl("Sodium|eGFR|AHF", ix, ignore.case = TRUE)) {
+             "双库 CONSORT：顶框为 AHF ICU 提取合计，Exclude 为轨迹不可分析人数，底部分叉为发现集与外验最终 n。"
+           } else {
+             "双库 CONSORT：顶框为 COPD ICU 提取合计，Exclude 为轨迹不可分析人数，底部分叉为发现集与外验最终 n。"
+           })
   .add_fig("^Figure S2\\.", "动静态预测判别", "动态与静态预测判别比较",
            "按 landmark 日比较动态模型与静态模型的时间依赖 AUC，说明纳入纵向信息后判别是否改善。")
   .add_fig("^Figure S3\\.", "PAMM 时变对数风险面", "PAMM Days×暴露对数风险面",
@@ -690,11 +728,16 @@ trajectory_fcimb_write_midterm_report <- function(
   }
   .ann_s9 <- {
     tb <- .pick("^Table S9\\.", tabs); df <- if (!is.na(tb)) .read_xlsx(tb) else NULL
+    .cov9 <- if (ix %in% c("Sodium", "eGFR") || grepl("Sodium|eGFR|AHF", ix, ignore.case = TRUE)) {
+      "APSIII、CHARLSON、Weight、HR"
+    } else {
+      "CHARLSON、Age、RDW、Neutrophil count"
+    }
     if (is.null(df)) {
-      "发现集暴露负担：连续效应、高低阈值与暴露比例/累积负担 HR 见表；调整集与主文一致。"
+      paste0("发现集暴露负担：连续效应、高低阈值与暴露比例/累积负担 HR 见表；调整集与主文一致（", .cov9, "）。")
     } else {
       paste0(
-        "发现集暴露负担（调整 CHARLSON、Age、RDW、Neutrophil count）。",
+        "发现集暴露负担（调整 ", .cov9, "）。",
         "连续效应 ", .cell(df, 2L, 4L), "；高阈值 ", .cell(df, 4L, 4L),
         "；高暴露比例 ", .cell(df, 6L, 4L), "。"
       )
@@ -772,27 +815,44 @@ trajectory_fcimb_write_midterm_report <- function(
   if (length(supp)) chapters[[length(chapters) + 1L]] <- list(title = "补充分析", sections = supp)
   content <- list(
     exclude_figures = list(),
-    abbreviations = list(
-      list(缩写词 = "WPR", 对应英文 = "White blood cell to Platelet Ratio", 对应中文 = "白细胞/血小板比值", 单位 = ""),
-      list(缩写词 = "JLCM", 对应英文 = "Joint Latent Class Mixed model", 对应中文 = "联合潜类别混合模型", 单位 = ""),
-      list(缩写词 = "PAMM", 对应英文 = "Piece-wise exponential Additive Mixed Model", 对应中文 = "分段指数可加混合模型", 单位 = ""),
-      list(缩写词 = "HR", 对应英文 = "Hazard Ratio", 对应中文 = "风险比", 单位 = ""),
-      list(缩写词 = "sHR", 对应英文 = "subdistribution Hazard Ratio", 对应中文 = "亚分布风险比", 单位 = ""),
-      list(缩写词 = "CI", 对应英文 = "Confidence Interval", 对应中文 = "置信区间", 单位 = ""),
-      list(缩写词 = "BIC", 对应英文 = "Bayesian Information Criterion", 对应中文 = "贝叶斯信息准则", 单位 = ""),
-      list(缩写词 = "AUC", 对应英文 = "Area Under the Curve", 对应中文 = "曲线下面积", 单位 = ""),
-      list(缩写词 = "SMD", 对应英文 = "Standardized Mean Difference", 对应中文 = "标准化均数差", 单位 = ""),
-      list(缩写词 = "MIMIC", 对应英文 = "Medical Information Mart for Intensive Care", 对应中文 = "重症监护医学信息集市", 单位 = ""),
-      list(缩写词 = "eICU", 对应英文 = "eICU Collaborative Research Database", 对应中文 = "eICU 协作研究数据库", 单位 = ""),
-      if (ix %in% c("Sodium", "eGFR")) {
-        list(缩写词 = "AHF", 对应英文 = "Acute Heart Failure", 对应中文 = "急性心力衰竭", 单位 = "")
+    abbreviations = {
+      .is_ahf_ix <- ix %in% c("Sodium", "eGFR", "Sodium_eGFR") ||
+        grepl("Sodium|eGFR|AHF", ix, ignore.case = TRUE)
+      .abbr <- list(
+        list(缩写词 = "JLCM", 对应英文 = "Joint Latent Class Mixed model", 对应中文 = "联合潜类别混合模型", 单位 = ""),
+        list(缩写词 = "PAMM", 对应英文 = "Piece-wise exponential Additive Mixed Model", 对应中文 = "分段指数可加混合模型", 单位 = ""),
+        list(缩写词 = "HR", 对应英文 = "Hazard Ratio", 对应中文 = "风险比", 单位 = ""),
+        list(缩写词 = "sHR", 对应英文 = "subdistribution Hazard Ratio", 对应中文 = "亚分布风险比", 单位 = ""),
+        list(缩写词 = "CI", 对应英文 = "Confidence Interval", 对应中文 = "置信区间", 单位 = ""),
+        list(缩写词 = "BIC", 对应英文 = "Bayesian Information Criterion", 对应中文 = "贝叶斯信息准则", 单位 = ""),
+        list(缩写词 = "AUC", 对应英文 = "Area Under the Curve", 对应中文 = "曲线下面积", 单位 = ""),
+        list(缩写词 = "SMD", 对应英文 = "Standardized Mean Difference", 对应中文 = "标准化均数差", 单位 = ""),
+        list(缩写词 = "MIMIC", 对应英文 = "Medical Information Mart for Intensive Care", 对应中文 = "重症监护医学信息集市", 单位 = ""),
+        list(缩写词 = "eICU", 对应英文 = "eICU Collaborative Research Database", 对应中文 = "eICU 协作研究数据库", 单位 = ""),
+        list(缩写词 = "CHARLSON", 对应英文 = "Charlson Comorbidity Index", 对应中文 = "Charlson 共病指数", 单位 = "分"),
+        list(缩写词 = "NE", 对应英文 = "Not Estimable", 对应中文 = "不可估计", 单位 = "")
+      )
+      if (isTRUE(.is_ahf_ix)) {
+        .abbr <- c(
+          list(list(缩写词 = "AHF", 对应英文 = "Acute Heart Failure", 对应中文 = "急性心力衰竭", 单位 = "")),
+          .abbr,
+          list(
+            list(缩写词 = "APSIII", 对应英文 = "Acute Physiology Score III", 对应中文 = "急性生理评分 III", 单位 = "分"),
+            list(缩写词 = "eGFR", 对应英文 = "estimated Glomerular Filtration Rate", 对应中文 = "估算肾小球滤过率", 单位 = "mL/min/1.73 m^2")
+          )
+        )
       } else {
-        list(缩写词 = "COPD", 对应英文 = "Chronic Obstructive Pulmonary Disease", 对应中文 = "慢性阻塞性肺疾病", 单位 = "")
-      },
-      list(缩写词 = "CHARLSON", 对应英文 = "Charlson Comorbidity Index", 对应中文 = "Charlson 共病指数", 单位 = "分"),
-      list(缩写词 = "RDW", 对应英文 = "Red Cell Distribution Width", 对应中文 = "红细胞分布宽度", 单位 = "%"),
-      list(缩写词 = "NE", 对应英文 = "Not Estimable", 对应中文 = "不可估计", 单位 = "")
-    ),
+        .abbr <- c(
+          list(list(缩写词 = "WPR", 对应英文 = "White blood cell to Platelet Ratio", 对应中文 = "白细胞/血小板比值", 单位 = "")),
+          .abbr,
+          list(
+            list(缩写词 = "COPD", 对应英文 = "Chronic Obstructive Pulmonary Disease", 对应中文 = "慢性阻塞性肺疾病", 单位 = ""),
+            list(缩写词 = "RDW", 对应英文 = "Red Cell Distribution Width", 对应中文 = "红细胞分布宽度", 单位 = "%")
+          )
+        )
+      }
+      .abbr
+    },
     chapters = chapters
   )
   } # end if (!.has_rich)
@@ -807,10 +867,19 @@ trajectory_fcimb_write_midterm_report <- function(
     return(invisible(list(info = info, content = cj, pdf = NA_character_)))
   }
   ix_fn <- gsub("[[:space:]]+", "-", ix_disp)
-  out_pdf <- file.path(
-    sr,
-    sprintf("%s_%s_中期分析结果.pdf", ix_fn, gsub("[[:space:]]+", "", outcome_lab))
-  )
+  .client_fn <- gsub("[[:space:]/\\\\:]+", "", client)
+  # AHF 双指标交付沿用「客户_暴露_中期」命名，避免与旧版核对路径漂移
+  out_pdf <- if (
+    exists("trajectory_ahf_dual_is_delivery", mode = "function") &&
+      isTRUE(trajectory_ahf_dual_is_delivery(sr))
+  ) {
+    file.path(sr, sprintf("%s_%s_中期分析结果.pdf", .client_fn, gsub("[[:space:]]+", "_", ix_disp)))
+  } else {
+    file.path(
+      sr,
+      sprintf("%s_%s_中期分析结果.pdf", ix_fn, gsub("[[:space:]]+", "", outcome_lab))
+    )
+  }
   .old_mid <- list.files(sr, pattern = "\u4e2d\u671f.*\\.pdf$", full.names = TRUE, ignore.case = TRUE)
   if (length(.old_mid)) unlink(.old_mid, force = TRUE)
   py <- Sys.which("python3")

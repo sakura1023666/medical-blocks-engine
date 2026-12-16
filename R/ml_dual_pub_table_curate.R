@@ -688,14 +688,15 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
       pri_hit <- grp[tolower(dbs) == tolower(pri)]
       sec_hit <- setdiff(grp, pri_hit)
       if (!length(pri_hit)) pri_hit <- grp[[1L]]
-      # 无库名标签：Table 1. Baseline ...
+      # 无库名标签：统一规范题名（禁残留 Weighted…Categorized by -）
+      disease <- gsub(
+        "_", " ",
+        as.character((cfg$project %||% list())$disease %||% "outcome"),
+        fixed = TRUE
+      )[1L]
       tgt_bn <- paste0(
-        "Table 1. ",
-        sub("^Table 1[^.]*\\.[[:space:]]*", "",
-            .ml_ptc_clean_pub_basename(.ml_ptc_normalize_bn(basename(pri_hit[[1L]]), cfg)))
+        "Table 1. Baseline characteristics by ", disease, " status.xlsx"
       )
-      tgt_bn <- sub("\\.xlsx$", "", tgt_bn, ignore.case = TRUE)
-      if (!grepl("\\.xlsx$", tgt_bn, ignore.case = TRUE)) tgt_bn <- paste0(tgt_bn, ".xlsx")
       renames[[pri_hit[[1L]]]] <- file.path(tables_dir, tgt_bn)
       if (length(pri_hit) > 1L) unlink(setdiff(pri_hit, pri_hit[[1L]]))
       if (length(sec_hit)) {
