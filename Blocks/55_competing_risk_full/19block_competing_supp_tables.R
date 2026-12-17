@@ -177,7 +177,13 @@
           hi <- as.numeric(s$conf.int[i, "upper .95"])
           ne <- !is.finite(hr) || !is.finite(hi) || abs(hr) > 1e4 || abs(hi) > 1e4
           hr_ci <- if (ne) "NE" else sprintf("%.2f(%.2f-%.2f)", hr, lo, hi)
-          p_lab <- if (ne) "NE" else signif(s$coefficients[i, "Pr(>|z|)"], 3)
+          p_lab <- if (ne) {
+            "NE"
+          } else if (exists(".competing_supp_fmt_p", mode = "function")) {
+            .competing_supp_fmt_p(s$coefficients[i, "Pr(>|z|)"])
+          } else {
+            sprintf("%.3f", s$coefficients[i, "Pr(>|z|)"])
+          }
           rows[[length(rows) + 1L]] <- data.frame(
             Subgroup = sg_name, Level = as.character(lv), n = nrow(sub),
             n_lab = n_lab,
@@ -230,24 +236,84 @@ block_competing_supp_tables <- function(ctx, ...) {
   causes[[primary_lbl]] <- primary
   causes[[death_lbl]] <- death
 
-  # 未处理极端值队列
-  data_u <- .competing_supp_resolve_untrimmed(ctx, data_h, index_var)
-  # 轨迹列可能仅在 trim 后由 cluster 写入：尽量合并
-  if (exp_t %in% names(data_h) && !exp_t %in% names(data_u)) {
-    id_col <- as.character((cfg$data %||% list())$id_column %||% "ID")[1L]
-    if (id_col %in% names(data_u) && id_col %in% names(data_h)) {
-      data_u[[exp_t]] <- data_h[[exp_t]][match(data_u[[id_col]], data_h[[id_col]])]
-    }
+  # No-handle = 主文分析集；主文未裁极端值时禁止用 analysis_exclusion 异源重建（防 MI Age 矛盾）
+  data_base <- data_h
+  id_col <- as.character((cfg$data %||% list())$id_column %||% "ID")[1L]
+  main_trim <- suppressWarnings(as.numeric(
+    bl$trim_quantile %||%
+      (cfg$trim_index_extreme %||% list())$trim_quantile %||%
+      0
+  )[1L])
+  if (is.finite(main_trim) && main_trim > 0) {
+    data_u <- .competing_supp_resolve_untrimmed(ctx, data_base, index_var)
+  } else {
+    data_u <- data_base
+    cli::cli_alert_info("主文 trim_quantile=0：No-handle 起点 = 分析集 imputed（n={nrow(data_u)}）")
   }
+  for (ev in unique(c(exp_q, exp_t))) {
+    if (!ev %in% names(data_base)) next
+    if (!id_col %in% names(data_u) || !id_col %in% names(data_base)) next
+    data_u[[ev]] <- data_base[[ev]][match(data_u[[id_col]], data_base[[id_col]])]
+  }
+  # 仅保留可计算暴露 + 时间/结局完整行（禁把全库 18k 空 GAR 行带进 No-handle/MI）
+  if (index_var %in% names(data_u)) {
+    ok_ix <- is.finite(suppressWarnings(as.numeric(data_u[[index_var]])))
+    ok_t <- is.finite(suppressWarnings(as.numeric(data_u[[time_var]])))
+    ok_e <- !is.na(data_u[[event_col]])
+    n0 <- nrow(data_u)
+    data_u <- data_u[ok_ix & ok_t & ok_e, , drop = FALSE]
+    cli::cli_alert_info(
+      "No-handle 分析集：有限 {index_var}+时间/结局 n={nrow(data_u)}（自 {n0} 剔除 {n0 - nrow(data_u)}）"
+    )
+  }
+  # 敏感性 Handle 裁剪比例：优先 competing_risk$supp_extreme_trim_quantile，默认 0.01
+  # （与主文 trim_quantile=0 解耦——主文可不裁，补充表仍须真对比）
+  p_supp <- suppressWarnings(as.numeric(
+    bl$supp_extreme_trim_quantile %||%
+      (cfg$trim_index_extreme %||% list())$trim_quantile %||%
+      0.01
+  )[1L])
+  if (!is.finite(p_supp) || p_supp <= 0) p_supp <- 0.01
+  trim_res <- .competing_supp_apply_extreme_trim(data_u, index_var, p_trim = p_supp)
+  data_h <- trim_res$data
+  if (!isTRUE(trim_res$applied) || as.integer(trim_res$n_drop %||% 0L) < 1L) {
+    stop(
+      "SUPP_EXTREME_TRIM_EMPTY: Handle 敏感性未剔除任何人（n_drop=0）。",
+      "禁止导出假 Handle/No-handle 双段；请检查指标分布或调高 supp_extreme_trim_quantile。",
+      call. = FALSE
+    )
+  }
+  # Handle 子集继承 No-handle 的分位/轨迹标签（不重切）
+  for (ev in unique(c(exp_q, exp_t))) {
+    if (!ev %in% names(data_u)) next
+    if (!id_col %in% names(data_h) || !id_col %in% names(data_u)) next
+    data_h[[ev]] <- data_u[[ev]][match(data_h[[id_col]], data_u[[id_col]])]
+  }
+  cli::cli_alert_info(
+    "补充表极端值敏感性: No-handle n={trim_res$n_before}; Handle n={trim_res$n_after}; drop={trim_res$n_drop}; p={round(100 * trim_res$p_trim, 2)}% each tail; [{round(trim_res$q_lo, 3)}, {round(trim_res$q_hi, 3)}]"
+  )
 
   cov_h <- .competing_supp_cov_pools(data_h, bl, ctx)
   cov_u <- .competing_supp_cov_pools(data_u, bl, ctx)
   skeleton <- unique(c(cov_h$all, cov_u$all))
   cov_src <- as.character(cov_h$source %||% "unknown")[1L]
   footnote <- sprintf(
-    "Model 1: unadjusted; Model 2: %s; Model 3: %s",
+    paste0(
+      "Model 1: unadjusted; Model 2: %s; Model 3: %s. ",
+      "Handle extreme values: excluded participants with %s outside the %.1f–%.1f percentiles ",
+      "(n dropped = %d; analytic No-handle n = %d; Handle n = %d). ",
+      "Cause-specific Cox = event of interest as failure, competing events censored; ",
+      "Competing-risk = Fine-Gray subdistribution (cmprsk::crr). ",
+      "Main Fine-Gray/Cox inference uses Rubin pooling when enabled; ",
+      "imputed-dataset sensitivity blocks are omitted when Model 2/3 covariates are complete."
+    ),
+
     if (length(cov_h$m2)) paste(.competing_supp_display_label(cov_h$m2), collapse = ", ") else "none",
-    if (length(cov_h$m3)) paste(.competing_supp_display_label(cov_h$m3), collapse = ", ") else "none"
+    if (length(cov_h$m3)) paste(.competing_supp_display_label(cov_h$m3), collapse = ", ") else "none",
+    index_var,
+    100 * trim_res$p_trim, 100 * (1 - trim_res$p_trim),
+    as.integer(trim_res$n_drop), as.integer(trim_res$n_before),
+    as.integer(trim_res$n_after)
   )
   cli::cli_alert_info(
     "补充表协变量来源={cov_src}; m2={paste(cov_h$m2, collapse=', ')}; m3={paste(cov_h$m3, collapse=', ')}"
@@ -269,11 +335,15 @@ block_competing_supp_tables <- function(ctx, ...) {
     "补充表亚组={paste(strata_vars, collapse=', ')}; 骨架协变量={paste(skeleton, collapse=', ')}; 主事件={primary_lbl}"
   )
 
-  # ---- Table S1 / S5 亚组（年龄默认 65：ICU AKI/CRRT 文献常用老年界）----
+  # ---- Table S1 / S5 亚组：主文 No-handle 分析集（禁用 Handle 截尾队列冒充主口径）----
   age_cut <- as.numeric(bl$age_cutoff %||% 65L)[1L]
   if (!is.finite(age_cut) || age_cut <= 0) age_cut <- 65
+  strata_vars <- .competing_supp_pick_strata(data_u, bl = bl, exclude = excl, min_level_n = 40L)
+  if (!length(strata_vars)) {
+    strata_vars <- intersect(c("Gender", "Age", "Hypertension", "CKD"), names(data_u))
+  }
   s1 <- .competing_supp_subgroup(
-    data_h, time_var, event_col, exp_q, causes, strata_vars, age_cutoff = age_cut
+    data_u, time_var, event_col, exp_q, causes, strata_vars, age_cutoff = age_cut
   )
   .competing_write_supp_subgroup_xlsx(
     file.path(out_dir, sprintf("Table S1-%s. Subgroup analysis by quartile.xlsx", db)),
@@ -281,13 +351,16 @@ block_competing_supp_tables <- function(ctx, ...) {
     outcome1 = primary_lbl, outcome2 = death_lbl
   )
 
-  s5 <- if (exp_t %in% names(data_h)) {
+  s5 <- if (exp_t %in% names(data_u)) {
     .competing_supp_subgroup(
-      data_h, time_var, event_col, exp_t, causes, strata_vars, age_cutoff = age_cut
+      data_u, time_var, event_col, exp_t, causes, strata_vars, age_cutoff = age_cut
     )
   } else data.frame(note = "no trajectory")
+  # S4 原「标准 Cox 极端值」已并入 S2 → 轨迹亚组顺延为 S4（禁断号 S5）
+  old_s5 <- list.files(out_dir, pattern = sprintf("^Table S5-%s\\.", db), full.names = TRUE)
+  if (length(old_s5)) unlink(old_s5)
   .competing_write_supp_subgroup_xlsx(
-    file.path(out_dir, sprintf("Table S5-%s. Subgroup analysis by trajectory.xlsx", db)),
+    file.path(out_dir, sprintf("Table S4-%s. Subgroup analysis by trajectory.xlsx", db)),
     s5, db = db, exposure_lab = "Trajectory",
     outcome1 = primary_lbl, outcome2 = death_lbl
   )
@@ -302,43 +375,49 @@ block_competing_supp_tables <- function(ctx, ...) {
     data_u, time_var, event_col, exp_q, primary, horizons = horizons,
     cov_pools = cov_u, methods = c("standard", "competing"), bl = bl, ctx = ctx
   )
+  .competing_supp_assert_handle_differs(tab_q_h, tab_q_u, method = "competing", context = "quartile")
+  .competing_supp_assert_handle_differs(tab_q_h, tab_q_u, method = "standard", context = "quartile")
 
-  # Supp2 ≡ MOESM2：Cox + Competing Handle + No handle + MI1/2（全队列充分校正）
-  mi_secs_q <- .competing_supp_fit_mi_sections(
-    ctx, data_h, time_var, event_col, exp_q, primary,
-    horizons, cov_h, skeleton, bl, n_mi = 2L, method = "competing"
+  # S2=仅 cause-specific（禁 Fine-Gray 拷贝与 S3 R12 全同）；S3=Fine-Gray 敏感性
+  mi_secs_q_std <- .competing_supp_fit_mi_sections(
+    ctx, data_u, time_var, event_col, exp_q, primary,
+    horizons, cov_u, skeleton, bl, n_mi = 2L, method = "standard"
   )
+  mi_secs_q <- .competing_supp_fit_mi_sections(
+    ctx, data_u, time_var, event_col, exp_q, primary,
+    horizons, cov_u, skeleton, bl, n_mi = 2L, method = "competing"
+  )
+  old_s2 <- list.files(out_dir, pattern = sprintf("^Table S2-%s\\.", db), full.names = TRUE)
+  if (length(old_s2)) unlink(old_s2)
   .competing_write_supp_models_xlsx(
     file.path(out_dir, sprintf(
-      "Table S2-%s. Standard Cox by quartile (sensitivity).xlsx", db
+      "Table S2-%s. Cause-specific Cox by quartile (sensitivity).xlsx", db
     )),
     sections = c(
       list(
         list(
+          tab = tab_q_u, method = "standard",
+          skeleton_vars = skeleton,
+          section_title = "Cause-specific Cox regression",
+          extra_note = "No handle extreme values (main analytic sample)"
+        ),
+        list(
           tab = tab_q_h, method = "standard",
           skeleton_vars = skeleton,
-          section_title = "Cox proportional hazards model",
-          extra_note = "Multivariable adjustment (Model 1–3)"
-        ),
-        list(
-          tab = tab_q_h, method = "competing",
-          skeleton_vars = skeleton,
-          section_title = "Competing Risk Cox regression",
-          extra_note = "Handle extreme values"
-        ),
-        list(
-          tab = tab_q_u, method = "competing",
-          skeleton_vars = skeleton,
           section_title = NULL,
-          extra_note = "No handle extreme values"
+          extra_note = "Handle extreme values"
         )
       ),
-      mi_secs_q
+      mi_secs_q_std
     ),
     horizons = horizons, model_ids = 1:3, covs_footnote = footnote
   )
 
-  # Supp3/4：Handle / No-handle extremes（对齐原文 MOESM3–4）；可用 export_extremes_supp_tables=FALSE 关闭
+  footnote_fg <- paste0(
+    footnote,
+    " The No-handle Fine-Gray block replicates primary Table 5/6 exposure estimates."
+  )
+  # Supp3：Handle / No-handle extremes（对齐原文 MOESM3–4）；可用 export_extremes_supp_tables=FALSE 关闭
   export_extremes_supp <- !isFALSE((bl$export_extremes_supp_tables %||% TRUE))
   if (isTRUE(export_extremes_supp)) {
     .competing_write_supp_models_xlsx(
@@ -362,46 +441,19 @@ block_competing_supp_tables <- function(ctx, ...) {
         ),
         mi_secs_q
       ),
-      horizons = horizons, model_ids = 1:3, covs_footnote = footnote
+      horizons = horizons, model_ids = 1:3, covs_footnote = footnote_fg
     )
 
-    old4 <- list.files(
-      out_dir,
-      pattern = sprintf("^Table S4-%s\\.", db),
-      full.names = TRUE
-    )
-    if (length(old4)) unlink(old4)
-    .competing_write_supp_models_xlsx(
-      file.path(out_dir, sprintf(
-        "Table S4-%s. Standard Cox sensitivity (extremes handled).xlsx", db
-      )),
-      sections = list(
-        list(
-          tab = tab_q_h, method = "standard",
-          skeleton_vars = skeleton,
-          section_title = "Cox proportional hazards regression",
-          extra_note = "Handle extreme values"
-        ),
-        list(
-          tab = tab_q_u, method = "standard",
-          skeleton_vars = skeleton,
-          section_title = NULL,
-          extra_note = "No handle extreme values"
-        )
-      ),
-      horizons = horizons, model_ids = 1:3, covs_footnote = footnote
-    )
+    # 旧「Table S4 = Standard Cox extremes」已并入 S2，不再导出；勿删现行 S4（轨迹亚组）
   } else {
-    old34 <- list.files(
+    old3 <- list.files(
       out_dir,
-      pattern = sprintf("^Table S[34]-%s\\.", db),
+      pattern = sprintf("^Table S3-%s\\.", db),
       full.names = TRUE
     )
-    if (length(old34)) {
-      unlink(old34)
-      cli::cli_alert_info(
-        "已跳过 Table S3/S4（与 Supp2 Handle/No-handle 重复）；删除旧文件 {length(old34)} 个"
-      )
+    if (length(old3)) {
+      unlink(old3)
+      cli::cli_alert_info("已跳过 Table S3；删除旧文件 {length(old3)} 个")
     }
   }
 
@@ -420,7 +472,7 @@ block_competing_supp_tables <- function(ctx, ...) {
     db = db
   )
 
-  # ---- Supp6 轨迹：三段堆叠（对齐案例 MOESM6）----
+  # ---- Supp6 轨迹：cause-specific + Fine-Gray Handle/No-handle（禁三区块 Q 行全同）----
   if (exp_t %in% names(data_h)) {
     cli::cli_alert_info("补充表重拟合轨迹 Model1–3…")
     tab_t_h <- .competing_supp_fit_models(
@@ -431,26 +483,44 @@ block_competing_supp_tables <- function(ctx, ...) {
       .competing_supp_fit_models(
         data_u[!is.na(data_u[[exp_t]]), , drop = FALSE],
         time_var, event_col, exp_t, primary, horizons = horizons,
-        cov_pools = cov_u, methods = c("competing"), bl = bl, ctx = ctx
+        cov_pools = cov_u, methods = c("standard", "competing"), bl = bl, ctx = ctx
       )
-    } else tab_t_h
+    } else {
+      stop("SUPP_TRAJ_NOHANDLE_MISSING: 轨迹 No-handle 数据不可用", call. = FALSE)
+    }
+    .competing_supp_assert_handle_differs(tab_t_h, tab_t_u, method = "competing", context = "trajectory")
+    .competing_supp_assert_handle_differs(tab_t_h, tab_t_u, method = "standard", context = "trajectory")
 
-    mi_secs_t <- .competing_supp_fit_mi_sections(
-      ctx, data_h, time_var, event_col, exp_t, primary,
-      horizons, cov_h, skeleton, bl, n_mi = 2L, method = "competing"
+    mi_secs_t_std <- .competing_supp_fit_mi_sections(
+      ctx, data_u, time_var, event_col, exp_t, primary,
+      horizons, cov_u, skeleton, bl, n_mi = 2L, method = "standard"
     )
+    mi_secs_t <- .competing_supp_fit_mi_sections(
+      ctx, data_u, time_var, event_col, exp_t, primary,
+      horizons, cov_u, skeleton, bl, n_mi = 2L, method = "competing"
+    )
+    # 原 S6 → S5（S4 已让给轨迹亚组）
+    old_s6 <- list.files(out_dir, pattern = sprintf("^Table S[56]-%s\\.", db), full.names = TRUE)
+    if (length(old_s6)) unlink(old_s6)
     .competing_write_supp_models_xlsx(
-      file.path(out_dir, sprintf("Table S6-%s. Standard Cox by trajectory.xlsx", db)),
+      file.path(out_dir, sprintf(
+        "Table S5-%s. Cause-specific and competing-risk Cox by trajectory.xlsx", db
+      )),
       sections = c(
         list(
           list(
+            tab = tab_t_u, method = "standard", skeleton_vars = skeleton,
+            section_title = "Cause-specific Cox regression",
+            extra_note = "No handle extreme values (main analytic sample)"
+          ),
+          list(
             tab = tab_t_h, method = "standard", skeleton_vars = skeleton,
-            section_title = "Cox proportional hazards model",
-            extra_note = NULL
+            section_title = NULL,
+            extra_note = "Handle extreme values"
           ),
           list(
             tab = tab_t_h, method = "competing", skeleton_vars = skeleton,
-            section_title = "Competing Risk Model",
+            section_title = "Fine-Gray competing-risk regression",
             extra_note = "Handle extreme values"
           ),
           list(
@@ -459,12 +529,13 @@ block_competing_supp_tables <- function(ctx, ...) {
             extra_note = "No handle extreme values"
           )
         ),
+        mi_secs_t_std,
         mi_secs_t
       ),
-      horizons = horizons, model_ids = 1:3, covs_footnote = footnote
+      horizons = horizons, model_ids = 1:3, covs_footnote = footnote_fg
     )
   } else {
-    cli::cli_alert_warning("无轨迹变量 {exp_t}，跳过 Table S6")
+    cli::cli_alert_warning("无轨迹变量 {exp_t}，跳过 Table S5（轨迹敏感性）")
   }
 
   # 中间拟合结果只留在 ctx$results，不往 Tables/ 落 csv
@@ -481,13 +552,14 @@ block_competing_supp_tables <- function(ctx, ...) {
     early_n_excluded = NULL,
     n_handled = nrow(data_h),
     n_unhandled = nrow(data_u),
+    extreme_trim = trim_res[c("n_before", "n_after", "n_drop", "p_trim", "q_lo", "q_hi", "applied")],
     models_quartile_handled = tab_q_h,
     models_quartile_unhandled = tab_q_u,
     models_quartile_early_excl = NULL,
     vif_table = vif_tab
   )
   cli::cli_alert_success(
-    "补充材料 1–6 已导出（可复用案例格式）; handled n={nrow(data_h)}; unhandled n={nrow(data_u)}"
+    "补充材料 1–6 已导出; Handle n={nrow(data_h)}; No-handle n={nrow(data_u)}; drop={trim_res$n_drop}"
   )
   ctx
 }

@@ -45,9 +45,27 @@
 4. 中期 PDF（客户名写入项目信息；**默认封面不写分析日期**）  
 5. 再 prune 一次  
 
+## 分母与 Methods 写实（2026-12 泛癌踩坑）
+
+1. **Fig1 链**：起点集（Age≥20×MCQ220∈{1,2}×毒物 join）→ URXUCR>0 → WTSA2YR>0 → 人缺失≤1/3 **周期内可测面板** → 分析集。数字以 `Flowchart_attrition.csv` / 分析日志为准。  
+2. **禁止**把已剔除周期文件的可判定应答混进保留池中间人数（如 71,461）。  
+3. **人缺失>1/3** = `exwas_tox_drop_person_missing` 的周期面板；**不是**对全 63 列算缺失，也禁止为凑数改成 1/2。  
+4. 肌酐剔除分母 = 起点集，URXUCR 以**合并分析表**为准（非单独尿肌酐 CSV 对全池）。  
+5. Methods 桥接句走 `exwas_methods_population_bridge()`（`R/environment_exwas_pub.R`）。
+
+## ERS 亚组 / Fig4（2026-12）
+
+1. **教育二分**：必须 `exwas_factor_education_binary()`；**禁止** `grepl("Higher")`（会误匹配 `Non-higher education` → 森林只剩一档）。  
+2. Fig4B 标注用 ASCII `alpha-hat=0.90`，竖线左侧贴近；禁止易出豆腐框的 `α̂`。  
+3. 加权边界写实：主 ExWAS 不加权；ERS 关联 / 亚组森林默认 WTSA2YR+复杂设计；中介为权重归一 glm（非完整 svydesign）。  
+4. 可复用入口：`ers_subgroup_forest`、`exwas_mediation_sensitivity`、`exwas_delivery_finalize`（`Blocks/35_environment/`）；禁止在 `run/environment_exwas/` 堆长期 hotfix。
+
 ## 反例
 
 - 交付根留 S13–S15 / Methods_covariate 附注 / reports  
 - 图面 Helvetica + 毒物名带 `_`  
 - 脚注写 aligned with Dong / 迁移复现  
 - OR 两位、P 四位混排  
+- Methods 写全 63 列缺>1/3 或混用 71,461  
+- 教育亚组 `grepl("Higher")` 只剩一行  
+- 课题 `run/*/rebuild_pancancer_*.R` 当正式入口不进 Block 

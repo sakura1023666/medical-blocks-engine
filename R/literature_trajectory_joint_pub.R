@@ -16,89 +16,197 @@
 # 依赖 R/literature_trajectory_joint.R 的 tj_theme；字体/三行表/QC 与 pub_* 铁律一致。
 ###############################################################################
 
-## ── 面板：Ridge 密度（每波一条，原始尺度）──────────────────────────────────
+## ── 面板：Ridge 密度（对标 Liu Fig.2：蓝填充 + 红菱形 Mean + 黑竖线 Median）──
 tj_panel_ridge <- function(df, ind, wave_cols, id_col = "id", fam = "serif",
-                           lab = NULL) {
+                           lab = NULL, show_legend = TRUE) {
   lab <- lab %||% ind
+  if (exists("pipeline_display_label", mode = "function")) {
+    lab <- tryCatch(pipeline_display_label(lab), error = function(e) lab)
+  }
   rows <- do.call(rbind, lapply(seq_along(wave_cols), function(j) {
     cn <- wave_cols[j]
     if (!cn %in% names(df)) return(NULL)
-    data.frame(id = as.character(df[[id_col]]), wave = paste0("Wave ", j),
-               value = suppressWarnings(as.numeric(df[[cn]])),
-               ord = j, stringsAsFactors = FALSE)
+    data.frame(
+      id = as.character(df[[id_col]]),
+      wave = paste0("Wave ", j),
+      value = suppressWarnings(as.numeric(df[[cn]])),
+      ord = as.integer(j),
+      stringsAsFactors = FALSE)
   }))
-  rows <- rows[!is.na(rows$value), , drop = FALSE]
+  rows <- rows[is.finite(rows$value), , drop = FALSE]
   if (!nrow(rows)) return(NULL)
   if (!requireNamespace("ggridges", quietly = TRUE)) return(NULL)
-  rows$wave <- factor(rows$wave, levels = paste0("Wave ", sort(unique(rows$ord))))
-  ## 对标文献 Fig2 版式：每波脊线叠 MEDIAN 竖线 + MEAN 实心圆
-  ## ypos 必须用因子水平序号；as.numeric("Wave 1") = NA 会静默丢层
-  wlv <- levels(rows$wave)
-  wdf <- do.call(rbind, lapply(seq_along(wlv), function(i) {
-    w <- wlv[i]
-    x <- rows$value[rows$wave == w]
+
+  # 早→晚自上而下（文献 Wave2 顶 / Wave6 底）
+  w_ord <- sort(unique(rows$ord))
+  wlv <- paste0("Wave ", w_ord)
+  rows$wave <- factor(rows$wave, levels = rev(wlv))
+
+  # 逐波 Mean / Median（原始尺度，完整病例）
+  wdf <- do.call(rbind, lapply(w_ord, function(j) {
+    w <- paste0("Wave ", j)
+    x <- rows$value[rows$ord == j]
     if (!length(x)) return(NULL)
-    data.frame(wave = factor(w, levels = wlv), med = stats::median(x),
-               mean = mean(x), ypos = as.numeric(i), stringsAsFactors = FALSE)
+    data.frame(
+      wave = factor(w, levels = levels(rows$wave)),
+      med = stats::median(x, na.rm = TRUE),
+      mean = mean(x, na.rm = TRUE),
+      n = length(x),
+      stringsAsFactors = FALSE)
   }))
-  ggplot2::ggplot(rows, ggplot2::aes(x = value, y = wave,
-                                     fill = ggplot2::after_stat(x))) +
-    ggridges::geom_density_ridges_gradient(scale = 0.9, rel_min_height = 0.01,
-                                           color = NA, alpha = 0.85) +
-    ggplot2::geom_segment(data = wdf, inherit.aes = FALSE,
-      ggplot2::aes(x = med, xend = med, y = ypos + 0.06, yend = ypos + 0.55),
-      color = "grey15", linewidth = 0.6, lineend = "butt") +
-    ggplot2::geom_point(data = wdf, inherit.aes = FALSE,
-      ggplot2::aes(x = mean, y = ypos + 0.55),
-      shape = 16, size = 1.8, color = "black") +
-    ggplot2::scale_fill_viridis_c(name = NULL, option = "mako") +
-    ggplot2::labs(title = lab, x = paste0(lab, " (original units)"),
-                  y = "Examination wave") +
+  # ggridges y 为离散因子：用 group 序号定位标注（rev 后 Wave1 在最上 = 最大序号）
+  wdf$ypos <- as.numeric(wdf$wave)
+
+  n_w <- length(wlv)
+  # 文献蓝系：早浅晚深（Wave1 顶浅 → Wave末 底深）
+  blues <- grDevices::colorRampPalette(c("#BFD9EE", "#6FA8D6", "#2F6FAE", "#1B4F86"))(n_w)
+  names(blues) <- wlv
+
+  xr <- range(rows$value, na.rm = TRUE)
+  xspan <- diff(xr); if (!is.finite(xspan) || xspan <= 0) xspan <- 1
+  # 图例锚点：右上角
+  leg_x <- xr[2L] - 0.02 * xspan
+  leg_y_mean <- n_w + 0.55
+  leg_y_med  <- n_w + 0.22
+
+  gg <- ggplot2::ggplot(rows, ggplot2::aes(x = value, y = wave, fill = wave)) +
+    ggridges::geom_density_ridges(
+      scale = 1.05, rel_min_height = 0.01,
+      color = "grey30", linewidth = 0.3, alpha = 0.95,
+      quantile_lines = FALSE, show.legend = FALSE) +
+    # Median：黑色竖线段（文献）
+    ggplot2::geom_segment(
+      data = wdf, inherit.aes = FALSE,
+      ggplot2::aes(x = med, xend = med, y = ypos - 0.02, yend = ypos + 0.58),
+      colour = "grey10", linewidth = 0.75, lineend = "butt") +
+    # Mean：红色菱形（文献）
+    ggplot2::geom_point(
+      data = wdf, inherit.aes = FALSE,
+      ggplot2::aes(x = mean, y = ypos + 0.58),
+      shape = 23, size = 2.6, fill = "#E53935", colour = "#B71C1C", stroke = 0.45) +
+    ggplot2::scale_fill_manual(values = blues, guide = "none") +
+    ggplot2::scale_y_discrete(expand = ggplot2::expansion(mult = c(0.03, 0.18))) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.08))) +
+    ggplot2::labs(title = lab, x = lab, y = NULL) +
     tj_theme(fam) +
-    ggplot2::theme(legend.position = "none",
-                   axis.text.y = ggplot2::element_text(size = 8))
+    ggplot2::theme(
+      panel.grid.major.x = ggplot2::element_line(colour = "grey82", linewidth = 0.35),
+      panel.grid.major.y = ggplot2::element_blank(),
+      panel.grid.minor = ggplot2::element_blank(),
+      axis.text.y = ggplot2::element_text(size = 9),
+      axis.text.x = ggplot2::element_text(size = 8),
+      plot.title = ggplot2::element_text(size = 11, face = "bold", hjust = 0.5),
+      legend.position = "none",
+      plot.margin = ggplot2::margin(6, 8, 4, 4))
+
+  if (isTRUE(show_legend)) {
+    gg <- gg +
+      ggplot2::annotate("point", x = leg_x - 0.10 * xspan, y = leg_y_mean,
+                        shape = 23, size = 2.4, fill = "#E53935",
+                        colour = "#B71C1C", stroke = 0.45) +
+      ggplot2::annotate("text", x = leg_x - 0.06 * xspan, y = leg_y_mean,
+                        label = "Mean", hjust = 0, size = 3.1,
+                        family = fam, colour = "grey15") +
+      ggplot2::annotate("segment",
+                        x = leg_x - 0.12 * xspan, xend = leg_x - 0.08 * xspan,
+                        y = leg_y_med, yend = leg_y_med,
+                        colour = "grey10", linewidth = 0.9) +
+      ggplot2::annotate("text", x = leg_x - 0.06 * xspan, y = leg_y_med,
+                        label = "Median", hjust = 0, size = 3.1,
+                        family = fam, colour = "grey15")
+  }
+
+  attr(gg, "wave_stats") <- wdf
+  gg
 }
 
-## ── 面板：选型曲线 AIC/BIC（+ entropy 右轴）vs K ────────────────────────────
+## ── 面板：选型曲线 AIC/BIC vs K（视觉对齐 Liu Fig.3A/B）──────────────────
+## 蓝方块 AIC、红圆 BIC、选中 K 红虚线 + 空心红圈标注；theme_bw + 内嵌图例。
 tj_panel_select <- function(tab, k_opt = NULL, fam = "serif", lab = NULL,
-                            show_entropy = TRUE) {
+                            show_entropy = FALSE,
+                            avepp_min = 0.70, min_prop_floor = 0.05) {
   if (is.null(tab) || !nrow(tab)) return(NULL)
-  d <- data.frame(K = as.integer(tab$K), AIC = as.numeric(tab$AIC),
-                  BIC = as.numeric(tab$BIC), ENT = as.numeric(tab$entropy))
-  d <- d[is.finite(d$AIC) & is.finite(d$BIC), ]
+  d <- data.frame(
+    K = as.integer(tab$K),
+    AIC = as.numeric(tab$AIC),
+    BIC = as.numeric(tab$BIC),
+    ENT = as.numeric(tab$entropy),
+    min_avepp = as.numeric(tab$min_avepp %||% NA_real_),
+    min_prop = as.numeric(tab$min_prop %||% NA_real_),
+    stringsAsFactors = FALSE)
+  d <- d[is.finite(d$AIC) & is.finite(d$BIC), , drop = FALSE]
+  if (!nrow(d)) return(NULL)
+
+  pick_aic <- d$K[which.min(d$AIC)]
+  pick_bic <- d$K[which.min(d$BIC)]
+  ok <- rep(TRUE, nrow(d))
+  if (all(is.finite(d$min_avepp))) ok <- ok & (d$min_avepp >= avepp_min)
+  if (all(is.finite(d$min_prop))) ok <- ok & (d$min_prop >= min_prop_floor)
+  if (is.null(k_opt) || !k_opt %in% d$K) {
+    k_opt <- if (any(ok)) {
+      d_ok <- d[ok, , drop = FALSE]
+      if (pick_aic %in% d_ok$K) pick_aic else d_ok$K[which.min(d_ok$BIC)]
+    } else pick_bic
+  }
+  k_opt <- as.integer(k_opt)[1L]
+
   long <- rbind(
-    data.frame(K = d$K, metric = "BIC", value = d$BIC),
-    data.frame(K = d$K, metric = "AIC", value = d$AIC))
-  gg <- ggplot2::ggplot(long, ggplot2::aes(x = K, y = value, color = metric,
-                                           shape = metric, group = metric)) +
-    ggplot2::geom_line(linewidth = 0.8) + ggplot2::geom_point(size = 2.2)
-  if (!is.null(k_opt) && k_opt %in% d$K) {
-    gg <- gg + ggplot2::geom_vline(xintercept = k_opt, linetype = 2,
-                                   color = "grey45", linewidth = 0.5)
+    data.frame(K = d$K, metric = "AIC", value = d$AIC, stringsAsFactors = FALSE),
+    data.frame(K = d$K, metric = "BIC", value = d$BIC, stringsAsFactors = FALSE))
+  long$metric <- factor(long$metric, levels = c("AIC", "BIC"))
+  sel_pts <- long[long$K == k_opt, , drop = FALSE]
+  y_lab <- max(sel_pts$value, na.rm = TRUE)
+
+  reason <- if (identical(as.integer(k_opt), as.integer(pick_aic)) &&
+                identical(as.integer(k_opt), as.integer(pick_bic))) {
+    sprintf("Selected K = %d (global min AIC & BIC)", k_opt)
+  } else {
+    sprintf("Selected K = %d (AvePP\u2265%.2f & min class\u2265%.0f%%; global min AIC=K%d)",
+            k_opt, avepp_min, 100 * min_prop_floor, pick_aic)
   }
-  gg <- gg +
-    ggplot2::scale_x_continuous(breaks = d$K, name = NULL) +
-    ggplot2::scale_color_manual(values = c(BIC = "#2C5F8A", AIC = "#C0392B"),
-                                name = "Criterion") +
-    # 轴标题留给拼图总题（避免 28 面板各写一遍 → 列间重叠）
-    ggplot2::labs(title = lab, x = NULL, y = NULL) +
-    tj_theme(fam) +
-    ggplot2::theme(legend.position = "none",
-                   plot.title = ggplot2::element_text(size = 8, face = "bold",
-                                                      margin = ggplot2::margin(b = 1)),
-                   axis.text = ggplot2::element_text(size = 6),
-                   plot.margin = ggplot2::margin(2, 4, 2, 4))
-  if (show_entropy && any(is.finite(d$ENT))) {
-    ent <- ggplot2::ggplot(d, ggplot2::aes(x = K, y = ENT)) +
-      ggplot2::geom_line(color = "#4E7A3A", linetype = 2, linewidth = 0.7) +
-      ggplot2::geom_point(color = "#4E7A3A", size = 2) +
-      ggplot2::ylim(0, 1) +
-      ggplot2::labs(title = NULL,
-                    x = "Number of trajectory groups (K)",
-                    y = "Entropy") +
-      tj_theme(fam)
-    attr(gg, "entropy_panel") <- ent
-  }
+
+  col_aic <- "#5B9BD5"
+  col_bic <- "#C0392B"
+  gg <- ggplot2::ggplot(long, ggplot2::aes(x = K, y = value,
+                                           colour = metric, shape = metric,
+                                           group = metric)) +
+    ggplot2::geom_line(linewidth = 0.95) +
+    ggplot2::geom_point(size = 2.8) +
+    ggplot2::geom_vline(xintercept = k_opt, linetype = "dotted",
+                        colour = col_bic, linewidth = 0.7) +
+    ggplot2::geom_point(
+      data = sel_pts, shape = 21, size = 4.2, stroke = 1.05,
+      fill = NA, colour = col_bic, show.legend = FALSE) +
+    ggplot2::annotate(
+      "text", x = k_opt, y = y_lab,
+      label = paste0("K = ", k_opt), vjust = -1.1, hjust = 0.5,
+      colour = col_bic, fontface = "bold", size = 3.6, family = fam) +
+    ggplot2::scale_x_continuous(breaks = d$K, name = "Number of groups (K)") +
+    ggplot2::scale_colour_manual(
+      values = c(AIC = col_aic, BIC = col_bic), name = NULL) +
+    ggplot2::scale_shape_manual(
+      values = c(AIC = 15, BIC = 16), name = NULL) +
+    ggplot2::labs(title = lab, x = "Number of groups (K)",
+                  y = "Information criterion") +
+    ggplot2::theme_bw(base_size = 11, base_family = fam) +
+    ggplot2::theme(
+      panel.grid.minor = ggplot2::element_blank(),
+      panel.grid.major = ggplot2::element_line(colour = "grey90", linewidth = 0.35),
+      legend.position = c(0.98, 0.98),
+      legend.justification = c(1, 1),
+      legend.background = ggplot2::element_rect(fill = "white", colour = "grey70",
+                                                linewidth = 0.3),
+      legend.key.size = grid::unit(0.35, "cm"),
+      legend.text = ggplot2::element_text(size = 8),
+      plot.title = ggplot2::element_text(size = 12, face = "bold", hjust = 0),
+      axis.title = ggplot2::element_text(size = 10),
+      axis.text = ggplot2::element_text(size = 9),
+      plot.margin = ggplot2::margin(8, 10, 6, 6))
+
+  attr(gg, "K_opt") <- k_opt
+  attr(gg, "pick_aic") <- pick_aic
+  attr(gg, "pick_bic") <- pick_bic
+  attr(gg, "select_reason") <- reason
   gg
 }
 
@@ -119,56 +227,201 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
   gv <- paste0(prefix, sys)
   if (is.null(df[[gv]])) return(NULL)
   lv <- unique(as.character(df[[gv]]))
+  lv <- lv[!is.na(lv)]
   lv <- lv[order(as.integer(sub("^T", "", lv)))]
-  cls_lab <- setNames(as.integer(sub("^T", "", lv)), lv)
-  waves <- sort(unique(fitobj$long$t))
-  rows <- list(); zrows <- list()
+  n_by <- as.integer(table(factor(as.character(df[[gv]]), levels = lv)))
+  names(n_by) <- lv
+  # 文献风图例：T1 (n=xx)
+  leg_lab <- setNames(
+    sprintf("%s (n = %s)", lv, format(n_by[lv], big.mark = ",", trim = TRUE)),
+    lv)
+
+  waves <- sort(unique(as.integer(fitobj$long$t)))
+  if (!length(waves)) waves <- sort(unique(stats::na.omit(as.integer(
+    gsub(".*_w", "", grep(paste0(inds[1], wave_suffix), names(df), value = TRUE))))))
+  rows <- list()
   for (ind in inds) {
-    for (cl in names(cls_lab)) {
-      ids <- as.character(df[[id_col]][!is.na(df[[gv]]) & df[[gv]] == cl])
+    for (cl in lv) {
+      ids <- as.character(df[[id_col]][!is.na(df[[gv]]) &
+                                         as.character(df[[gv]]) == cl])
       for (w in waves) {
         cn <- .tj_resolve_wave_col(df, ind, w, wave_suffix = wave_suffix)
         if (is.na(cn) || !nzchar(cn)) next
-        v <- suppressWarnings(as.numeric(df[[cn]]))[match(ids, df[[id_col]])]
-        v <- v[!is.na(v)]
+        v <- suppressWarnings(as.numeric(df[[cn]]))[match(ids, as.character(df[[id_col]]))]
+        v <- v[is.finite(v)]
         if (!length(v)) next
-        se <- if (length(v) > 1) stats::sd(v) / sqrt(length(v)) else 0
+        se <- if (length(v) > 1L) stats::sd(v) / sqrt(length(v)) else 0
         rows[[length(rows) + 1L]] <- data.frame(
-          ind = ind, wave = w, class = cl, mean = mean(v), se = se,
-          stringsAsFactors = FALSE)
+          ind = ind, wave = as.integer(w), class = cl,
+          mean = mean(v), se = se, stringsAsFactors = FALSE)
       }
-    }
-    # z 尺度（跨指标可比）仅备查
-    d1 <- fitobj$long[fitobj$long$ind == ind, , drop = FALSE]
-    if (nrow(d1)) {
-      cm <- fitobj$fit$class_map
-      d1$class_int <- as.integer(cm[match(d1$id, names(cm))])
-      agg <- stats::aggregate(list(z = d1$z), list(wave = d1$t, class = d1$class_int), mean)
-      zrows[[length(zrows) + 1L]] <- agg
     }
   }
   dd <- do.call(rbind, rows)
   if (is.null(dd) || !nrow(dd)) return(NULL)
-  dd$class <- factor(dd$class, levels = names(cls_lab))
-  # 原始量纲 + free_y：双指标尺度不同时各自显示真实均值与 95% CI 带
+  dd$class <- factor(dd$class, levels = lv)
+  dd$class_lab <- factor(leg_lab[as.character(dd$class)], levels = unname(leg_lab))
   dd$ylo <- dd$mean - 1.96 * dd$se
   dd$yhi <- dd$mean + 1.96 * dd$se
   if (exists("pipeline_display_label", mode = "function")) {
     dd$ind <- tryCatch(pipeline_display_label(dd$ind), error = function(e) dd$ind)
   }
-  ggplot2::ggplot(dd, ggplot2::aes(x = wave, y = mean, color = class,
-                                   group = interaction(ind, class))) +
-    ggplot2::geom_ribbon(ggplot2::aes(ymin = ylo, ymax = yhi), fill = "grey70",
-                         alpha = 0.25, color = NA, show.legend = FALSE) +
-    ggplot2::geom_line(linewidth = 0.9) + ggplot2::geom_point(size = 2) +
-    ggplot2::facet_wrap(~ind, scales = "free_y", ncol = length(inds)) +
-    ggplot2::scale_x_continuous(breaks = waves, name = "Examination wave") +
-    ggplot2::scale_y_continuous(name = "Mean index value (original units)") +
-    ggplot2::scale_color_brewer(palette = "Dark2", name = "Trajectory class") +
-    ggplot2::labs(title = lab,
-                  subtitle = "Points/lines = class-specific means; bands = mean +/- 1.96 SE") +
-    tj_theme(fam) +
-    ggplot2::theme(legend.position = "top")
+  dd$ind <- factor(dd$ind, levels = unique(dd$ind))
+  dd$wave_lab <- factor(
+    paste0("T", dd$wave),
+    levels = paste0("T", waves))
+
+  # 文献 Fig.3C/D 配色：浅蓝→深蓝→橙→深红；形：圆/三角/方/菱
+  n_cl <- length(lv)
+  cols <- c("#6BAED6", "#2171B5", "#E67E22", "#A93226", "#7D3C98", "#1ABC9C")[seq_len(n_cl)]
+  shps <- c(16, 17, 15, 18, 8, 3)[seq_len(n_cl)]
+  ltys <- rep(c("solid", "dashed"), length.out = n_cl)
+  names(cols) <- names(shps) <- names(ltys) <- unname(leg_lab)
+
+  ggplot2::ggplot(
+    dd,
+    ggplot2::aes(x = wave_lab, y = mean,
+                 colour = class_lab, fill = class_lab,
+                 shape = class_lab, linetype = class_lab,
+                 group = class_lab)) +
+    ggplot2::geom_ribbon(
+      ggplot2::aes(ymin = ylo, ymax = yhi),
+      alpha = 0.18, colour = NA, show.legend = FALSE) +
+    ggplot2::geom_line(linewidth = 0.95) +
+    ggplot2::geom_point(size = 2.6) +
+    ggplot2::facet_wrap(~ind, scales = "free_y", ncol = length(unique(dd$ind))) +
+    ggplot2::scale_colour_manual(values = cols, name = NULL) +
+    ggplot2::scale_fill_manual(values = cols, name = NULL, guide = "none") +
+    ggplot2::scale_shape_manual(values = shps, name = NULL) +
+    ggplot2::scale_linetype_manual(values = ltys, name = NULL) +
+    ggplot2::labs(title = lab, x = "Examination wave", y = NULL) +
+    ggplot2::theme_bw(base_size = 11, base_family = fam) +
+    ggplot2::theme(
+      panel.grid.minor = ggplot2::element_blank(),
+      panel.grid.major = ggplot2::element_line(colour = "grey92", linewidth = 0.3),
+      strip.background = ggplot2::element_rect(fill = "grey92", colour = "grey70"),
+      strip.text = ggplot2::element_text(face = "bold", size = 10),
+      legend.position = "bottom",
+      legend.direction = "horizontal",
+      legend.text = ggplot2::element_text(size = 8),
+      legend.key.width = grid::unit(1.1, "cm"),
+      plot.title = ggplot2::element_text(size = 12, face = "bold", hjust = 0),
+      axis.title = ggplot2::element_text(size = 10),
+      axis.text = ggplot2::element_text(size = 9),
+      plot.margin = ggplot2::margin(6, 8, 4, 6))
+}
+
+## ── 面板：累积发病（视觉对齐 Liu Fig.4：色阶蓝→红、图例 n/events、纵轴%）──
+## 单结局课题用左右两列（A|B）；文献六面 = 三结局×两体系，非算错。
+tj_panel_cuminc_liu <- function(df, gv, ev, tm, fam = "serif", lab = NULL,
+                                time_scale = c("raw", "wave"), n_waves = 3L,
+                                xlab = NULL) {
+  time_scale <- match.arg(time_scale)
+  suppressMessages(requireNamespace("survival", quietly = TRUE))
+  d <- df[!is.na(df[[gv]]), , drop = FALSE]
+  d$.ev <- as.integer(ev[match(rownames(d), rownames(df))])
+  d$.tm <- as.numeric(tm[match(rownames(d), rownames(df))])
+  d <- d[is.finite(d$.tm) & d$.tm > 0 & !is.na(d$.ev), , drop = FALSE]
+  if (!nrow(d)) return(NULL)
+  lv <- unique(as.character(d[[gv]]))
+  lv <- lv[order(as.integer(sub("^T", "", lv)))]
+  d[[gv]] <- factor(as.character(d[[gv]]), levels = lv)
+  if (nlevels(d[[gv]]) < 2L) return(NULL)
+
+  if (identical(time_scale, "wave")) {
+    n_waves <- as.integer(n_waves)[1L]
+    if (!is.finite(n_waves) || n_waves < 2L) n_waves <- 3L
+    tmin <- min(d$.tm, na.rm = TRUE); tmax <- max(d$.tm, na.rm = TRUE)
+    if (is.finite(tmin) && is.finite(tmax) && tmax > tmin) {
+      d$.tm <- 1 + (n_waves - 1) * (d$.tm - tmin) / (tmax - tmin)
+    } else {
+      d$.tm <- rep(as.numeric(n_waves), nrow(d))
+    }
+    if (is.null(xlab)) xlab <- "Examination wave"
+    x_breaks <- seq_len(n_waves)
+  } else {
+    if (is.null(xlab)) xlab <- "Follow-up"
+    x_breaks <- NULL
+  }
+
+  # 图例：类名 (n=…, events=…)
+  n_by <- as.integer(table(d[[gv]]))
+  e_by <- as.integer(tapply(d$.ev, d[[gv]], function(z) sum(z == 1L, na.rm = TRUE)))
+  leg <- setNames(
+    sprintf("%s (n = %s, events = %s)",
+            lv,
+            format(n_by, big.mark = ",", trim = TRUE),
+            format(e_by, big.mark = ",", trim = TRUE)),
+    lv)
+  d$.grp <- factor(leg[as.character(d[[gv]])], levels = unname(leg))
+
+  # log-rank
+  fml <- stats::as.formula("survival::Surv(.tm, .ev) ~ .grp")
+  lr <- survival::survdiff(fml, data = d)
+  pval <- stats::pchisq(lr$chisq, df = length(lr$n) - 1L, lower.tail = FALSE)
+  p_lab <- if (!is.finite(pval)) "Log-rank P = NA"
+  else if (pval < 0.001) "Log-rank P < 0.001"
+  else sprintf("Log-rank P = %.3f", pval)
+
+  sfit <- survival::survfit(fml, data = d, conf.type = "log-log")
+  strata <- rep(names(sfit$strata), times = sfit$strata)
+  if (is.null(strata) || !length(strata)) {
+    strata <- rep(levels(d$.grp)[1L], length(sfit$time))
+  } else {
+    strata <- sub("^[^=]*=", "", strata)
+  }
+  plot_df <- data.frame(
+    time = as.numeric(sfit$time),
+    surv = as.numeric(sfit$surv),
+    lower = as.numeric(sfit$lower),
+    upper = as.numeric(sfit$upper),
+    strata = factor(strata, levels = levels(d$.grp)),
+    stringsAsFactors = FALSE)
+  plot_df$cuminc <- (1 - plot_df$surv) * 100
+  plot_df$lo <- (1 - plot_df$upper) * 100
+  plot_df$hi <- (1 - plot_df$lower) * 100
+  zeros <- do.call(rbind, lapply(levels(d$.grp), function(g) {
+    data.frame(time = 0, surv = 1, lower = 1, upper = 1,
+               strata = factor(g, levels = levels(d$.grp)),
+               cuminc = 0, lo = 0, hi = 0, stringsAsFactors = FALSE)
+  }))
+  plot_df <- rbind(zeros, plot_df)
+  plot_df <- plot_df[order(plot_df$strata, plot_df$time), , drop = FALSE]
+
+  n_cl <- nlevels(d$.grp)
+  cols <- c("#4E79A7", "#59A14F", "#F28E2B", "#E15759", "#B07AA1", "#9C755F")[seq_len(n_cl)]
+  names(cols) <- levels(d$.grp)
+
+  gg <- ggplot2::ggplot(plot_df, ggplot2::aes(x = time, y = cuminc,
+                                              colour = strata, fill = strata)) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = lo, ymax = hi),
+                         alpha = 0.15, colour = NA, show.legend = FALSE) +
+    ggplot2::geom_step(linewidth = 0.95, direction = "hv") +
+    ggplot2::scale_colour_manual(values = cols, name = NULL) +
+    ggplot2::scale_fill_manual(values = cols, guide = "none") +
+    ggplot2::scale_y_continuous(
+      name = "Cumulative incidence (%)",
+      limits = c(0, NA), expand = ggplot2::expansion(mult = c(0.01, 0.08))) +
+    ggplot2::labs(title = lab, subtitle = p_lab, x = xlab) +
+    ggplot2::theme_bw(base_size = 11, base_family = fam) +
+    ggplot2::theme(
+      panel.grid.minor = ggplot2::element_blank(),
+      panel.grid.major = ggplot2::element_line(colour = "grey92", linewidth = 0.3),
+      legend.position = "bottom",
+      legend.direction = "vertical",
+      legend.text = ggplot2::element_text(size = 7.5),
+      legend.key.height = grid::unit(0.35, "cm"),
+      plot.title = ggplot2::element_text(size = 12, face = "bold"),
+      plot.subtitle = ggplot2::element_text(size = 9, colour = "grey20"),
+      axis.title = ggplot2::element_text(size = 10),
+      axis.text = ggplot2::element_text(size = 9),
+      plot.margin = ggplot2::margin(6, 8, 4, 6))
+  if (!is.null(x_breaks)) {
+    gg <- gg + ggplot2::scale_x_continuous(breaks = x_breaks, limits = range(x_breaks))
+  }
+  attr(gg, "logrank_p") <- pval
+  attr(gg, "n_events") <- e_by
+  gg
 }
 
 ## ── 面板：累积发病率 1-S(t) + Number at risk（风险表版式对齐 Fig2 survminer）──
@@ -559,4 +812,211 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
   attr(out, "base_covs") <- paste(gsub("[_.]", " ", bc), collapse = " + ")
   attr(out, "time_lab") <- time_lab
   out
+}
+
+## ── Figure 5：多列 Model1–4 森林表（版式：体系分区 + Events/N + 四模型 HR/图）──
+#' @param cox_df 长表：system, model, class, HR, lo, hi
+#' @param df 分析集（含 grp_<system> 列与结局）
+#' @param systems 体系名向量（至多 2）
+#' @param prefix 分组列前缀，默认 grp_
+#' @param ev 结局 0/1 向量（与 df 同行）
+#' @param class_lab_fun 可选：class → 展示名
+tj_draw_fig5_forest_multimodel <- function(cox_df, df, systems, prefix = "grp_",
+                                           ev = NULL, fam = "serif",
+                                           out_pdf = NULL, olabel = "outcome",
+                                           xlim = NULL, class_lab_fun = NULL) {
+  if (!requireNamespace("forestploter", quietly = TRUE))
+    stop("需要 forestploter", call. = FALSE)
+  if (is.null(cox_df) || !nrow(cox_df)) return(invisible(NULL))
+  systems <- as.character(systems)
+  systems <- systems[nzchar(systems)]
+  if (!length(systems)) return(invisible(NULL))
+
+  .disp_sys <- function(s) {
+    if (exists("pipeline_display_label", mode = "function")) {
+      tryCatch(pipeline_display_label(s), error = function(e) gsub("_", " ", s, fixed = TRUE))
+    } else gsub("_", " ", s, fixed = TRUE)
+  }
+  .fmt_hr <- function(hr, lo, hi, is_ref = FALSE) {
+    if (isTRUE(is_ref)) return("1.00 (Ref.)")
+    if (!is.finite(hr) || !is.finite(lo) || !is.finite(hi) || hr <= 0) return("NE")
+    if (exists("pub_format_est", mode = "function") &&
+        exists("pub_format_ci", mode = "function")) {
+      paste0(pub_format_est(hr), " ", pub_format_ci(lo, hi))
+    } else {
+      sprintf("%.3f (%.3f\u2013%.3f)", hr, lo, hi)
+    }
+  }
+  .cls_lab <- function(cl) {
+    cl <- as.character(cl)
+    if (is.function(class_lab_fun)) {
+      tryCatch(as.character(class_lab_fun(cl))[1L], error = function(e) cl)
+    } else cl
+  }
+
+  if (is.null(ev) && !is.null(df[["pe_event"]])) ev <- as.integer(df$pe_event)
+  if (is.null(ev)) ev <- rep(NA_integer_, nrow(df))
+  if (length(ev) == nrow(df) && is.null(names(ev))) names(ev) <- rownames(df)
+  ev01 <- as.integer(ev[match(rownames(df), names(ev))])
+  if (all(is.na(ev01)) && length(ev) == nrow(df)) ev01 <- as.integer(ev)
+
+  models <- c("model1", "model2", "model3", "model4")
+  model_labs <- c("Model 1", "Model 2", "Model 3", "Model 4")
+
+  rows <- list()
+  is_header <- logical(0)
+  est_list <- lapply(seq_along(models), function(i) numeric(0))
+  lo_list <- lapply(seq_along(models), function(i) numeric(0))
+  hi_list <- lapply(seq_along(models), function(i) numeric(0))
+
+  for (sys in systems) {
+    gcol <- paste0(prefix, sys)
+    if (!gcol %in% names(df)) next
+    cls_all <- unique(as.character(df[[gcol]]))
+    cls_all <- cls_all[!is.na(cls_all) & nzchar(cls_all)]
+    cls_ord <- cls_all[order(as.integer(sub("^T", "", cls_all)))]
+    if (!length(cls_ord)) next
+
+    # 体系标题行
+    rows[[length(rows) + 1L]] <- list(
+      Subgroup = .disp_sys(sys),
+      `Events/N` = "",
+      m1 = "", m1sp = "", m2 = "", m2sp = "", m3 = "", m3sp = "", m4 = "", m4sp = ""
+    )
+    is_header <- c(is_header, TRUE)
+    for (i in seq_along(models)) {
+      est_list[[i]] <- c(est_list[[i]], NA_real_)
+      lo_list[[i]] <- c(lo_list[[i]], NA_real_)
+      hi_list[[i]] <- c(hi_list[[i]], NA_real_)
+    }
+
+    ref_cl <- cls_ord[[1L]]
+    for (cl in cls_ord) {
+      idx <- which(as.character(df[[gcol]]) == cl)
+      n_i <- length(idx)
+      e_i <- sum(ev01[idx] == 1L, na.rm = TRUE)
+      en <- sprintf("%s/%s",
+                   format(e_i, big.mark = ",", trim = TRUE),
+                   format(n_i, big.mark = ",", trim = TRUE))
+      is_ref <- identical(cl, ref_cl)
+      texts <- character(4L)
+      for (mi in seq_along(models)) {
+        md <- models[[mi]]
+        hit <- cox_df[as.character(cox_df$system) == sys &
+                        as.character(cox_df$model) == md &
+                        as.character(cox_df$class) == cl, , drop = FALSE]
+        if (is_ref) {
+          texts[[mi]] <- "1.00 (Ref.)"
+          est_list[[mi]] <- c(est_list[[mi]], NA_real_)
+          lo_list[[mi]] <- c(lo_list[[mi]], NA_real_)
+          hi_list[[mi]] <- c(hi_list[[mi]], NA_real_)
+        } else if (nrow(hit)) {
+          hr <- as.numeric(hit$HR[[1L]])
+          lo <- as.numeric(hit$lo[[1L]])
+          hi <- as.numeric(hit$hi[[1L]])
+          texts[[mi]] <- .fmt_hr(hr, lo, hi, FALSE)
+          # 超大 CI 截断到绘图上限前，交由箭头显示
+          est_list[[mi]] <- c(est_list[[mi]], hr)
+          lo_list[[mi]] <- c(lo_list[[mi]], lo)
+          hi_list[[mi]] <- c(hi_list[[mi]], hi)
+        } else {
+          texts[[mi]] <- "NE"
+          est_list[[mi]] <- c(est_list[[mi]], NA_real_)
+          lo_list[[mi]] <- c(lo_list[[mi]], NA_real_)
+          hi_list[[mi]] <- c(hi_list[[mi]], NA_real_)
+        }
+      }
+      rows[[length(rows) + 1L]] <- list(
+        Subgroup = paste0("  ", .cls_lab(cl)),
+        `Events/N` = en,
+        m1 = texts[[1L]], m1sp = paste(rep(" ", 18L), collapse = ""),
+        m2 = texts[[2L]], m2sp = paste(rep(" ", 18L), collapse = ""),
+        m3 = texts[[3L]], m3sp = paste(rep(" ", 18L), collapse = ""),
+        m4 = texts[[4L]], m4sp = paste(rep(" ", 18L), collapse = "")
+      )
+      is_header <- c(is_header, FALSE)
+    }
+  }
+  if (!length(rows)) return(invisible(NULL))
+
+  dt <- do.call(rbind, lapply(rows, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
+  # Model N = HR 文本列；相邻空白列 = 森林占位（加宽避免轴刻度叠字）
+  names(dt) <- c(
+    "Subgroup", "Events/N",
+    model_labs[[1L]], " ",
+    model_labs[[2L]], "  ",
+    model_labs[[3L]], "   ",
+    model_labs[[4L]], "    "
+  )
+  n_sp <- 32L
+  sp <- paste(rep(" ", n_sp), collapse = "")
+  for (cn in c(" ", "  ", "   ", "    ")) dt[[cn]] <- sp
+
+  # 线性轴 0–8（发表常见尺度）；更大 HR/CI 用右箭头
+  if (is.null(xlim) || length(xlim) != 2L || any(!is.finite(xlim))) {
+    xlim <- c(0, 8)
+  }
+  ticks <- c(0, 1, 2, 4, 8)
+  ticks <- ticks[ticks >= xlim[1L] & ticks <= xlim[2L]]
+  if (length(ticks) < 3L) ticks <- c(0, 1, xlim[2L])
+
+  # 斑马纹：数据行桃/白；体系标题另设灰底
+  bg <- rep(c("#FFF5EB", "#FFFFFF"), length.out = nrow(dt))
+  bg[is_header] <- "#E8E8E8"
+
+  tm <- forestploter::forest_theme(
+    base_size = 9.5,
+    base_family = fam,
+    ci_pch = 16,
+    ci_col = "#C0392B",
+    ci_fill = "#C0392B",
+    ci_alpha = 1,
+    ci_lty = 1,
+    ci_lwd = 1.8,
+    ci_Theight = 0,
+    refline_gp = grid::gpar(lty = "dashed", col = "grey35", lwd = 1),
+    xaxis_gp = grid::gpar(fontsize = 8, fontfamily = fam),
+    xlab_gp = grid::gpar(fontsize = 8, fontfamily = fam),
+    title_gp = grid::gpar(fontsize = 12, fontface = "bold", fontfamily = fam),
+    arrow_gp = grid::gpar(fontsize = 7.5, fontfamily = fam, col = "grey25"),
+    arrow_label_just = "end",
+    core = list(bg_params = list(fill = bg))
+  )
+
+  p <- forestploter::forest(
+    dt,
+    est = est_list,
+    lower = lo_list,
+    upper = hi_list,
+    ci_column = c(4L, 6L, 8L, 10L),
+    ref_line = 1,
+    arrow_lab = c("Protective", "Risk"),
+    xlim = xlim,
+    ticks_at = ticks,
+    x_trans = "none",
+    xlab = "Hazard Ratio (95% CI)",
+    theme = tm,
+    title = paste0("Figure 5. Hazard ratios (95% CI) for ", olabel,
+                   " by joint trajectory group")
+  )
+
+  hdr_rows <- which(is_header)
+  if (length(hdr_rows)) {
+    p <- forestploter::edit_plot(
+      p, row = hdr_rows, gp = grid::gpar(fontface = "bold", fontsize = 10.5))
+  }
+  p <- forestploter::edit_plot(
+    p, part = "header", gp = grid::gpar(fontface = "bold", fontsize = 9.5))
+
+  if (!is.null(out_pdf) && nzchar(out_pdf)) {
+    wh <- tryCatch(forestploter::get_wh(p, unit = "in"), error = function(e) c(16, 7))
+    w <- max(16.5, as.numeric(wh[1L]) * 1.05)
+    h <- max(5.5, as.numeric(wh[2L]) * 1.08)
+    grDevices::cairo_pdf(out_pdf, width = w, height = h)
+    on.exit(try(grDevices::dev.off(), silent = TRUE), add = TRUE)
+    print(p)
+    try(grDevices::dev.off(), silent = TRUE)
+    on.exit(NULL)
+  }
+  invisible(p)
 }

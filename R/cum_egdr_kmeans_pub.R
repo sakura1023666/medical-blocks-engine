@@ -3380,6 +3380,38 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
       outcome_lab
     )
   }
+  # Scheme B：force_adjust 去掉 Gender 时自动写 Primary estimand（RFM 2026-12 沉淀）
+  .m2_chk <- as.character(model2_covars %||% character(0))
+  .m3_chk <- as.character(model3_covars %||% character(0))
+  .omit_gender <- !(
+    "Gender" %in% .m2_chk || "Gender" %in% .m3_chk ||
+      "Sex" %in% .m2_chk || "Sex" %in% .m3_chk
+  )
+  .sex_para <- NULL
+  if (.omit_gender && grepl("^RFM$", ix, ignore.case = TRUE)) {
+    .sex_para <- paste0(
+      "Because RFM is a sex-specific body-composition formula, absolute RFM values and ",
+      "k-means class membership are strongly structured by sex. Gender was therefore not ",
+      "entered as a regression covariate in Model 2/3, to avoid over-adjustment of an ",
+      "exposure that already embeds sex-specific scaling and to avoid collinearity with ",
+      "class indicators. The primary association estimand is the continuous cumulative RFM ",
+      "contrast (Table 2 / Table S1 continuous rows; Figures 3 and S1\u2013S3). Pooled whole-sample ",
+      "class odds ratios in Table 2 are retained only as descriptive complements and are not ",
+      "interpreted as sex-independent trajectory effects. Class-contrast inference is taken ",
+      "from sex-stratified estimates in Table 3 (and Table S2 for Cox), where non-estimable ",
+      "within-sex contrasts are marked NE."
+    )
+  } else if (.omit_gender && grepl("HbA1c_HDL", ix, ignore.case = TRUE)) {
+    .sex_para <- paste0(
+      "Model 2/3 for this index intentionally omit Gender (locked via force_adjust_by_index); ",
+      "Gender may still appear as a stratification variable in subgroup tables/figures."
+    )
+  } else if (.omit_gender) {
+    .sex_para <- paste0(
+      "Model 2/3 for this index omit Gender/Sex (locked covariate scheme); Gender may still ",
+      "be used for stratification only."
+    )
+  }
   lines <- c(
     "# Statistical analysis",
     "",
@@ -3392,6 +3424,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
     "",
     "## Exposure",
     exposure_para,
+    if (!is.null(.sex_para)) c("", "## Primary estimand and sex", .sex_para) else NULL,
     "",
     "## Outcome and follow-up",
     outcome_para,
@@ -3437,6 +3470,14 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
     },
     if (nzchar(cov2_txt)) sprintf("Locked Model 2 covariates for this index: %s.", cov2_txt) else NULL,
     sprintf("Locked Model 3 covariates for this index (used for Table 2/S1/S3/S4, Table 3, RCS, and subgroup forests): %s.", cov_txt),
+    if (.omit_gender) {
+      sprintf(
+        "Model 2/3 intentionally omit Gender for this %s analysis (see Primary estimand and sex).",
+        ix
+      )
+    } else {
+      NULL
+    },
     "Odds ratios and hazard ratios are reported to three decimal places with 95% confidence intervals (engine rule; Wang 2026 often used two decimals). P values use three decimals or <0.001. Table 1 continuous summaries use two decimals; percentages use one decimal. Quantile P for trend used the ordinal quantile score. Unordered trajectory classes did not receive a P for trend.",
     "",
     "## Restricted cubic splines and subgroups",

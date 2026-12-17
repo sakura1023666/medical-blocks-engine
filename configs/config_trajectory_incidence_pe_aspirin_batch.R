@@ -8,6 +8,7 @@
 #   1) Rscript run/trajectory_incidence/prepare_pe_aspirin_master.R
 #   2) Rscript run/trajectory_incidence/resolve_pe_aspirin_covariates.R   # UV→VIF 锁 M3/M4
 #   3) Rscript run/trajectory_incidence/run_trajectory_incidence_pe_aspirin_batch.R --workers 2
+#      → units = anchor_SII / anchor_NLR / anchor_PLR（各 2 套联合，文献全流程图表）
 ###############################################################################
 
 # Windows R-4.5.1 必须用盘符路径。feishu .env 常写 /mnt/g，normalizePath 会落到 E:/mnt/g 假目录。
@@ -62,11 +63,24 @@ if (file.exists(.resolved_ms)) {
   }
 }
 
-.config_index_pairs_all <- list(
-  SII_NLR = c("SII", "NLR"),
-  SII_PLR = c("SII", "PLR"),
-  NLR_PLR = c("NLR", "PLR")
+# 对标 Liu 2026：1 锚 + 2 伴随 → 2 套联合；三锚各跑一遍全流程（非 C(3,2) 穷举当三篇）
+# 锚在前（图面板左/右顺序）；NLR_SII 与 SII_NLR 指标相同但锚角色/展示序不同
+.config_anchor_bundles <- list(
+  anchor_SII = list(
+    SII_NLR = c("SII", "NLR"),
+    SII_PLR = c("SII", "PLR")
+  ),
+  anchor_NLR = list(
+    NLR_SII = c("NLR", "SII"),
+    NLR_PLR = c("NLR", "PLR")
+  ),
+  anchor_PLR = list(
+    PLR_SII = c("PLR", "SII"),
+    PLR_NLR = c("PLR", "NLR")
+  )
 )
+.config_index_pairs_all <- do.call(c, unname(.config_anchor_bundles))
+.config_unit_anchor_map <- c(anchor_SII = "SII", anchor_NLR = "NLR", anchor_PLR = "PLR")
 
 config <- list(
   project = list(
@@ -106,7 +120,7 @@ config <- list(
     age_filter = NULL,                 # 妊娠队列；不作 age>=50
 
     index_pairs_all = .config_index_pairs_all,
-    # batch worker 会改写成单对；单跑全链时可直接用 all
+    # batch：每 unit=一锚包（2 套联合）；worker 经 unit_pair_map 注入
     index_pairs = .config_index_pairs_all,
     group_col_prefix = "grp_",
 
@@ -221,7 +235,10 @@ config <- list(
         Group_ABC = "Enrollment group"
       ),
       fig3_lock_note = TRUE,
-      exploratory_index_note = TRUE   # Methods/图题标 Exploratory 体系
+      # 三锚包均为正式筛选；不再把某一对标成 Exploratory
+      exploratory_index_note = FALSE,
+      # 交付编号强制对齐 Liu 2026 Fig1–5 / Table1–3 / ST1–8（非引擎旧 Fig2=KM 编号）
+      liu2026_align = TRUE
     )
   ),
 
@@ -236,8 +253,11 @@ config <- list(
 
   study_batch = list(
     output_base = .batch_root,
-    units = c("SII_NLR", "SII_PLR", "NLR_PLR"),
+    # 三锚包 × 各 2 套联合；每包一份 summary_results（对齐文献 Fig1–5 / Table1–3 / ST）
+    units = c("anchor_SII", "anchor_NLR", "anchor_PLR"),
     unit_mode = "index_pair",
+    unit_pair_map = .config_anchor_bundles,
+    unit_anchor_map = as.list(.config_unit_anchor_map),
     parallel_workers = 2L,
     skip_existing = TRUE,
     worker_script = "run/study/run_study_batch_worker.R",

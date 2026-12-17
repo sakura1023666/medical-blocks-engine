@@ -140,14 +140,14 @@
 
   if (isTRUE(dual_section) && "method" %in% names(d) && "model_id" %in% names(d)) {
     sections <- list(
-      list(title = "Competing risk Cox regression", ids = 1:3),
-      list(title = "Cox proportional hazards regression", ids = 4:6)
+      list(title = "Fine-Gray competing-risk regression", ids = 1:3),
+      list(title = "Cause-specific Cox regression", ids = 4:6)
     )
   } else if (isTRUE(dual_section) && "method" %in% names(d)) {
     sections <- list(
-      list(title = "Competing risk Cox regression", method = "competing",
+      list(title = "Fine-Gray competing-risk regression", method = "competing",
            models = c("Model 1", "Model 2", "Model 3")),
-      list(title = "Cox proportional hazards regression", method = "standard",
+      list(title = "Cause-specific Cox regression", method = "standard",
            models = c("Model 4", "Model 5", "Model 6"))
     )
   } else {
@@ -241,7 +241,8 @@
     hit <- hit & d$horizon == h & grepl(paste0("^", lv, "$"), d$level, ignore.case = TRUE)
     if (!is.null(section_title) && grepl("Competing", section_title) && "method" %in% names(d))
       hit <- hit & d$method == "competing"
-    if (!is.null(section_title) && grepl("proportional|Standard", section_title, ignore.case = TRUE) &&
+    if (!is.null(section_title) &&
+        grepl("proportional|Standard|Cause-specific|cause-specific", section_title, ignore.case = TRUE) &&
         "method" %in% names(d))
       hit <- hit & d$method == "standard"
     if (!any(hit)) return(NULL)
@@ -420,6 +421,50 @@
       polygon(c(xx, rev(xx)), c(lo, rev(hi)), col = col_band, border = NA)
       lines(xx, hr, lwd = 2.2, col = col_line)
       abline(h = 1, lty = 2, col = "grey50")
+      # P-overall（样条联合）+ P-nonlinear（样条 vs 线性）
+      p_lab <- tryCatch({
+        fit_lin <- survival::coxph(
+          stats::as.formula(paste0(
+            "Surv(", time_var, ", evt) ~ ",
+            paste(c(index_var, use_covs), collapse = " + ")
+          )),
+          data = dd
+        )
+        a_ov <- stats::anova(fit)
+        p_ov <- if ("P" %in% names(a_ov)) {
+          as.numeric(a_ov$P[grep(index_var, rownames(a_ov), fixed = TRUE)][1L])
+        } else {
+          NA_real_
+        }
+        if (!is.finite(p_ov)) {
+          # 回退：样条项联合 Wald
+          cn <- names(stats::coef(fit))
+          hit <- grepl(paste0("^ns\\(", index_var), cn) | grepl(paste0("ns\\(", index_var), cn)
+          if (!any(hit)) hit <- grepl(index_var, cn, fixed = TRUE)
+          if (any(hit)) {
+            cf <- stats::coef(fit)[hit]
+            V <- as.matrix(stats::vcov(fit))[hit, hit, drop = FALSE]
+            w <- as.numeric(t(cf) %*% solve(V) %*% cf)
+            p_ov <- stats::pchisq(w, df = length(cf), lower.tail = FALSE)
+          }
+        }
+        a_nl <- stats::anova(fit_lin, fit, test = "Chisq")
+        p_nl <- as.numeric(a_nl$`Pr(>|Chi|)`[2L])
+        fmtp <- function(p) {
+          if (!is.finite(p)) return("NA")
+          if (exists("pub_format_p", mode = "function")) {
+            return(pub_format_p(p, digits = 3L))
+          }
+          if (p < 0.001) return("<0.001")
+          sprintf("%.3f", p)
+        }
+        sprintf("P-overall = %s\nP-nonlinear = %s", fmtp(p_ov), fmtp(p_nl))
+      }, error = function(e) NULL)
+      if (!is.null(p_lab) && nzchar(p_lab)) {
+        usr <- par("usr")
+        text(usr[1] + 0.02 * diff(usr[1:2]), usr[4] - 0.08 * diff(usr[3:4]),
+             p_lab, adj = c(0, 1), cex = 0.72, family = "sans")
+      }
     }
   }
   invisible(NULL)
@@ -615,9 +660,10 @@
   invisible(list(at_risk = at_risk, events = events, times = times, y_top = y_top))
 }
 
-#' Table 2/4：Group × 7/14/28-day Overall mortality (%) + P（文献双层表头）
+#' Table 2/4：Group × 7/14/28-day CIF (%) + P（cmprsk::cuminc；禁 crude rate / 1−KM）
 .competing_write_cif_mortality_xlsx <- function(path, data, time_var, event_col, strata, cause,
-                                                horizons = c(7L, 14L, 28L), title = NULL) {
+                                                horizons = c(7L, 14L, 28L), title = NULL,
+                                                value_lab = "Cumulative incidence (%)") {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   if (is.null(title) || !nzchar(title)) title <- sub("\\.xlsx$", "", basename(path))
   title <- gsub("_", " ", title, fixed = TRUE)
@@ -627,24 +673,75 @@
   horizons <- as.integer(horizons)
   hlab <- paste0(horizons, "-day")
 
-  # 各时点死亡率 (%) + 组间 P（卡方 / Fisher）
+  if (!requireNamespace("cmprsk", quietly = TRUE)) {
+    stop("CIF_TABLE_NEED_CMPRSK: Table 2/4 须 cmprsk::cuminc，禁止 crude rate", call. = FALSE)
+  }
+  ci <- tryCatch(
+    cmprsk::cuminc(ftime = d[[time_var]], fstatus = d[[event_col]], group = d[[strata]]),
+    error = function(e) stop("CIF_CUMINC_FAIL: ", conditionMessage(e), call. = FALSE)
+  )
+  .cif_at <- function(group_lab, h) {
+    # cuminc 名形如 "Q1 1" / "Decreasing 1"（group + cause）
+    nm <- names(ci)
+    cand <- nm[grepl(paste0("^", gsub("([\\W])", "\\\\\\1", group_lab), " ", cause, "$"), nm)]
+    if (!length(cand)) {
+      cand <- nm[grepl(paste0(gsub("([\\W])", "\\\\\\1", group_lab), ".*", cause), nm)]
+    }
+    if (!length(cand) || identical(cand[1], "Tests")) return(NA_real_)
+    obj <- ci[[cand[1]]]
+    if (is.null(obj) || !length(obj$time)) return(NA_real_)
+    idx <- max(which(obj$time <= h), 0L)
+    if (!idx) return(0)
+    as.numeric(obj$est[idx]) * 100
+  }
   mort <- matrix(NA_real_, nrow = length(groups), ncol = length(horizons),
                  dimnames = list(groups, hlab))
   pvals <- setNames(rep(NA_real_, length(horizons)), hlab)
+  # 各时点：timepoints 取 CIF+var，做组间点态 Wald（禁把单一整体 Gray P 复制填三列）
+  gray_overall <- NA_real_
+  if (!is.null(ci$Tests) && NROW(ci$Tests) >= 1L) {
+    rn <- rownames(ci$Tests)
+    row_i <- if (!is.null(rn) && any(as.character(rn) == as.character(cause))) {
+      which(as.character(rn) == as.character(cause))[1L]
+    } else 1L
+    gray_overall <- tryCatch(as.numeric(ci$Tests[row_i, "pv"]), error = function(e) NA_real_)
+  }
+  tp <- tryCatch(cmprsk::timepoints(ci, times = horizons), error = function(e) NULL)
+  .pointwise_wald_p <- function(est_vec, var_vec) {
+    ok <- is.finite(est_vec) & is.finite(var_vec) & var_vec > 0
+    if (sum(ok) < 2L) return(NA_real_)
+    p <- as.numeric(est_vec[ok])
+    v <- as.numeric(var_vec[ok])
+    w <- 1 / v
+    pbar <- sum(w * p) / sum(w)
+    chisq <- sum(w * (p - pbar)^2)
+    df <- length(p) - 1L
+    stats::pchisq(chisq, df = df, lower.tail = FALSE)
+  }
   for (j in seq_along(horizons)) {
     h <- horizons[j]
-    evt_by_g <- integer(length(groups))
-    n_by_g <- integer(length(groups))
     for (gi in seq_along(groups)) {
-      sub <- d[d[[strata]] == groups[gi], , drop = FALSE]
-      n_by_g[gi] <- nrow(sub)
-      evt_by_g[gi] <- sum(sub[[event_col]] == cause & sub[[time_var]] <= h, na.rm = TRUE)
-      mort[gi, j] <- if (n_by_g[gi] > 0) round(100 * evt_by_g[gi] / n_by_g[gi], 1) else NA_real_
+      mort[gi, j] <- round(.cif_at(groups[gi], h), 1)
     }
-    tab <- rbind(evt_by_g, pmax(0L, n_by_g - evt_by_g))
-    pvals[j] <- tryCatch({
-      if (any(tab < 5)) fisher.test(tab)$p.value else chisq.test(tab)$p.value
-    }, error = function(e) NA_real_)
+    pj <- NA_real_
+    if (!is.null(tp) && !is.null(tp$est) && !is.null(tp$var)) {
+      rnm <- rownames(tp$est)
+      hit <- grepl(paste0(" ", cause, "$"), rnm)
+      if (sum(hit) >= 2L) {
+        col_j <- as.character(h)
+        if (!col_j %in% colnames(tp$est) && NCOL(tp$est) >= j) {
+          # timepoints 列名可能是 "7" 已匹配；否则按位置
+          est_j <- tp$est[hit, j, drop = TRUE]
+          var_j <- tp$var[hit, j, drop = TRUE]
+        } else {
+          est_j <- tp$est[hit, col_j, drop = TRUE]
+          var_j <- tp$var[hit, col_j, drop = TRUE]
+        }
+        pj <- .pointwise_wald_p(est_j, var_j)
+      }
+    }
+    if (!is.finite(pj)) pj <- gray_overall
+    pvals[j] <- pj
   }
 
   # 双层表头：每时点 2 列（mortality, P）
@@ -654,7 +751,7 @@
   for (j in seq_along(horizons)) {
     c0 <- 2L + (j - 1L) * 2L
     h1[c0] <- hlab[j]
-    h2[c0] <- "Overall mortality (%)"
+    h2[c0] <- value_lab
     h2[c0 + 1L] <- "P"
   }
   body <- matrix("", nrow = length(groups), ncol = nc)
@@ -707,6 +804,29 @@
   openxlsx::setColWidths(wb, "Table", cols = 2:nc, widths = 14)
   openxlsx::setRowHeights(wb, "Table", rows = 3:4, heights = 16)
   openxlsx::setRowHeights(wb, "Table", rows = 5:(4 + length(groups)), heights = 15)
+  fn_row <- 5L + length(groups)
+  openxlsx::writeData(
+    wb, "Table",
+    sprintf(
+      paste0(
+        "Footnote: Values are cumulative incidence (%%) from cmprsk::cuminc (not crude rates or 1-KM). ",
+        "P at each horizon = pointwise Wald test of equality of CIFs across groups ",
+        "(inverse-variance weights from cmprsk::timepoints); overall Gray P = %s."
+      ),
+      if (is.finite(gray_overall)) {
+        if (gray_overall < 0.001) "<0.001" else sprintf("%.3f", gray_overall)
+      } else {
+        "NA"
+      }
+    ),
+    startRow = fn_row, colNames = FALSE
+  )
+  openxlsx::addStyle(
+    wb, "Table",
+    openxlsx::createStyle(fontName = "Times New Roman", fontSize = 9, wrapText = TRUE),
+    rows = fn_row, cols = 1, stack = TRUE
+  )
+  openxlsx::mergeCells(wb, "Table", rows = fn_row, cols = 1:nc)
   openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
   invisible(path)
 }

@@ -1,13 +1,11 @@
 #!/usr/bin/env Rscript
-# 泛癌毒物 ExWAS 交付收口（引擎级）
-# 1) pub_digits（文献三位 OR/P/q）
-# 2) 展示禁下划线 + Times（pub_delivery_scrub_display）
-# 3) Methods md + 软件版本 txt（无迁移复现措辞）
-# 4) 图 pdf/ + image_information；白名单 prune
-# 5) 可选结构 QC 写入同级 *_delivery_workspace
+# 泛癌毒物 ExWAS 交付收口（薄 CLI）
+# 可复用块：Blocks/35_environment/pub/01block_exwas_delivery_finalize.R
+# 铁律：.cursor/rules/environment_exwas_delivery_gate.mdc
+# 复用地图：docs/reuse/2026-12-17-environment-exwas-pub-blocks-reuse-map.md
 #
 #   Rscript run/environment_exwas/finalize_pancancer_delivery.R \
-#     --dir /mnt/g/02block_result/58_cancer/environment_41380607/summary_results
+#     --dir /path/to/summary_results
 #
 opt <- list(
   dir = "/mnt/g/02block_result/58_cancer/environment_41380607/summary_results",

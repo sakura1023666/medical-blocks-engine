@@ -7,6 +7,8 @@
 # - 发表定稿 CLI：`run/cum_egdr_kmeans_ckm/rebuild_publication*.R`（薄编排）
 # - 禁止在课题 `scripts/`、`/tmp`、`run/.../_archive/` 堆方法逻辑
 # - Smoke 展示 Never/Current；森林/Table3 走 08block → pub helpers
+# - ELSA BRI/RFM/LAP 双波追加：`ckm_elsa_*` 在 literature（勿在本目录再抄公式）
+# - RFM Scheme B：config force_adjust + pub Methods 自动节；类别推断=性别分层
 ###############################################################################
 
 .ckm76_source_helpers <- function(root = NULL) {

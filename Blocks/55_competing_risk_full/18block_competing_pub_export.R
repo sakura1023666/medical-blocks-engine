@@ -23,19 +23,22 @@ block_competing_pub_export <- function(ctx, ...) {
   db <- .competing_pub_db(cfg)
   footnote_dual <- .competing_cov_footnote(ctx, dual_section = TRUE)
   footnote_single <- .competing_cov_footnote(ctx, dual_section = FALSE)
-  # 死亡双模型：全因死亡主推断为 cause-specific Cox；Fine-Gray 仅作补充 CIF
+  # 死亡双模型：cause-specific Cox + Fine-Gray（竞争事件=主事件如 CRRT）
+  primary_lbl0 <- as.character(bl$primary_event_label %||% "primary event")[1L]
   if (isTRUE(bl$discharge_as_censor %||% FALSE)) {
     footnote_mortality_dual <- paste0(
       footnote_dual,
-      " | Mortality primary: cause-specific Cox (M4-6; AKI/discharge censored). ",
-      "Fine-Gray (M1-3) is supplementary CIF with death as failcode; ",
-      "competing event for AKI primary = death only (discharge censored)."
+      " | Mortality: Fine-Gray (M1-3) treats ", primary_lbl0,
+      " as competing event (discharge censored); ",
+      "cause-specific Cox (M4-6) codes death as failure and censors ", primary_lbl0,
+      "/discharge. Unadjusted CIF may reverse vs adjusted HRs when baseline severity differs by class."
     )
   } else {
     footnote_mortality_dual <- paste0(
       footnote_dual,
-      " | Mortality primary: cause-specific Cox (M4-6; non-death censored). ",
-      "Fine-Gray (M1-3) supplementary; HRs may reverse when discharge differs by group."
+      " | Mortality: Fine-Gray (M1-3) treats ", primary_lbl0,
+      " as competing event; cause-specific Cox (M4-6) censors non-death events. ",
+      "Unadjusted CIF may reverse vs adjusted HRs when baseline severity differs by class."
     )
   }
   covs_m3 <- ctx$results$competing_model_covs$m3 %||% character(0)
@@ -64,13 +67,14 @@ block_competing_pub_export <- function(ctx, ...) {
     )
   }
 
-  # ---- Tables 2/4：7/14/28-day Overall mortality (%) + P ----
+  # ---- Tables 2/4：7/14/28-day CIF (%) + Gray P（cmprsk::cuminc）----
   if (exp_var %in% names(data)) {
     .competing_write_cif_mortality_xlsx(
       file.path(tab_dir, sprintf("Table 2-%s. CIF of mortality by %s quartile.xlsx", db, index_var)),
       data, time_var, event_col, exp_var, death,
       horizons = horizons,
-      title = sprintf("Table 2-%s. CIF of mortality by %s quartile", db, index_var)
+      title = sprintf("Table 2-%s. CIF of mortality by %s quartile", db, index_var),
+      value_lab = "Cumulative incidence (%)"
     )
   }
   if (traj_var %in% names(data)) {
@@ -78,12 +82,10 @@ block_competing_pub_export <- function(ctx, ...) {
       file.path(tab_dir, sprintf("Table 4-%s. CIF of mortality by %s trajectory.xlsx", db, index_var)),
       data, time_var, event_col, traj_var, death,
       horizons = horizons,
-      title = sprintf("Table 4-%s. CIF of mortality by %s trajectory", db, index_var)
+      title = sprintf("Table 4-%s. CIF of mortality by %s trajectory", db, index_var),
+      value_lab = "Cumulative incidence (%)"
     )
   }
-
-  # 定稿 Tables 对齐 Lai：仅 Table 1–4 + Table S1–S6
-  # （不交 Table S1 插补前后 / UV / VIF / 中间 CSV）
 
   # ---- Figure 1 ----
   fig1 <- file.path(fig_dir, sprintf("Figure 1-%s. Flowchart of patient selection.pdf", db))
@@ -100,6 +102,49 @@ block_competing_pub_export <- function(ctx, ...) {
 
   primary_lbl <- as.character(bl$primary_event_label %||% "diabetes")[1L]
   if (!nzchar(primary_lbl)) primary_lbl <- "diabetes"
+
+  # ---- Table 5/6：主推断 Fine-Gray 宽表（与 Fig2/7 同构，禁长表 dump）----
+  .competing_export_fg_main_wide <- function(tab, path, title) {
+    if (is.null(tab) || !is.data.frame(tab) || !nrow(tab)) return(invisible(FALSE))
+    if (!exists(".competing_write_supp_models_xlsx", mode = "function")) return(invisible(FALSE))
+    sk <- ctx$results$competing_model_covs$m3 %||% character(0)
+    fn <- footnote_single
+    .competing_write_supp_models_xlsx(
+      path,
+      sections = list(
+        list(
+          tab = tab, method = "competing",
+          skeleton_vars = sk,
+          section_title = "Fine-Gray competing-risk regression (primary inference)",
+          extra_note = "Main analytic sample (no extreme-value trim)"
+        )
+      ),
+      horizons = horizons, model_ids = 1:3, covs_footnote = fn
+    )
+    # 表内 A1 对齐文件名题
+    if (exists("pub_sync_xlsx_a1_titles_to_filenames", mode = "function")) {
+      try(pub_sync_xlsx_a1_titles_to_filenames(dirname(path)), silent = TRUE)
+    }
+    invisible(TRUE)
+  }
+  .competing_export_fg_main_wide(
+    m123,
+    file.path(tab_dir, sprintf(
+      "Table 5-%s. Fine-Gray association of %s quartile with %s.xlsx", db, index_var, primary_lbl
+    )),
+    title = sprintf(
+      "Table 5-%s. Fine-Gray association of %s quartile with %s", db, index_var, primary_lbl
+    )
+  )
+  .competing_export_fg_main_wide(
+    m123_tr,
+    file.path(tab_dir, sprintf(
+      "Table 6-%s. Fine-Gray association of %s trajectory with %s.xlsx", db, index_var, primary_lbl
+    )),
+    title = sprintf(
+      "Table 6-%s. Fine-Gray association of %s trajectory with %s", db, index_var, primary_lbl
+    )
+  )
 
   # Fig2 primary-event quartile Competing M1-3
   .competing_pub_forest_lai(
@@ -271,7 +316,7 @@ block_competing_pub_export <- function(ctx, ...) {
   .competing_prune_delivery_tables <- function(tab_dir, index_var, db) {
     keep_re <- paste0(
       "^(",
-      "Table [1-4]-", db, "\\.",
+      "Table [1-6]-", db, "\\.",
       "|Table S[1-6]-", db, "\\.",
       ")"
     )
@@ -301,7 +346,7 @@ block_competing_pub_export <- function(ctx, ...) {
   tabs_kept <- .competing_prune_delivery_tables(tab_dir, index_var, db)
 
   figs <- sort(list.files(fig_dir, pattern = "^Figure [0-9]+-", full.names = FALSE))
-  tabs <- sort(list.files(tab_dir, pattern = "^(Table [1-4]-|Table S[1-6]-)", full.names = FALSE))
+  tabs <- sort(list.files(tab_dir, pattern = "^(Table [1-6]-|Table S[1-6]-)", full.names = FALSE))
   tabs <- tabs[grepl("\\.xlsx$", tabs, ignore.case = TRUE)]
   tabs <- tabs[file.exists(file.path(tab_dir, tabs)) & !dir.exists(file.path(tab_dir, tabs))]
 

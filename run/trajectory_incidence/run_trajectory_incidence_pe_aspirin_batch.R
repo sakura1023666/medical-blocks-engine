@@ -1,11 +1,12 @@
 #!/usr/bin/env Rscript
-# 子痫前期联合轨迹发病 batch（三体系并行，默认 2 workers）
+# 子痫前期联合轨迹发病 batch（三锚包并行，默认 2 workers）
+# 每锚 = 1 主指标 + 2 伴随 → 2 套联合（对标 Liu 2026 TyG×BMI / TyG×WHtR）
 #
 #   Rscript run/trajectory_incidence/prepare_pe_aspirin_master.R
 #   Rscript run/trajectory_incidence/resolve_pe_aspirin_covariates.R
 #   Rscript run/trajectory_incidence/run_trajectory_incidence_pe_aspirin_batch.R --workers 2
 #   Rscript run/trajectory_incidence/run_trajectory_incidence_pe_aspirin_batch.R --shared-only
-#   Rscript run/trajectory_incidence/run_trajectory_incidence_pe_aspirin_batch.R --only-unit SII_NLR
+#   Rscript run/trajectory_incidence/run_trajectory_incidence_pe_aspirin_batch.R --only-unit anchor_SII
 
 .init_script_dir <- function() {
   ca <- commandArgs(trailingOnly = FALSE)

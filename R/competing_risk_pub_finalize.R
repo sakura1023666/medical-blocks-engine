@@ -57,13 +57,27 @@ competing_write_methods_md <- function(path,
     "# Statistical analysis",
     "",
     sprintf(
-      "This competing-risk analysis used the %s database. The primary event was %s within %d days; %s was treated as a competing event. Exposure was modeled as baseline %s quartiles and as longitudinal %s trajectory classes derived from linear mixed models / clustering.",
-      database, primary_event, horizon_days, competing_event, exposure, exposure
+      "This competing-risk analysis used the %s database. The primary event was %s within %d days; %s was treated as a competing event for the primary endpoint. For the mortality endpoint, Fine-Gray models treated initiation of %s as the competing event (discharge/censor code = 0). Exposure was modeled as baseline %s quartiles and as longitudinal %s trajectory classes derived from linear mixed-model BLUPs with Gaussian mixture clustering; class labels reflect the fitted mean trajectories and may differ visually from raw day-mean curves.",
+      database, primary_event, horizon_days, competing_event, primary_event, exposure, exposure
     ),
     "",
-    "Fine-Gray subdistribution hazard models and cause-specific Cox models were fit at pre-specified horizons (typically 7, 14, and 28 days). Model 1 was unadjusted; Model 2 adjusted for age; Model 3 further adjusted for severity and clinical covariates selected by the analysis pipeline (reported in table/figure footnotes). Cumulative incidence functions with risk tables, restricted cubic splines, and subgroup analyses were generated as supporting outputs. Standard Cox models (ignoring competing risks) were reported as sensitivity analyses.",
+    paste0(
+      "Primary inference used Fine-Gray subdistribution hazard models (cmprsk::crr) at pre-specified horizons (7, 14, and 28 days). ",
+      "Cause-specific Cox models (event of interest coded as failure; competing events censored) were reported alongside Fine-Gray for mortality forests and in sensitivity tables. ",
+      "Unadjusted cumulative incidence used cmprsk::cuminc; table P values at each horizon are pointwise Wald tests of equality of CIFs (overall Gray test reported in the footnote). ",
+      "Model 1 was unadjusted; Model 2 adjusted for demographic covariates; Model 3 further adjusted for clinical covariates selected by the univariate→LASSO→random-forest pipeline (exact sets in table/figure footnotes; VIF diagnostics archived with the unit delivery workspace). ",
+      "Restricted cubic spline (natural spline, df = 3) dose–response plots report P-overall (spline joint test) and P-nonlinear (spline versus linear). ",
+      "Subgroup forests used the same Fine-Gray / cause-specific family as the corresponding main contrast, with multiplicative interaction tested by likelihood-ratio comparison of models with and without exposure×stratum terms."
+    ),
     "",
-    "Missing covariates were handled with multiple imputation by chained equations (MICE; m = 5). Operational tables and figures used the first completed dataset; inferential regressions pooled across imputations with Rubin's rules when enabled.",
+    paste0(
+      "Missing covariates were handled with multiple imputation by chained equations (MICE; method = cart; m = 5; maxit = 5). ",
+      "Operational descriptive tables/figures and the main No-handle analytic sample used the first completed dataset after excluding non-computable exposure. ",
+      "Primary Fine-Gray and cause-specific Cox inference for manuscript tables/figures used Rubin pooling across imputations when the pipeline had rubin_pool enabled. ",
+      "Supplementary 'imputed dataset 1/2' blocks are shown only when Model 2/3 covariates still had missingness in the analytic sample; ",
+      "when those covariates were already complete after upstream MICE, the blocks are omitted to avoid duplicating the No-handle estimates. ",
+      "A Handle-extreme-values sensitivity excludes participants with continuous exposure outside the 1st–99th percentiles (main analysis did not trim extremes)."
+    ),
     ""
   )
   if (isTRUE(digits_note)) {
@@ -143,9 +157,9 @@ competing_finalize_unit_summary_results <- function(unit_root,
   dir.create(tab_dest, recursive = TRUE, showWarnings = FALSE)
   dir.create(fig_dest, recursive = TRUE, showWarnings = FALSE)
 
-  # Tables: Lai whitelist Table 1–4 + S1–S6
+  # Tables: Table 1–6（含 Fine-Gray 主表）+ S1–S6
   tabs <- list.files(tab_src, pattern = "\\.xlsx$", full.names = TRUE)
-  keep_tab <- grepl("^Table [1-4]-|^Table S[1-6]-|^Table [1-4]\\.|^Table S[1-6]\\.", basename(tabs))
+  keep_tab <- grepl("^Table [1-6]-|^Table S[1-6]-|^Table [1-6]\\.|^Table S[1-6]\\.", basename(tabs))
   tabs <- tabs[keep_tab]
   for (f in tabs) {
     file.copy(f, file.path(tab_dest, basename(f)), overwrite = TRUE)
@@ -237,6 +251,28 @@ competing_finalize_unit_summary_results <- function(unit_root,
     )
   }
 
+  # 交付白名单铁律：Data/ + 项目信息.md（全项目默认；MEDICAL_BLOCKS_KEEP_PROJECT_DATA=0 可关）
+  .proj_root <- NULL
+  for (cand in c(
+    as.character(config$project$batch_project_root %||% "")[1L],
+    as.character(config$project$study_root %||% "")[1L],
+    dirname(as.character(pr$output_dir %||% "")[1L]),
+    dirname(dirname(unit_root))
+  )) {
+    if (nzchar(cand) && dir.exists(cand) &&
+        (dir.exists(file.path(cand, "data")) || dir.exists(file.path(cand, "Data")) ||
+         length(list.files(cand, pattern = "^config_.*\\.R$", full.names = FALSE)))) {
+      .proj_root <- cand
+      break
+    }
+  }
+  if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+    tryCatch(
+      pub_delivery_ensure_project_assets(sum_root, project_root = .proj_root),
+      error = function(e) warning("ensure project assets: ", conditionMessage(e), call. = FALSE)
+    )
+  }
+
   if (isTRUE(prune) && exists("pub_prune_delivery_root", mode = "function")) {
     try(pub_prune_delivery_root(sum_root), silent = TRUE)
   }
@@ -261,11 +297,22 @@ competing_write_midterm_project_info <- function(summary_root,
   if (is.null(formula_txt) || !nzchar(as.character(formula_txt)[1L])) {
     formula_txt <- sprintf("%s = glucose / albumin (see Methods)", exposure)
   }
-  info <- file.path(sr, "项目信息-中期.md")
-  lines <- c(
+  delivery_lines <- c(
     sprintf("客户: %s", client),
     sprintf("暴露指标: %s", exposure),
     sprintf("结局: %s", outcome_lab),
+    sprintf("研究人群: ICU成人AKI患者"),
+    sprintf("数据集: %s", database),
+    "分析方法: Fine-Gray竞争风险、轨迹聚类、Cox敏感性",
+    sprintf("指标计算公式: %s", formula_txt),
+    sprintf("报告标题: %s与AKI患者28天CRRT竞争风险分析", exposure)
+  )
+  ## 交付白名单：项目信息.md（无「中期」后缀；prune 保留）
+  info_delivery <- file.path(sr, "项目信息.md")
+  try(writeLines(delivery_lines, info_delivery, useBytes = TRUE), silent = TRUE)
+  info <- file.path(sr, "项目信息-中期.md")
+  lines <- c(
+    delivery_lines[seq_len(3L)],
     sprintf("报告标题: %s与AKI患者28天CRRT竞争风险分析", exposure),
     "标题副题: 中期分析结果",
     sprintf("研究人群: ICU成人AKI患者"),

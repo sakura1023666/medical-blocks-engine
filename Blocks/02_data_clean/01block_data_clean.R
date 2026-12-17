@@ -216,7 +216,34 @@ block_data_clean <- function(ctx, ...) {
         meta = list(block = "data_clean", source = "pre_age_filter")
       )
     }
-    data <- data[with(data, eval(parse(text = row_filter))), ]
+    ## Age >= k 逻辑下 NA 为 NA，data[cond,] 会把缺年龄行留下；须 which() 丢掉 NA。
+    ## 缺年龄与「未达切点」同属第一步年龄排除，禁止拖到指标缺失步再报 Age missing。
+    n_age_na <- if ("Age" %in% names(data)) {
+      as.integer(sum(is.na(data$Age)))
+    } else {
+      0L
+    }
+    age_cut <- NA_integer_
+    if (grepl("Age\\s*>=\\s*(\\d+)", row_filter, ignore.case = TRUE, perl = TRUE)) {
+      age_cut <- suppressWarnings(as.integer(
+        sub("(?is).*Age\\s*>=\\s*(\\d+).*", "\\1", row_filter, perl = TRUE)
+      ))
+    }
+    n_age_lt <- if (is.finite(age_cut) && "Age" %in% names(data)) {
+      as.integer(sum(!is.na(data$Age) & data$Age < age_cut))
+    } else {
+      NA_integer_
+    }
+    keep_age <- tryCatch(
+      which(with(data, eval(parse(text = row_filter)))),
+      error = function(e) {
+        cli::cli_abort(c(
+          "x" = "data_clean$age_filter 求值失败: {conditionMessage(e)}",
+          "i" = "filter = {row_filter}"
+        ))
+      }
+    )
+    data <- data[keep_age, , drop = FALSE]
     n_after_age <- as.integer(nrow(data))
     n_excl_age <- as.integer(n_before - n_after_age)
     if (n_excl_age <= 0L && is.finite(up_excl) && up_excl > 0L) {
@@ -225,23 +252,29 @@ block_data_clean <- function(ctx, ...) {
     cli::cli_alert_info("Row filter '{row_filter}': {n_before} -> {n_after_age} rows")
     if (exists("attrition_record", mode = "function")) {
       age_ex_lab <- as.character(up$age_exclude_label %||% "")[1L]
+      .fmt_n <- function(x) {
+        formatC(as.integer(x), format = "d", big.mark = ",")
+      }
       if (!nzchar(age_ex_lab)) {
-        if (grepl("Age\\s*>=\\s*50", row_filter, ignore.case = TRUE, perl = TRUE)) {
-          age_ex_lab <- "Age < 50 years"
-        } else if (grepl("Age\\s*>=\\s*45", row_filter, ignore.case = TRUE, perl = TRUE)) {
-          age_ex_lab <- "Age < 45 years"
-        } else if (grepl("Age\\s*>=\\s*40", row_filter, ignore.case = TRUE, perl = TRUE)) {
-          age_ex_lab <- "Age < 40 years"
+        if (is.finite(age_cut)) {
+          parts <- character(0)
+          if (is.finite(n_age_lt) && n_age_lt > 0L) {
+            parts <- c(parts, sprintf("Age < %d years (n = %s)", age_cut, .fmt_n(n_age_lt)))
+          }
+          if (is.finite(n_age_na) && n_age_na > 0L) {
+            parts <- c(parts, sprintf("Age missing (n = %s)", .fmt_n(n_age_na)))
+          }
+          if (length(parts)) {
+            age_ex_lab <- paste(parts, collapse = "; ")
+          } else {
+            age_ex_lab <- sprintf("Age < %d years", age_cut)
+          }
         } else {
           age_ex_lab <- paste0("Not meeting ", row_filter)
         }
       }
-      age_lab <- if (grepl("Age\\s*>=\\s*50", row_filter, ignore.case = TRUE, perl = TRUE)) {
-        sprintf("Age \u2265 50")
-      } else if (grepl("Age\\s*>=\\s*45", row_filter, ignore.case = TRUE, perl = TRUE)) {
-        sprintf("Age \u2265 45")
-      } else if (grepl("Age\\s*>=\\s*40", row_filter, ignore.case = TRUE, perl = TRUE)) {
-        sprintf("Age \u2265 40")
+      age_lab <- if (is.finite(age_cut)) {
+        sprintf("Age \u2265 %d", age_cut)
       } else {
         sprintf("Age filter (%s)", row_filter)
       }
@@ -250,7 +283,8 @@ block_data_clean <- function(ctx, ...) {
         meta = list(
           block = "data_clean", n_before = as.integer(n_before),
           n_excluded = n_excl_age, filter = as.character(row_filter)[1L],
-          exclude_label = age_ex_lab
+          exclude_label = age_ex_lab,
+          n_age_lt = n_age_lt, n_age_missing = n_age_na
         )
       )
     }

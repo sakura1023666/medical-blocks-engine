@@ -894,6 +894,8 @@ def _is_windows_browser(browser: str) -> bool:
 
 
 def _wsl_win_path(path: Path) -> str:
+    if os.name == "nt":  # 原生 Windows 宿主:路径已是 Windows 形式,无需 wslpath(该命令只存在于 WSL 内)
+        return str(Path(path).resolve())
     r = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True)
     if r.returncode != 0 or not r.stdout.strip():
         sys.exit(f"wslpath 失败,无法交给 Windows 浏览器: {path}")

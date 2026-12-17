@@ -43,6 +43,9 @@ Rscript run/cum_egdr_kmeans_ckm/rebuild_sa_age_hrs_cancer.R --project <hrs_cance
 | Age→S5/S6 | `age_adjustment_sensitivity` + `ckm_stroke_export_age_adjustment_sensitivity` |
 | HRS 波次 Methods 句 | `ckm_stroke_hrs_cancer_wave_methods_lines` |
 | 交付收口 | `ckm_stroke_finalize_summary_delivery` |
+| ELSA 追加 BRI/RFM/LAP 双波 | `ckm_elsa_append_dualwave_bri_rfm_lap` ← `prepare_elsa_add_bri_rfm_lap.R` |
+| RFM Scheme B（无 Gender） | config `force_adjust_by_index$RFM` + Methods `Primary estimand and sex` |
+| ELSA 骨质疏松 config | `configs/cum_egdr_kmeans/config_cum_kmeans_elsa_osteoporosis_batch.R` |
 
 铁律：`.cursor/rules/cum_egdr_kmeans_pub_reuse.mdc` · HRS P1：`cum_kmeans_hrs_pub_p1_gate.mdc`
 

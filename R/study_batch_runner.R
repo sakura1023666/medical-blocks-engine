@@ -152,7 +152,10 @@ study_batch_patch_config_for_unit <- function(config, unit) {
     if (!is.null(cfg$multimodal)) cfg$multimodal$batch_mode <- unit
     cfg$study_batch$worker_blocks <- "multimodal_early_fusion"
   } else if (mode == "index_pair") {
-    # unit = 联合轨迹体系名（如 "SII_NLR"）；只跑该对 index_pairs，便于 2+ worker 并行。
+    # unit = 联合轨迹体系名（如 "SII_NLR"）；或锚包名（如 "anchor_SII"）。
+    # unit_pair_map[[unit]] 可为：
+    #   - 字符向量长度 2 → 单对体系（体系名=unit）
+    #   - 命名 list，每项长度 2 → 多对同 unit 一次跑完（对标文献：1 锚 + 2 伴随）
     # 全量名单放 joint_trajectory$index_pairs_all；单跑时 index_pairs 可已是全量。
     allp <- cfg$joint_trajectory$index_pairs_all %||% cfg$joint_trajectory$index_pairs %||% list()
     pmap <- sb$unit_pair_map %||% list()
@@ -162,8 +165,25 @@ study_batch_patch_config_for_unit <- function(config, unit) {
       stop("study_batch index_pair: 找不到体系 ", unit,
            "（请在 index_pairs_all 或 unit_pair_map 登记）", call. = FALSE)
     }
-    cfg$joint_trajectory$index_pairs <- stats::setNames(list(as.character(pair)), unit)
-    cfg$joint_trajectory$index_pairs_all <- allp
+    if (is.list(pair) && !is.data.frame(pair) &&
+        length(pair) >= 1L && all(vapply(pair, function(x) {
+          is.character(x) || is.numeric(x)
+        }, logical(1)))) {
+      # 锚包：保留 list 内体系名（SII_NLR / SII_PLR …）
+      pairs_unit <- lapply(pair, function(x) as.character(x))
+      if (is.null(names(pairs_unit)) || !all(nzchar(names(pairs_unit)))) {
+        names(pairs_unit) <- paste0(unit, "_", seq_along(pairs_unit))
+      }
+      cfg$joint_trajectory$index_pairs <- pairs_unit
+      # all 合并本包 + 既有，供 Table S7 / ridge 等跨体系表
+      cfg$joint_trajectory$index_pairs_all <- utils::modifyList(allp, pairs_unit)
+      cfg$joint_trajectory$pub <- cfg$joint_trajectory$pub %||% list()
+      cfg$joint_trajectory$pub$anchor_index <- sb$unit_anchor_map[[unit]] %||%
+        cfg$joint_trajectory$pub$anchor_index
+    } else {
+      cfg$joint_trajectory$index_pairs <- stats::setNames(list(as.character(pair)), unit)
+      cfg$joint_trajectory$index_pairs_all <- allp
+    }
     cfg$study_batch$worker_blocks <- .study_batch_unit_block_names(config)
   } else if (mode == "index") {
     # unit = 复合指标名（如 "TyG"/"NLR"/...）；同一套 pipeline_unit blocks 对所有 unit 一致，

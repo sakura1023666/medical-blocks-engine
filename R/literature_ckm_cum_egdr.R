@@ -1277,3 +1277,138 @@ ckm_stroke_prepare_age_group <- function(df, cutoff = 60L) {
   )
   df
 }
+
+# -----------------------------------------------------------------------------
+# ELSA 宽表追加 BRI/RFM/LAP 双波列（公式与 Blocks/00_index/01block_index.R 对齐）
+# 入口：run/cum_egdr_kmeans_ckm/prepare_elsa_add_bri_rfm_lap.R（薄封装）
+# 禁止在 /tmp 或课题 scripts 再抄一份公式（LAP 女截距=58，非 85）
+# -----------------------------------------------------------------------------
+
+#' 单波基线表计算 BRI / RFM / LAP（列名对齐 dabiao：Waist_circumference/Height/TG/Gender）
+#' @return data.table(ID, BRI, RFM, LAP, Height, Weight)
+ckm_elsa_compute_wave_bri_rfm_lap <- function(df) {
+  if (!requireNamespace("data.table", quietly = TRUE)) stop("需要 data.table")
+  if (!requireNamespace("dplyr", quietly = TRUE)) stop("需要 dplyr")
+  df <- as.data.frame(df)
+  need <- c("ID", "Waist_circumference", "Height", "TG", "Gender")
+  miss <- setdiff(need, names(df))
+  if (length(miss)) stop("ckm_elsa_compute_wave_bri_rfm_lap 缺列: ", paste(miss, collapse = ", "))
+  WC <- as.numeric(df$Waist_circumference)
+  Ht <- as.numeric(df$Height)
+  TG <- as.numeric(df$TG)
+  sex <- as.character(df$Gender)
+  # BRI（Thomas/Krakauer 几何）：与 00_index BRI 同式
+  ratio <- (WC / (2 * pi)) / (0.5 * Ht)
+  inside <- pmax(0, 1 - ratio^2)
+  BRI <- 364.2 - 365.5 * sqrt(inside)
+  # RFM Woolcott 2016
+  RFM <- dplyr::case_when(
+    sex == "Male" ~ 64 - 20 * (Ht / WC),
+    sex == "Female" ~ 76 - 20 * (Ht / WC),
+    TRUE ~ NA_real_
+  )
+  # LAP Kahn 2005：男 WC−65、女 WC−58；TG mg/dL→mmol/L（÷88.57）——对齐 00_index
+  LAP <- dplyr::case_when(
+    sex == "Male" ~ (WC - 65) * TG / 88.57,
+    sex == "Female" ~ (WC - 58) * TG / 88.57,
+    TRUE ~ NA_real_
+  )
+  data.table::data.table(
+    ID = as.character(df$ID),
+    BRI = BRI,
+    RFM = RFM,
+    LAP = LAP,
+    Height = Ht,
+    Weight = as.numeric(df[["Weight"]])
+  )
+}
+
+#' 将 W4/W6 BRI·RFM·LAP 与 cum_* 写入 ELSA 骨质疏松宽表
+#' @param wide_path 宽表 csv
+#' @param baseline_w4 / baseline_w6 D01 RData 路径或已 load 的 data.frame
+#' @param cum_mult 波间距乘数（ELSA 默认 4）
+ckm_elsa_append_dualwave_bri_rfm_lap <- function(
+    wide_path,
+    baseline_w4,
+    baseline_w6,
+    cum_mult = 4,
+    pool_csv = NULL,
+    outcome_col = "Osteoporosis",
+    free_col = "free_t1") {
+  if (!requireNamespace("data.table", quietly = TRUE)) stop("需要 data.table")
+  .load_bl <- function(x) {
+    if (is.character(x) && length(x) == 1L && file.exists(x)) {
+      e <- new.env(parent = emptyenv())
+      load(x, envir = e)
+      if (!exists("baseline", envir = e, inherits = FALSE)) {
+        stop("RData 无对象 baseline: ", x)
+      }
+      return(as.data.frame(e$baseline))
+    }
+    as.data.frame(x)
+  }
+  i4 <- ckm_elsa_compute_wave_bri_rfm_lap(.load_bl(baseline_w4))
+  i6 <- ckm_elsa_compute_wave_bri_rfm_lap(.load_bl(baseline_w6))
+  data.table::setnames(
+    i4, c("BRI", "RFM", "LAP", "Height", "Weight"),
+    c("BRI_t1", "RFM_t1", "LAP_t1", "Height_w4", "Weight_w4")
+  )
+  data.table::setnames(
+    i6, c("BRI", "RFM", "LAP", "Height", "Weight"),
+    c("BRI_t2", "RFM_t2", "LAP_t2", "Height", "Weight")
+  )
+  wide <- data.table::fread(wide_path, showProgress = FALSE)
+  wide[, ID := as.character(ID)]
+  drop_old <- intersect(
+    c("BRI_t1", "BRI_t2", "cum_BRI", "RFM_t1", "RFM_t2", "cum_RFM",
+      "LAP_t1", "LAP_t2", "cum_LAP", "Height", "Weight", "Height_w4", "Weight_w4"),
+    names(wide)
+  )
+  if (length(drop_old)) wide[, (drop_old) := NULL]
+  wide <- merge(wide, i4, by = "ID", all.x = TRUE)
+  wide <- merge(wide, i6, by = "ID", all.x = TRUE)
+  cm <- as.numeric(cum_mult)[1L]
+  if (!is.finite(cm) || cm <= 0) cm <- 4
+  wide[, cum_BRI := (BRI_t1 + BRI_t2) / 2 * cm]
+  wide[, cum_RFM := (RFM_t1 + RFM_t2) / 2 * cm]
+  wide[, cum_LAP := (LAP_t1 + LAP_t2) / 2 * cm]
+  data.table::fwrite(wide, wide_path)
+
+  if (!is.null(pool_csv) && nzchar(as.character(pool_csv)[1L])) {
+    oc <- as.character(outcome_col)[1L]
+    fc <- as.character(free_col)[1L]
+    ok_base <- if (oc %in% names(wide) && fc %in% names(wide)) {
+      !is.na(wide[[oc]]) & (wide[[fc]] %in% TRUE)
+    } else {
+      rep(TRUE, nrow(wide))
+    }
+    pool <- data.table::rbindlist(lapply(c("BRI", "RFM", "LAP"), function(ix) {
+      t1 <- wide[[paste0(ix, "_t1")]]
+      t2 <- wide[[paste0(ix, "_t2")]]
+      both <- is.finite(t1) & is.finite(t2)
+      free <- both & ok_base
+      n_free <- sum(free)
+      n_ev <- if (oc %in% names(wide)) sum(free & wide[[oc]] == 1L, na.rm = TRUE) else NA_integer_
+      data.table::data.table(
+        index = ix,
+        both = as.integer(sum(both)),
+        free_T1 = as.integer(n_free),
+        fu = as.integer(n_free),
+        lost = 0L,
+        events = as.integer(n_ev),
+        event_pct = if (is.finite(n_free) && n_free > 0 && is.finite(n_ev)) {
+          round(100 * n_ev / n_free, 2)
+        } else {
+          NA_real_
+        }
+      )
+    }))
+    if (file.exists(pool_csv)) {
+      old <- data.table::fread(pool_csv)
+      old <- old[!index %in% c("BRI", "RFM", "LAP")]
+      pool <- data.table::rbindlist(list(old, pool), fill = TRUE)
+    }
+    data.table::fwrite(pool, pool_csv)
+  }
+  invisible(wide)
+}

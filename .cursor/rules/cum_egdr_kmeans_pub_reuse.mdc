@@ -35,6 +35,9 @@ alwaysApply: true
 | 中间 CSV 不进发表 Tables | rebuild → `_internal/`；`ckm_stroke_clean_summary_junk` |
 | Age≥50 纳排日志标签 | `Blocks/02_data_clean/01block_data_clean.R` |
 | Model1 暴露门控 + 分位/k 级联；仍 NS → failed | `Blocks/76/.../03b_block_model1_scheme_cascade.R` + `ckm_stroke_model1_scheme_cascade`；config `success_require_exposure_sig` / `model1_cascade_*` |
+| ELSA 宽表追加 BRI/RFM/LAP 双波（公式=00_index） | `R/literature_ckm_cum_egdr.R` → `ckm_elsa_append_dualwave_bri_rfm_lap`；薄入口 `run/.../prepare_elsa_add_bri_rfm_lap.R`（**LAP 女截距=58，禁抄旧 /tmp WC−85**） |
+| 性别特异暴露 Scheme B（RFM 等） | config `force_adjust_by_index$RFM` 无 Gender；Methods 自动 `Primary estimand and sex`（`ckm_stroke_elsa_methods_statistical_lines`）；类别推断走性别分层 Table3/S2；连续 cum 为主估计 |
+| ELSA 骨质疏松课题 config | `configs/cum_egdr_kmeans/config_cum_kmeans_elsa_osteoporosis_batch.R`（与 G 课题 configs 同步；勿只改结果目录） |
 
 ## 正式入口
 
@@ -93,3 +96,6 @@ alwaysApply: true
 - Table2 写死 `Cumulative eGDR` 却分析 WWI/AIP
 - 只改课题结果目录 xlsx，不改 `ckm_stroke_build_table2_assoc`
 - 把 `redraw_wwi_figures.R`（已归档）当当前入口
+- RFM 仍把 Gender 塞进 Model2/3（与 Woolcott 性别公式叠床架屋）却不写 Scheme B / 不以连续 cum 为主估计
+- 宽表 prepare 私抄 LAP 女截距 85 或与 `Blocks/00_index` 分叉
+- 客户包 `资料05` 混入他库（如 ELSA 包塞 HRS）或包名叠 `-1`/`-4` 多副本交差

@@ -107,10 +107,16 @@ if ("Race" %in% names(use)) {
 }
 if ("Education" %in% names(use)) {
   ed <- .mk_chr(use$Education)
+  # 禁止 grepl("Higher")：会误匹配 "Non-higher education"
   use$sg_edu <- ifelse(
-    grepl("Higher|college|College", ed, ignore.case = TRUE),
-    "Higher education",
-    "Non-higher education"
+    grepl("^Non[- ]?higher", ed, ignore.case = TRUE),
+    "Non-higher education",
+    ifelse(
+      grepl("^Higher education$|^College|Some college", ed, ignore.case = TRUE),
+      "Higher education",
+      ifelse(grepl("higher", ed, ignore.case = TRUE) & !grepl("non", ed, ignore.case = TRUE),
+             "Higher education", NA_character_)
+    )
   )
 }
 if ("Marital_Status" %in% names(use)) {

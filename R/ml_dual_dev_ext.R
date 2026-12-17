@@ -756,7 +756,8 @@ ml_dual_dev_ext_compose_pub <- function(index_root, cfg, tables_only = FALSE) {
       ww$Outcome <- ww$D
       keep <- unique(c("Outcome", intersect(models, names(ww))))
       ww <- ww[, keep, drop = FALSE]
-      p <- .pm_calibration_plot(ww, models, colors, titles[[i]], font_family, base_size = 9)
+      p <- .pm_calibration_plot(ww, models, colors, titles[[i]], font_family, base_size = 9,
+                                adaptive_xlim = isTRUE((cfg$performance_ml %||% list())$calibration_adaptive_xlim %||% FALSE))
       if (is.null(p)) {
         cli::cli_alert_warning("dev_internal_ext 校准面板 {i} 返回空")
       }

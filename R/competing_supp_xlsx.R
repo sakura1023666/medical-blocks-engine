@@ -33,10 +33,18 @@
 
 .competing_supp_fmt_p <- function(p) {
   if (length(p) != 1L) p <- p[1L]
-  if (is.null(p) || !is.finite(suppressWarnings(as.numeric(p)))) return("")
-  p <- as.numeric(p)
+  if (is.null(p) || identical(p, "") || identical(p, "NE")) {
+    return(if (identical(p, "NE")) "NE" else "")
+  }
+  if (is.character(p) && grepl("^<|>", p)) return(p)
+  p <- suppressWarnings(as.numeric(p))
+  if (!is.finite(p)) return("")
+  # Lai / Methods：固定 3 位小数（禁 signif 有效数字导致 0.00452）
+  if (exists("pub_format_p", mode = "function")) {
+    return(pub_format_p(p, digits = 3L))
+  }
   if (p < 0.001) return("<0.001")
-  format(signif(p, 3), scientific = FALSE)
+  sprintf("%.3f", p)
 }
 
 .competing_supp_fmt_hr_ci <- function(hr, lo, hi) {
@@ -246,6 +254,19 @@
   }
   openxlsx::setColWidths(wb, "Sheet1", cols = 1:9, widths = c(18, 12, 12, 18, 10, 14, 18, 10, 14))
   openxlsx::setRowHeights(wb, "Sheet1", rows = 1:3, heights = 18)
+  fn_row <- (if (!is.null(mat)) 4L + nrow(mat) else 4L) + 1L
+  openxlsx::writeData(
+    wb, "Sheet1",
+    data.frame(note = paste0(
+      "Footnote: Unadjusted cause-specific Cox within each stratum (event of interest as failure; ",
+      "competing events censored). P for interaction from likelihood-ratio test comparing models ",
+      "with vs without exposure×stratum product terms (primary and mortality endpoints). ",
+      "Reference level HR blank; NE = not estimable."
+    )),
+    startRow = fn_row, colNames = FALSE
+  )
+  openxlsx::addStyle(wb, "Sheet1", .competing_xlsx_style_left(),
+                     rows = fn_row, cols = 1, stack = TRUE)
   openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
   .competing_xlsx_fix_drawings(path)
   invisible(path)

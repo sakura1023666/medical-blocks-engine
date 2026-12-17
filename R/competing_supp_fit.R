@@ -157,7 +157,54 @@
   tab
 }
 
-#' 解析补充表未裁极端值数据：优先 trim 缓存，否则从 analysis_exclusion checkpoint 重建
+#' 补充表敏感性：对连续指标做前后各 p% 行裁剪（Handle extreme values）
+#'
+#' 主文 pipeline 常设 trim_quantile=0（不裁）。补充表 Handle 段必须在**副本**上
+#' 真正裁剪，禁止与 No-handle 共用同一数据却贴不同标签（R12 P0）。
+.competing_supp_apply_extreme_trim <- function(data, index_var, p_trim = 0.01) {
+  if (!is.data.frame(data) || !nrow(data) || !nzchar(as.character(index_var)[1L])) {
+    return(list(data = data, n_before = 0L, n_after = 0L, n_drop = 0L,
+                p_trim = NA_real_, q_lo = NA_real_, q_hi = NA_real_, applied = FALSE))
+  }
+  p_trim <- suppressWarnings(as.numeric(p_trim)[1L])
+  if (!is.finite(p_trim) || p_trim <= 0) {
+    return(list(data = data, n_before = nrow(data), n_after = nrow(data), n_drop = 0L,
+                p_trim = 0, q_lo = NA_real_, q_hi = NA_real_, applied = FALSE))
+  }
+  if (!index_var %in% names(data)) {
+    stop("SUPP_EXTREME_TRIM_FAIL: 指标列缺失: ", index_var, call. = FALSE)
+  }
+  vals <- suppressWarnings(as.numeric(data[[index_var]]))
+  keep_finite <- is.finite(vals)
+  d0 <- data[keep_finite, , drop = FALSE]
+  vals <- vals[keep_finite]
+  n_before <- nrow(d0)
+  if (n_before < 20L) {
+    return(list(data = d0, n_before = n_before, n_after = n_before, n_drop = 0L,
+                p_trim = p_trim, q_lo = NA_real_, q_hi = NA_real_, applied = FALSE))
+  }
+  p_use <- if (exists("trim_index_quantile_for_n", mode = "function")) {
+    trim_index_quantile_for_n(n_before, base_trim = p_trim)
+  } else {
+    p_trim
+  }
+  q_lo <- as.numeric(stats::quantile(vals, probs = p_use, na.rm = TRUE))
+  q_hi <- as.numeric(stats::quantile(vals, probs = 1 - p_use, na.rm = TRUE))
+  mask <- vals >= q_lo & vals <= q_hi
+  d1 <- d0[mask, , drop = FALSE]
+  list(
+    data = d1,
+    n_before = n_before,
+    n_after = nrow(d1),
+    n_drop = as.integer(sum(!mask)),
+    p_trim = p_use,
+    q_lo = q_lo,
+    q_hi = q_hi,
+    applied = TRUE
+  )
+}
+
+#' 解析补充表 No-handle 队列：优先 trim 前缓存；主文未裁时 = 分析集本身
 .competing_supp_resolve_untrimmed <- function(ctx, data_trimmed, index_var) {
   .merge_traj <- function(pre, trimmed) {
     if (!is.data.frame(pre) || !is.data.frame(trimmed)) return(pre)
@@ -195,6 +242,52 @@
     }
   }
   data_trimmed
+}
+
+#' R12 硬门控：Handle 与 No-handle 暴露效应字符串不得全同
+.competing_supp_assert_handle_differs <- function(tab_h, tab_u, method = "competing",
+                                                  context = "supp") {
+  if (!is.data.frame(tab_h) || !is.data.frame(tab_u)) return(invisible(FALSE))
+  pick <- function(tab) {
+    if (!nrow(tab) || !"term" %in% names(tab)) return(character(0))
+    if ("method" %in% names(tab)) {
+      tab <- tab[as.character(tab$method) == as.character(method)[1L], , drop = FALSE]
+    }
+    if (!nrow(tab)) return(character(0))
+    lo_col <- if ("HR_low" %in% names(tab)) "HR_low" else if ("lo" %in% names(tab)) "lo" else NA_character_
+    hi_col <- if ("HR_high" %in% names(tab)) "HR_high" else if ("hi" %in% names(tab)) "hi" else NA_character_
+    if (!"HR" %in% names(tab) || is.na(lo_col) || is.na(hi_col)) return(character(0))
+    term <- as.character(tab$term)
+    keep <- grepl("(?i)(Q[2-9]|T[2-9]|Increasing|Stable|Decreasing|High|Middle)", term, perl = TRUE)
+    if (!any(keep)) return(character(0))
+    sprintf(
+      "%s|m%s|h%s=%.6f_%.6f_%.6f",
+      term[keep],
+      as.character(tab$model_id[keep] %||% ""),
+      as.character(tab$horizon[keep] %||% ""),
+      suppressWarnings(as.numeric(tab$HR[keep])),
+      suppressWarnings(as.numeric(tab[[lo_col]][keep])),
+      suppressWarnings(as.numeric(tab[[hi_col]][keep]))
+    )
+  }
+  a <- pick(tab_h)
+  b <- pick(tab_u)
+  if (!length(a) || !length(b)) return(invisible(FALSE))
+  keys_a <- sub("=.*$", "", a)
+  keys_b <- sub("=.*$", "", b)
+  common <- intersect(keys_a, keys_b)
+  if (length(common) < 3L) return(invisible(FALSE))
+  va <- a[match(common, keys_a)]
+  vb <- b[match(common, keys_b)]
+  if (identical(va, vb)) {
+    stop(
+      "SUPP_HANDLE_NOHANDLE_IDENTICAL (", context, "/", method, "): ",
+      "Handle extreme values 与 No handle 暴露效应逐格相同。",
+      "禁止贴不同标签导出；请确认敏感性裁剪已生效（n_drop>0）或关闭 extremes 分段。",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }
 
 #' 取第 k 个插补完整集，对齐到分析队列 ID；暴露/结局沿用分析集，协变量用该次插补值
@@ -243,21 +336,57 @@
   for (v in keep_vars) {
     if (v %in% names(tpl)) out[[v]] <- tpl[[v]]
   }
+  # 分析集已完整的列一律锁模板尺度（防 mids 内存有 z 分 Age 等把 HR 扭曲成 0.78/SD）
+  for (v in names(tpl)) {
+    if (v %in% keep_vars) next
+    if (!v %in% names(out)) next
+    if (sum(is.na(tpl[[v]])) == 0L) out[[v]] <- tpl[[v]]
+  }
   rownames(out) <- NULL
   out
 }
 
-#' 拟合 MI dataset 1/2 的 Competing Model1–3（案例 Missing values imputed dataset k）
+#' 拟合 MI dataset 1/2 的 Model1–3（案例 Missing values imputed dataset k）
 .competing_supp_fit_mi_sections <- function(ctx, data_h, time_var, event_col, exp_var, cause,
                                             horizons, cov_pools, skeleton, bl,
                                             n_mi = 2L, method = "competing") {
   sections <- list()
+  method_lab <- if (identical(as.character(method)[1L], "standard")) {
+    "Cause-specific Cox"
+  } else {
+    "Fine-Gray"
+  }
+  cov_check <- unique(c(
+    as.character(cov_pools$m3 %||% character(0)),
+    as.character(cov_pools$m2 %||% character(0)),
+    as.character(exp_var %||% character(0))
+  ))
+  cov_check <- cov_check[nzchar(cov_check) & cov_check %in% names(data_h)]
+  if (length(cov_check)) {
+    all_complete <- all(vapply(cov_check, function(v) {
+      sum(is.na(data_h[[v]])) == 0L
+    }, logical(1)))
+    if (isTRUE(all_complete)) {
+      cli::cli_alert_info(
+        "跳过 {method_lab} MI dataset 段：暴露+Model2/3 协变量在分析集中无缺失（再导出会与 No-handle 全同或误用 mids 标准化尺度）"
+      )
+      return(list())
+    }
+  }
   for (k in seq_len(as.integer(n_mi)[1L])) {
     dk <- .competing_supp_mi_aligned(ctx, data_h, k, bl = bl)
-    title <- sprintf("Missing values imputed dataset %d", k)
+    title <- sprintf("%s — missing values imputed dataset %d", method_lab, k)
     if (is.null(dk)) {
       cli::cli_alert_warning("补充表：无法构建 {title}，跳过")
       next
+    }
+    # 与 No-handle 同口径：仅有限暴露行
+    if (is.data.frame(dk) && nzchar(as.character(exp_var)[1L]) &&
+        as.character(exp_var)[1L] %in% names(dk)) {
+      # 分位/轨迹因子：非 NA；连续则有限
+      ev <- dk[[as.character(exp_var)[1L]]]
+      ok <- if (is.numeric(ev)) is.finite(ev) else !is.na(ev)
+      dk <- dk[ok, , drop = FALSE]
     }
     tab_k <- .competing_supp_fit_models(
       dk, time_var, event_col, exp_var, cause, horizons = horizons,
@@ -267,7 +396,10 @@
       tab = tab_k, method = method,
       skeleton_vars = skeleton,
       section_title = title,
-      extra_note = NULL
+      extra_note = paste0(
+        "Covariates from MICE complete #", k,
+        "; exposure/outcome locked to analytic sample (complete exposure ⇒ Model 1 Q/trajectory HRs match No-handle)."
+      )
     )
   }
   sections

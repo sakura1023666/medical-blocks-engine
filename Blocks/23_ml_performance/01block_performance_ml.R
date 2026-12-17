@@ -687,7 +687,8 @@
   .pm_coord_clip_off(p)
 }
 
-.pm_calibration_plot <- function(pred_wide, display_order, colors, title, font_family, base_size = 9) {
+.pm_calibration_plot <- function(pred_wide, display_order, colors, title, font_family, base_size = 9,
+                                 adaptive_xlim = FALSE) {
   if (!requireNamespace("PredictABEL", quietly = TRUE)) return(NULL)
   calall <- data.frame()
   pred_cols <- intersect(display_order, names(pred_wide))
@@ -740,6 +741,19 @@
       ", meanobs=[", round(min(calall$meanobs), 1), ", ", round(max(calall$meanobs), 1), "]"
     )
   )
+  ## 自适应坐标轴（opt-in）：低患病率结局下 0–100% 全幅会把有效点压在左下角。
+  ## xmax = 数据上限向上取整到好刻度（≤5→1、≤10→2、≤25→5、否则 25）。
+  ## 默认 FALSE 保持 0–100% 原行为（引擎多课题共享，默认零行为变化）。
+  xmax <- 100
+  brk <- 25
+  if (isTRUE(adaptive_xlim)) {
+    xm <- suppressWarnings(max(c(calall$meanpred, calall$meanobs), na.rm = TRUE))
+    if (is.finite(xm) && xm > 0) {
+      brk <- if (xm <= 5) 1 else if (xm <= 10) 2 else if (xm <= 25) 5 else 25
+      xmax <- max(brk, as.integer(ceiling(xm / brk)) * brk)
+      cli::cli_alert_info("calibration adaptive axis: 0-{xmax}%（刻度间隔 {brk}%，数据上限 {round(xm, 1)}%）")
+    }
+  }
   mods <- unique(as.character(calall$model))
   idxm <- match(mods, display_order)
   cal_cols <- rep(grDevices::gray(0.45), length(mods))
@@ -749,12 +763,12 @@
   p <- ggplot2::ggplot(calall, ggplot2::aes(x = .data$meanpred, y = .data$meanobs, colour = .data$model)) +
     ggplot2::xlab("Predicted risk (%)") + ggplot2::ylab("Observed frequency (%)") +
     ggplot2::geom_abline(intercept = 0, slope = 1, linetype = 2, color = "gray") +
-    ggplot2::scale_y_continuous(breaks = seq(0, 100, 25)) +
-    ggplot2::scale_x_continuous(breaks = seq(0, 100, 25)) +
+    ggplot2::scale_y_continuous(breaks = seq(0, xmax, by = brk)) +
+    ggplot2::scale_x_continuous(breaks = seq(0, xmax, by = brk)) +
     ggplot2::scale_color_manual(name = "Model", values = cal_cols) +
     ggplot2::geom_point(size = 1.6) +
     ggplot2::geom_line(linewidth = 0.4) +
-    ggplot2::coord_cartesian(xlim = c(0, 100), ylim = c(0, 100), expand = FALSE, clip = "off") +
+    ggplot2::coord_cartesian(xlim = c(0, xmax), ylim = c(0, xmax), expand = FALSE, clip = "off") +
     ggplot2::theme_bw(base_size = base_size, base_family = font_family) +
     .pm_theme_ml(font_family, base_size, legend_position = c(0.9, 0.14), legend_justification = c(1, 0)) +
     ggplot2::labs(title = title)
@@ -1662,7 +1676,8 @@ block_performance_ml <- function(ctx, ...) {
     if (!is.null(w_tr)) {
       # 原始校准图（未校准）
       p_cal_tr <- .pm_calibration_plot(
-        w_tr, display_order, colors, "Training set (Raw)", font_family, base_size = plot_base
+        w_tr, display_order, colors, "Training set (Raw)", font_family, base_size = plot_base,
+        adaptive_xlim = isTRUE(pm$calibration_adaptive_xlim %||% FALSE)
       )
       if (!is.null(p_cal_tr)) {
         ctx <- save_figure(ctx, "Figure S. ML performance calibration train.pdf", function() p_cal_tr, width = 6, height = 6)
@@ -1673,7 +1688,8 @@ block_performance_ml <- function(ctx, ...) {
         p_cal_tr2 <- .pm_calibration_plot(
           w_tr_cal, display_order, colors,
           paste0("Training set (", tools::toTitleCase(cal_method), " calibrated)"),
-          font_family, base_size = plot_base
+          font_family, base_size = plot_base,
+          adaptive_xlim = isTRUE(pm$calibration_adaptive_xlim %||% FALSE)
         )
         if (!is.null(p_cal_tr2))
           ctx <- save_figure(ctx, paste0("Figure S. ML performance calibration train calibrated.pdf"),
@@ -1705,7 +1721,8 @@ block_performance_ml <- function(ctx, ...) {
     if (!is.null(w_te)) {
       # 原始校准图（未校准）
       p_cal_te <- .pm_calibration_plot(
-        w_te, display_order, colors, "Validation set (Raw)", font_family, base_size = plot_base
+        w_te, display_order, colors, "Validation set (Raw)", font_family, base_size = plot_base,
+        adaptive_xlim = isTRUE(pm$calibration_adaptive_xlim %||% FALSE)
       )
       if (!is.null(p_cal_te)) {
         ctx <- save_figure(ctx, "Figure S. ML performance calibration validation.pdf", function() p_cal_te, width = 6, height = 6)
@@ -1716,7 +1733,8 @@ block_performance_ml <- function(ctx, ...) {
         p_cal_te2 <- .pm_calibration_plot(
           w_te_cal, display_order, colors,
           paste0("Validation set (", tools::toTitleCase(cal_method), " calibrated)"),
-          font_family, base_size = plot_base
+          font_family, base_size = plot_base,
+          adaptive_xlim = isTRUE(pm$calibration_adaptive_xlim %||% FALSE)
         )
         if (!is.null(p_cal_te2))
           ctx <- save_figure(ctx, paste0("Figure S. ML performance calibration validation calibrated.pdf"),

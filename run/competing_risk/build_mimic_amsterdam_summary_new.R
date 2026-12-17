@@ -719,6 +719,9 @@ writeLines(lines, methods_out)
 ver_src <- file.path(mimic_sum, "Methods_software_versions.txt")
 if (file.exists(ver_src)) file.copy(ver_src, file.path(sum_root, "Methods_software_versions.txt"), overwrite = TRUE)
 
+if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
+  try(pub_delivery_ensure_project_assets(sum_root, project_root = proj), silent = TRUE)
+}
 if (exists("pub_prune_delivery_root", mode = "function")) {
   try(pub_prune_delivery_root(sum_root), silent = TRUE)
 }

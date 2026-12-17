@@ -1,0 +1,47 @@
+# 未指定客户名 → Pre_made 交付落盘（全项目）
+
+用户 2026-12-17 定版：作者**未点名客户/老师姓名**时，第 12 步客户交付包**不得**用「XXX老师-交付-库名」进 `Project/` 具名目录；统一落到 34：
+
+`/home/ps/Project/Report/Clinical/Pre_made/`
+
+## 包名格式（硬）
+
+```
+{原疾病序号}{疾病}-----{方法}---byindex {指标名}-交付
+```
+
+示例：
+
+- `40_Cataract-----ml---byindex WWI-交付`
+- `22_depression-----ml---byindex TyG-交付`
+- `19_AKI_TX-----prognosis---byindex SIRI-交付`
+
+字段口径：
+
+| 段 | 取值 |
+|---|---|
+| 原疾病序号+疾病 | 与 `02block_result/`（或课题根）疾病文件夹一致，如 `40_Cataract`、`55_COPD` |
+| 方法 | 短标签：`ml` / `incidence` / `prognosis` / `ipw` / `tst` / `trajectory` 等（与开工判型一致） |
+| byindex 指标名 | 本指标 bare 名（与 `by_index/【success】<INDEX>` 一致） |
+
+多库时库名仍写入包**内**惯例（资料/报告标题/方法来源），**不**再拼进 Pre_made 顶层文件夹名，除非用户当次另指定。
+
+## 与具名客户的关系
+
+1. **已指定客户名**（如张墩墩）：仍走 `Project/<编号 客户名 病种>/` + `<客户名>老师-交付-<库名>/`（既有 p6 第 12 步）。
+2. **未指定客户名**：Pre_made + 上表格式；`项目信息.md` 客户栏写「未指定→Pre_made」并记《待作者确认清单》。
+3. 禁止把未点名课题假写成「客户老师」。
+
+## 案例文献（开工）
+
+用户约定：**开题即提供对标/案例 PDF**（可 `@` 附件）。落盘到课题 `Data/` 或 34 项目根待入第 12 步资料06；PMID/题名写入第 3 步 C5 与 `项目信息.md`。禁止开跑后再找替代文献 silently。
+
+**白内障 ml_40395549（2026-12-17）**：案例文献（C5/资料06）= Paper11  
+`Developing a machine learning-based predictive model for depression risk in patients with cardiovascular diseases`  
+PMID **41881115**（DOI 10.1016/j.jad.2026.121667）。**不是** 40395549（Guo）；40395549 仅作分析目录历史编号。
+
+## 检查清单
+
+- [ ] 无客户名 ⇒ 包在 `Pre_made/`，文件名符合 `序号疾病-----方法---byindex 指标-交付`
+- [ ] 有客户名 ⇒ 不进 Pre_made
+- [ ] 案例 PDF 开题已登记，资料06 英文全题命名
