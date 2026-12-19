@@ -624,6 +624,8 @@ pipeline_block_sources <- function(root) {
     trajectory_plot_gbmt_priori     = b("26_trajectory/30block_trajectory_plot_gbmt_priori.R"),
     trajectory_plot_gbmt_priori_mean_ci = b("26_trajectory/31block_trajectory_plot_gbmt_priori_mean_ci.R"),
     univariate_incidence_multiclass = b("06_univariate/03block_univariate_incidence_multiclass.R"),
+    ## --- weekly sync 2026-12-19 from peer (A→B); additive only ---
+    multimorbidity_trajectory_extensions = b("44_multimorbidity/12block_multimorbidity_trajectory_extensions.R"),
     render_tables                 = b("Tables_Blocks/block_render_tables.R")
   )
 }
