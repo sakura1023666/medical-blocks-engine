@@ -27,7 +27,7 @@ python Project_files/check_clinical_report_p6_gate.py --project "<34项目根>"
 8. **Figure 1 锚点（md2docx ι㉔）**：转换稿中 `![Figure 1](...)` 必须紧跟含英文 `Figure 1` 的正文段，且落在 **Methods/方法** 节（禁 Title page / Abstract）。中文稿前段也须含 `Figure 1` 字样。
 9. **客户编号铁律**：`项目信息.md` 编号/客户名唯一真源（例：故墙=**400**）；禁止串到 407/802 等他号目录写作成包。
 10. **包名唯一**：`客户名老师-交付-库名` 只保留一份；禁止 `…-ELSA-1` / `…-4` 多副本并存交差。
-11. **资料05**：只放本课题分析用基线+结局；**禁止**把他库（HRS 进 ELSA 包）或他指标残留宽表塞进客户包。
+11. **资料05**：只放本课题分析用基线+结局；**禁止**把他库（HRS 进 ELSA 包）或他指标残留宽表塞进客户包。**禁止** `Flowchart_attrition*` 纳排账本进入资料05或任何原始数据目录。
 12. **引擎仓根目录**：禁止把中期 PDF / 写作草稿堆在 Medical Blocks 仓库根当交付件。
 
 ## 反例
@@ -41,3 +41,4 @@ python Project_files/check_clinical_report_p6_gate.py --project "<34项目根>"
 - 只跑门控脚本、不对开 417 题名页与 Fig1 实核就说「可交付」
 - Fig1 图行落在 Title page；或 CN 前段无 `Figure 1` 触发 md2docx 锚点失败仍硬出包
 - 故墙写成 407/802；或交付包叠 `-1`/`-4`；或 ELSA 包资料05 含 HRS
+- 资料05 或 `summary_results/Data/` 出现 `Flowchart_attrition_WWI_dual.csv` 一类纳排账本

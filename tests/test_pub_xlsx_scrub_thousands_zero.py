@@ -18,6 +18,8 @@ def test_thousands_group_leading_zero_preserved() -> None:
         "10,037.00 (27.30%)": "10,037 (27.3%)",
         "15,878.00 (50.17%)": "15,878 (50.2%)",
         "11879.0 (58.1%)": "11,879 (58.1%)",
+        "2812 (39.1)": "2,812 (39.1)",
+        "1704 (23.7)": "1,704 (23.7)",
     }
     for inp, expect in cases.items():
         out = scrub_integer_dot_zero(inp)

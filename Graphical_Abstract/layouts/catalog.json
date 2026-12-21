@@ -1,0 +1,23 @@
+{
+  "note": "Each library image is a layout grammar only. Never copy its disease, numbers, logos, or artwork.",
+  "templates": [
+    {"file": "0205bfb1-1408-43fa-b915-f64b43d6e954.png", "family": "stacked_pipeline", "aspect": "portrait"},
+    {"file": "030d767bab799d5c109e1636534f02a2.jpg", "family": "linear_flow", "aspect": "landscape"},
+    {"file": "147cd393-3c32-479a-9f38-6b449f462d70.png", "family": "four_quadrant", "aspect": "landscape"},
+    {"file": "216e5307-9f2d-42f3-b5a9-6503f2f20af8.png", "family": "linear_flow", "aspect": "wide"},
+    {"file": "31f41e57fc5f258b453a1e1e4e204b9b.png", "family": "stacked_pipeline", "aspect": "portrait"},
+    {"file": "40fe7a28d1f5da94fa30ece991cc0f37.png", "family": "three_part_columns", "aspect": "landscape"},
+    {"file": "472dd30b-230d-4d31-92f8-123efff0335e.png", "family": "three_column_bmr", "aspect": "landscape"},
+    {"file": "50fc30864a17df250715bcfa3b008811.png", "family": "three_column_bmr", "aspect": "landscape"},
+    {"file": "75c785dc01141a4d790442a683204e8b.jpg", "family": "three_column_bmr", "aspect": "landscape"},
+    {"file": "7f03f1db-9d56-4d74-954a-946834bfd9e6.png", "family": "three_chevron", "aspect": "landscape"},
+    {"file": "82808e3d-5ac4-434b-9a7f-fe00f01cb24a.png", "family": "three_part_columns", "aspect": "wide"},
+    {"file": "9407c09812225125cf6b720f72cbb6f6.jpg", "family": "four_quadrant", "aspect": "wide"},
+    {"file": "ad2407ca-f042-41d0-9a3d-a1188c231124.png", "family": "two_column_compare", "aspect": "landscape"},
+    {"file": "dae2d95c-be21-4bc5-b618-45090eb2ba9c.png", "family": "two_column_compare", "aspect": "landscape"},
+    {"file": "e7c45343-54fb-49cb-a1e5-1d42c913c0a5.png", "family": "u_flow", "aspect": "landscape"},
+    {"file": "ec626d438d98280f554757cd1a64e070.jpg", "family": "stacked_pipeline", "aspect": "portrait"},
+    {"file": "f4a038fd-7698-49d5-b958-b2d826a6e8ac.png", "family": "three_column_bmr", "aspect": "landscape"},
+    {"file": "fed67f566dc72bb93b54270b900fc41f.jpg", "family": "mechanism_center", "aspect": "wide"}
+  ]
+}

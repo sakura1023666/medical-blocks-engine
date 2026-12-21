@@ -85,33 +85,36 @@ tj_panel_ridge <- function(df, ind, wave_cols, id_col = "id", fam = "serif",
       ggplot2::aes(x = mean, y = ypos + 0.58),
       shape = 23, size = 2.6, fill = "#E53935", colour = "#B71C1C", stroke = 0.45) +
     ggplot2::scale_fill_manual(values = blues, guide = "none") +
-    ggplot2::scale_y_discrete(expand = ggplot2::expansion(mult = c(0.03, 0.18))) +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.08))) +
-    ggplot2::labs(title = lab, x = lab, y = NULL) +
+    ggplot2::scale_y_discrete(expand = ggplot2::expansion(mult = c(0.03, 0.22))) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.34))) +
+    ggplot2::labs(title = lab, x = NULL, y = NULL) +
     tj_theme(fam) +
     ggplot2::theme(
-      panel.grid.major.x = ggplot2::element_line(colour = "grey82", linewidth = 0.35),
+      panel.grid.major.x = ggplot2::element_blank(),
       panel.grid.major.y = ggplot2::element_blank(),
       panel.grid.minor = ggplot2::element_blank(),
       axis.text.y = ggplot2::element_text(size = 9),
-      axis.text.x = ggplot2::element_text(size = 8),
+      axis.text.x = ggplot2::element_text(size = 8, margin = ggplot2::margin(t = 4)),
+      axis.ticks.length = grid::unit(2.2, "pt"),
       plot.title = ggplot2::element_text(size = 11, face = "bold", hjust = 0.5),
       legend.position = "none",
-      plot.margin = ggplot2::margin(6, 8, 4, 4))
+      plot.margin = ggplot2::margin(6, 10, 4, 4))
 
   if (isTRUE(show_legend)) {
+    # 图例放在右扩空白区，避开末刻度与密度尾
+    leg_x <- xr[2L] + 0.06 * xspan
     gg <- gg +
-      ggplot2::annotate("point", x = leg_x - 0.10 * xspan, y = leg_y_mean,
+      ggplot2::annotate("point", x = leg_x, y = leg_y_mean,
                         shape = 23, size = 2.4, fill = "#E53935",
                         colour = "#B71C1C", stroke = 0.45) +
-      ggplot2::annotate("text", x = leg_x - 0.06 * xspan, y = leg_y_mean,
+      ggplot2::annotate("text", x = leg_x + 0.04 * xspan, y = leg_y_mean,
                         label = "Mean", hjust = 0, size = 3.1,
                         family = fam, colour = "grey15") +
       ggplot2::annotate("segment",
-                        x = leg_x - 0.12 * xspan, xend = leg_x - 0.08 * xspan,
+                        x = leg_x - 0.02 * xspan, xend = leg_x + 0.02 * xspan,
                         y = leg_y_med, yend = leg_y_med,
                         colour = "grey10", linewidth = 0.9) +
-      ggplot2::annotate("text", x = leg_x - 0.06 * xspan, y = leg_y_med,
+      ggplot2::annotate("text", x = leg_x + 0.04 * xspan, y = leg_y_med,
                         label = "Median", hjust = 0, size = 3.1,
                         family = fam, colour = "grey15")
   }
@@ -178,10 +181,11 @@ tj_panel_select <- function(tab, k_opt = NULL, fam = "serif", lab = NULL,
       data = sel_pts, shape = 21, size = 4.2, stroke = 1.05,
       fill = NA, colour = col_bic, show.legend = FALSE) +
     ggplot2::annotate(
-      "text", x = k_opt, y = y_lab,
-      label = paste0("K = ", k_opt), vjust = -1.1, hjust = 0.5,
+      "text", x = k_opt + 0.18, y = y_lab,
+      label = paste0("K = ", k_opt), vjust = -0.35, hjust = 0,
       colour = col_bic, fontface = "bold", size = 3.6, family = fam) +
     ggplot2::scale_x_continuous(breaks = d$K, name = "Number of groups (K)") +
+    ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0.04, 0.14))) +
     ggplot2::scale_colour_manual(
       values = c(AIC = col_aic, BIC = col_bic), name = NULL) +
     ggplot2::scale_shape_manual(
@@ -192,15 +196,25 @@ tj_panel_select <- function(tab, k_opt = NULL, fam = "serif", lab = NULL,
     ggplot2::theme(
       panel.grid.minor = ggplot2::element_blank(),
       panel.grid.major = ggplot2::element_line(colour = "grey90", linewidth = 0.35),
-      legend.position = c(0.98, 0.98),
-      legend.justification = c(1, 1),
+      # Horizontal legend: cairo otherwise emits one AICBIC text run whose
+      # inflated bbox collides with the stacked BIC label.
+      legend.position = "top",
+      legend.direction = "horizontal",
+      legend.justification = "right",
       legend.background = ggplot2::element_rect(fill = "white", colour = "grey70",
                                                 linewidth = 0.3),
-      legend.key.size = grid::unit(0.35, "cm"),
+      legend.key.size = grid::unit(0.38, "cm"),
+      legend.key.width = grid::unit(0.55, "cm"),
+      legend.spacing.x = grid::unit(0.18, "cm"),
       legend.text = ggplot2::element_text(size = 8),
+      legend.margin = ggplot2::margin(2, 4, 2, 4),
+      legend.box.margin = ggplot2::margin(0, 0, 0, 0),
       plot.title = ggplot2::element_text(size = 12, face = "bold", hjust = 0),
       axis.title = ggplot2::element_text(size = 10),
       axis.text = ggplot2::element_text(size = 9),
+      axis.text.x = ggplot2::element_text(size = 9, margin = ggplot2::margin(t = 5)),
+      axis.text.y = ggplot2::element_text(size = 9, margin = ggplot2::margin(r = 4)),
+      axis.ticks.length = grid::unit(2.4, "pt"),
       plot.margin = ggplot2::margin(8, 10, 6, 6))
 
   attr(gg, "K_opt") <- k_opt
@@ -223,7 +237,9 @@ tj_panel_select <- function(tab, k_opt = NULL, fam = "serif", lab = NULL,
 
 tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_",
                                 sys = NULL, fam = "serif", lab = NULL,
-                                wave_suffix = "_w") {
+                                wave_suffix = "_w",
+                                wave_tick_prefix = "T",
+                                wave_xlab = "Examination wave") {
   gv <- paste0(prefix, sys)
   if (is.null(df[[gv]])) return(NULL)
   lv <- unique(as.character(df[[gv]]))
@@ -267,9 +283,12 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
     dd$ind <- tryCatch(pipeline_display_label(dd$ind), error = function(e) dd$ind)
   }
   dd$ind <- factor(dd$ind, levels = unique(dd$ind))
+  wave_tick_prefix <- as.character(wave_tick_prefix %||% "T")[1L]
+  if (!nzchar(wave_tick_prefix)) wave_tick_prefix <- "T"
+  sep <- if (identical(wave_tick_prefix, "Wave")) " " else ""
   dd$wave_lab <- factor(
-    paste0("T", dd$wave),
-    levels = paste0("T", waves))
+    paste0(wave_tick_prefix, sep, dd$wave),
+    levels = paste0(wave_tick_prefix, sep, waves))
 
   # 文献 Fig.3C/D 配色：浅蓝→深蓝→橙→深红；形：圆/三角/方/菱
   n_cl <- length(lv)
@@ -294,7 +313,7 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
     ggplot2::scale_fill_manual(values = cols, name = NULL, guide = "none") +
     ggplot2::scale_shape_manual(values = shps, name = NULL) +
     ggplot2::scale_linetype_manual(values = ltys, name = NULL) +
-    ggplot2::labs(title = lab, x = "Examination wave", y = NULL) +
+    ggplot2::labs(title = lab, x = as.character(wave_xlab %||% "Examination wave")[1L], y = NULL) +
     ggplot2::theme_bw(base_size = 11, base_family = fam) +
     ggplot2::theme(
       panel.grid.minor = ggplot2::element_blank(),
@@ -308,6 +327,8 @@ tj_panel_joint_traj <- function(fitobj, df, inds, id_col = "id", prefix = "grp_"
       plot.title = ggplot2::element_text(size = 12, face = "bold", hjust = 0),
       axis.title = ggplot2::element_text(size = 10),
       axis.text = ggplot2::element_text(size = 9),
+      axis.text.x = ggplot2::element_text(size = 9, margin = ggplot2::margin(t = 5)),
+      axis.ticks.length = grid::unit(2.4, "pt"),
       plot.margin = ggplot2::margin(6, 8, 4, 6))
 }
 
@@ -340,7 +361,7 @@ tj_panel_cuminc_liu <- function(df, gv, ev, tm, fam = "serif", lab = NULL,
     if (is.null(xlab)) xlab <- "Examination wave"
     x_breaks <- seq_len(n_waves)
   } else {
-    if (is.null(xlab)) xlab <- "Follow-up"
+    if (is.null(xlab)) xlab <- "Gestational weeks"
     x_breaks <- NULL
   }
 
@@ -415,9 +436,16 @@ tj_panel_cuminc_liu <- function(df, gv, ev, tm, fam = "serif", lab = NULL,
       plot.subtitle = ggplot2::element_text(size = 9, colour = "grey20"),
       axis.title = ggplot2::element_text(size = 10),
       axis.text = ggplot2::element_text(size = 9),
+      axis.text.x = ggplot2::element_text(size = 9, margin = ggplot2::margin(t = 5)),
+      axis.text.y = ggplot2::element_text(size = 9, margin = ggplot2::margin(r = 4)),
+      axis.ticks.length = grid::unit(2.4, "pt"),
       plot.margin = ggplot2::margin(6, 8, 4, 6))
   if (!is.null(x_breaks)) {
     gg <- gg + ggplot2::scale_x_continuous(breaks = x_breaks, limits = range(x_breaks))
+  } else {
+    gg <- gg + ggplot2::scale_x_continuous(
+      breaks = pretty(range(d$.tm), n = 6),
+      expand = ggplot2::expansion(mult = c(0.01, 0.03)))
   }
   attr(gg, "logrank_p") <- pval
   attr(gg, "n_events") <- e_by
@@ -654,9 +682,12 @@ tj_lit_wave_desc_table <- function(df, inds, waves, id_col = "id",
   if (is.null(d) || !nrow(d)) return(NULL)
   d$N <- if (exists("pub_format_int", mode = "function")) pub_format_int(d$N) else
     format(d$N, big.mark = ",", trim = TRUE)
-  fmt <- function(v) vapply(v, function(k) if (k == round(k) && abs(k) >= 100)
-    format(round(k), scientific = FALSE, trim = TRUE) else
-    formatC(k, format = "f", digits = 2, drop0trailing = TRUE), character(1))
+  fmt <- function(v) vapply(v, function(k) {
+    if (exists("tj_joint_fmt_num", mode = "function"))
+      return(tj_joint_fmt_num(k, 2L, TRUE))
+    if (!is.finite(k)) return("NA")
+    formatC(k, format = "f", digits = 2)
+  }, character(1))
   d[, c("Mean", "SD", "Median", "Q1", "Q3", "Min", "Max")] <-
     lapply(d[, c("Mean", "SD", "Median", "Q1", "Q3", "Min", "Max")], fmt)
   d
@@ -684,7 +715,7 @@ tj_lit_merge_ic <- function(ic_map, k_opt_map = NULL) {
   d$System <- if (exists("pipeline_display_label", mode = "function"))
     vapply(d$System, function(s) tryCatch(pipeline_display_label(s),
       error = function(e) gsub("_", " ", s)), character(1)) else gsub("_", " ", d$System)
-  d$MinClassProp <- sprintf("%.1f%%", 100 * as.numeric(d$MinClassProp))
+  d$MinClassProp <- sprintf("%.2f%%", 100 * as.numeric(d$MinClassProp))
   d$MinOCC <- vapply(as.numeric(d$MinOCC), function(x)
     if (!is.finite(x)) "NA" else sprintf("%.1f", x), character(1))
   for (cc in c("AIC", "BIC")) d[[cc]] <- sprintf("%.1f", as.numeric(d[[cc]]))
@@ -719,8 +750,8 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
   bfit <- tryCatch(survival::coxph(base_f, data = d, x = TRUE), error = function(e) NULL)
   if (is.null(bfit)) return(NULL)
   b_lp <- as.numeric(stats::predict(bfit, type = "lp"))
-  b_cidx <- tryCatch(survival::concordance(
-    survival::Surv(d$.tm, d$.ev) ~ b_lp)$concordance, error = function(e) NA_real_)
+  # concordance(coxph) 才是风险方向；Surv ~ lp 默认会把高风险当成“更好”，C 会落到 0.5 以下
+  b_cidx <- tryCatch(survival::concordance(bfit)$concordance, error = function(e) NA_real_)
   n_boot <- if (nrow(d) >= 30) 200L else 0L
   sys_in <- as.character(systems)
   sys_in <- sys_in[vapply(sys_in, function(s) paste0(prefix, s) %in% names(df), logical(1))]
@@ -742,8 +773,7 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
     fit <- tryCatch(survival::coxph(f, data = d, x = TRUE), error = function(e) NULL)
     if (is.null(fit)) next
     lp <- as.numeric(stats::predict(fit, type = "lp"))
-    cc <- tryCatch(survival::concordance(survival::Surv(d$.tm, d$.ev) ~ lp),
-                   error = function(e) NULL)
+    cc <- tryCatch(survival::concordance(fit), error = function(e) NULL)
     if (is.null(cc)) next
     lp_map[[sys]] <- lp
     dc <- cc$concordance - b_cidx
@@ -785,11 +815,11 @@ tj_lit_discrim_table <- function(df, systems, prefix, base_covs, ev, tm,
     for (i in seq_len(n_boot)) {
       k <- sample.int(nrow(d), replace = TRUE)
       sb <- tryCatch(survival::concordance(
-        survival::Surv(tm_v[k], ev_v[k]) ~ b_lp[k])$concordance,
+        survival::Surv(tm_v[k], ev_v[k]) ~ b_lp[k], reverse = TRUE)$concordance,
         error = function(e) NA_real_)
       for (sys in names(lp_map)) {
         ss <- tryCatch(survival::concordance(
-          survival::Surv(tm_v[k], ev_v[k]) ~ lp_map[[sys]][k])$concordance,
+          survival::Surv(tm_v[k], ev_v[k]) ~ lp_map[[sys]][k], reverse = TRUE)$concordance,
           error = function(e) NA_real_)
         boot[[sys]][i] <- ss - sb
       }
@@ -840,12 +870,9 @@ tj_draw_fig5_forest_multimodel <- function(cox_df, df, systems, prefix = "grp_",
   .fmt_hr <- function(hr, lo, hi, is_ref = FALSE) {
     if (isTRUE(is_ref)) return("1.00 (Ref.)")
     if (!is.finite(hr) || !is.finite(lo) || !is.finite(hi) || hr <= 0) return("NE")
-    if (exists("pub_format_est", mode = "function") &&
-        exists("pub_format_ci", mode = "function")) {
-      paste0(pub_format_est(hr), " ", pub_format_ci(lo, hi))
-    } else {
-      sprintf("%.3f (%.3f\u2013%.3f)", hr, lo, hi)
-    }
+    if (exists("tj_joint_fmt_hr", mode = "function"))
+      return(tj_joint_fmt_hr(hr, lo, hi))
+    sprintf("%.2f (%.2f, %.2f)", hr, lo, hi)
   }
   .cls_lab <- function(cl) {
     cl <- as.character(cl)
@@ -952,13 +979,17 @@ tj_draw_fig5_forest_multimodel <- function(cox_df, df, systems, prefix = "grp_",
   sp <- paste(rep(" ", n_sp), collapse = "")
   for (cn in c(" ", "  ", "   ", "    ")) dt[[cn]] <- sp
 
-  # 线性轴 0–8（发表常见尺度）；更大 HR/CI 用右箭头
+  # 对数轴：点估计须落在轴内（本队列最高 HR 约 24）；超轴 CI 用箭头
+  x_trans <- "log"
   if (is.null(xlim) || length(xlim) != 2L || any(!is.finite(xlim))) {
-    xlim <- c(0, 8)
+    hr_max <- suppressWarnings(max(unlist(est_list), na.rm = TRUE))
+    if (!is.finite(hr_max) || hr_max <= 1) hr_max <- 8
+    xlim_hi <- max(32, 2^ceiling(log2(hr_max * 1.15)))
+    xlim <- c(0.25, xlim_hi)
   }
-  ticks <- c(0, 1, 2, 4, 8)
+  ticks <- c(0.5, 1, 2, 4, 8, 16, 32, 64)
   ticks <- ticks[ticks >= xlim[1L] & ticks <= xlim[2L]]
-  if (length(ticks) < 3L) ticks <- c(0, 1, xlim[2L])
+  if (length(ticks) < 3L) ticks <- c(1, 2, xlim[2L])
 
   # 斑马纹：数据行桃/白；体系标题另设灰底
   bg <- rep(c("#FFF5EB", "#FFFFFF"), length.out = nrow(dt))
@@ -993,7 +1024,7 @@ tj_draw_fig5_forest_multimodel <- function(cox_df, df, systems, prefix = "grp_",
     arrow_lab = c("Protective", "Risk"),
     xlim = xlim,
     ticks_at = ticks,
-    x_trans = "none",
+    x_trans = x_trans,
     xlab = "Hazard Ratio (95% CI)",
     theme = tm,
     title = paste0("Figure 5. Hazard ratios (95% CI) for ", olabel,

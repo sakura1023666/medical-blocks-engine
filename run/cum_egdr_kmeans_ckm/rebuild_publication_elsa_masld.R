@@ -722,9 +722,9 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     stringsAsFactors = FALSE
   )
   utils::write.csv(.flow_df, file.path(.internal, "Flowchart_attrition.csv"), row.names = FALSE)
-  # 交付可核：同步到 Data/（finalize 会 prune _internal）
-  dir.create(file.path(sr, "Data"), recursive = TRUE, showWarnings = FALSE)
-  utils::write.csv(.flow_df, file.path(sr, "Data", "Flowchart_attrition.csv"), row.names = FALSE)
+  ## 纳排账本只留 _internal / 分析侧；禁止写入 Data/ 原始数据
+  old_flow <- file.path(sr, "Data", "Flowchart_attrition.csv")
+  if (file.exists(old_flow)) unlink(old_flow, force = TRUE)
 
   message("  Figure 2...")
   ckm_stroke_fig2_abc(

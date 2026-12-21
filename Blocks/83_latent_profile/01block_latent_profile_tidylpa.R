@@ -204,15 +204,21 @@ block_latent_profile_tidylpa <- function(ctx, ...) {
   utils::write.csv(fit_df, file.path(out_dir, "Table_LCA_fit_indices.csv"), row.names = FALSE)
 
   if (requireNamespace("ggplot2", quietly = TRUE)) {
-    uk <- sort(unique(cls))
+    uk <- seq_len(best_k)
+    if (!all(uk %in% unique(cls))) {
+      stop("latent_profile_tidylpa: 分类未覆盖 1..K*=", best_k, call. = FALSE)
+    }
     means <- lapply(uk, function(kk) colMeans(Xc[cls == kk, , drop = FALSE], na.rm = TRUE))
     plot_df <- do.call(rbind, lapply(seq_along(means), function(i) {
       data.frame(
-        class = paste0("C", uk[i]),
+        class = factor(paste0("C", uk[i]), levels = paste0("C", uk)),
         item = names(means[[i]]),
         mean = as.numeric(means[[i]])
       )
     }))
+    if (length(unique(plot_df$class)) != best_k) {
+      stop("latent_profile_tidylpa: 剖面曲线数 != K*", call. = FALSE)
+    }
     ttl <- if (identical(method_used, "poLCA")) {
       paste0("LCA class profiles (K=", best_k, "; item means)")
     } else {

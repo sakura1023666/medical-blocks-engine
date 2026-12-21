@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import os
 import re
 import sys
 from pathlib import Path
@@ -157,9 +158,9 @@ def scrub_integer_dot_zero(s: str, *, skip_median_iqr: bool = False) -> str:
             ),
             out,
         )
-    # 7985(25.0%) -> 7,985(25.0%) when the count has no thousands separator
+    # 7985(25.0%) / 2812 (39.1) -> thousands separator when the count has none
     out = re.sub(
-        r"(?<![\d.,])(\d{4,})(\()",
+        r"(?<![\d.,])(\d{4,})(\s*\()",
         lambda m: f"{int(m.group(1)):,}{m.group(2)}",
         out,
     )
@@ -291,6 +292,11 @@ def force_times_fonts(wb) -> int:
                     nf.name = "Times New Roman"
                     cell.font = nf
                     changed += 1
+                elif not name:
+                    nf = copy(f)
+                    nf.name = "Times New Roman"
+                    cell.font = nf
+                    changed += 1
     fonts = getattr(wb, "_fonts", None)
     if fonts is not None:
         for style in list(fonts):
@@ -303,11 +309,50 @@ def force_times_fonts(wb) -> int:
                     changed += 1
                 except Exception:
                     pass
+    # 工作簿默认字体（空单元格常落在 Calibri）
+    try:
+        normal = wb._named_styles["Normal"] if hasattr(wb, "_named_styles") else None
+    except Exception:
+        normal = None
+    try:
+        styles = getattr(wb, "_named_styles", None)
+        if styles is not None:
+            for st in list(styles):
+                f = getattr(st, "font", None)
+                if f is not None and (f.name or "") != "Times New Roman":
+                    f.name = "Times New Roman"
+                    changed += 1
+    except Exception:
+        pass
     return changed
 
 
-def _fmt_est(x: float, digits: int = 3) -> str:
-    return f"{x:.{digits}f}"
+EST_DIGITS = 3
+
+
+def _fmt_est(x: float, digits: int | None = None) -> str:
+    d = EST_DIGITS if digits is None else int(digits)
+    return f"{x:.{d}f}"
+
+
+def _token_decimals(tok: str) -> int:
+    s = str(tok).strip()
+    if "." not in s:
+        return 0
+    return len(s.split(".", 1)[1])
+
+
+def _est_digits_adaptive(lo: float, hi: float, base: int | None = None) -> int:
+    dig = EST_DIGITS if base is None else int(base)
+    while dig < 8 and hi > lo and round(lo, dig) == round(hi, dig):
+        dig += 1
+    return dig
+
+
+def _fmt_hr_ci_adaptive(hr: float, lo: float, hi: float, base: int | None = None) -> str:
+    """Keep CI bounds distinguishable after rounding (LD-scale HRs near 1)."""
+    dig = _est_digits_adaptive(lo, hi, base)
+    return f"{hr:.{dig}f}({lo:.{dig}f}-{hi:.{dig}f})"
 
 
 def _fmt_p(token: str) -> str:
@@ -332,9 +377,11 @@ def _fmt_p(token: str) -> str:
         return "<0.001"
     if v > 0.999:
         return ">0.999"
-    # Exact 0.001 from a floored export of P<0.001 — publish as <0.001
-    if abs(v - 0.001) < 1e-12:
-        return "<0.001"
+    # 真值四舍五入到 0.001 仍写 0.001；仅当数值本身 <0.001 才写 <0.001
+    # 已写出的额外小数（四舍五入会跨过 0.05）予以保留
+    dec = _token_decimals(s2)
+    if dec > 3:
+        return f"{v:.{min(dec, 6)}f}"
     return f"{v:.3f}"
 
 
@@ -356,7 +403,7 @@ def _fmt_num_token(token: str, kind: str) -> str:
     if kind == "p":
         return _fmt_p(t)
     if kind in {"est", "vif", "ci"}:
-        return _fmt_est(v, 3)
+        return _fmt_est(v)
     return token
 
 
@@ -405,7 +452,7 @@ def _scrub_effect_patterns(s: str) -> str:
 
     def _lead(m: re.Match) -> str:
         try:
-            return _fmt_est(float(m.group(1)), 3)
+            return _fmt_est(float(m.group(1)))
         except Exception:
             return m.group(0)
 
@@ -413,7 +460,10 @@ def _scrub_effect_patterns(s: str) -> str:
 
     def _ci_pair(a: str, b: str) -> str:
         try:
-            return f"{_fmt_est(float(a), 3)}, {_fmt_est(float(b), 3)}"
+            lo = float(a)
+            hi = float(b)
+            dig = _est_digits_adaptive(lo, hi)
+            return f"{lo:.{dig}f}, {hi:.{dig}f}"
         except Exception:
             return f"{a}, {b}"
 
@@ -428,7 +478,12 @@ def _scrub_effect_patterns(s: str) -> str:
 
     def _dash_ci(m: re.Match) -> str:
         try:
-            return f"{_fmt_est(float(m.group(1)), 3)}-{_fmt_est(float(m.group(2)), 3)}"
+            lo = float(m.group(1))
+            hi = float(m.group(2))
+            # Keep extra decimals already written (Handle/No-handle separation)
+            base = max(EST_DIGITS, _token_decimals(m.group(1)), _token_decimals(m.group(2)))
+            txt = _fmt_hr_ci_adaptive(lo, lo, hi, base=base)
+            return txt[txt.find("(") + 1 : -1]
         except Exception:
             return m.group(0)
 
@@ -438,11 +493,31 @@ def _scrub_effect_patterns(s: str) -> str:
         out,
     )
 
+    def _packed_hr(m: re.Match) -> str:
+        try:
+            base = max(
+                EST_DIGITS,
+                _token_decimals(m.group(1)),
+                _token_decimals(m.group(2)),
+                _token_decimals(m.group(3)),
+            )
+            return _fmt_hr_ci_adaptive(
+                float(m.group(1)), float(m.group(2)), float(m.group(3)), base=base
+            )
+        except Exception:
+            return m.group(0)
+
+    out = re.sub(
+        r"(?<![\d.])(-?\d+(?:\.\d+)?)\s*\(\s*(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\s*\)",
+        _packed_hr,
+        out,
+    )
+
     def _brack(m: re.Match) -> str:
         try:
             return (
-                f"{_fmt_est(float(m.group(1)), 3)} "
-                f"[{_fmt_est(float(m.group(2)), 3)}, {_fmt_est(float(m.group(3)), 3)}] "
+                f"{_fmt_est(float(m.group(1)))} "
+                f"[{_fmt_est(float(m.group(2)))}, {_fmt_est(float(m.group(3)))}] "
                 f"{_fmt_p(m.group(4))}"
             )
         except Exception:
@@ -583,7 +658,15 @@ def main() -> int:
         action="store_true",
         help="Only force Times New Roman fonts (no underscore/CJK scrub)",
     )
+    ap.add_argument(
+        "--est-digits",
+        type=int,
+        default=int(os.environ.get("PUB_EST_DIGITS", "3")),
+        help="OR/HR/CI decimal places (competing-risk Lai default may pass 2)",
+    )
     args = ap.parse_args()
+    global EST_DIGITS
+    EST_DIGITS = max(2, min(6, int(args.est_digits)))
     files: list[Path] = []
     if args.dir:
         files.extend(sorted(Path(args.dir).glob("*.xlsx")))

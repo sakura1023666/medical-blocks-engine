@@ -28,17 +28,23 @@ sum_new <- file.path(proj, "summary_results_new/\u3010success\u3011GAR")
 stopifnot(dir.exists(unit), file.exists(cfg_path))
 
 source(file.path(engine, "R/utils.R"), local = FALSE)
+source(file.path(engine, "R/mi_rubin_pool.R"), local = FALSE)
 source(file.path(engine, "R/competing_supp_fit.R"), local = FALSE)
 source(file.path(engine, "R/competing_supp_xlsx.R"), local = FALSE)
 source(file.path(engine, "R/competing_risk_pub.R"), local = FALSE)
 source(file.path(engine, "R/competing_risk_pub_finalize.R"), local = FALSE)
 source(file.path(engine, "R/pub_delivery_prune.R"), local = FALSE)
+# block 文件末尾会 register_block；Rscript 下必须先提供空实现
+register_block <- function(...) invisible(NULL)
 source(file.path(engine, "Blocks/55_competing_risk_full/09block_competing_models_123.R"), local = FALSE)
+source(file.path(engine, "Blocks/55_competing_risk_full/16block_competing_models_123_death.R"), local = FALSE)
+source(file.path(engine, "Blocks/55_competing_risk_full/14block_competing_baseline_quartile.R"), local = FALSE)
+source(file.path(engine, "Blocks/55_competing_risk_full/15block_competing_baseline_trajectory.R"), local = FALSE)
+source(file.path(engine, "Blocks/55_competing_risk_full/17block_competing_flowchart.R"), local = FALSE)
 source(file.path(engine, "Blocks/55_competing_risk_full/19block_competing_supp_tables.R"), local = FALSE)
 source(file.path(engine, "Blocks/55_competing_risk_full/18block_competing_pub_export.R"), local = FALSE)
 
 # 加载 config（写入 config 对象）
-register_block <- function(...) invisible(NULL)
 sys.source(cfg_path, envir = environment())
 stopifnot(exists("config") && is.list(config))
 config$project$root <- engine
@@ -68,6 +74,10 @@ if (is.null(ctx$data) || is.null(ctx$results)) {
 }
 ctx$config <- config
 ctx$root_output_dir <- unit
+# checkpoint 可能仍指向 step 子目录；重导必须写回 unit Tables/Figures
+ctx$output_dir_tables <- file.path(unit, "Tables")
+ctx$output_dir_figures <- file.path(unit, "Figures")
+ctx$output_dir <- unit
 message("Loaded checkpoint: ", cand[[1L]])
 
 # 证据件：UV + VIF → delivery_workspace
@@ -85,6 +95,42 @@ writeLines(c(
   "VIF: regenerated in competing_supp_tables"
 ), file.path(ws, "README_R12_evidence.txt"))
 
+message("=== refit Model 1-6 with full-precision HR (keep locked covariates) ===")
+data_fit <- ctx$data$imputed %||% ctx$data$cleaned
+bl_fit <- config$competing_risk
+covs_fit <- ctx$results$competing_model_covs
+if (is.null(covs_fit) || is.null(covs_fit$m3)) {
+  covs_fit <- .competing_resolve_model_covs(data_fit, bl_fit, ctx)
+}
+ctx$results$competing_model_covs <- covs_fit
+time_var_fit <- bl_fit$time_var %||% "competing_time_28d"
+event_col_fit <- bl_fit$event_type_col %||% "competing_status_28d"
+horizons_fit <- as.integer(bl_fit$model_horizons %||% c(7L, 14L, 28L))
+idx_fit <- bl_fit$index_var %||% "GAR"
+exp_q_fit <- bl_fit$exposure_var %||% "GAR_quartile"
+exp_t_fit <- bl_fit$trajectory_var %||% "GAR_trajectory"
+tab_dir_fit <- file.path(unit, "Tables")
+dir.create(tab_dir_fit, recursive = TRUE, showWarnings = FALSE)
+ctx$results$competing_models_123 <- list(table = .competing_fit_models_16(
+  data_fit, time_var_fit, event_col_fit, exp_q_fit,
+  as.integer(bl_fit$primary_cause %||% 1L)[1L],
+  file.path(tab_dir_fit, paste0("Table_Models_123_", idx_fit, "_quartile_CRRT.csv")),
+  horizons = horizons_fit, covs_by_model = covs_fit, ctx = ctx, bl = bl_fit
+))
+ctx$results$competing_models_123_trajectory <- list(table = .competing_fit_models_16(
+  data_fit, time_var_fit, event_col_fit, exp_t_fit,
+  as.integer(bl_fit$primary_cause %||% 1L)[1L],
+  file.path(tab_dir_fit, paste0("Table_Models_123_", idx_fit, "_trajectory_CRRT.csv")),
+  horizons = horizons_fit, covs_by_model = covs_fit, ctx = ctx, bl = bl_fit
+))
+ctx <- block_competing_models_123_death(ctx)
+
+message("=== competing_baseline_quartile / trajectory / flowchart ===")
+ctx <- block_competing_baseline_quartile(ctx)
+ctx <- block_competing_baseline_trajectory(ctx)
+ctx <- tryCatch(block_competing_flowchart(ctx), error = function(e) {
+  message("flowchart warn: ", conditionMessage(e)); ctx
+})
 message("=== competing_supp_tables ===")
 ctx <- block_competing_supp_tables(ctx)
 message("=== competing_pub_export ===")

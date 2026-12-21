@@ -1,6 +1,6 @@
 # Blocks 选型目录（写 config 用）
 
-> 生成/同步：`python3 scripts/update_blocks_catalog.py`  ·  日期：2026-12-19  ·  register_block 数：621
+> 生成/同步：`python3 scripts/update_blocks_catalog.py`  ·  日期：2026-12-21  ·  register_block 数：637
 
 分工：`docs/block操作手册.md` = 怎么跑研究；本文件 = **选哪个 block / 改哪些 config 键**；`docs/block_catalog/` = 程序员 search_blocks 只读导出（另一套）。
 
@@ -83,6 +83,7 @@
 - 实验室关联 Table S8：`BAR ~ scale(lab)`，列名须为 `β per 1-SD`；禁止未标准化的原始量纲（PH 等会出现 |β|≈十几）。分位基线 Table S10 须剔除暴露公式组分（BAR→BUN/Albumin）。分段 Cox 表脚注须说明：段内 HR=段内 median high vs low，LLR 可与各段 P 值不一致。
 - 双库汇总 `by_index/<ix>/Figures`（含 `【success】*`）**只保留拼图**（`Figure N. …` / `Figure SN. …`）；分库底稿只留在 `<db>/Figures`。`dual_db$combine_figures$remove_singles` 默认 TRUE，拼图后会硬清扫 `-eICU`/`-MIMIC` 单图。禁止把课题一次性 `tmp_*`/`rerun_*.R` 留在引擎根目录当“正式脚本”。
 - 汇总 `Figures/`（及交叉滞后 `summary_result/figure`）顶层只保留 `pdf/` `png/` `tiff/` `image_information/`；多库先拼图再导出；TIFF=LZW。
+- 小样本问卷 ML：条目 clip / IPAQ 天数 / 锁定划分 / Boruta∩Treebag / Python CV / 宽表+2×4 / 主模型 SHAP / 连续 OR 森林 NE / RCS log10(OR) / LPA 全类曲线走方法块（见 `ml_small_sample_psychometrics_pub_reuse`）；禁止课题编号脚本与 `/tmp` hotfix 当正式入口。DeLong 走 `ml_small_sample_supp` → `pROC::roc.test(method="delong")`，禁止 bootstrap 冒充。SHAP 必须解释主模型；RCS 默认 log10(OR)+4 knots；森林刻度 0.5/1/2/4。
 - `image_information/*.md` 全项目统一：`## 图面说明`（详细；纳排图须逐步人数）+ `## 分析上下文`；**禁止**「标识」「技术」两段；入口 `R/pub_figure_export.R`，旧结果补刷 `run/pub/refresh_image_information.R`。
 - 强制协变量默认**只 Age**（`covariate_policy$force_age=TRUE`，`force_sex=FALSE`）。Gender 须 UV/MV/VIF 自然入选，或课题显式 `force_sex=TRUE`。
 - `exclude_from_models` 默认**不**含 BMI/Weight/Height；人体测量去留交给 VIF / anthropometric 共线性协调。若课题仍要硬踢，再在 `logistic_covariates$exclude_from_models` 显式写出。
@@ -99,12 +100,12 @@
 | `00_dual_db` | 5 | `dual_db_column_harmonize`, `dual_db_covariate_harmonize`, `dual_db_logistic_branch_harmonize`, `dual_db_logistic_main_table_realign`, `dual_db_logistic_scheme_harmonize` |
 | `00_index` | 1 | `index` |
 | `01_column_mappings` | 1 | `column_mapping` |
-| `02_data_clean` | 6 | `data_clean`, `derived_grouping`, `environment_parent_sum`, `hashimoto_env_assemble`, `psychometrics_scale_score`, `sleep_group5` |
+| `02_data_clean` | 8 | `binary_outcome_cutoff`, `data_clean`, `derived_grouping`, `environment_parent_sum`, `hashimoto_env_assemble`, `ipaq_activity_days`, `psychometrics_scale_score`, `sleep_group5` |
 | `03_imputation` | 5 | `analysis_exclusion`, `imputation`, `prognosis_outcome_landmark`, `skew_log1p`, `trim_index_extreme` |
 | `04_baseline` | 10 | `baseline_binary`, `baseline_multiclass`, `baseline_nhanes`, `baseline_node_means`, `baseline_quartile_table1`, `baseline_trajectory_table1`, `baseline_two_arm_means`, `baseline_two_group_means`, …(+2) |
 | `05_boxplot` | 2 | `boxplot`, `boxplot_train_validation` |
 | `06_univariate` | 4 | `univariate_incidence_binary`, `univariate_incidence_multiclass`, `univariate_nhanes`, `univariate_prognosis` |
-| `07_multivariate` | 8 | `multivariate_covariate_resolve`, `multivariate_incidence_binary`, `multivariate_incidence_harmonized`, `multivariate_incidence_multiclass`, `multivariate_nhanes`, `multivariate_nhanes_harmonized`, `multivariate_prognosis`, `multivariate_prognosis_harmonized` |
+| `07_multivariate` | 9 | `multivariate_covariate_resolve`, `multivariate_incidence_binary`, `multivariate_incidence_harmonized`, `multivariate_incidence_multiclass`, `multivariate_linear_continuous`, `multivariate_nhanes`, `multivariate_nhanes_harmonized`, `multivariate_prognosis`, …(+1) |
 | `08_vif` | 5 | `multicollinearity`, `multicollinearity_final`, `multicollinearity_nhanes_final`, `multicollinearity_nhanes_screen`, `multicollinearity_screen` |
 | `09_correlation` | 2 | `correlation`, `correlation_biomarker_grid` |
 | `10_cox` | 20 | `cox_allcause_sensitivity`, `cox_binary`, `cox_extreme_category_contrast`, `cox_frailty_baseline`, `cox_interaction`, `cox_mixed_effects`, `cox_ml_continuous_batch`, `cox_multi_horizon`, …(+12) |
@@ -112,16 +113,17 @@
 | `12_obj` | 1 | `obj` |
 | `13_roc` | 4 | `ROC`, `clinical_threshold_dca`, `horizon_roc_youden`, `simple_ROC` |
 | `14_cutoff` | 1 | `cutoff` |
-| `15_rcs` | 9 | `rcs_after_analysis_filter`, `rcs_incidence`, `rcs_iptw_weighted`, `rcs_nhanes`, `rcs_ns_continuous`, `rcs_ns_exposure`, `rcs_prognosis`, `rcs_prognosis_by_group`, …(+1) |
+| `15_rcs` | 10 | `rcs_after_analysis_filter`, `rcs_incidence`, `rcs_iptw_weighted`, `rcs_ml_feature_panel`, `rcs_nhanes`, `rcs_ns_continuous`, `rcs_ns_exposure`, `rcs_prognosis`, …(+2) |
 | `16_weightcox` | 4 | `segmented_cox_binary`, `segmented_cox_quartile`, `segmented_cox_quintile`, `segmented_cox_tertile` |
-| `17_shap` | 3 | `shap`, `shap_dl_mlp`, `shap_glm` |
-| `18_subgroup` | 15 | `subgroup_cox_basic`, `subgroup_cox_binary_strata`, `subgroup_cox_extended`, `subgroup_cox_strata`, `subgroup_environment_or`, `subgroup_incidence`, `subgroup_incidence_continuous`, `subgroup_incidence_diff_by_db`, …(+7) |
-| `19_feature_selection` | 11 | `feature_selection_bagged_trees`, `feature_selection_bayesian`, `feature_selection_boruta`, `feature_selection_consensus`, `feature_selection_entropy_stepwise`, `feature_selection_lasso`, `feature_selection_lasso_cox`, `feature_selection_lvq`, …(+3) |
-| `20_mediation` | 19 | `bayesian_mediation_horizon`, `mediation_bootstrap_ci`, `mediation_chain_bootstrap`, `mediation_chain_cox`, `mediation_cox_chain`, `mediation_ers_environment`, `mediation_incidence`, `mediation_longitudinal`, …(+11) |
-| `21_train_validation` | 1 | `train_validation` |
-| `22_ml_models` | 36 | `cart_decision_path`, `ml_adaboost`, `ml_aggregate`, `ml_catboost`, `ml_cm_feature_spaces`, `ml_cm_nested_cv`, `ml_cm_score_compare`, `ml_coxboost`, …(+28) |
-| `23_ml_performance` | 1 | `performance_ml` |
+| `17_shap` | 4 | `shap`, `shap_dl_mlp`, `shap_glm`, `shap_primary_kernel` |
+| `18_subgroup` | 16 | `subgroup_continuous_or_forest`, `subgroup_cox_basic`, `subgroup_cox_binary_strata`, `subgroup_cox_extended`, `subgroup_cox_strata`, `subgroup_environment_or`, `subgroup_incidence`, `subgroup_incidence_continuous`, …(+8) |
+| `19_feature_selection` | 12 | `feature_selection_bagged_trees`, `feature_selection_bayesian`, `feature_selection_boruta`, `feature_selection_boruta_treebag_consensus`, `feature_selection_consensus`, `feature_selection_entropy_stepwise`, `feature_selection_lasso`, `feature_selection_lasso_cox`, …(+4) |
+| `20_mediation` | 20 | `bayesian_mediation_horizon`, `mediation_bootstrap_ci`, `mediation_chain_bootstrap`, `mediation_chain_cox`, `mediation_cox_chain`, `mediation_ers_environment`, `mediation_incidence`, `mediation_linear_bootstrap`, …(+12) |
+| `21_train_validation` | 2 | `train_validation`, `train_validation_locked_split` |
+| `22_ml_models` | 37 | `cart_decision_path`, `ml_adaboost`, `ml_aggregate`, `ml_catboost`, `ml_cm_feature_spaces`, `ml_cm_nested_cv`, `ml_cm_score_compare`, `ml_coxboost`, …(+29) |
+| `23_ml_performance` | 3 | `ml_small_sample_pub`, `performance_ml`, `performance_ml_combined_2x4` |
 | `24_ml_dual` | 11 | `ml_assoc_bundle`, `ml_assoc_covariate_resolve`, `ml_eval_external`, `ml_feature_selection_bundle`, `ml_id_deduplicate`, `ml_inherit_primary_features`, `ml_logistic_multi_index_bundle`, `ml_models_bundle`, …(+3) |
+| `24_ml_supplementary` | 1 | `ml_small_sample_supp` |
 | `25_shiny` | 2 | `shiny_dynnom`, `shiny_ml_app` |
 | `26_trajectory` | 35 | `cftraj_lcmm_episodic`, `cftraj_lcmm_fit`, `competing_lmm_trajectory`, `competing_trajectory_cluster`, `kmeans_elbow_bivar`, `kmeans_trajectory_panels`, `multimorbidity_kml3d_trajectory`, `tj_data_ingest`, …(+27) |
 | `27_KM` | 6 | `km_binary`, `km_by_treatment`, `km_chemo_treatment_strata`, `km_continuous_router`, `km_frailty_strata`, `km_strata` |
@@ -133,7 +135,7 @@
 | `33_composite_risk` | 2 | `composite_risk_cox`, `composite_risk_cox_lp` |
 | `34_IPTW` | 6 | `iptw_association`, `iptw_balance`, `ipw_overlap_weights`, `ipw_subgroup_km_pub`, `ipw_surv_calibration_roc`, `ipw_weighted_km_pub` |
 | `36_capability` | 1 | `sensitivity_scenarios` |
-| `36_sensitivity` | 4 | `sensitivity_admin_horizon_cox`, `sensitivity_exclude_early_death_cox`, `sensitivity_multi_scenario_cox`, `tj_sensitivity` |
+| `36_sensitivity` | 5 | `sensitivity_admin_horizon_cox`, `sensitivity_association_scenarios`, `sensitivity_exclude_early_death_cox`, `sensitivity_multi_scenario_cox`, `tj_sensitivity` |
 | `43_dynamic_causal` | 6 | `dynamic_causal_analysis_filter`, `dynamic_causal_cox_baseline`, `dynamic_causal_cox_total`, `dynamic_causal_index_compute`, `dynamic_causal_meta_merge`, `dynamic_causal_rcs_change` |
 | `44_multimorbidity` | 13 | `multimorbidity_baseline_category`, `multimorbidity_cognition_zscore`, `multimorbidity_define_exposures`, `multimorbidity_empirical_transition`, `multimorbidity_gee_cognition`, `multimorbidity_gee_interaction`, `multimorbidity_gee_stratified`, `multimorbidity_gee_trajectory`, …(+5) |
 | `45_multimodal` | 3 | `multimodal_dl_shap`, `multimodal_early_fusion`, `multimodal_omics_preprocess` |
@@ -151,7 +153,7 @@
 | `60_cdc_wonder_cits_full` | 8 | `cdc_wonder_fetch`, `cits_aggregate_monthly`, `cits_model_fit`, `cits_model_full`, `cits_plot`, `cits_publication_tables`, `cits_sensitivity`, `cits_sensitivity_extended` |
 | `61_network_temperature` | 8 | `network_temp_centrality`, `network_temp_cohort_summary`, `network_temp_compute`, `network_temp_ggm_fit`, `network_temp_mixed_model`, `network_temp_outcome_assoc`, `network_temp_prepare_long`, `network_temp_trajectory` |
 | `61_network_temperature_full` | 1 | `network_temp_literature_validate` |
-| `62_sem` | 8 | `sem_chain_mediation`, `sem_cox_baseline`, `sem_cox_chain_mediation`, `sem_data_prep`, `sem_descriptive`, `sem_path_lavaan`, `sem_sensitivity`, `sem_stratified` |
+| `62_sem` | 9 | `sem_cfa_cronbach`, `sem_chain_mediation`, `sem_cox_baseline`, `sem_cox_chain_mediation`, `sem_data_prep`, `sem_descriptive`, `sem_path_lavaan`, `sem_sensitivity`, …(+1) |
 | `62_sem_chain_mediation_full` | 3 | `sem_cfa_discriminant`, `sem_literature_validate`, `sem_multigroup_path` |
 | `63_ai_medical_qa` | 8 | `ai_qa_cot_eval`, `ai_qa_dataset_summary`, `ai_qa_model_ranking`, `ai_qa_prepare`, `ai_qa_prompt_compare`, `ai_qa_prompt_templates`, `ai_qa_statistics`, `ai_qa_table4_validate` |
 | `64_causal_forest` | 6 | `cftraj_causal_forest`, `cftraj_circs_compute`, `cftraj_multinomial`, `cftraj_sensitivity`, `cftraj_subgroup_viz`, `cftraj_wide_to_long` |
@@ -178,7 +180,7 @@
 | `78_database_pooling_full` | 9 | `dbpool_batch_finalize`, `dbpool_cohort_ingest`, `dbpool_labels`, `dbpool_metrics`, `dbpool_preprocess`, `dbpool_pub_figures`, `dbpool_pub_tables`, `dbpool_split`, …(+1) |
 | `79_sleep_dyslipid` | 2 | `sleep_duration_range`, `sleep_dyslipid_cohort` |
 | `81_clhls_symptom_network_full` | 1 | `clhls_symptom_ingest` |
-| `83_latent_profile` | 2 | `latent_profile_domain_profiles`, `latent_profile_tidylpa` |
+| `83_latent_profile` | 3 | `latent_profile_domain_profiles`, `latent_profile_standardized_profiles`, `latent_profile_tidylpa` |
 | `84_dag` | 1 | `dag_minimal_adjust` |
 | `85_pub_export` | 2 | `tj_lit_export`, `tj_pub_export` |
 | `bkmr` | 2 | `bkmr_analysis`, `bkmr_fit` |
@@ -347,7 +349,7 @@
 | `logistic_tertile_nhanes_weighted_rcs` |
 | `logistic_univariable_or` |
 
-### `mediation_*`（10）
+### `mediation_*`（11）
 
 | register_block |
 |---|
@@ -357,12 +359,13 @@
 | `mediation_cox_chain` |
 | `mediation_ers_environment` |
 | `mediation_incidence` |
+| `mediation_linear_bootstrap` |
 | `mediation_longitudinal` |
 | `mediation_nhanes_weighted` |
 | `mediation_prognosis` |
 | `mediation_subgroup_router` |
 
-### `ml_*`（51）
+### `ml_*`（54）
 
 | register_block |
 |---|
@@ -404,6 +407,9 @@
 | `ml_ridge_cox` |
 | `ml_rsf` |
 | `ml_rsvm` |
+| `ml_small_sample_pub` |
+| `ml_small_sample_python_cv` |
+| `ml_small_sample_supp` |
 | `ml_stratified_reference_profile` |
 | `ml_survivalsvm` |
 | `ml_tablcl_v2` |
@@ -418,7 +424,7 @@
 | `ml_xgboost` |
 | `ml_xgbsurv` |
 
-### `multivariate_*`（8）
+### `multivariate_*`（9）
 
 | register_block |
 |---|
@@ -426,12 +432,13 @@
 | `multivariate_incidence_binary` |
 | `multivariate_incidence_harmonized` |
 | `multivariate_incidence_multiclass` |
+| `multivariate_linear_continuous` |
 | `multivariate_nhanes` |
 | `multivariate_nhanes_harmonized` |
 | `multivariate_prognosis` |
 | `multivariate_prognosis_harmonized` |
 
-### `rcs_*`（10）
+### `rcs_*`（11）
 
 | register_block |
 |---|
@@ -439,6 +446,7 @@
 | `rcs_ckm_strata_panels` |
 | `rcs_incidence` |
 | `rcs_iptw_weighted` |
+| `rcs_ml_feature_panel` |
 | `rcs_nhanes` |
 | `rcs_ns_continuous` |
 | `rcs_ns_exposure` |
@@ -446,10 +454,11 @@
 | `rcs_prognosis_by_group` |
 | `rcs_sofa_horizon` |
 
-### `subgroup_*`（13）
+### `subgroup_*`（14）
 
 | register_block |
 |---|
+| `subgroup_continuous_or_forest` |
 | `subgroup_cox_basic` |
 | `subgroup_cox_binary_strata` |
 | `subgroup_cox_extended` |
@@ -650,7 +659,7 @@
 <!-- BEGIN AUTO:block_cards -->
 ## 8. Block 卡片（AUTO）
 
-共 **621** 个 `register_block`。 细节以各文件头部注释为准；本表只做选型索引。
+共 **637** 个 `register_block`。 细节以各文件头部注释为准；本表只做选型索引。
 
 ### `00_attrition/`
 
@@ -723,6 +732,13 @@
 
 ### `02_data_clean/`
 
+#### `binary_outcome_cutoff`
+- 路径: `Blocks/02_data_clean/07block_binary_outcome_cutoff.R`
+- 用途: ##############################################################################
+- 典型位置: psychometrics_scale_score / data_clean 之后、imputation 之前
+- 前置: `require_data = ctx$data$cleaned %||% ctx$data$raw`
+- 回读: `Blocks/02_data_clean/07block_binary_outcome_cutoff.R` 文件头注释
+
 #### `data_clean`
 - 路径: `Blocks/02_data_clean/01block_data_clean.R`
 - 用途: ##############################################################################
@@ -752,6 +768,13 @@
 - 前置: `require_config = config$hashimoto_env_assemble$raw_dir（或 data$raw_dir）`
 - config 节: `config$hashimoto_env_assemble`
 - 回读: `Blocks/02_data_clean/04block_hashimoto_env_assemble.R` 文件头注释
+
+#### `ipaq_activity_days`
+- 路径: `Blocks/02_data_clean/08block_ipaq_activity_days.R`
+- 用途: ##############################################################################
+- 典型位置: data_clean / 问卷导入之后、中介之前
+- config 节: `config$ipaq_activity_days`
+- 回读: `Blocks/02_data_clean/08block_ipaq_activity_days.R` 文件头注释
 
 #### `psychometrics_scale_score`
 - 路径: `Blocks/02_data_clean/03block_psychometrics_scale_score.R`
@@ -944,6 +967,12 @@
 - 用途: ##############################################################################
 - config 节: `config$multivariate_incidence_multiclass`
 - 回读: `Blocks/07_multivariate/03block_multivariate_incidence_multiclass.R` 文件头注释
+
+#### `multivariate_linear_continuous`
+- 路径: `Blocks/07_multivariate/06block_multivariate_linear_continuous.R`
+- 用途: ##############################################################################
+- config 节: `config$multivariate_linear_continuous`
+- 回读: `Blocks/07_multivariate/06block_multivariate_linear_continuous.R` 文件头注释
 
 #### `multivariate_nhanes`
 - 路径: `Blocks/07_multivariate/04block_multivariate_nhanes.R`
@@ -1404,6 +1433,13 @@
 - config 节: `config$rcs_iptw_weighted`
 - 回读: `Blocks/15_rcs/04block_rcs_iptw_weighted.R` 文件头注释
 
+#### `rcs_ml_feature_panel`
+- 路径: `Blocks/15_rcs/08block_rcs_ml_feature_panel.R`
+- 用途: ##############################################################################
+- 典型位置: train_validation 之后；默认只用训练集画 RCS
+- 前置: `require_data = ctx$data$train %||% ctx$data$imputed`
+- 回读: `Blocks/15_rcs/08block_rcs_ml_feature_panel.R` 文件头注释
+
 #### `rcs_nhanes`
 - 路径: `Blocks/15_rcs/03block_rcs_nhanes.R`
 - 用途: ##############################################################################
@@ -1504,8 +1540,22 @@
 - 典型位置: logistic_nomogram 之后
 - 回读: `Blocks/17_shap/02block_shap_glm.R` 文件头注释
 
+#### `shap_primary_kernel`
+- 路径: `Blocks/17_shap/03block_shap_primary_kernel.R`
+- 用途: ##############################################################################
+- 典型位置: 小样本 ML 训练（ml_python_results.csv）之后；主模型已锁定
+- config 节: `config$shap`
+- 回读: `Blocks/17_shap/03block_shap_primary_kernel.R` 文件头注释
+
 
 ### `18_subgroup/`
+
+#### `subgroup_continuous_or_forest`
+- 路径: `Blocks/18_subgroup/17block_subgroup_continuous_or_forest.R`
+- 用途: ##############################################################################
+- 典型位置: logistic / ML 关联之后
+- 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned`
+- 回读: `Blocks/18_subgroup/17block_subgroup_continuous_or_forest.R` 文件头注释
 
 #### `subgroup_cox_basic`
 - 路径: `Blocks/18_subgroup/10block_subgroup_cox_basic.R`
@@ -1624,6 +1674,12 @@
 - 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned # 由 pipeline 决定，块内不选源`; `require_ctx_results = Model2Factors（标准路径，须先跑 multicollinearity）`; `require_packages = Boruta`
 - 回读: `Blocks/19_feature_selection/02block_feature_selection_boruta.R` 文件头注释
 
+#### `feature_selection_boruta_treebag_consensus`
+- 路径: `Blocks/19_feature_selection/12block_feature_selection_boruta_treebag_consensus.R`
+- 用途: ##############################################################################
+- config 节: `config$feature_selection_boruta_treebag_consensus`
+- 回读: `Blocks/19_feature_selection/12block_feature_selection_boruta_treebag_consensus.R` 文件头注释
+
 #### `feature_selection_consensus`
 - 路径: `Blocks/19_feature_selection/07block_feature_selection_consensus.R`
 - 用途: ##############################################################################
@@ -1722,6 +1778,12 @@
 - 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned`; `require_ctx_results = ctx$results$Model2Factors`
 - 回读: `Blocks/20_mediation/02block_mediation_incidence.R` 文件头注释
 
+#### `mediation_linear_bootstrap`
+- 路径: `Blocks/20_mediation/21block_mediation_linear_bootstrap.R`
+- 用途: ##############################################################################
+- config 节: `config$mediation_linear_bootstrap`
+- 回读: `Blocks/20_mediation/21block_mediation_linear_bootstrap.R` 文件头注释
+
 #### `mediation_longitudinal`
 - 路径: `Blocks/20_mediation/06block_mediation_longitudinal.R`
 - 用途: ##############################################################################
@@ -1798,6 +1860,13 @@
 - 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned`
 - config 节: `config$train_validation`
 - 回读: `Blocks/21_train_validation/01block_train_validation.R` 文件头注释
+
+#### `train_validation_locked_split`
+- 路径: `Blocks/21_train_validation/02block_train_validation_locked_split.R`
+- 用途: ##############################################################################
+- 典型位置: imputation 之后、ml_* 之前；复现已发表 7:3 成员时用本块，勿再跑随机 train_validation
+- 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned`
+- 回读: `Blocks/21_train_validation/02block_train_validation_locked_split.R` 文件头注释
 
 
 ### `22_ml_models/`
@@ -1959,6 +2028,13 @@
 - 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned`; `require_ctx_results = feature_selection_final（feature_selection 启用时）或 Model2Factors`
 - 回读: `Blocks/22_ml_models/05block_ml_rsvm.R` 文件头注释
 
+#### `ml_small_sample_python_cv`
+- 路径: `Blocks/22_ml_models/29block_ml_small_sample_python_cv.R`
+- 用途: ##############################################################################
+- 典型位置: train_validation(_locked_split) 之后、performance_ml / supplementary_ml 之前
+- 前置: `require_data = ctx$data$train / ctx$data$test`
+- 回读: `Blocks/22_ml_models/29block_ml_small_sample_python_cv.R` 文件头注释
+
 #### `ml_survivalsvm`
 - 路径: `Blocks/22_ml_models/20block_ml_surv_extra_models.R`
 - 用途: ##############################################################################
@@ -2030,6 +2106,12 @@
 
 ### `23_ml_performance/`
 
+#### `ml_small_sample_pub`
+- 路径: `Blocks/23_ml_performance/03block_ml_small_sample_pub.R`
+- 用途: ##############################################################################
+- config 节: `config$ml_small_sample`
+- 回读: `Blocks/23_ml_performance/03block_ml_small_sample_pub.R` 文件头注释
+
 #### `performance_ml`
 - 路径: `Blocks/23_ml_performance/01block_performance_ml.R`
 - 用途: ##############################################################################
@@ -2037,6 +2119,13 @@
 - 前置: `require_results = ctx$results$ml_eval_all, ctx$results$ml_models`; `require_data = ctx$data$train / test（ROC/校准/DCA）；Models/evalresult_<tag>.RData`
 - config 节: `config$performance_ml`
 - 回读: `Blocks/23_ml_performance/01block_performance_ml.R` 文件头注释
+
+#### `performance_ml_combined_2x4`
+- 路径: `Blocks/23_ml_performance/02block_performance_ml_combined_2x4.R`
+- 用途: ##############################################################################
+- 典型位置: ml_small_sample_python_cv 或 ml_aggregate 之后
+- 前置: `require_files = <output_dir>/ml_python_results.csv（split=oof|val）`
+- 回读: `Blocks/23_ml_performance/02block_performance_ml_combined_2x4.R` 文件头注释
 
 
 ### `24_ml_dual/`
@@ -2109,6 +2198,14 @@
 - 前置: `require_results = ctx$results$ml_models；Data/Hpbest.RData、Models/evalresult_<tag>.RData`; `require_data = ctx$data$train / test（logloss / delong / nri_idi）；超参数表仅需 Hpbest`
 - config 节: `config$supplementary_ml`
 - 回读: `Blocks/24_ml_dual/10block_supplementary_ml.R` 文件头注释
+
+
+### `24_ml_supplementary/`
+
+#### `ml_small_sample_supp`
+- 路径: `Blocks/24_ml_supplementary/02block_ml_small_sample_supp.R`
+- 用途: ##############################################################################
+- 回读: `Blocks/24_ml_supplementary/02block_ml_small_sample_supp.R` 文件头注释
 
 
 ### `25_shiny/`
@@ -2530,6 +2627,13 @@ joint_trajectory = list(
 - 典型位置: 主 Cox 之后
 - config 节: `config$sensitivity_admin_horizon`
 - 回读: `Blocks/36_sensitivity/03block_sensitivity_admin_horizon_cox.R` 文件头注释
+
+#### `sensitivity_association_scenarios`
+- 路径: `Blocks/36_sensitivity/06block_sensitivity_association_scenarios.R`
+- 用途: ##############################################################################
+- 典型位置: 主关联表之后；禁止课题目录再写一套敏感性 glm/lm
+- config 节: `config$sensitivity_association_scenarios`
+- 回读: `Blocks/36_sensitivity/06block_sensitivity_association_scenarios.R` 文件头注释
 
 #### `sensitivity_exclude_early_death_cox`
 - 路径: `Blocks/36_sensitivity/04block_sensitivity_exclude_early_death_cox.R`
@@ -3390,6 +3494,13 @@ joint_trajectory = list(
 
 
 ### `62_sem/`
+
+#### `sem_cfa_cronbach`
+- 路径: `Blocks/62_sem/09block_sem_cfa_cronbach.R`
+- 用途: ##############################################################################
+- 典型位置: 问卷计分之后、关联/中介之前
+- config 节: `config$sem_cfa_cronbach`
+- 回读: `Blocks/62_sem/09block_sem_cfa_cronbach.R` 文件头注释
 
 #### `sem_chain_mediation`
 - 路径: `Blocks/62_sem/05block_sem_chain_mediation.R`
@@ -4343,6 +4454,13 @@ joint_trajectory = list(
 - config 节: `config$latent_profile_domain_profiles`
 - 回读: `Blocks/83_latent_profile/02block_latent_profile_domain_profiles.R` 文件头注释
 
+#### `latent_profile_standardized_profiles`
+- 路径: `Blocks/83_latent_profile/03block_latent_profile_standardized_profiles.R`
+- 用途: ##############################################################################
+- 典型位置: latent_profile_tidylpa 之后
+- 前置: `require_data = ctx$data$imputed %||% ctx$data$cleaned（含 class_col 与 items）`; `require_results = ctx$results$latent_profile$best_k`
+- 回读: `Blocks/83_latent_profile/03block_latent_profile_standardized_profiles.R` 文件头注释
+
 #### `latent_profile_tidylpa`
 - 路径: `Blocks/83_latent_profile/01block_latent_profile_tidylpa.R`
 - 用途: ##############################################################################
@@ -4614,6 +4732,6 @@ joint_trajectory = list(
 <!-- BEGIN AUTO:id_list -->
 ## 9. 全量 register_block 列表（AUTO）
 
-`ROC`, `age_adjustment_sensitivity`, `ai_cases_prepare`, `ai_guideline_audit`, `ai_lab_interpret`, `ai_llm_evaluate`, `ai_llm_multimodel`, `ai_multiround_sim`, `ai_order_robustness`, `ai_qa_cot_eval`, `ai_qa_dataset_summary`, `ai_qa_model_ranking`, `ai_qa_prepare`, `ai_qa_prompt_compare`, `ai_qa_prompt_templates`, `ai_qa_statistics`, `ai_qa_table4_validate`, `ai_reader_comparison`, `ai_reader_study`, `analysis_exclusion`, `attrition_flowchart`, `baseline_binary`, `baseline_multiclass`, `baseline_nhanes`, `baseline_node_means`, `baseline_quartile_table1`, `baseline_trajectory_table1`, `baseline_two_arm_means`, `baseline_two_group_means`, `bayesian_bodn`, `bayesian_body_clock`, `bayesian_bsc_aging`, `bayesian_bsc_clocks`, `bayesian_health_octo_suite`, `bayesian_mediation_horizon`, `bayesian_outcome_validate`, `bayesian_roc_calibration`, `bkmr_analysis`, `bkmr_fit`, `boxplot`, `boxplot_train_validation`, `cart_decision_path`, `cdc_wonder_fetch`, `cftraj_causal_forest`, `cftraj_circs_compute`, `cftraj_lcmm_episodic`, `cftraj_lcmm_fit`, `cftraj_multinomial`, `cftraj_sensitivity`, `cftraj_subgroup_viz`, `cftraj_trajectory_validate`, `cftraj_wide_to_long`, `chord_diagram`, `cits_aggregate_monthly`, `cits_model_fit`, `cits_model_full`, `cits_plot`, `cits_publication_tables`, `cits_sensitivity`, `cits_sensitivity_extended`, `ckm_attrition_flowchart`, `ckm_pub_finalize`, `ckm_stroke_data_ingest`, `clhls_bridge`, `clhls_centrality`, `clhls_network`, `clhls_network_pub`, `clhls_sex`, `clhls_sex_nct`, `clhls_stability`, `clhls_symptom_ingest`, `clhls_weighted`, `clinical_threshold_dca`, `column_mapping`, `competing_baseline_quartile`, `competing_baseline_trajectory`, `competing_cif_plot`, `competing_cox_sensitivity`, `competing_finegray`, `competing_flowchart`, `competing_index_exposure`, `competing_lmm_trajectory`, `competing_mixed_cox`, `competing_models_123`, `competing_models_123_death`, `competing_ph_calibration`, `competing_pub_export`, `competing_rcs`, `competing_stratified`, `competing_supp_tables`, `competing_trajectory_cluster`, `competing_tyg_compute`, `complex_network_bootnet`, `complex_network_centrality_panels`, `complex_network_covariate_residual`, `complex_network_descriptive`, `complex_network_ggm`, `complex_network_lca_panels`, `complex_network_profile_batch`, `complex_network_publication_tables`, `composite_risk_cox`, `composite_risk_cox_lp`, `correlation`, `correlation_biomarker_grid`, `cox_allcause_sensitivity`, `cox_binary`, `cox_extreme_category_contrast`, `cox_frailty_baseline`, `cox_interaction`, `cox_mixed_effects`, `cox_ml_continuous_batch`, `cox_multi_horizon`, `cox_multi_predictor_loop`, `cox_ph_schoenfeld`, `cox_quartile`, `cox_quintile`, `cox_sextile`, `cox_simple_continuous`, `cox_subphenotype`, `cox_tertile`, `cox_tertile_baseline_wrapper`, `cox_tertile_continuous`, `crm_cox_mortality`, `crm_gout_strata`, `crm_mr_figures`, `crm_mr_literature`, `crm_multivariate_prognosis`, `crm_nhanes_baseline_weighted`, `crm_nhanes_cox_pub`, `crm_nhanes_derive`, `crm_nhanes_flowchart`, `crm_nhanes_km_pub`, `crm_nhanes_ordinal_pub`, `crm_nhanes_pub_align`, `crm_nhanes_pub_deliverables`, `crm_nhanes_rcs_pub`, `crm_nhanes_subgroup_supp`, `crm_nhanes_weighted`, `crm_ordinal_logistic`, `crm_rcs_sua`, `cross_lagged_biomarker_cor`, `cross_lagged_change_logistic`, `cross_lagged_corr_table`, `cross_lagged_country_year_bar`, `cross_lagged_cox_frailty`, `cross_lagged_fi_compute`, `cross_lagged_fig1_group`, `cross_lagged_forest_or`, `cross_lagged_frailty_transition`, `cross_lagged_km`, `cross_lagged_long_prepare`, `cross_lagged_mediation`, `cross_lagged_mediation_bootstrap`, `cross_lagged_meta_merge`, `cross_lagged_network`, `cross_lagged_network_bootstrap`, `cross_lagged_panel_network`, `cross_lagged_pooled_bind`, `cross_lagged_sensitivity`, `cross_lagged_subgroup`, `cross_lagged_subgroup_extended`, `cum_exposure_build`, `cutoff`, `dag_minimal_adjust`, `data_clean`, `dbpool_batch_finalize`, `dbpool_cohort_ingest`, `dbpool_labels`, `dbpool_metrics`, `dbpool_preprocess`, `dbpool_pub_figures`, `dbpool_pub_tables`, `dbpool_split`, `dbpool_train_eval`, `dcs_bivariate_dcsm`, `dcs_data_prep`, `dcs_depression_to_memory`, `dcs_descriptive`, `dcs_literature_validate`, `dcs_memory_to_depression`, `dcs_sensitivity`, `dcs_verbal_fluency`, `derived_grouping`, `diagnostic_vs_fracture`, `dual_db_column_harmonize`, `dual_db_covariate_harmonize`, `dual_db_logistic_branch_harmonize`, `dual_db_logistic_main_table_realign`, `dual_db_logistic_scheme_harmonize`, `dxa_qct_agreement`, `dynamic_causal_analysis_filter`, `dynamic_causal_cox_baseline`, `dynamic_causal_cox_total`, `dynamic_causal_index_compute`, `dynamic_causal_meta_merge`, `dynamic_causal_rcs_change`, `easymr_gwas_search`, `easymr_ieu`, `easymr_twosample`, `env_gsea`, `env_ml_gene_screen`, `env_mr_docking`, `env_network_toxicology`, `env_scrna_summary`, `environment_characteristics`, `environment_lod_screen`, `environment_parent_sum`, `environment_single_exposure_transform`, `environment_subgroup_search`, `environment_target_enrichment`, `environment_voc_clinical_gate`, `environment_voc_corrplot`, `environment_voc_extreme_trim`, `environment_voc_log_transform`, `ers_elastic_net`, `ers_subgroup_forest`, `exwas_delivery_finalize`, `exwas_gastric_assemble`, `exwas_mediation_sensitivity`, `exwas_unweighted`, `feature_selection_bagged_trees`, `feature_selection_bayesian`, `feature_selection_boruta`, `feature_selection_consensus`, `feature_selection_entropy_stepwise`, `feature_selection_lasso`, `feature_selection_lasso_cox`, `feature_selection_lvq`, `feature_selection_random_forest`, `feature_selection_venn`, `forest_or_subgroup`, `gallstone_assoc_or_panels`, `gallstone_data_ingest`, `gallstone_dca_cic`, `gallstone_flowchart`, `gallstone_lasso_onese`, `gallstone_mv_nomogram`, `gallstone_pub_finalize`, `gallstone_rcs_panels`, `gallstone_roc_cal_boot`, `gallstone_subgroup_sex`, `gallstone_table1`, `gallstone_train_split`, `gallstone_uv_covariate_screen`, `glide_appendix_tables`, `glide_domain_inputs`, `glide_fetch_stations`, `glide_figures_all`, `glide_meteo_forcing`, `glide_pub_finalize`, `glide_solweig_run`, `glide_station_extract`, `glide_validate_metrics`, `glide_wind_coeff`, `glm_environment_quartile`, `hashimoto_env_assemble`, `horizon_roc_youden`, `hypoxemia_case_hemodynamics`, `hypoxemia_duration_hist`, `imputation`, `index`, `ip_cohort_sle_aki`, `ip_stage2_cohort_28d`, `iptw_association`, `iptw_balance`, `ipw_alteplase_exposure`, `ipw_diabetes_exposure`, `ipw_diabetes_flowchart`, `ipw_jin_composite_risk`, `ipw_literature_targets`, `ipw_overlap_weights`, `ipw_pub_export`, `ipw_subgroup_km_pub`, `ipw_surv_calibration_roc`, `ipw_weighted_km_pub`, `km_binary`, `km_by_treatment`, `km_chemo_treatment_strata`, `km_continuous_router`, `km_frailty_strata`, `km_strata`, `kmeans_elbow_bivar`, `kmeans_trajectory_panels`, `lasso_environment_voc`, `latent_profile_domain_profiles`, `latent_profile_tidylpa`, `lca`, `logistic_binary_clogit`, `logistic_binary_glm`, `logistic_binary_glm_rcs`, `logistic_binary_iptw_weighted`, `logistic_binary_nhanes_weighted`, `logistic_binary_nhanes_weighted_rcs`, `logistic_cum_index_bundle`, `logistic_environment_glm`, `logistic_nomogram`, `logistic_ordinal_polr`, `logistic_quartile_clogit`, `logistic_quartile_glm`, `logistic_quartile_glm_rcs`, `logistic_quartile_iptw_weighted`, `logistic_quartile_nhanes_weighted`, `logistic_quartile_nhanes_weighted_rcs`, `logistic_quintile_clogit`, `logistic_quintile_glm`, `logistic_quintile_glm_rcs`, `logistic_rcs_cutoff_nhanes_weighted`, `logistic_sextile_clogit`, `logistic_sextile_glm`, `logistic_subphenotype`, `logistic_tertile_clogit`, `logistic_tertile_glm`, `logistic_tertile_glm_rcs`, `logistic_tertile_iptw_weighted`, `logistic_tertile_nhanes_weighted`, `logistic_tertile_nhanes_weighted_rcs`, `logistic_univariable_or`, `markov_apoe_le_difference`, `markov_apoe_lifestyle`, `markov_life_expectancy`, `markov_life_table_figure`, `markov_msm_bootstrap`, `markov_msm_fit`, `markov_sensitivity_glmm`, `markov_state_prep`, `mediation_bootstrap_ci`, `mediation_chain_bootstrap`, `mediation_chain_cox`, `mediation_cox_chain`, `mediation_ers_environment`, `mediation_incidence`, `mediation_longitudinal`, `mediation_nhanes_weighted`, `mediation_prognosis`, `mediation_subgroup_router`, `medication_chemo_strata`, `medication_composite_risk`, `medication_descriptive`, `medication_km_treatment`, `medication_literature_targets`, `medication_stepp_strata`, `medication_trial_comparisons`, `ml_adaboost`, `ml_aggregate`, `ml_assoc_bundle`, `ml_assoc_covariate_resolve`, `ml_catboost`, `ml_cm_feature_spaces`, `ml_cm_nested_cv`, `ml_cm_score_compare`, `ml_coxboost`, `ml_dt`, `ml_enet`, `ml_enet_cox`, `ml_eval_external`, `ml_feature_selection_bundle`, `ml_gbdt`, `ml_gbmsurv`, `ml_id_deduplicate`, `ml_inherit_primary_features`, `ml_knn`, `ml_lightgbm`, `ml_logistic`, `ml_logistic_multi_index_bundle`, `ml_mboost_cox`, `ml_mlp`, `ml_models_bundle`, `ml_nafld_external_bridge`, `ml_nafld_feature_spaces`, `ml_nafld_nested_cv`, `ml_nafld_omics_display`, `ml_nafld_pub_finalize`, `ml_nafld_score_compare`, `ml_naive_bayes`, `ml_realmlp`, `ml_realtabpfn_2_5`, `ml_rf`, `ml_ridge_cox`, `ml_rsf`, `ml_rsvm`, `ml_stratified_reference_profile`, `ml_survivalsvm`, `ml_tablcl_v2`, `ml_tabpfn`, `ml_tabpfnv2`, `ml_tcf_balance_scale`, `ml_tcf_sklearn_external`, `ml_tcf_sklearn_rscv`, `ml_topsis_fusion`, `ml_variable_heatmap`, `ml_vif_train_test`, `ml_xgboost`, `ml_xgbsurv`, `modality_discordance_profile`, `model1_scheme_cascade`, `modmed_data_prep`, `modmed_mediation_batch`, `modmed_moderated_mediation`, `modmed_moderation`, `modmed_simple_slopes`, `modmed_spearman`, `mr_egger_presso`, `mr_pleiotropy`, `mr_sensitivity`, `mr_snp_screen`, `mr_twosample`, `multicollinearity`, `multicollinearity_final`, `multicollinearity_nhanes_final`, `multicollinearity_nhanes_screen`, `multicollinearity_screen`, `multimodal_dl_shap`, `multimodal_early_fusion`, `multimodal_omics_preprocess`, `multimorbidity_baseline_category`, `multimorbidity_cognition_zscore`, `multimorbidity_define_exposures`, `multimorbidity_empirical_transition`, `multimorbidity_gee_cognition`, `multimorbidity_gee_interaction`, `multimorbidity_gee_stratified`, `multimorbidity_gee_trajectory`, `multimorbidity_graphical_abstract`, `multimorbidity_kml3d_trajectory`, `multimorbidity_sankey_transition`, `multimorbidity_sensitivity_suite`, `multimorbidity_table1_fig1`, `multimorbidity_trajectory_extensions`, `multivariate_covariate_resolve`, `multivariate_incidence_binary`, `multivariate_incidence_harmonized`, `multivariate_incidence_multiclass`, `multivariate_nhanes`, `multivariate_nhanes_harmonized`, `multivariate_prognosis`, `multivariate_prognosis_harmonized`, `network_temp_centrality`, `network_temp_cohort_summary`, `network_temp_compute`, `network_temp_ggm_fit`, `network_temp_literature_validate`, `network_temp_mixed_model`, `network_temp_outcome_assoc`, `network_temp_prepare_long`, `network_temp_trajectory`, `obj`, `pamob_assemble_charls`, `pamob_assemble_nhanes`, `pamob_baseline_charls`, `pamob_baseline_nhanes`, `pamob_cognition_long`, `pamob_concept_fig1`, `pamob_contextual_inventory`, `pamob_contrast_preset`, `pamob_feasibility`, `pamob_flowchart`, `pamob_lmm_episodic`, `pamob_lmm_global`, `pamob_panel_fig4`, `pamob_pub_export`, `pamob_sensitivity_charls`, `pamob_sensitivity_nhanes`, `pamob_svy_dsst`, `pamob_svy_nfl`, `pamob_traj_plot`, `parallel_competing_mediation`, `parallel_path_sem`, `performance_ml`, `plot_cutoff`, `plot_histogram`, `prepare_environment_dkd_data`, `prepost_data_prep`, `prepost_descriptive`, `prepost_domain_slopes`, `prepost_literature_validate`, `prepost_lmm_fit`, `prepost_sensitivity`, `prepost_subgroup_age`, `prepost_visualize`, `process_environment_data`, `prognosis_outcome_landmark`, `psychometrics_scale_score`, `qgcomp_environment`, `rcs_after_analysis_filter`, `rcs_ckm_strata_panels`, `rcs_incidence`, `rcs_iptw_weighted`, `rcs_nhanes`, `rcs_ns_continuous`, `rcs_ns_exposure`, `rcs_prognosis`, `rcs_prognosis_by_group`, `rcs_sofa_horizon`, `remove_outliers`, `segmented_cox_binary`, `segmented_cox_quartile`, `segmented_cox_quintile`, `segmented_cox_tertile`, `sem_cfa_discriminant`, `sem_chain_mediation`, `sem_cox_baseline`, `sem_cox_chain_mediation`, `sem_data_prep`, `sem_descriptive`, `sem_literature_validate`, `sem_multigroup_path`, `sem_path_lavaan`, `sem_sensitivity`, `sem_stratified`, `sensitivity_admin_horizon_cox`, `sensitivity_cox_mice_bundle`, `sensitivity_exclude_early_death_cox`, `sensitivity_multi_scenario_cox`, `sensitivity_scenarios`, `shap`, `shap_dl_mlp`, `shap_glm`, `shiny_dynnom`, `shiny_ml_app`, `simple_ROC`, `skew_log1p`, `sleep_duration_range`, `sleep_dyslipid_cohort`, `sleep_group5`, `stepp_prognosis`, `stepp_treatment_strata`, `subgroup_cox_basic`, `subgroup_cox_binary_strata`, `subgroup_cox_extended`, `subgroup_cox_strata`, `subgroup_environment_or`, `subgroup_incidence`, `subgroup_incidence_continuous`, `subgroup_incidence_diff_by_db`, `subgroup_iptw_weighted`, `subgroup_lm_age_interaction`, `subgroup_nhanes_weighted`, `subgroup_prognosis`, `subgroup_treatment_forest`, `subtype_viz`, `supplementary_ml`, `survival_fixed_horizon`, `table1_by_class_ckm`, `table1_summary`, `table3_class_subgroup_forests`, `threshold_logistic`, `tj_cox_rubin`, `tj_data_ingest`, `tj_finegray_rubin`, `tj_gbmtm_fit`, `tj_lit_export`, `tj_pub_export`, `tj_sensitivity`, `tj_subgroup`, `train_validation`, `trajectory_baseline_by_class`, `trajectory_calc_28d_index`, `trajectory_chisq`, `trajectory_creatinine_pct`, `trajectory_dynpred`, `trajectory_dynpred_individual`, `trajectory_fcimb_rubin_tables`, `trajectory_gbmt`, `trajectory_jlcm`, `trajectory_jlcm_discovery_validate`, `trajectory_km_class`, `trajectory_lcmm_external_validate`, `trajectory_lcmm_fit`, `trajectory_lcmm_mpcmp_plot`, `trajectory_outcome_adjusted`, `trajectory_outcome_models`, `trajectory_pamm`, `trajectory_piecewise_cox`, `trajectory_plot_gbmt`, `trajectory_plot_gbmt_priori`, `trajectory_plot_gbmt_priori_mean_ci`, `trajectory_plot_jlcm`, `trajectory_prepare_wide_rdata`, `trajectory_subgroup_class`, `trajectory_weibull_compare`, `trajectory_wide_to_long`, `trf_calibration`, `trf_causal_discovery`, `trf_data_prep`, `trf_early_detection`, `trf_external_val`, `trf_feature_reduce`, `trf_literature_validate`, `trf_multicenter_val`, `trf_sensitivity`, `trf_train_eval`, `trim_index_extreme`, `tst_calibration_dca`, `tst_cohort`, `tst_external`, `tst_landmark`, `tst_literature_validate`, `tst_pub_export`, `tst_repo_a1`, `tst_shap`, `tst_split`, `tst_summary_results`, `tst_timeseries`, `tst_train_eval`, `tte_bootstrap_ci`, `tte_data_prep`, `tte_descriptive`, `tte_literature_validate`, `tte_pooled_logistic`, `tte_risk_difference`, `tte_sensitivity`, `tte_stratified`, `tte_weighting`, `univariate_incidence_binary`, `univariate_incidence_multiclass`, `univariate_nhanes`, `univariate_prognosis`, `unsupervised_clustering_table`, `voc_correlation`, `wqs_environment`, `wqs_exwas_fixed`
+`ROC`, `age_adjustment_sensitivity`, `ai_cases_prepare`, `ai_guideline_audit`, `ai_lab_interpret`, `ai_llm_evaluate`, `ai_llm_multimodel`, `ai_multiround_sim`, `ai_order_robustness`, `ai_qa_cot_eval`, `ai_qa_dataset_summary`, `ai_qa_model_ranking`, `ai_qa_prepare`, `ai_qa_prompt_compare`, `ai_qa_prompt_templates`, `ai_qa_statistics`, `ai_qa_table4_validate`, `ai_reader_comparison`, `ai_reader_study`, `analysis_exclusion`, `attrition_flowchart`, `baseline_binary`, `baseline_multiclass`, `baseline_nhanes`, `baseline_node_means`, `baseline_quartile_table1`, `baseline_trajectory_table1`, `baseline_two_arm_means`, `baseline_two_group_means`, `bayesian_bodn`, `bayesian_body_clock`, `bayesian_bsc_aging`, `bayesian_bsc_clocks`, `bayesian_health_octo_suite`, `bayesian_mediation_horizon`, `bayesian_outcome_validate`, `bayesian_roc_calibration`, `binary_outcome_cutoff`, `bkmr_analysis`, `bkmr_fit`, `boxplot`, `boxplot_train_validation`, `cart_decision_path`, `cdc_wonder_fetch`, `cftraj_causal_forest`, `cftraj_circs_compute`, `cftraj_lcmm_episodic`, `cftraj_lcmm_fit`, `cftraj_multinomial`, `cftraj_sensitivity`, `cftraj_subgroup_viz`, `cftraj_trajectory_validate`, `cftraj_wide_to_long`, `chord_diagram`, `cits_aggregate_monthly`, `cits_model_fit`, `cits_model_full`, `cits_plot`, `cits_publication_tables`, `cits_sensitivity`, `cits_sensitivity_extended`, `ckm_attrition_flowchart`, `ckm_pub_finalize`, `ckm_stroke_data_ingest`, `clhls_bridge`, `clhls_centrality`, `clhls_network`, `clhls_network_pub`, `clhls_sex`, `clhls_sex_nct`, `clhls_stability`, `clhls_symptom_ingest`, `clhls_weighted`, `clinical_threshold_dca`, `column_mapping`, `competing_baseline_quartile`, `competing_baseline_trajectory`, `competing_cif_plot`, `competing_cox_sensitivity`, `competing_finegray`, `competing_flowchart`, `competing_index_exposure`, `competing_lmm_trajectory`, `competing_mixed_cox`, `competing_models_123`, `competing_models_123_death`, `competing_ph_calibration`, `competing_pub_export`, `competing_rcs`, `competing_stratified`, `competing_supp_tables`, `competing_trajectory_cluster`, `competing_tyg_compute`, `complex_network_bootnet`, `complex_network_centrality_panels`, `complex_network_covariate_residual`, `complex_network_descriptive`, `complex_network_ggm`, `complex_network_lca_panels`, `complex_network_profile_batch`, `complex_network_publication_tables`, `composite_risk_cox`, `composite_risk_cox_lp`, `correlation`, `correlation_biomarker_grid`, `cox_allcause_sensitivity`, `cox_binary`, `cox_extreme_category_contrast`, `cox_frailty_baseline`, `cox_interaction`, `cox_mixed_effects`, `cox_ml_continuous_batch`, `cox_multi_horizon`, `cox_multi_predictor_loop`, `cox_ph_schoenfeld`, `cox_quartile`, `cox_quintile`, `cox_sextile`, `cox_simple_continuous`, `cox_subphenotype`, `cox_tertile`, `cox_tertile_baseline_wrapper`, `cox_tertile_continuous`, `crm_cox_mortality`, `crm_gout_strata`, `crm_mr_figures`, `crm_mr_literature`, `crm_multivariate_prognosis`, `crm_nhanes_baseline_weighted`, `crm_nhanes_cox_pub`, `crm_nhanes_derive`, `crm_nhanes_flowchart`, `crm_nhanes_km_pub`, `crm_nhanes_ordinal_pub`, `crm_nhanes_pub_align`, `crm_nhanes_pub_deliverables`, `crm_nhanes_rcs_pub`, `crm_nhanes_subgroup_supp`, `crm_nhanes_weighted`, `crm_ordinal_logistic`, `crm_rcs_sua`, `cross_lagged_biomarker_cor`, `cross_lagged_change_logistic`, `cross_lagged_corr_table`, `cross_lagged_country_year_bar`, `cross_lagged_cox_frailty`, `cross_lagged_fi_compute`, `cross_lagged_fig1_group`, `cross_lagged_forest_or`, `cross_lagged_frailty_transition`, `cross_lagged_km`, `cross_lagged_long_prepare`, `cross_lagged_mediation`, `cross_lagged_mediation_bootstrap`, `cross_lagged_meta_merge`, `cross_lagged_network`, `cross_lagged_network_bootstrap`, `cross_lagged_panel_network`, `cross_lagged_pooled_bind`, `cross_lagged_sensitivity`, `cross_lagged_subgroup`, `cross_lagged_subgroup_extended`, `cum_exposure_build`, `cutoff`, `dag_minimal_adjust`, `data_clean`, `dbpool_batch_finalize`, `dbpool_cohort_ingest`, `dbpool_labels`, `dbpool_metrics`, `dbpool_preprocess`, `dbpool_pub_figures`, `dbpool_pub_tables`, `dbpool_split`, `dbpool_train_eval`, `dcs_bivariate_dcsm`, `dcs_data_prep`, `dcs_depression_to_memory`, `dcs_descriptive`, `dcs_literature_validate`, `dcs_memory_to_depression`, `dcs_sensitivity`, `dcs_verbal_fluency`, `derived_grouping`, `diagnostic_vs_fracture`, `dual_db_column_harmonize`, `dual_db_covariate_harmonize`, `dual_db_logistic_branch_harmonize`, `dual_db_logistic_main_table_realign`, `dual_db_logistic_scheme_harmonize`, `dxa_qct_agreement`, `dynamic_causal_analysis_filter`, `dynamic_causal_cox_baseline`, `dynamic_causal_cox_total`, `dynamic_causal_index_compute`, `dynamic_causal_meta_merge`, `dynamic_causal_rcs_change`, `easymr_gwas_search`, `easymr_ieu`, `easymr_twosample`, `env_gsea`, `env_ml_gene_screen`, `env_mr_docking`, `env_network_toxicology`, `env_scrna_summary`, `environment_characteristics`, `environment_lod_screen`, `environment_parent_sum`, `environment_single_exposure_transform`, `environment_subgroup_search`, `environment_target_enrichment`, `environment_voc_clinical_gate`, `environment_voc_corrplot`, `environment_voc_extreme_trim`, `environment_voc_log_transform`, `ers_elastic_net`, `ers_subgroup_forest`, `exwas_delivery_finalize`, `exwas_gastric_assemble`, `exwas_mediation_sensitivity`, `exwas_unweighted`, `feature_selection_bagged_trees`, `feature_selection_bayesian`, `feature_selection_boruta`, `feature_selection_boruta_treebag_consensus`, `feature_selection_consensus`, `feature_selection_entropy_stepwise`, `feature_selection_lasso`, `feature_selection_lasso_cox`, `feature_selection_lvq`, `feature_selection_random_forest`, `feature_selection_venn`, `forest_or_subgroup`, `gallstone_assoc_or_panels`, `gallstone_data_ingest`, `gallstone_dca_cic`, `gallstone_flowchart`, `gallstone_lasso_onese`, `gallstone_mv_nomogram`, `gallstone_pub_finalize`, `gallstone_rcs_panels`, `gallstone_roc_cal_boot`, `gallstone_subgroup_sex`, `gallstone_table1`, `gallstone_train_split`, `gallstone_uv_covariate_screen`, `glide_appendix_tables`, `glide_domain_inputs`, `glide_fetch_stations`, `glide_figures_all`, `glide_meteo_forcing`, `glide_pub_finalize`, `glide_solweig_run`, `glide_station_extract`, `glide_validate_metrics`, `glide_wind_coeff`, `glm_environment_quartile`, `hashimoto_env_assemble`, `horizon_roc_youden`, `hypoxemia_case_hemodynamics`, `hypoxemia_duration_hist`, `imputation`, `index`, `ip_cohort_sle_aki`, `ip_stage2_cohort_28d`, `ipaq_activity_days`, `iptw_association`, `iptw_balance`, `ipw_alteplase_exposure`, `ipw_diabetes_exposure`, `ipw_diabetes_flowchart`, `ipw_jin_composite_risk`, `ipw_literature_targets`, `ipw_overlap_weights`, `ipw_pub_export`, `ipw_subgroup_km_pub`, `ipw_surv_calibration_roc`, `ipw_weighted_km_pub`, `km_binary`, `km_by_treatment`, `km_chemo_treatment_strata`, `km_continuous_router`, `km_frailty_strata`, `km_strata`, `kmeans_elbow_bivar`, `kmeans_trajectory_panels`, `lasso_environment_voc`, `latent_profile_domain_profiles`, `latent_profile_standardized_profiles`, `latent_profile_tidylpa`, `lca`, `logistic_binary_clogit`, `logistic_binary_glm`, `logistic_binary_glm_rcs`, `logistic_binary_iptw_weighted`, `logistic_binary_nhanes_weighted`, `logistic_binary_nhanes_weighted_rcs`, `logistic_cum_index_bundle`, `logistic_environment_glm`, `logistic_nomogram`, `logistic_ordinal_polr`, `logistic_quartile_clogit`, `logistic_quartile_glm`, `logistic_quartile_glm_rcs`, `logistic_quartile_iptw_weighted`, `logistic_quartile_nhanes_weighted`, `logistic_quartile_nhanes_weighted_rcs`, `logistic_quintile_clogit`, `logistic_quintile_glm`, `logistic_quintile_glm_rcs`, `logistic_rcs_cutoff_nhanes_weighted`, `logistic_sextile_clogit`, `logistic_sextile_glm`, `logistic_subphenotype`, `logistic_tertile_clogit`, `logistic_tertile_glm`, `logistic_tertile_glm_rcs`, `logistic_tertile_iptw_weighted`, `logistic_tertile_nhanes_weighted`, `logistic_tertile_nhanes_weighted_rcs`, `logistic_univariable_or`, `markov_apoe_le_difference`, `markov_apoe_lifestyle`, `markov_life_expectancy`, `markov_life_table_figure`, `markov_msm_bootstrap`, `markov_msm_fit`, `markov_sensitivity_glmm`, `markov_state_prep`, `mediation_bootstrap_ci`, `mediation_chain_bootstrap`, `mediation_chain_cox`, `mediation_cox_chain`, `mediation_ers_environment`, `mediation_incidence`, `mediation_linear_bootstrap`, `mediation_longitudinal`, `mediation_nhanes_weighted`, `mediation_prognosis`, `mediation_subgroup_router`, `medication_chemo_strata`, `medication_composite_risk`, `medication_descriptive`, `medication_km_treatment`, `medication_literature_targets`, `medication_stepp_strata`, `medication_trial_comparisons`, `ml_adaboost`, `ml_aggregate`, `ml_assoc_bundle`, `ml_assoc_covariate_resolve`, `ml_catboost`, `ml_cm_feature_spaces`, `ml_cm_nested_cv`, `ml_cm_score_compare`, `ml_coxboost`, `ml_dt`, `ml_enet`, `ml_enet_cox`, `ml_eval_external`, `ml_feature_selection_bundle`, `ml_gbdt`, `ml_gbmsurv`, `ml_id_deduplicate`, `ml_inherit_primary_features`, `ml_knn`, `ml_lightgbm`, `ml_logistic`, `ml_logistic_multi_index_bundle`, `ml_mboost_cox`, `ml_mlp`, `ml_models_bundle`, `ml_nafld_external_bridge`, `ml_nafld_feature_spaces`, `ml_nafld_nested_cv`, `ml_nafld_omics_display`, `ml_nafld_pub_finalize`, `ml_nafld_score_compare`, `ml_naive_bayes`, `ml_realmlp`, `ml_realtabpfn_2_5`, `ml_rf`, `ml_ridge_cox`, `ml_rsf`, `ml_rsvm`, `ml_small_sample_pub`, `ml_small_sample_python_cv`, `ml_small_sample_supp`, `ml_stratified_reference_profile`, `ml_survivalsvm`, `ml_tablcl_v2`, `ml_tabpfn`, `ml_tabpfnv2`, `ml_tcf_balance_scale`, `ml_tcf_sklearn_external`, `ml_tcf_sklearn_rscv`, `ml_topsis_fusion`, `ml_variable_heatmap`, `ml_vif_train_test`, `ml_xgboost`, `ml_xgbsurv`, `modality_discordance_profile`, `model1_scheme_cascade`, `modmed_data_prep`, `modmed_mediation_batch`, `modmed_moderated_mediation`, `modmed_moderation`, `modmed_simple_slopes`, `modmed_spearman`, `mr_egger_presso`, `mr_pleiotropy`, `mr_sensitivity`, `mr_snp_screen`, `mr_twosample`, `multicollinearity`, `multicollinearity_final`, `multicollinearity_nhanes_final`, `multicollinearity_nhanes_screen`, `multicollinearity_screen`, `multimodal_dl_shap`, `multimodal_early_fusion`, `multimodal_omics_preprocess`, `multimorbidity_baseline_category`, `multimorbidity_cognition_zscore`, `multimorbidity_define_exposures`, `multimorbidity_empirical_transition`, `multimorbidity_gee_cognition`, `multimorbidity_gee_interaction`, `multimorbidity_gee_stratified`, `multimorbidity_gee_trajectory`, `multimorbidity_graphical_abstract`, `multimorbidity_kml3d_trajectory`, `multimorbidity_sankey_transition`, `multimorbidity_sensitivity_suite`, `multimorbidity_table1_fig1`, `multimorbidity_trajectory_extensions`, `multivariate_covariate_resolve`, `multivariate_incidence_binary`, `multivariate_incidence_harmonized`, `multivariate_incidence_multiclass`, `multivariate_linear_continuous`, `multivariate_nhanes`, `multivariate_nhanes_harmonized`, `multivariate_prognosis`, `multivariate_prognosis_harmonized`, `network_temp_centrality`, `network_temp_cohort_summary`, `network_temp_compute`, `network_temp_ggm_fit`, `network_temp_literature_validate`, `network_temp_mixed_model`, `network_temp_outcome_assoc`, `network_temp_prepare_long`, `network_temp_trajectory`, `obj`, `pamob_assemble_charls`, `pamob_assemble_nhanes`, `pamob_baseline_charls`, `pamob_baseline_nhanes`, `pamob_cognition_long`, `pamob_concept_fig1`, `pamob_contextual_inventory`, `pamob_contrast_preset`, `pamob_feasibility`, `pamob_flowchart`, `pamob_lmm_episodic`, `pamob_lmm_global`, `pamob_panel_fig4`, `pamob_pub_export`, `pamob_sensitivity_charls`, `pamob_sensitivity_nhanes`, `pamob_svy_dsst`, `pamob_svy_nfl`, `pamob_traj_plot`, `parallel_competing_mediation`, `parallel_path_sem`, `performance_ml`, `performance_ml_combined_2x4`, `plot_cutoff`, `plot_histogram`, `prepare_environment_dkd_data`, `prepost_data_prep`, `prepost_descriptive`, `prepost_domain_slopes`, `prepost_literature_validate`, `prepost_lmm_fit`, `prepost_sensitivity`, `prepost_subgroup_age`, `prepost_visualize`, `process_environment_data`, `prognosis_outcome_landmark`, `psychometrics_scale_score`, `qgcomp_environment`, `rcs_after_analysis_filter`, `rcs_ckm_strata_panels`, `rcs_incidence`, `rcs_iptw_weighted`, `rcs_ml_feature_panel`, `rcs_nhanes`, `rcs_ns_continuous`, `rcs_ns_exposure`, `rcs_prognosis`, `rcs_prognosis_by_group`, `rcs_sofa_horizon`, `remove_outliers`, `segmented_cox_binary`, `segmented_cox_quartile`, `segmented_cox_quintile`, `segmented_cox_tertile`, `sem_cfa_cronbach`, `sem_cfa_discriminant`, `sem_chain_mediation`, `sem_cox_baseline`, `sem_cox_chain_mediation`, `sem_data_prep`, `sem_descriptive`, `sem_literature_validate`, `sem_multigroup_path`, `sem_path_lavaan`, `sem_sensitivity`, `sem_stratified`, `sensitivity_admin_horizon_cox`, `sensitivity_association_scenarios`, `sensitivity_cox_mice_bundle`, `sensitivity_exclude_early_death_cox`, `sensitivity_multi_scenario_cox`, `sensitivity_scenarios`, `shap`, `shap_dl_mlp`, `shap_glm`, `shap_primary_kernel`, `shiny_dynnom`, `shiny_ml_app`, `simple_ROC`, `skew_log1p`, `sleep_duration_range`, `sleep_dyslipid_cohort`, `sleep_group5`, `stepp_prognosis`, `stepp_treatment_strata`, `subgroup_continuous_or_forest`, `subgroup_cox_basic`, `subgroup_cox_binary_strata`, `subgroup_cox_extended`, `subgroup_cox_strata`, `subgroup_environment_or`, `subgroup_incidence`, `subgroup_incidence_continuous`, `subgroup_incidence_diff_by_db`, `subgroup_iptw_weighted`, `subgroup_lm_age_interaction`, `subgroup_nhanes_weighted`, `subgroup_prognosis`, `subgroup_treatment_forest`, `subtype_viz`, `supplementary_ml`, `survival_fixed_horizon`, `table1_by_class_ckm`, `table1_summary`, `table3_class_subgroup_forests`, `threshold_logistic`, `tj_cox_rubin`, `tj_data_ingest`, `tj_finegray_rubin`, `tj_gbmtm_fit`, `tj_lit_export`, `tj_pub_export`, `tj_sensitivity`, `tj_subgroup`, `train_validation`, `train_validation_locked_split`, `trajectory_baseline_by_class`, `trajectory_calc_28d_index`, `trajectory_chisq`, `trajectory_creatinine_pct`, `trajectory_dynpred`, `trajectory_dynpred_individual`, `trajectory_fcimb_rubin_tables`, `trajectory_gbmt`, `trajectory_jlcm`, `trajectory_jlcm_discovery_validate`, `trajectory_km_class`, `trajectory_lcmm_external_validate`, `trajectory_lcmm_fit`, `trajectory_lcmm_mpcmp_plot`, `trajectory_outcome_adjusted`, `trajectory_outcome_models`, `trajectory_pamm`, `trajectory_piecewise_cox`, `trajectory_plot_gbmt`, `trajectory_plot_gbmt_priori`, `trajectory_plot_gbmt_priori_mean_ci`, `trajectory_plot_jlcm`, `trajectory_prepare_wide_rdata`, `trajectory_subgroup_class`, `trajectory_weibull_compare`, `trajectory_wide_to_long`, `trf_calibration`, `trf_causal_discovery`, `trf_data_prep`, `trf_early_detection`, `trf_external_val`, `trf_feature_reduce`, `trf_literature_validate`, `trf_multicenter_val`, `trf_sensitivity`, `trf_train_eval`, `trim_index_extreme`, `tst_calibration_dca`, `tst_cohort`, `tst_external`, `tst_landmark`, `tst_literature_validate`, `tst_pub_export`, `tst_repo_a1`, `tst_shap`, `tst_split`, `tst_summary_results`, `tst_timeseries`, `tst_train_eval`, `tte_bootstrap_ci`, `tte_data_prep`, `tte_descriptive`, `tte_literature_validate`, `tte_pooled_logistic`, `tte_risk_difference`, `tte_sensitivity`, `tte_stratified`, `tte_weighting`, `univariate_incidence_binary`, `univariate_incidence_multiclass`, `univariate_nhanes`, `univariate_prognosis`, `unsupervised_clustering_table`, `voc_correlation`, `wqs_environment`, `wqs_exwas_fixed`
 
 <!-- END AUTO:id_list -->

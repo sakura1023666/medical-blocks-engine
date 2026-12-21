@@ -85,7 +85,7 @@ alwaysApply: true
 - [ ] 交付根有 `Methods_statistical_analysis.md` + `Methods_software_versions.txt`；Table2 脚注含 Software 行
 - [ ] 交付根无 README/code/_internal/reports（已 prune）
 - [ ] Fig3/S1 collision 无 `FIX BEFORE DELIVERY`（P/Ref 在区外）
-- [ ] 发表 Tables 无 `Flowchart_attrition.csv` / `*_forest_rows.csv`（应在 `_internal`；MASLD 可核副本可放 `Data/Flowchart_attrition.csv`）
+- [ ] 发表 Tables 无 `Flowchart_attrition.csv` / `*_forest_rows.csv`（应在 `_internal`；**禁止**再写入 `Data/` 原始数据）
 - [ ] **MASLD**：Fig1 n0=Wave2004 行数（禁 11050）；Methods Age=Wave2；RCS md 跟图面非线性 P；Cox/S1=固定 4 年
 - [ ] 未复活 `_archive/` 或 `tmp/` 一次性脚本
 - [ ] Nature P0 清零后出中期 PDF，再 prune 一次

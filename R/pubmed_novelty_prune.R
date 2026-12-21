@@ -4,9 +4,11 @@
 # 四维默认口径：疾病 × 暴露(指标) × 结局 × 方法/分层（如 SOFA+stratification）
 # 命中数 > keep_max（默认 0）= 查重未过 → 删 by_index/by_unit 包与检查点。
 #
-# 启用：config$pubmed_novelty$enable = TRUE
-#   或环境变量 MEDICAL_BLOCKS_PRUNE_NOVELTY=1
-# 关闭：enable=FALSE 或 MEDICAL_BLOCKS_PRUNE_NOVELTY=0
+# 默认开启（2026-12-21）：批跑收口后自动联网查新并删除未过 success。
+# 关闭：config$pubmed_novelty$enable = FALSE
+#   或 MEDICAL_BLOCKS_PRUNE_NOVELTY=0
+#   或 MEDICAL_BLOCKS_NOVELTY_AUTO=0
+# 仅关闭自动检索、仍按已有 CSV 删：pubmed_novelty$auto_search = FALSE
 #
 # 命中来源（优先序）：
 #   1) config$pubmed_novelty$fail_indices 显式名单
@@ -20,9 +22,83 @@ pubmed_novelty_prune_enabled <- function(config = list()) {
   env <- Sys.getenv("MEDICAL_BLOCKS_PRUNE_NOVELTY", unset = "")
   if (identical(env, "0") || identical(tolower(env), "false")) return(FALSE)
   if (identical(env, "1") || identical(tolower(env), "true")) return(TRUE)
+  auto <- Sys.getenv("MEDICAL_BLOCKS_NOVELTY_AUTO", unset = "")
+  if (identical(auto, "0") || identical(tolower(auto), "false")) return(FALSE)
   pn <- (config %||% list())$pubmed_novelty
   if (is.list(pn) && !is.null(pn$enable)) return(isTRUE(pn$enable))
-  FALSE
+  TRUE
+}
+
+pubmed_novelty_auto_search_enabled <- function(config = list()) {
+  if (!pubmed_novelty_prune_enabled(config)) return(FALSE)
+  pn <- (config %||% list())$pubmed_novelty
+  if (is.list(pn) && !is.null(pn$auto_search)) return(isTRUE(pn$auto_search))
+  TRUE
+}
+
+.pubmed_novelty_engine_root <- function() {
+  root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+  if (nzchar(root) && dir.exists(root)) return(root)
+  wd <- getwd()
+  if (file.exists(file.path(wd, "python/pubmed_novelty_search.py"))) return(wd)
+  "/mnt/e/01block/01Block-new-Final"
+}
+
+#' 批跑收口后联网查新，写出 reports/pubmed_novelty_method_latest.csv
+#' @return CSV 路径；失败返回 NA_character_（调用方不得据此删 success）
+pubmed_novelty_auto_search <- function(output_base, config = list()) {
+  output_base <- as.character(output_base %||% "")[1L]
+  if (!nzchar(output_base) || !dir.exists(output_base)) return(NA_character_)
+  if (!pubmed_novelty_auto_search_enabled(config)) return(NA_character_)
+
+  root <- .pubmed_novelty_engine_root()
+  py <- Sys.which("python3")
+  if (!nzchar(py)) py <- Sys.which("python")
+  script <- file.path(root, "python/pubmed_novelty_search.py")
+  if (!nzchar(py) || !file.exists(script)) {
+    if (requireNamespace("cli", quietly = TRUE)) {
+      cli::cli_alert_warning("novelty auto-search: 找不到 python3 或脚本，跳过联网查新")
+    }
+    return(NA_character_)
+  }
+
+  pn <- .pubmed_novelty_cfg(config)
+  args <- c(script, "--project", output_base)
+  if (!is.null(pn$years)) args <- c(args, "--years", as.character(as.integer(pn$years)[1L]))
+  if (!is.null(pn$keep_max)) args <- c(args, "--keep-max", as.character(as.integer(pn$keep_max)[1L]))
+  cfg_path <- as.character(pn$config %||% "")[1L]
+  if (!nzchar(cfg_path)) {
+    for (cand in c(
+      file.path(output_base, "config.R"),
+      file.path(output_base, "Data", "config.R")
+    )) {
+      if (file.exists(cand)) {
+        cfg_path <- cand
+        break
+      }
+    }
+  }
+  if (nzchar(cfg_path) && file.exists(cfg_path)) args <- c(args, "--config", cfg_path)
+
+  out <- tryCatch(
+    system2(py, args, stdout = TRUE, stderr = TRUE),
+    error = function(e) {
+      structure(character(0), status = 1L, err = conditionMessage(e))
+    }
+  )
+  status <- attr(out, "status")
+  if (!is.null(status) && !identical(as.integer(status), 0L)) {
+    if (requireNamespace("cli", quietly = TRUE)) {
+      cli::cli_alert_warning("novelty auto-search 失败，本轮不删 success：{paste(out, collapse = ' | ')}")
+    }
+    return(NA_character_)
+  }
+  csv_path <- file.path(output_base, "reports", "pubmed_novelty_method_latest.csv")
+  if (!file.exists(csv_path)) return(NA_character_)
+  if (requireNamespace("cli", quietly = TRUE)) {
+    cli::cli_alert_success("novelty auto-search: {.file csv_path}")
+  }
+  csv_path
 }
 
 .pubmed_novelty_cfg <- function(config = list()) {

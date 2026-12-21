@@ -1,0 +1,8 @@
+Icons downloaded from https://www.iconfont.cn/ for graphical-abstract decoration only.
+They are not scientific evidence. Recolor at render time.
+
+- test_tube_line.svg : iconfont name test-tube-line
+- molecule.svg : iconfont search 分子 / 分子结构
+- people.svg : iconfont name team-line
+
+License: iconfont user-uploaded icons; check the icon page before journal submission.

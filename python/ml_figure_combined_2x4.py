@@ -56,16 +56,24 @@ def parse_args():
     p.add_argument("--out", required=True, help="Output PDF path")
     p.add_argument("--bootstrap", type=int, default=1000)
     p.add_argument("--rf-model", default="RF")
+    p.add_argument(
+        "--models",
+        default="",
+        help="Comma-separated published models; empty = DEFAULT_ORDER ∩ csv",
+    )
     return p.parse_args()
 
 
-def load_probs(root: Path, rf_model: str) -> pd.DataFrame:
+def load_probs(root: Path, rf_model: str, published: list[str] | None = None) -> pd.DataFrame:
     py = pd.read_csv(root / "ml_python_results.csv")
     rf_path = root / "ml_all_probs.csv"
-    if rf_path.exists():
+    want_rf = rf_model if not published else (rf_model if rf_model in published else "")
+    if want_rf and rf_path.exists() and want_rf not in set(py["model"].astype(str)):
         rf = pd.read_csv(rf_path)
-        rf = rf[rf["model"] == rf_model]
+        rf = rf[rf["model"] == want_rf]
         py = pd.concat([py, rf], ignore_index=True)
+    if published:
+        py = py[py["model"].isin(published)]
     return py
 
 
@@ -73,7 +81,12 @@ def main():
     args = parse_args()
     root = Path(args.root)
     out = Path(args.out)
-    order = [m for m in DEFAULT_ORDER if m in load_probs(root, args.rf_model)["model"].unique()]
+    published = [m.strip() for m in str(args.models).split(",") if m.strip()] or None
+    allp0 = load_probs(root, args.rf_model, published)
+    if published:
+        order = [m for m in published if m in set(allp0["model"].astype(str))]
+    else:
+        order = [m for m in DEFAULT_ORDER if m in allp0["model"].unique()]
     if not order:
         order = list(DEFAULT_ORDER)
 
@@ -82,9 +95,23 @@ def main():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    plt.rcParams.update({"font.family": "Times New Roman", "pdf.fonttype": 42, "figure.dpi": 200})
+    times = ["Times New Roman", "Liberation Serif", "Nimbus Roman", "Times"]
+    plt.rcParams.update(
+        {
+            "font.family": "serif",
+            "font.serif": times,
+            "font.sans-serif": times,
+            "mathtext.fontset": "custom",
+            "mathtext.rm": "Times New Roman",
+            "mathtext.it": "Times New Roman:italic",
+            "mathtext.bf": "Times New Roman:bold",
+            "mathtext.default": "rm",
+            "pdf.fonttype": 42,
+            "figure.dpi": 200,
+        }
+    )
 
-    allp = load_probs(root, args.rf_model)
+    allp = load_probs(root, args.rf_model, published)
     cv_df = allp[allp["split"] == "oof"].copy()
     val_df = allp[allp["split"] == "val"].copy()
     y = cv_df[cv_df["model"] == order[0]]["y"].to_numpy(int)

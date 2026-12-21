@@ -39,19 +39,109 @@
   if (is.character(p) && grepl("^<|>", p)) return(p)
   p <- suppressWarnings(as.numeric(p))
   if (!is.finite(p)) return("")
-  # Lai / Methods：固定 3 位小数（禁 signif 有效数字导致 0.00452）
-  if (exists("pub_format_p", mode = "function")) {
-    return(pub_format_p(p, digits = 3L))
-  }
+  # Lai / Methods：默认 3 位。若四舍五入会改变是否 <0.05，加位直到显示显著性与未舍入一致。
   if (p < 0.001) return("<0.001")
-  sprintf("%.3f", p)
+  if (p > 0.999) return(">0.999")
+  dig <- 3L
+  while (dig < 6L && ((p < 0.05) != (round(p, dig) < 0.05))) {
+    dig <- dig + 1L
+  }
+  formatC(p, format = "f", digits = dig)
 }
 
-.competing_supp_fmt_hr_ci <- function(hr, lo, hi) {
+.competing_ci_includes_null <- function(lo, hi, null = 1) {
+  is.finite(lo) && is.finite(hi) && lo <= null && hi >= null
+}
+
+.competing_supp_fmt_hr_ci <- function(hr, lo, hi, digits = NULL, p = NULL) {
   hr <- suppressWarnings(as.numeric(hr)); lo <- suppressWarnings(as.numeric(lo)); hi <- suppressWarnings(as.numeric(hi))
   if (!is.finite(hr) || !is.finite(lo) || !is.finite(hi)) return("")
   if (abs(hr) > 1e4 || abs(hi) > 1e4) return("")
-  sprintf("%.2f(%.2f-%.2f)", hr, lo, hi)
+  # Lai 默认 2 位。下列任一成立则加位（上限 6；调用方指定 digits 时从该位起、上限 8）：
+  # 1) CI 四舍五入重合但原始区间未退化
+  # 2) 四舍五入后 CI 是否含 1 与未舍入区间不一致（防 0.99-1.00 配 P<0.05）
+  # 3) 四舍五入后的点估计落在显示 CI 之外
+  # 4) 上游已把 HR/CI 收成 1.00/1.00/1.00 但仍显著 → 至少显示到能看出非 1 的位数不可得时保持原样
+  # 5) P<0.05 但默认位数 CI 含 1（含 hi 已被收成 1.000）→ 尽量加位；仍含 1 则保留加位结果
+  dig <- if (is.null(digits)) 2L else max(2L, as.integer(digits)[1L])
+  cap <- if (is.null(digits)) 6L else 8L
+  raw_incl <- .competing_ci_includes_null(lo, hi)
+  p_num <- suppressWarnings(as.numeric(p)[1L])
+  p_sig <- is.finite(p_num) && p_num < 0.05
+  already_collapsed <- isTRUE(abs(hr - 1) < 1e-9 && abs(lo - 1) < 1e-9 && abs(hi - 1) < 1e-9)
+  while (dig < cap) {
+    rhr <- round(hr, dig)
+    rlo <- round(lo, dig)
+    rhi <- round(hi, dig)
+    collapse <- isTRUE(hi > lo) && identical(rlo, rhi)
+    null_mismatch <- !identical(.competing_ci_includes_null(rlo, rhi), raw_incl)
+    outside <- isTRUE(rhr < rlo || rhr > rhi)
+    p_ci_conflict <- isTRUE(p_sig) && isTRUE(.competing_ci_includes_null(rlo, rhi)) && !isTRUE(raw_incl && abs(hi - 1) < 1e-9)
+    # hi 已被存成 1.000、但 P<0.05：继续加位直到显示上不含 1，或达到上限
+    p_hi_clipped <- isTRUE(p_sig) && isTRUE(.competing_ci_includes_null(rlo, rhi)) && isTRUE(abs(hi - 1) < 5e-4) && isTRUE(hr < 1)
+    if (!collapse && !null_mismatch && !outside && !p_ci_conflict && !p_hi_clipped) break
+    if (already_collapsed) break
+    dig <- dig + 1L
+  }
+  fmt <- paste0("%.", dig, "f")
+  sprintf(paste0(fmt, "(", fmt, "-", fmt, ")"), hr, lo, hi)
+}
+
+.competing_supp_note_kind <- function(note) {
+  note <- as.character(note %||% "")[1L]
+  if (grepl("^No handle", note, ignore.case = TRUE)) return("no_handle")
+  if (grepl("^Handle extreme", note, ignore.case = TRUE)) return("handle")
+  "other"
+}
+
+#' Handle 与 No-handle 若未四舍五入估计不同、显示串却相同，则两边同步加位直到可区分
+.competing_supp_separate_handle_display <- function(chunks, raws, sections) {
+  n <- length(chunks)
+  if (n < 2L) return(chunks)
+  for (i in seq_len(n - 1L)) {
+    ka <- .competing_supp_note_kind(sections[[i]]$extra_note)
+    kb <- .competing_supp_note_kind(sections[[i + 1L]]$extra_note)
+    if (!setequal(c(ka, kb), c("handle", "no_handle"))) next
+    ma <- as.character(sections[[i]]$method %||% "")[1L]
+    mb <- as.character(sections[[i + 1L]]$method %||% "")[1L]
+    if (nzchar(ma) && nzchar(mb) && !identical(ma, mb)) next
+    rows_a <- chunks[[i]]
+    rows_b <- chunks[[i + 1L]]
+    raw_a <- raws[[i]]
+    raw_b <- raws[[i + 1L]]
+    if (!length(rows_a) || !length(rows_b)) next
+    lab_b <- vapply(rows_b, function(r) as.character(r[[1L]])[1L], character(1))
+    for (ia in seq_along(rows_a)) {
+      lab <- as.character(rows_a[[ia]][[1L]])[1L]
+      if (!nzchar(lab)) next
+      ib <- match(lab, lab_b)
+      if (is.na(ib)) next
+      nc <- length(rows_a[[ia]])
+      for (c0 in seq(2L, nc - 1L, by = 2L)) {
+        sa <- as.character(rows_a[[ia]][[c0]])[1L]
+        sb <- as.character(rows_b[[ib]][[c0]])[1L]
+        if (!nzchar(sa) || !identical(sa, sb)) next
+        ra <- raw_a[[ia]][[c0]]
+        rb <- raw_b[[ib]][[c0]]
+        if (is.null(ra) || is.null(rb)) next
+        if (isTRUE(all.equal(as.numeric(ra), as.numeric(rb), tolerance = 0))) next
+        dig <- 2L
+        repeat {
+          sa2 <- .competing_supp_fmt_hr_ci(ra[[1L]], ra[[2L]], ra[[3L]], digits = dig)
+          sb2 <- .competing_supp_fmt_hr_ci(rb[[1L]], rb[[2L]], rb[[3L]], digits = dig)
+          if (!identical(sa2, sb2) || dig >= 8L) break
+          dig <- dig + 1L
+        }
+        if (nzchar(sa2) && nzchar(sb2) && !identical(sa2, sb2)) {
+          rows_a[[ia]][[c0]] <- sa2
+          rows_b[[ib]][[c0]] <- sb2
+        }
+      }
+    }
+    chunks[[i]] <- rows_a
+    chunks[[i + 1L]] <- rows_b
+  }
+  chunks
 }
 
 .competing_xlsx_fix_drawings <- function(path) {
@@ -261,7 +351,8 @@
       "Footnote: Unadjusted cause-specific Cox within each stratum (event of interest as failure; ",
       "competing events censored). P for interaction from likelihood-ratio test comparing models ",
       "with vs without exposure×stratum product terms (primary and mortality endpoints). ",
-      "Reference level HR blank; NE = not estimable."
+      "Reference level HR blank; NE = not estimable. ",
+      "When a confidence interval would collapse to identical rounded bounds, when rounding would make an interval appear to include 1 while the unrounded interval does not, or when rounding a P value to 3 decimal places would change whether it is below 0.05, extra decimal places are shown."
     )),
     startRow = fn_row, colNames = FALSE
   )
@@ -279,19 +370,29 @@
                                               extra_note = NULL) {
   nc <- 1L + 6L * length(model_ids)
   rows_out <- list()
+  raw_cells <- list()
+  push_row <- function(row, raw = NULL) {
+    rows_out[[length(rows_out) + 1L]] <<- row
+    if (is.null(raw)) raw <- vector("list", length(row))
+    raw_cells[[length(raw_cells) + 1L]] <<- raw
+  }
   if (!is.null(section_title) && nzchar(section_title)) {
-    rows_out[[length(rows_out) + 1L]] <- c(section_title, rep("", nc - 1L))
+    push_row(c(section_title, rep("", nc - 1L)))
   }
   if (!is.null(extra_note) && nzchar(extra_note)) {
-    rows_out[[length(rows_out) + 1L]] <- c(extra_note, rep("", nc - 1L))
+    push_row(c(extra_note, rep("", nc - 1L)))
   }
 
   if (is.null(tab) || !nrow(tab) || !"HR" %in% names(tab)) {
+    attr(rows_out, "raw_cells") <- raw_cells
     return(rows_out)
   }
   d <- tab
   if ("method" %in% names(d)) d <- d[d$method == method, , drop = FALSE]
-  if (!nrow(d)) return(rows_out)
+  if (!nrow(d)) {
+    attr(rows_out, "raw_cells") <- raw_cells
+    return(rows_out)
+  }
   if ("model_id" %in% names(d)) {
     # 兼容主文 Model4–6 = standard
     if (all(model_ids %in% 1:3) && identical(method, "standard") &&
@@ -300,7 +401,10 @@
     }
     d <- d[as.integer(d$model_id) %in% as.integer(model_ids), , drop = FALSE]
   }
-  if (!nrow(d)) return(rows_out)
+  if (!nrow(d)) {
+    attr(rows_out, "raw_cells") <- raw_cells
+    return(rows_out)
+  }
 
   d$level <- .competing_supp_exposure_level(d$term)
   is_exp <- .competing_supp_is_exposure_term(d$term)
@@ -320,6 +424,7 @@
 
   fill_row <- function(hit_fn, label, skip_ref = FALSE) {
     row <- rep("", nc)
+    raw <- vector("list", nc)
     row[1] <- .competing_supp_display_label(label)
     for (i in seq_along(model_ids)) {
       mid <- as.integer(model_ids[i])
@@ -330,19 +435,25 @@
         if (skip_ref) next
         if (any(hit)) {
           rr <- d[which(hit)[1], ]
-          row[c0] <- .competing_supp_fmt_hr_ci(rr$HR, rr$HR_low, rr$HR_high)
+          row[c0] <- .competing_supp_fmt_hr_ci(rr$HR, rr$HR_low, rr$HR_high, p = rr$p)
           row[c0 + 1L] <- .competing_supp_fmt_p(rr$p)
+          raw[[c0]] <- c(
+            suppressWarnings(as.numeric(rr$HR)),
+            suppressWarnings(as.numeric(rr$HR_low)),
+            suppressWarnings(as.numeric(rr$HR_high))
+          )
         }
       }
     }
-    row
+    list(row = row, raw = raw)
   }
 
   for (lv in levels_u) {
-    rows_out[[length(rows_out) + 1L]] <- fill_row(
+    fr <- fill_row(
       function(dd) .competing_supp_is_exposure_term(dd$term) & dd$level == lv,
       lv, skip_ref = identical(lv, ref)
     )
+    push_row(fr$row, fr$raw)
   }
 
   for (sv in skeleton_vars) {
@@ -360,7 +471,7 @@
     }
     if (!length(matched)) {
       # 空白骨架行（案例中 Model1 空白、未进模变量空白）
-      rows_out[[length(rows_out) + 1L]] <- c(.competing_supp_display_label(sv), rep("", nc - 1L))
+      push_row(c(.competing_supp_display_label(sv), rep("", nc - 1L)))
       next
     }
     for (tm in matched) {
@@ -383,11 +494,13 @@
           lab <- sprintf("%s(%s)", .competing_supp_display_label(sv), suffix)
         }
       }
-      rows_out[[length(rows_out) + 1L]] <- fill_row(
+      fr <- fill_row(
         function(dd) dd$term == tm, lab, skip_ref = FALSE
       )
+      push_row(fr$row, fr$raw)
     }
   }
+  attr(rows_out, "raw_cells") <- raw_cells
   rows_out
 }
 
@@ -437,10 +550,9 @@
     }
   }
 
-  all_rows <- list()
-  section_row_idx <- integer(0)
+  chunks <- list()
+  raws <- list()
   for (sec in sections) {
-    before <- length(all_rows)
     chunk <- .competing_supp_model_section_rows(
       tab = sec$tab,
       method = sec$method %||% "standard",
@@ -450,7 +562,22 @@
       section_title = sec$section_title,
       extra_note = sec$extra_note
     )
+    raw <- attr(chunk, "raw_cells")
+    attr(chunk, "raw_cells") <- NULL
+    if (is.null(raw) || length(raw) != length(chunk)) {
+      raw <- lapply(chunk, function(r) vector("list", length(r)))
+    }
+    chunks[[length(chunks) + 1L]] <- chunk
+    raws[[length(raws) + 1L]] <- raw
+  }
+  chunks <- .competing_supp_separate_handle_display(chunks, raws, sections)
+  all_rows <- list()
+  section_row_idx <- integer(0)
+  for (i in seq_along(chunks)) {
+    before <- length(all_rows)
+    chunk <- chunks[[i]]
     all_rows <- c(all_rows, chunk)
+    sec <- sections[[i]]
     if (length(chunk) && !is.null(sec$section_title) && nzchar(sec$section_title)) {
       section_row_idx <- c(section_row_idx, before + 1L)
     }
@@ -474,7 +601,7 @@
     }
   }
   openxlsx::setColWidths(wb, "Sheet1", cols = 1, widths = 28)
-  openxlsx::setColWidths(wb, "Sheet1", cols = 2:nc, widths = 14)
+  openxlsx::setColWidths(wb, "Sheet1", cols = 2:nc, widths = 26)
   if (!is.null(covs_footnote) && nzchar(covs_footnote)) {
     openxlsx::writeData(
       wb, "Sheet1",

@@ -70,7 +70,7 @@
   # 名称模糊匹配：stay id / futime 变体
   nm <- names(data)
   excl_fuzzy <- nm[grepl(
-    "(?i)^(stay[ _]?id|hadm|icustay|subject|futime|\\bdn\\b|fustatus|row[ _]?id)$",
+    "(?i)^(stay[ _]?id|hadm[ _]?id|icustay([ _]?id)?|subject([ _]?id)?|futime|fu[ _]?time|\\bdn\\b|fustatus|row[ _]?id|kar)$",
     nm, perl = TRUE
   )]
   vars <- setdiff(nm, unique(c(excl, excl_fuzzy, group_var)))
@@ -86,11 +86,29 @@
 }
 
 .competing_baseline_display_name <- function(v) {
+  v <- as.character(v %||% "")[1L]
+  pretty <- c(
+    Troponint = "Troponin T",
+    MonocyteCount = "Monocyte Count",
+    NeutrophilPercent = "Neutrophil Percent",
+    LymphocytePercent = "Lymphocyte Percent",
+    MonocytePercent = "Monocyte Percent",
+    EosinophilPercent = "Eosinophil Percent",
+    RDWSD = "RDW-SD",
+    CalciumTotal = "Total Calcium",
+    AnionGap = "Anion Gap",
+    TotalCo2 = "Total CO2"
+  )
+  if (v %in% names(pretty)) return(unname(pretty[[v]]))
+  if (exists("pipeline_var_display_name", mode = "function")) {
+    lab <- tryCatch(pipeline_var_display_name(v), error = function(e) NULL)
+    if (!is.null(lab) && nzchar(lab) && !identical(lab, v)) return(as.character(lab)[1L])
+  }
   if (exists("pipeline_display_label", mode = "function")) {
     lab <- tryCatch(pipeline_display_label(v), error = function(e) NULL)
     if (!is.null(lab) && nzchar(lab)) return(as.character(lab)[1L])
   }
-  gsub("_", " ", as.character(v)[1L])
+  gsub("_", " ", v, fixed = TRUE)
 }
 
 .competing_baseline_var_label <- function(v, x = NULL) {
@@ -125,7 +143,69 @@
 
 .competing_baseline_fmt_n_pct <- function(n, denom) {
   pct <- if (denom > 0) 100 * n / denom else NA_real_
-  sprintf("%d (%.1f)", as.integer(n), pct)
+  n_lab <- if (exists("pub_format_int", mode = "function")) {
+    pub_format_int(as.integer(n))
+  } else {
+    format(as.integer(n), big.mark = ",", scientific = FALSE, trim = TRUE)
+  }
+  sprintf("%s (%.1f)", n_lab, pct)
+}
+
+#' Table 1/3 脚注：Overall mortality 与 CIF 死亡事件不是同一计数窗
+.competing_baseline_mortality_footnote <- function(data, group_var, bl = list()) {
+  if (is.null(data) || !nrow(data) || !nzchar(group_var) || !group_var %in% names(data)) {
+    return("")
+  }
+  d <- data[!is.na(data[[group_var]]), , drop = FALSE]
+  n_all <- nrow(d)
+  n_dn <- if ("DN" %in% names(d)) {
+    sum(as.integer(d$DN) == 1L, na.rm = TRUE)
+  } else {
+    NA_integer_
+  }
+  event_col <- as.character(bl$event_type_col %||% "competing_status_28d")[1L]
+  death_code <- as.integer(bl$death_cause %||% 2L)[1L]
+  primary_lbl <- as.character(bl$primary_event_label %||% "the primary event")[1L]
+  horizon <- as.integer(bl$cif_horizon %||% bl$followup_days %||% 28L)[1L]
+  n_cif <- if (event_col %in% names(d)) {
+    sum(as.integer(d[[event_col]]) == death_code, na.rm = TRUE)
+  } else {
+    NA_integer_
+  }
+  n_fmt <- function(x) {
+    if (!is.finite(x)) return("NA")
+    if (exists("pub_format_int", mode = "function")) pub_format_int(as.integer(x)) else {
+      format(as.integer(x), big.mark = ",", scientific = FALSE, trim = TRUE)
+    }
+  }
+  paste0(
+    "Overall mortality counts deaths recorded during follow-up",
+    if (is.finite(n_dn)) paste0(" (n = ", n_fmt(n_dn), " of ", n_fmt(n_all), ")") else "",
+    ". This includes deaths after ", primary_lbl, ". ",
+    "Figure 4/8 CIF events count death before ", primary_lbl, " within ", horizon,
+    " days, with ", primary_lbl, " treated as a competing event",
+    if (is.finite(n_cif)) paste0(" (events sum to ", n_fmt(n_cif), ")") else "",
+    ". The two death counts are therefore not interchangeable."
+  )
+}
+
+.competing_baseline_append_xlsx_footnote <- function(path, note) {
+  path <- as.character(path %||% "")[1L]
+  note <- as.character(note %||% "")[1L]
+  if (!nzchar(path) || !file.exists(path) || !nzchar(note)) return(invisible(FALSE))
+  if (!requireNamespace("openxlsx", quietly = TRUE)) return(invisible(FALSE))
+  wb <- openxlsx::loadWorkbook(path)
+  sh <- names(wb)[1L]
+  nr <- openxlsx::getSheetNames(path)
+  # 读已用行：用 data_only 等价的 read.xlsx
+  cur <- tryCatch(openxlsx::read.xlsx(path, colNames = FALSE), error = function(e) NULL)
+  next_row <- if (is.data.frame(cur)) nrow(cur) + 2L else 3L
+  openxlsx::writeData(wb, sh, note, startRow = next_row, colNames = FALSE)
+  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+  if (exists(".competing_xlsx_fix_drawings", mode = "function")) {
+    try(.competing_xlsx_fix_drawings(path), silent = TRUE)
+  }
+  invisible(TRUE)
 }
 
 .competing_baseline_fmt_median_iqr <- function(xx) {
@@ -153,10 +233,17 @@
 .competing_baseline_group_headers <- function(data, group_var, index_var = NULL) {
   g <- factor(data[[group_var]])
   levels_g <- levels(g)
-  # 轨迹：Lai Table3 = T1 (N = 167) | T2 | T3
+  # 轨迹列头用类名（Decreasing/Stable/Increasing），与 Table 4–6 / 图一致；
+  # 仅当水平本身已是 T1/T2/T3 时才保留 T 标签。
   if (grepl("trajectory", group_var, ignore.case = TRUE)) {
     hdr <- vapply(levels_g, function(lv) {
-      tlab <- .competing_baseline_traj_t_label(lv, levels_g)
+      named <- as.character(lv)[1L]
+      tlab <- if (named %in% c("T1", "T2", "T3", "T4") ||
+                    grepl("^T[0-9]+$", named)) {
+        .competing_baseline_traj_t_label(named, levels_g)
+      } else {
+        named
+      }
       n <- sum(g == lv, na.rm = TRUE)
       n_lab <- if (exists("pub_format_int", mode = "function")) {
         pub_format_int(n)
@@ -282,9 +369,12 @@
         base <- .competing_baseline_display_name(v)
         if (tolower(pos) %in% c("yes", "1", "true", "positive", "present")) {
           row_lab <- paste0(base, ", n (%)")
-        } else {
+        } else if (tolower(pos) %in% c("female", "male")) {
           # Female 等：用水平名本身
           row_lab <- paste0(pos, ", n (%)")
+        } else {
+          # Other / Unknown 等残留水平必须带母变量名，避免与 Race/Marital 的 Other 撞名
+          row_lab <- paste0(base, " = ", pos, ", n (%)")
         }
         cell_g <- vapply(levels_g, function(lv) {
           xx <- xf[data[[group_var]] == lv]
@@ -330,10 +420,15 @@
     }
   }
 
+  n_fmt <- function(x) {
+    if (exists("pub_format_int", mode = "function")) pub_format_int(x) else {
+      format(as.integer(x), big.mark = ",", scientific = FALSE, trim = TRUE)
+    }
+  }
   n_row <- c(
     variable = "Number of patients",
-    Total = as.character(n_total),
-    setNames(as.character(n_by), levels_g),
+    Total = n_fmt(n_total),
+    setNames(vapply(n_by, n_fmt, character(1)), levels_g),
     p = ""
   )
   tab <- as.data.frame(rbind(n_row, do.call(rbind, rows)), stringsAsFactors = FALSE)
@@ -371,6 +466,9 @@ block_competing_baseline_quartile <- function(ctx, ...) {
   } else if (requireNamespace("openxlsx", quietly = TRUE)) {
     openxlsx::write.xlsx(tab, dest, overwrite = TRUE)
   }
+  .competing_baseline_append_xlsx_footnote(
+    dest, .competing_baseline_mortality_footnote(data, group_var, bl)
+  )
   ctx$results$competing_baseline_quartile <- list(table = tab, vars = vars)
   cli::cli_alert_success("Table1 完成: {length(vars)} 变量 × {group_var}")
   ctx

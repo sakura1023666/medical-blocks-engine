@@ -1,0 +1,23 @@
+---
+description: 用户说跑项目/全流程时必须走 full-project-flow，禁止只跑分析就宣称完成
+alwaysApply: true
+---
+
+# 课题全流程挂接
+
+用户说 **全流程 / 全流程skill / 我要跑某某项目 / 跑完全部流程 / 出所有结果** 时，立刻读取并执行：
+
+`.cursor/skills/full-project-flow/SKILL.md`
+
+顺序不可跳：跑代码 → summary_results + prune failed + **自动联网 PubMed 查重并删未过** → 133 QC → 34 wx04 → P0 回 133 修并复审至 P0=0 → 中期 → 34 报告 2B + 3–14。
+全流程默认不停：查重后不等人确认。
+
+- 分析与修分析 P0：133（`/mnt/g/02block_result/...`）
+- wx04 审阅与写报告：34
+- 未指定客户名：第 12 步包进 Pre_made 五层目录
+- 开题须有案例 PDF；交付≠发送
+- 禁止本会话自审或 Flash 文本包冒充 wx04
+- 账号只读 `.secrets/lab_servers.env`，禁止把密码写进回复
+
+用户当次说「只要分析 / 不要报告 / 不要中期」才截断对应段，并在回复里声明。
+config 尚未写好时，先走 `pipeline-foundation`，确认后再回本全流程。

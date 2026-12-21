@@ -213,17 +213,23 @@ config <- list(
 
     pub = list(
       delivery_root = NULL,
+      # 连续协变量在前；wave-1 暴露指标由发表表放到最下方
       table1_cont = c("Age", "BMI", "MAP", "SBP", "DBP",
                       "SII_w1", "NLR_w1", "PLR_w1"),
       table1_cat = c("Primiparity", "Aspirin", "Obesity", "Chronic_HTN",
                      "Pregestational_DM", "CKD_history", "Autoimmune",
-                     "Multiple_gestation", "IVF", "Group_ABC"),
+                     "Multiple_gestation", "IVF"),
       table1_labels = c(
         Age = "Age, years",
         Primiparity = "Primiparity",
         Aspirin = "Low-dose aspirin",
         Aspirin_adherence = "Aspirin adherence",
-        BMI = "BMI, kg/m2",
+        BMI = "BMI, kg/m\u00b2",
+        SII_w1 = "SII, wave 1",
+        NLR_w1 = "NLR, wave 1",
+        PLR_w1 = "PLR, wave 1",
+        SBP = "SBP, mmHg",
+        DBP = "DBP, mmHg",
         Obesity = "Obesity",
         Chronic_HTN = "Chronic hypertension",
         Pregestational_DM = "Pregestational diabetes",
@@ -235,6 +241,8 @@ config <- list(
         Group_ABC = "Enrollment group"
       ),
       fig3_lock_note = TRUE,
+      # 结局时间 = 孕周；Fig4 横轴用原始孕周，不用检查波次拉伸
+      km_time_scale = "raw",
       # 三锚包均为正式筛选；不再把某一对标成 Exploratory
       exploratory_index_note = FALSE,
       # 交付编号强制对齐 Liu 2026 Fig1–5 / Table1–3 / ST1–8（非引擎旧 Fig2=KM 编号）
@@ -273,9 +281,11 @@ config <- list(
     app_token = Sys.getenv("FEISHU_WORKPLAN_APP_TOKEN", "RBjfb2iwmamW14s4WhKcS7kwnie")
   ),
 
-  pub_digits = list(est = 3L, p = 3L, desc = 3L, cutoff = 3L,
-                    int_big_mark = TRUE, desc_trim = TRUE, p_style = "fixed"),
-  pub_figures = list(export_png = FALSE, export_tiff = FALSE, require_vector_pdf = TRUE)
+  # 小数位对齐对标联合轨迹文献：HR/CI 2 位；描述 2 位保留尾零；P 固定 3 位
+  pub_digits = list(est = 2L, p = 3L, desc = 2L, cutoff = 3L,
+                    int_big_mark = TRUE, desc_trim = FALSE, p_style = "fixed"),
+  pub_figures = list(export_png = FALSE, export_tiff = FALSE, require_vector_pdf = TRUE,
+                     max_edge_in = 17, dual_forest_max_edge_in = 22)
 )
 
 pipeline_shared <- list(

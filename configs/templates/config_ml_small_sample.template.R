@@ -5,13 +5,13 @@
 #
 #  outcome_kind : "prognosis"（Cox/院内死亡）| "incidence"（发病 logistic）
 #  feature_mode : "single_index"（一个复合指标，走 ml_dual_batch 引擎）
-#               | "all_vars"（全连续变量池 → VIF → 共识特征，独立 step 链）
+#               | "all_vars"（全连续变量池 → 方法块串接；禁止课题编号脚本）
 #
 #  引擎批量（单指标）:
 #    Rscript run/ml/run_ml_dual_batch.R --config "<study>/config.R"
 #
-#  后处理 Table 4/5 + Figure 4（两种模式共用）:
-#    Rscript run/ml/run_ml_small_sample_pub.R --config "<study>/config.R"
+#  后处理宽表 + 2×4 + 补充表（两种模式共用）:
+#    Rscript run/ml_small_sample/rebuild_pub_from_probs.R --config "<study>/config.R"
 ###############################################################################
 
 .study_root <- "//192.168.68.133/02block_result/{disease_code}_{disease}/small_sample_{PMID}"

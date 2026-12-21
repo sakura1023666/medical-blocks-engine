@@ -43,12 +43,27 @@ source("R/utils.R")
 proj <- .get("--proj", "/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
 if (!dir.exists(proj)) proj <- "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177"
 ix <- .get("--index", "WPR")
-ng <- as.integer(.get("--ng", "4"))
 mode <- tolower(.get("--mode", "allcause28"))
 lm_days <- as.integer(.get("--landmark", "14"))
 cycle_plot <- 28L
 
 ix_root <- file.path(proj, paste0("by_index/\u3010success\u3011", ix))
+# 默认跟主文 optimal_ng（单库 FIB4=2；COPD WPR=4）；CLI --ng 可覆盖
+.ng_cli <- .get("--ng", "")
+.opt_ng_cands <- c(
+  file.path(ix_root, "mimic/Tables/Summary", paste0("optimal_ng_", ix, ".txt")),
+  file.path(ix_root, "mimic/step14_trajectory_jlcm/Tables/Summary", paste0("optimal_ng_", ix, ".txt"))
+)
+.opt_hit <- .opt_ng_cands[file.exists(.opt_ng_cands)][1L]
+.ng_from_opt <- if (!is.na(.opt_hit) && nzchar(.opt_hit)) {
+  .ln <- trimws(readLines(.opt_hit, warn = FALSE))
+  .ln <- .ln[nzchar(.ln) & !grepl("^\\s*#", .ln)]
+  suppressWarnings(as.integer(.ln[[1L]]))
+} else NA_integer_
+ng <- if (nzchar(.ng_cli)) as.integer(.ng_cli) else if (!is.na(.ng_from_opt)) .ng_from_opt else 4L
+cli::cli_alert_info(
+  "S4 ng={ng} (cli={nzchar(.ng_cli)}; optimal={if (is.na(.opt_hit)) 'NA' else basename(.opt_hit)})"
+)
 mod_path <- file.path(ix_root, "mimic/step14_trajectory_jlcm/Data", paste0("D01_jlcm_", ix, "_models.RData"))
 stopifnot(file.exists(mod_path))
 
@@ -63,15 +78,66 @@ cols <- c(
   "Class 1" = "#E69F00", "Class 2" = "#0072B2", "Class 3" = "#009E73",
   "Class 4" = "#D55E00", "Class 5" = "#CC79A7", "Class 6" = "#56B4E9"
 )
+# 优先用主文 Jointlcmm survival 公式协变量（保证 B 维可 warm-start）
+.cov_from_pri <- character(0)
+.surv_fml <- tryCatch({
+  sf <- m_pri$call$survival
+  if (inherits(sf, "formula")) sf else stats::as.formula(sf)
+}, error = function(e) NULL)
+if (!is.null(.surv_fml)) {
+  .av <- setdiff(all.vars(.surv_fml), c("surv_time", "surv_event", "Surv"))
+  .cov_from_pri <- as.character(.av[nzchar(as.character(.av))])
+}
+.m2_cands <- c(
+  file.path(ix_root, "mimic/Tables/Summary", sprintf("FinalCovariates_Model2_%s_mimic.txt", ix)),
+  file.path(ix_root, "mimic/step13_multicollinearity_final/Tables/Summary",
+            sprintf("FinalCovariates_Model2_%s_mimic.txt", ix))
+)
+.m2_hit <- .m2_cands[file.exists(.m2_cands)][1L]
+.cov_from_m2 <- character(0)
+if (!is.na(.m2_hit) && nzchar(.m2_hit)) {
+  .ln <- trimws(readLines(.m2_hit, warn = FALSE))
+  .ln <- .ln[nzchar(.ln) & !grepl("^#", .ln)]
+  .cov_from_m2 <- unique(unlist(strsplit(paste(.ln, collapse = ","), "[,;[:space:]]+")))
+  .cov_from_m2 <- .cov_from_m2[nzchar(.cov_from_m2)]
+}
 cov_lock <- intersect(
-  c("CHARLSON", "Age", "RDW", "NeutrophilCount"),
+  c(.cov_from_pri, .cov_from_m2, "CHARLSON", "Age", "RDW", "NeutrophilCount", "Neutrophil_Count"),
   names(md0)
 )
+# 若主文有 survival 协变量，严格跟主文（避免 B 维不匹配）
+if (length(.cov_from_pri)) {
+  cov_lock <- intersect(.cov_from_pri, names(md0))
+}
+if (!length(cov_lock)) {
+  cov_lock <- intersect(c("Age", "RDW", "WBC"), names(md0))
+}
+cli::cli_alert_info("S4 cov_lock: {paste(cov_lock, collapse = ', ')}")
 
 # ── 构建敏感性生存结局 ──────────────────────────────────────────────────────
 .build_allcause28 <- function(md) {
-  copd_path <- file.path(proj, "data/mimic/COPD-预后(1).csv")
-  if (!file.exists(copd_path)) stop("缺 ", copd_path)
+  surv_cli <- .get("--surv-csv", "")
+  surv_cands <- c(
+    if (nzchar(surv_cli)) surv_cli else NULL,
+    file.path(proj, "data/mimic/COPD-预后(1).csv"),
+    file.path(proj, "data/mimic/mimic预后数据-all.csv"),
+    file.path(proj, "data/mimic/D01_AP_MIMIC_surv28.csv"),
+    list.files(file.path(proj, "data/mimic"), pattern = "预后|surv|survival",
+               full.names = TRUE, ignore.case = TRUE)
+  )
+  surv_cands <- unique(as.character(surv_cands[nzchar(as.character(surv_cands))]))
+  surv_cands <- surv_cands[file.exists(surv_cands)]
+  if (!length(surv_cands)) stop("缺生存/预后 CSV（dead_time / icu_intime）于 data/mimic/")
+  # 优先含 dead_time 的表
+  copd_path <- surv_cands[[1L]]
+  for (p in surv_cands) {
+    hdr <- names(data.table::fread(p, nrows = 0L))
+    if (all(c("dead_time", "icu_intime") %in% hdr)) {
+      copd_path <- p
+      break
+    }
+  }
+  cli::cli_alert_info("S4 allcause CSV: {basename(copd_path)}")
   dt <- unique(data.table::fread(copd_path), by = "subject_id")
   fmt_dt <- "%d/%m/%Y %H:%M:%S"
   dt[, icu_in := as.POSIXct(icu_intime, format = fmt_dt, tz = "UTC")]
@@ -86,6 +152,13 @@ cov_lock <- intersect(
   dt[, t_ac := data.table::fifelse(
     death_28d_ac == 1L, pmax(0.01, pmin(28, days_to_dead)), 28
   )]
+  if (!"death_within_hosp_28days" %in% names(dt)) {
+    if ("survival_28d" %in% names(dt)) {
+      dt[, death_within_hosp_28days := as.integer(survival_28d == 1L)]
+    } else {
+      dt[, death_within_hosp_28days := NA_integer_]
+    }
+  }
   map <- dt[, .(
     subject_id = as.character(subject_id),
     surv_event_ac = death_28d_ac,

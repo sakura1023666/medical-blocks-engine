@@ -210,12 +210,14 @@ config <- list(
   ),
 
   trajectory_plot_jlcm = list(
-    index_vars = .ap_index_vars, use_optimal_class_ng = TRUE, cycle = 28L, pause_enable = FALSE
+    index_vars = .ap_index_vars, use_optimal_class_ng = TRUE, cycle = 28L,
+    pause_enable = FALSE, skip_class_swap = TRUE
   ),
-  trajectory_km_class = list(index_vars = .ap_index_vars),
+  trajectory_km_class = list(index_vars = .ap_index_vars, skip_class_swap = TRUE),
   trajectory_dynpred = list(
     index_vars = .ap_index_vars, cycle = 28L,
     pred_scale = "mortality",
+    skip_class_swap = TRUE,
     jlcm = list(prefer_ng = NULL, assessment_times = c(3, 5, 7, 12), ndraws = 200L)
   ),
   trajectory_dynpred_individual = list(index_vars = .ap_index_vars, jlcm_ng = NULL),
@@ -266,7 +268,7 @@ config <- list(
     export_formats = TRUE,
     fix_tables = TRUE,
     delivery_finalize = TRUE,
-    midterm_client = "\u6545\u5899",
+    midterm_client = "\u827e", # 艾（用户 2026-12-21）
     midterm_no_date = TRUE,
     pub_digits = list(
       est = 2L, p = 3L, desc = 2L, cutoff = 3L,

@@ -1,0 +1,54 @@
+# 小样本问卷 ML 发表复用铁律（全项目）
+
+本对话（问卷量表 × 连续暴露 × TabPFN 小样本 ML）沉淀的引擎改动，**新课题直接走方法块**。禁止再在课题 `analysis_code/`、`work/`、`/tmp`、G 盘编号脚本里堆方法。
+
+## 已进引擎（勿课题私改绕过）
+
+| 能力 | 入口 |
+|---|---|
+| 条目 clip + 分量表均值 + plus−minus 合成（如自主−控制） | `Blocks/02_data_clean/03block_psychometrics_scale_score.R` |
+| IPAQ 短表文本 → 活动天数 | `Blocks/02_data_clean/08block_ipaq_activity_days.R` |
+| 连续量表切点 → 0/1 结局 | `Blocks/02_data_clean/07block_binary_outcome_cutoff.R` |
+| CFA 拟合比较 + Cronbach α | `Blocks/62_sem/09block_sem_cfa_cronbach.R` |
+| 连续结局线性关联 + VIF | `Blocks/07_multivariate/06block_multivariate_linear_continuous.R` |
+| 连续结局中介 bootstrap；ACME NS 不画路径图 | `Blocks/20_mediation/21block_mediation_linear_bootstrap.R` |
+| 关联层预声明敏感性 | `Blocks/36_sensitivity/06block_sensitivity_association_scenarios.R` |
+| 锁定 train/val ID，禁止重抽 | `Blocks/21_train_validation/02block_train_validation_locked_split.R` |
+| Boruta ∩ Treebag + 双面板图 | `Blocks/19_feature_selection/12block_feature_selection_boruta_treebag_consensus.R` |
+| Python 5×10 CV + hold-out（含 TabPFN） | `Blocks/22_ml_models/29block_ml_small_sample_python_cv.R` → `python/ml_small_sample_train.py` |
+| 宽表 + 2×4 图 | `Blocks/23_ml_performance/03block_ml_small_sample_pub.R` |
+| Log-Loss / NRI / 超参 + **真 DeLong** | `Blocks/24_ml_supplementary/02block_ml_small_sample_supp.R` → `R/ml_small_sample_delong.R` |
+| 主模型 SHAP（Times；TabPFN 不用 RF TreeSHAP） | `Blocks/17_shap/03block_shap_primary_kernel.R` |
+| 连续暴露亚组 OR 森林；稀疏/分离层 **NE**；ggplot 稀疏刻度 | `Blocks/18_subgroup/17block_subgroup_continuous_or_forest.R` |
+| 终末连续特征 RCS：默认 **log10(OR)**，4 knots，面板自适应 | `Blocks/15_rcs/08block_rcs_ml_feature_panel.R` |
+| LPA 拟合 + 标准化剖面（曲线数必须 = K） | `Blocks/83_latent_profile/01` + `03` |
+| Fig1 CONSORT | `R/attrition_log.R` |
+| 发表模型集 / 主模型 | `R/ml_small_sample_modelset.R` |
+| 发表收口 | `R/ml_small_sample_pub_finalize.R` |
+
+复用地图：`docs/reuse/2026-12-21-ml-small-sample-psychometrics-pub-reuse-map.md`
+
+## 铁律
+
+1. **方法进方法夹**：按 `block_by_method_not_routine`。禁止病种前缀块名；禁止新建 `Blocks/86_*` 套路堆。
+2. **条目越界先 clip 再计分**：Likert 合法区间写进 `item_clip_*`；clip 后必须重算分量表与合成暴露，再锁定划分重训。
+3. **划分只认锁定 ID**：复现用 `train_validation_locked_split` + `split_ids.csv`。
+4. **DeLong 必须是 DeLong**：走 `pROC::roc.test(method="delong")`。禁止 bootstrap AUC 差的经验 P 写成 DeLong。
+5. **SHAP = 主模型**：主模型 TabPFN 时禁止 RF TreeSHAP；matplotlib sans/mathtext 不得回落 DejaVu。
+6. **RCS 纵轴 log10(OR)**：禁止概率轴或硬截断造成平顶；图上须有 P for overall / P for nonlinear。
+7. **亚组森林**：OR 3 位；刻度 0.5/1/2/4；稀疏层 `NE`。禁止 `0.00 (1e-07–…)` 与 0.25 刻度堆叠。
+8. **LPA 图曲线数 = G**：出图后断言 `n_series == K`。
+9. **近亲模型 AUC 相同不是复制错误**：先对概率与排序（如 TabPFN vs TabPFNv2）。
+10. **改模型集后必须重出中期**，叙述跟新主模型。
+11. **交付默认 PDF-only**；白名单外文件 prune。
+12. **临时目录用完即删**。
+13. **训练入口唯一**：`python/ml_small_sample_train.py`。
+
+## 反例（禁止）
+
+- 课题目录 `16_drop_rf_tabpfnv2_rebuild.py` / `05b_fig7_shap_windows.py` 当长期方案
+- DeLong 表脚注写 bootstrap P for ΔAUC
+- 主模型 TabPFN，SHAP 仍解释 RF
+- Fig2 RCS 概率轴把曲线压成平顶
+- forestploter 刻度 0.25 堆叠后不改 ggplot 稀疏刻度
+- 同一课题并列多套客户包

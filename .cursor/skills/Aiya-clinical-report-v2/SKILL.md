@@ -88,7 +88,7 @@ description: >-
 | **10** | 审校版冻结 md | 过线或取历史最佳轮 |
 | **10b** | 全面自检报告 A–G | WARN 须登记；P0 禁放行 |
 | **11.0–11.9** | 交付报告 9 件齐 + delivery-qc | **11.9 零 FAIL** 才写 `11 \| 出厂9件齐(进12步)` |
-| **12.1–12.6** | 客户包：有客户名→`客户名老师-交付-库名/`；**未指定客户名**→34 `Pre_made/{原疾病序号}{疾病}-----{方法}---byindex {指标名}-交付`（见规则 `clinical_delivery_premade_unnamed`） | 对齐母本 + 417 样例结构；开题须有案例 PDF |
+| **12.1–12.6** | 客户包：有客户名→`客户名老师-交付-库名/`；**未指定客户名**→34 `Pre_made/{疾病}/{方法}_{PMID}/by_index/{指标}/交付/`（五层目录，见规则 `clinical_delivery_premade_unnamed`） | 对齐母本 + 417 样例结构；开题须有案例 PDF |
 | **13** | `第13步_客户交付包检查-修改方案.md` | 只列不改 |
 | **14** | `第14步_文字层修复批.md` | 文字层修；图/表/数据级→待确认清单 |
 
@@ -107,7 +107,7 @@ description: >-
 5. **资料02**：`Figure_Legends.txt` + `pdf/` `png/` `tiff/`
 6. **资料03**：全部 `Table *.xlsx` / `Table S*.xlsx`
 7. **资料04**：`参考文献库.nbib`（**正文参考文献库**；条目=英文原题 MEDLINE；条数须覆盖 Intro–Discussion 实际引用）
-8. **资料05**：仅分析用**基线+结局**数据实体，平铺；**禁止** README/说明/EULA 文案/无关 ICD 清单；用户指定 133 `Data/` 基线表+结局时严格照办；PhysioNet 外发限制记《待作者确认清单》
+8. **资料05**：仅分析用**基线+结局**数据实体，平铺；**禁止** README/说明/EULA 文案/无关 ICD 清单；**禁止** `Flowchart_attrition*` 纳排账本；用户指定 133 `Data/` 基线表+结局时严格照办；PhysioNet 外发限制记《待作者确认清单》
 9. **资料06**：**参考案例文献 PDF ≠ 参考文献库**；文件名=文献**英文全题**（可去非法字符），禁止客户中文昵称命名
 10. **资料07**：写作模版 pptx 保留
 11. 交付报告留守：双 md + 第3步检索 + 待确认 + `报告标题.txt`（docx/nbib/Legends 入包后按母本处置）
@@ -160,7 +160,7 @@ description: >-
 - 正文 References &lt;10 篇却称 Intro/Discussion 写完（硬禁；壳式 5 条=定义+库+案例也不合格）
 - 正文 References 只有案例 1 条却称 Intro/Discussion 写完
 - 案例 PDF 命名「某某老师极速交付案例文献.pdf」
-- 资料05 塞 README / 项目说明 / 混放非基线结局
+- 资料05 塞 README / 项目说明 / 混放非基线结局 / 纳排 `Flowchart_attrition*` CSV
 - 11.9 FAIL「已登记」后直接 12
 - 第12步不 md5 校验就删源；或自创目录结构
 - gate PASS / 账本 complete，但 Title Page 未对标 417 或 Fig1 Exclude 重叠仍说可交付

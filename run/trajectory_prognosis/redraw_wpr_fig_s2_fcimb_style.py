@@ -134,8 +134,11 @@ def _panel(ax, df: pd.DataFrame, *, letter: str, title_note: str = "") -> None:
             fontfamily="serif",
         )
 
-    ax.set_xlim(0.5, 14.5)
-    ax.set_xticks(list(range(1, 15)))
+    # 只画可估 landmark。未补点时 Day 1–2 的 ns(df=2) dynpred 不可估，横轴从首个可估日起。
+    x_min = int(np.nanmin(x)) if len(x) else 1
+    x_max = int(np.nanmax(x)) if len(x) else 14
+    ax.set_xlim(x_min - 0.5, x_max + 0.5)
+    ax.set_xticks(list(range(x_min, x_max + 1)))
     ax.set_ylim(0.4, 1.0)
     ax.set_yticks([0.4, 0.6, 0.8, 1.0])
     ax.set_ylabel("Time-dependent AUC", fontweight="bold", fontsize=11, fontfamily="serif")
@@ -172,14 +175,32 @@ def _panel(ax, df: pd.DataFrame, *, letter: str, title_note: str = "") -> None:
         t.set_fontfamily("serif")
 
 
+def _finite_auc(df: pd.DataFrame) -> pd.DataFrame:
+    ok = np.isfinite(df["auc_dyn"].to_numpy(float)) & np.isfinite(df["auc_weib"].to_numpy(float))
+    return df.loc[ok].reset_index(drop=True)
+
+
 def _row_line(df: pd.DataFrame) -> str:
     bits = []
-    for _, r in df.iterrows():
+    for _, r in _finite_auc(df).iterrows():
         bits.append(
             f"D{int(r['landmark'])}: dyn={r['auc_dyn']:.3f}, "
             f"static={r['auc_weib']:.3f}, p={_fmt_p(float(r['p_auc']))}"
         )
     return "; ".join(bits)
+
+
+def _axis_note(df: pd.DataFrame) -> str:
+    d = _finite_auc(df)
+    if d.empty:
+        return "- X 轴 Days；Y 轴 AUC。"
+    lo, hi = int(d["landmark"].min()), int(d["landmark"].max())
+    if lo > 1:
+        return (
+            f"- X 轴 Days {lo}–{hi}（首个可估 landmark 起画；"
+            f"Day 1–{lo - 1} 在 ns(df=2) 下 dynpred 不可估，未做历史补点）；Y 轴 AUC。"
+        )
+    return f"- X 轴 Days {lo}–{hi}；Y 轴 AUC。"
 
 
 def main() -> None:
@@ -225,10 +246,10 @@ def main() -> None:
         fig.patch.set_facecolor("white")
         _panel(ax, df_m, letter="a")
         fig.tight_layout()
-        panel_b_line = "- **面板 b**：未收获（eICU Weibull dynamic-compare CSV 缺失）"
+        panel_b_line = "- 单库交付：无 eICU 面板。"
         n_b = "NA"
-        data_line = f"- 数据：a←{path_m.name}；b←未收获"
-        db_line = "- 数据库：MIMIC-IV（derivation）；eICU 面板缺 CSV"
+        data_line = f"- 数据：a←{path_m.name}"
+        db_line = "- 数据库：MIMIC-IV（single-database）"
     fig.savefig(OUT_PDF, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
@@ -246,7 +267,7 @@ def main() -> None:
             "",
             f"- **面板 a（MIMIC-IV derivation）**：{_row_line(df_m)}",
             panel_b_line,
-            "- X 轴 Days；Y 轴 AUC。",
+            _axis_note(df_m),
             "",
             "## 分析上下文",
             "",

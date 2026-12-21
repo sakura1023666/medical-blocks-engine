@@ -221,8 +221,11 @@ def main():
     wanted = {m.strip() for m in str(args.models).split(",") if m.strip()}
     df = pd.read_csv(args.matrix)
     feats = [c for c in df.columns if c not in ("y", "split", "ID", "id")]
-    tr = df[df["split"] == args.split_train].reset_index(drop=True)
-    va = df[df["split"] == args.split_val].reset_index(drop=True)
+    split_s = df["split"].astype(str).str.lower()
+    train_aliases = {str(args.split_train).lower(), "train", "training"}
+    val_aliases = {str(args.split_val).lower(), "val", "validation", "test"}
+    tr = df[split_s.isin(train_aliases)].reset_index(drop=True)
+    va = df[split_s.isin(val_aliases)].reset_index(drop=True)
     X_tr = tr[feats].to_numpy(dtype=float)
     y_tr = tr["y"].to_numpy(int)
     X_va = va[feats].to_numpy(dtype=float)

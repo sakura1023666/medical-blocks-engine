@@ -1,0 +1,63 @@
+{
+  "report_name": "环境毒物暴露与卒中发病风险：临床流行病学分析与 NLRP3 多模块生信综合验证报告.docx",
+  "title": "Environmental toxicant mixtures and stroke history: population association to molecular candidates",
+  "subtitle": "NHANES 2001–2018 and 2021–2023  ·  mixture models  ·  network pharmacology  ·  bulk and single-cell transcriptomics",
+  "take_home": "Toxicant mixtures were associated with stroke history. NLRP3-positive monocyte and macrophage signalling is a candidate axis. Experimental confirmation is still required.",
+  "design": "cross-sectional",
+  "dataset": "NHANES",
+  "outcome_label": "Stroke history",
+  "one_sentence": "Urinary toxicant mixtures were associated with stroke history in NHANES, and NLRP3 was the only overlapping candidate target.",
+  "background": {
+    "exposure_label": "Urinary biomarkers",
+    "question": "Are toxicant mixtures associated with stroke history?",
+    "topic_a": "Stroke history",
+    "topic_b": "Candidate targets",
+    "population_title": "Population",
+    "population_lines": [
+      "NHANES 2001–2018 and 2021–2023",
+      "3,840 adults",
+      "140 with stroke history"
+    ]
+  },
+  "methods": {
+    "screen_left": "Exposure correlations",
+    "screen_right": "Boruta screening",
+    "assoc_title": "Mixture models",
+    "assoc_models": ["Mixture", "Interactions", "BKMR", "QGC"],
+    "omics_title": "Network and transcriptomic analyses",
+    "omics_panels": ["PPI network", "Human blood", "Mouse brain"]
+  },
+  "results": {
+    "hero_title": "Mixture exposure and stroke history",
+    "weights": [
+      {"name": "PHEMA", "weight": 0.2232},
+      {"name": "MHA 3 4", "weight": 0.1991},
+      {"name": "MHBMA 2", "weight": 0.1778},
+      {"name": "AMC", "weight": 0.1658},
+      {"name": "Napthol 1", "weight": 0.0767},
+      {"name": "PGA", "weight": 0.0764},
+      {"name": "DHBMA", "weight": 0.0415},
+      {"name": "CEMA", "weight": 0.0396}
+    ],
+    "hero_stat": "WQS OR 1.42 (95% CI 1.05–1.93)",
+    "target_title": "NLRP3 as a candidate target",
+    "up_genes": 446,
+    "hub_targets": 27,
+    "venn_left_only": 445,
+    "venn_overlap": 1,
+    "venn_right_only": 26,
+    "expression_note": "NLRP3 up in stroke blood",
+    "log2fc": "0.320",
+    "nlrp3_p": "5.23e-4",
+    "bullets": [
+      "WQS mixture index OR 1.42 (95% CI 1.05–1.93).",
+      "446 upregulated genes and 27 hub targets overlapped only at NLRP3."
+    ]
+  },
+  "forbidden": [
+    "Do not write incidence.",
+    "Do not invent docking scores on the graphical abstract unless space and source values are both shown accurately."
+  ],
+  "design_notes": [],
+  "evidence_boundary": ""
+}

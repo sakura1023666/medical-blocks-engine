@@ -213,8 +213,14 @@ block_tj_sensitivity <- function(ctx, ...) {
       tryCatch(switch(item,
         S0_main = add(item, fit_hr(all_idx, gv, covs_all)),
         S1_exclude_first2y = add(item, fit_hr(which(oc_e == 0 | oc_t >= tw), gv, covs_all)),
-        S3_exclude_DM = add(item, { dm <- colv("dm_d"); fit_hr(which(is.na(dm) | dm == 0), gv, covs_all) }),
-        S4_exclude_HBP = add(item, { hb <- colv("hbp_d"); fit_hr(which(is.na(hb) | hb == 0), gv, covs_all) }),
+        S3_exclude_DM = add(item, {
+          dm_col <- as.character(sens_cfg$exclude_dm_col %||% "dm_d")[1L]
+          dm <- colv(dm_col); fit_hr(which(is.na(dm) | dm == 0), gv, covs_all)
+        }),
+        S4_exclude_HBP = add(item, {
+          hb_col <- as.character(sens_cfg$exclude_hbp_col %||% "hbp_d")[1L]
+          hb <- colv(hb_col); fit_hr(which(is.na(hb) | hb == 0), gv, covs_all)
+        }),
         S5_complete_case = if (length(cc) > 30) add(item, fit_hr(cc, gv, covs_all, use_cc = TRUE)) else NULL,
         S6_exclude_glucose_lipid_med = add(item, {
           cm <- colv("chol_med_w3"); dm2 <- colv("dmmed"); in2 <- colv("insulin")

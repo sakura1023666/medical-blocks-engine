@@ -119,7 +119,12 @@
     for (lv in lvls) {
       sub <- data[as.character(data[[sg_use]]) == as.character(lv) & !is.na(data[[exp_var]]), , drop = FALSE]
       if (nrow(sub) < min_n) next
-      n_lab <- sprintf("%d(%.1f)", nrow(sub), 100 * nrow(sub) / max(1, n_total))
+      n_fmt <- if (exists("pub_format_int", mode = "function")) {
+        pub_format_int(nrow(sub))
+      } else {
+        format(nrow(sub), big.mark = ",", scientific = FALSE, trim = TRUE)
+      }
+      n_lab <- sprintf("%s (%.1f)", n_fmt, 100 * nrow(sub) / max(1, n_total))
       for (cause_nm in names(causes)) {
         cause <- causes[[cause_nm]]
         sub$evt <- as.integer(sub[[event_col]] == cause)
@@ -176,7 +181,13 @@
           lo <- as.numeric(s$conf.int[i, "lower .95"])
           hi <- as.numeric(s$conf.int[i, "upper .95"])
           ne <- !is.finite(hr) || !is.finite(hi) || abs(hr) > 1e4 || abs(hi) > 1e4
-          hr_ci <- if (ne) "NE" else sprintf("%.2f(%.2f-%.2f)", hr, lo, hi)
+          hr_ci <- if (ne) {
+            "NE"
+          } else if (exists(".competing_supp_fmt_hr_ci", mode = "function")) {
+            .competing_supp_fmt_hr_ci(hr, lo, hi)
+          } else {
+            sprintf("%.2f(%.2f-%.2f)", hr, lo, hi)
+          }
           p_lab <- if (ne) {
             "NE"
           } else if (exists(".competing_supp_fmt_p", mode = "function")) {
@@ -301,19 +312,21 @@ block_competing_supp_tables <- function(ctx, ...) {
     paste0(
       "Model 1: unadjusted; Model 2: %s; Model 3: %s. ",
       "Handle extreme values: excluded participants with %s outside the %.1f–%.1f percentiles ",
-      "(n dropped = %d; analytic No-handle n = %d; Handle n = %d). ",
+      "(n dropped = %d; analytic No-handle n = %s; Handle n = %s). ",
       "Cause-specific Cox = event of interest as failure, competing events censored; ",
       "Competing-risk = Fine-Gray subdistribution (cmprsk::crr). ",
       "Main Fine-Gray/Cox inference uses Rubin pooling when enabled; ",
-      "imputed-dataset sensitivity blocks are omitted when Model 2/3 covariates are complete."
+      "imputed-dataset sensitivity blocks are omitted when Model 2/3 covariates are complete. ",
+      "If Handle and No-handle estimates differ before rounding but would print identically at the default digits, or if rounding would make a confidence interval appear to include 1 while the unrounded interval does not, extra decimal places are shown."
     ),
 
     if (length(cov_h$m2)) paste(.competing_supp_display_label(cov_h$m2), collapse = ", ") else "none",
     if (length(cov_h$m3)) paste(.competing_supp_display_label(cov_h$m3), collapse = ", ") else "none",
     index_var,
     100 * trim_res$p_trim, 100 * (1 - trim_res$p_trim),
-    as.integer(trim_res$n_drop), as.integer(trim_res$n_before),
-    as.integer(trim_res$n_after)
+    as.integer(trim_res$n_drop),
+    if (exists("pub_format_int", mode = "function")) pub_format_int(as.integer(trim_res$n_before)) else as.integer(trim_res$n_before),
+    if (exists("pub_format_int", mode = "function")) pub_format_int(as.integer(trim_res$n_after)) else as.integer(trim_res$n_after)
   )
   cli::cli_alert_info(
     "补充表协变量来源={cov_src}; m2={paste(cov_h$m2, collapse=', ')}; m3={paste(cov_h$m3, collapse=', ')}"
@@ -413,9 +426,13 @@ block_competing_supp_tables <- function(ctx, ...) {
     horizons = horizons, model_ids = 1:3, covs_footnote = footnote
   )
 
-  footnote_fg <- paste0(
+  footnote_fg_s3 <- paste0(
     footnote,
-    " The No-handle Fine-Gray block replicates primary Table 5/6 exposure estimates."
+    " The No-handle Fine-Gray block replicates primary Table 5 exposure estimates."
+  )
+  footnote_fg_s5 <- paste0(
+    footnote,
+    " The No-handle Fine-Gray block replicates primary Table 6 exposure estimates."
   )
   # Supp3：Handle / No-handle extremes（对齐原文 MOESM3–4）；可用 export_extremes_supp_tables=FALSE 关闭
   export_extremes_supp <- !isFALSE((bl$export_extremes_supp_tables %||% TRUE))
@@ -441,7 +458,7 @@ block_competing_supp_tables <- function(ctx, ...) {
         ),
         mi_secs_q
       ),
-      horizons = horizons, model_ids = 1:3, covs_footnote = footnote_fg
+      horizons = horizons, model_ids = 1:3, covs_footnote = footnote_fg_s3
     )
 
     # 旧「Table S4 = Standard Cox extremes」已并入 S2，不再导出；勿删现行 S4（轨迹亚组）
@@ -532,7 +549,7 @@ block_competing_supp_tables <- function(ctx, ...) {
         mi_secs_t_std,
         mi_secs_t
       ),
-      horizons = horizons, model_ids = 1:3, covs_footnote = footnote_fg
+      horizons = horizons, model_ids = 1:3, covs_footnote = footnote_fg_s5
     )
   } else {
     cli::cli_alert_warning("无轨迹变量 {exp_t}，跳过 Table S5（轨迹敏感性）")

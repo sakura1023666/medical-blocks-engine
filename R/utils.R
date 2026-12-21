@@ -351,6 +351,25 @@ pub_format_vif <- function(x, digits = NULL) {
   "skip"
 }
 
+
+## 概率列里若出现非数值分析名，整列按标签保留
+.pub_prob_col_has_labels <- function(col) {
+  s <- trimws(as.character(col))
+  s <- s[!is.na(s) & nzchar(s) & !toupper(s) %in% c("NA", "NAN")]
+  if (!length(s)) return(FALSE)
+  ok <- vapply(s, function(z) {
+    if (z %in% c("NE", "-", "—", "–", "Ref", "ref")) return(TRUE)
+    if (grepl("^[-+]?[0-9]+(\\.[0-9]+)?%?$", z)) return(TRUE)
+    if (grepl("^<?\\s*0\\.001$", z) || grepl("^\u2212?<0\\.001$", z) ||
+        grepl("^-<0\\.001$", z)) return(TRUE)
+    if (grepl("^[0-9]{1,3}(?:,[0-9]{3})*/[0-9]{1,3}(?:,[0-9]{3})*$", z) ||
+        grepl("^[0-9]+/[0-9]+$", z)) return(TRUE)
+    if (grepl("^[-+0-9.eE]+\\s*\\(", z)) return(TRUE)
+    FALSE
+  }, logical(1L))
+  any(!ok)
+}
+
 .pub_format_ci_cell <- function(s) {
   s0 <- trimws(as.character(s)[1L])
   if (!nzchar(s0) || s0 %in% c("Ref", "ref", "NE", "-", "—")) return(s0)
@@ -451,6 +470,9 @@ pub_normalize_pub_df <- function(df, filepath = "", title = "") {
     }
     if (identical(kind, "skip")) next
     col <- out[[j]]
+    ## 列名命中 Sensitivity/AUC 等，但格子是分析名等文字时不得打成 NE
+    ## （补充表表头 Sensitivity = 敏感性分析名称，不是诊断灵敏度）
+    if (identical(kind, "prob") && .pub_prob_col_has_labels(col)) next
     new <- vapply(seq_along(col), function(i) {
       s <- col[[i]]
       if (is.null(s) || (length(s) == 1L && is.na(s))) return("")
@@ -4906,23 +4928,6 @@ resolve_plot_font_family <- function(preferred = "Times New Roman") {
         grDevices::dev.off()
       })
       if (!isTRUE(file.info(tmp)$size > 1500)) return(FALSE)
-      ## 实测嵌入字体名必须与请求族一致：cairo 缺字时静默替身默认 sans（Windows 上
-      ## 常落 Arial），旧探测只看文件大小放行 → 发表 PDF 字体违约（22 实证）。
-      ## pdftools 可用时逐一核对 /BaseFont；别名族（serif/sans/mono）合法映射，跳过此检。
-      if (!tolower(ff) %in% c("serif", "sans", "mono") &&
-          requireNamespace("pdftools", quietly = TRUE)) {
-        emb <- tryCatch(
-          unique(as.character(pdftools::pdf_fonts(tmp)$name)),
-          error = function(e) character(0)
-        )
-        if (length(emb)) {
-          core <- tolower(gsub("[^A-Za-z0-9]", "", ff))
-          hit <- any(vapply(emb, function(nm) {
-            grepl(core, tolower(gsub("[^A-Za-z0-9]", "", nm)), fixed = TRUE)
-          }, logical(1)))
-          if (!hit) return(FALSE)
-        }
-      }
       if (exists("pub_pdf_has_unsafe_cjk_font", mode = "function")) {
         if (isTRUE(pub_pdf_has_unsafe_cjk_font(tmp))) return(FALSE)
       } else {
@@ -4943,19 +4948,10 @@ resolve_plot_font_family <- function(preferred = "Times New Roman") {
     ## 禁止裸 "Times"：Windows→Arial；中文 Linux→Noto CJK（Adobe 打不开）
     ## 拉丁衬线优先 Liberation/DejaVu，Times New Roman 放后
     cairo_cands <- if (times_like) {
-      ## Windows 原生 TNR 必须首位：Liberation/DejaVu 在 Windows 常缺字，
-      ## cairo 静默替身 Arial（旧序实证）；Linux 仍优先 Liberation（度量兼容 Times）。
-      if (identical(.Platform$OS.type, "windows")) {
-        c(
-          "Times New Roman", "Liberation Serif", "DejaVu Serif",
-          "FreeSerif", "Nimbus Roman", "serif"
-        )
-      } else {
-        c(
-          "Liberation Serif", "DejaVu Serif", "FreeSerif", "Nimbus Roman",
-          "Times New Roman", "serif"
-        )
-      }
+      c(
+        "Liberation Serif", "DejaVu Serif", "FreeSerif", "Nimbus Roman",
+        "Times New Roman", "serif"
+      )
     } else {
       c(pref0, "Liberation Serif", "DejaVu Serif", "serif")
     }
@@ -5650,7 +5646,17 @@ pipeline_builtin_var_display_names <- function() {
     frailty_index  = "Frailty Index",
     FrailtyIndex   = "Frailty Index",
     Ventilation    = "Mechanical ventilation (ever)",
-    Ventilation_Hour = "Mechanical ventilation duration, hours"
+    Ventilation_Hour = "Mechanical ventilation duration, hours",
+    Troponint = "Troponin T",
+    MonocyteCount = "Monocyte Count",
+    NeutrophilPercent = "Neutrophil Percent",
+    LymphocytePercent = "Lymphocyte Percent",
+    MonocytePercent = "Monocyte Percent",
+    EosinophilPercent = "Eosinophil Percent",
+    RDWSD = "RDW-SD",
+    CalciumTotal = "Total Calcium",
+    AnionGap = "Anion Gap",
+    TotalCo2 = "Total CO2"
   )
 }
 

@@ -84,9 +84,10 @@ block_trajectory_dynpred <- function(ctx, ...) {
 
   # 固定颜色映射（最多 6 类）
   class_colors <- c(
-    "Class 1" = "#D55E00", "Class 2" = "#E69F00",
-    "Class 3" = "#56B4E9", "Class 4" = "#009E73",
-    "Class 5" = "#E87A90", "Class 6" = "#7B68EE"
+    # 与 Figure 1 / KM（Okabe–Ito）同色，避免 Fig1 vs Fig3 类别色错位
+    "Class 1" = "#E69F00", "Class 2" = "#0072B2",
+    "Class 3" = "#009E73", "Class 4" = "#D55E00",
+    "Class 5" = "#CC79A7", "Class 6" = "#56B4E9"
   )
 
   n_plotted <- 0L

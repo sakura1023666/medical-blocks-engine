@@ -189,6 +189,8 @@ pub_prune_delivery_root <- function(delivery_root,
       unlink(man)
     }
   }
+  pub_delivery_scrub_delivery_raw_data(delivery_root)
+  pub_delivery_scrub_foreign_batch_indices(delivery_root)
   if (!length(move)) {
     if (requireNamespace("cli", quietly = TRUE)) {
       cli::cli_alert_success("交付白名单已干净: {delivery_root}")
@@ -221,6 +223,8 @@ pub_prune_delivery_root <- function(delivery_root,
       "交付修剪: 移出 {length(move)} 项 -> {dest_batch}"
     )
   }
+  pub_delivery_scrub_delivery_raw_data(delivery_root)
+  pub_delivery_scrub_foreign_batch_indices(delivery_root)
   invisible(list(kept = keep, moved = move, archive = dest_batch))
 }
 
@@ -443,8 +447,11 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
       structure(out, status = as.integer(status)[1L])
     }
     if (nzchar(py) && file.exists(py_script)) {
+      est_digits <- Sys.getenv("PUB_EST_DIGITS", unset = "")
+      scrub_args <- c(py_script, "--dir", tab)
+      if (nzchar(est_digits)) scrub_args <- c(scrub_args, "--est-digits", est_digits)
       st <- tryCatch(
-        .py_run(c(py_script, "--dir", tab)),
+        .py_run(scrub_args),
         error = function(e) structure(conditionMessage(e), status = 1L)
       )
       py_res <- list(ok = is.null(attr(st, "status")) || identical(as.integer(attr(st, "status")), 0L),
@@ -543,6 +550,137 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
   ))
 }
 
+#' 原始数据目录禁止出现的纳排账本（Fig1 CSV 不是输入数据）
+#'
+#' `Flowchart_attrition*.csv` 只属于分析 Tables / step 账本，不得进入
+#' 课题 `Data/`、交付 `summary_results/Data/` 或客户包 `资料05-原始数据/`。
+pub_delivery_is_forbidden_raw_data_file <- function(path_or_name) {
+  bn <- basename(as.character(path_or_name %||% "")[1L])
+  if (!nzchar(bn)) return(FALSE)
+  grepl("(?i)flowchart[_-]?attrition", bn, perl = TRUE)
+}
+
+#' 从原始数据目录删除纳排账本（递归）
+#'
+#' @return 被删路径（invisible）
+pub_delivery_scrub_raw_data_dir <- function(data_dir) {
+  data_dir <- as.character(data_dir %||% "")[1L]
+  if (!nzchar(data_dir) || !dir.exists(data_dir)) {
+    return(invisible(character(0)))
+  }
+  hits <- list.files(
+    data_dir, recursive = TRUE, full.names = TRUE,
+    all.files = TRUE, no.. = TRUE, include.dirs = FALSE
+  )
+  if (!length(hits)) return(invisible(character(0)))
+  bad <- hits[vapply(hits, pub_delivery_is_forbidden_raw_data_file, logical(1L))]
+  if (length(bad)) {
+    unlink(bad, force = TRUE)
+    if (requireNamespace("cli", quietly = TRUE)) {
+      cli::cli_alert_info("原始数据已剔除纳排账本 {length(bad)} 件（{data_dir}）")
+    }
+  }
+  invisible(bad)
+}
+
+#' 交付根 Data/ 与 data/ 剔除纳排账本
+pub_delivery_scrub_delivery_raw_data <- function(delivery_root) {
+  delivery_root <- as.character(delivery_root %||% "")[1L]
+  if (!nzchar(delivery_root) || !dir.exists(delivery_root)) {
+    return(invisible(character(0)))
+  }
+  removed <- character(0)
+  for (nm in c("Data", "data")) {
+    dd <- file.path(delivery_root, nm)
+    if (dir.exists(dd)) {
+      removed <- c(removed, pub_delivery_scrub_raw_data_dir(dd))
+    }
+  }
+  invisible(removed)
+}
+
+#' 从交付路径识别单指标目录名（【success】GAR / 【success】GAR/summary_results）
+pub_delivery_success_index_token <- function(delivery_root) {
+  delivery_root <- as.character(delivery_root %||% "")[1L]
+  if (!nzchar(delivery_root)) return(NA_character_)
+  delivery_root <- normalizePath(delivery_root, winslash = "/", mustWork = FALSE)
+  cands <- c(basename(delivery_root), basename(dirname(delivery_root)))
+  for (nm in cands) {
+    m <- regmatches(nm, regexec("^\u3010(?:success|failed)\u3011(.+)$", nm, perl = TRUE))[[1L]]
+    if (length(m) >= 2L && nzchar(m[[2L]])) return(m[[2L]])
+  }
+  NA_character_
+}
+
+.pub_delivery_escape_regex <- function(x) {
+  gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x, perl = TRUE)
+}
+
+#' 单指标交付 Data/index_* 只留本指标文件
+#'
+#' 批量课题 `data/*/index_28d/` 会放全部指数。整树拷进
+#' `【success】GAR/Data` 会让客户目录出现 AC、TyG 等无关 RData。
+#' 仅当交付路径能识别指标名，且目标文件确实存在时才动手。
+pub_delivery_scrub_foreign_batch_indices <- function(delivery_root,
+                                                     archive = TRUE) {
+  delivery_root <- as.character(delivery_root %||% "")[1L]
+  if (!nzchar(delivery_root) || !dir.exists(delivery_root)) {
+    return(invisible(character(0)))
+  }
+  token <- pub_delivery_success_index_token(delivery_root)
+  if (!nzchar(token) || is.na(token)) return(invisible(character(0)))
+  keep_re <- paste0("^12_", .pub_delivery_escape_regex(token), "\\.RData$")
+  moved <- character(0)
+  dest_root <- NULL
+  for (nm in c("Data", "data")) {
+    dd <- file.path(delivery_root, nm)
+    if (!dir.exists(dd)) next
+    all_dirs <- list.dirs(dd, recursive = TRUE, full.names = TRUE)
+    idx_dirs <- all_dirs[grepl("^index(_[0-9]+d)?$", basename(all_dirs), perl = TRUE)]
+    for (idir in idx_dirs) {
+      if (!dir.exists(idir)) next
+      files <- list.files(idir, pattern = "^12_.*\\.RData$", full.names = TRUE)
+      if (length(files) < 2L) next
+      keep <- grepl(keep_re, basename(files), ignore.case = TRUE, perl = TRUE)
+      if (!any(keep)) next
+      foreign <- files[!keep]
+      if (!length(foreign)) next
+      if (isTRUE(archive)) {
+        if (is.null(dest_root)) {
+          arch <- if (exists("pub_delivery_archive_dir", mode = "function")) {
+            pub_delivery_archive_dir(delivery_root)
+          } else {
+            paste0(delivery_root, "_delivery_workspace")
+          }
+          dest_root <- file.path(
+            arch,
+            paste0(format(Sys.time(), "%Y%m%d_%H%M%S"), "_foreign_index")
+          )
+          dir.create(dest_root, recursive = TRUE, showWarnings = FALSE)
+        }
+        rel <- substring(foreign, nchar(delivery_root) + 2L)
+        for (i in seq_along(foreign)) {
+          to <- file.path(dest_root, rel[[i]])
+          dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+          if (!file.rename(foreign[[i]], to)) {
+            ok <- file.copy(foreign[[i]], to, overwrite = TRUE)
+            if (isTRUE(ok)) unlink(foreign[[i]])
+          }
+        }
+      } else {
+        unlink(foreign, force = TRUE)
+      }
+      moved <- c(moved, foreign)
+    }
+  }
+  if (length(moved) && requireNamespace("cli", quietly = TRUE)) {
+    cli::cli_alert_info(
+      "交付 Data/ 已移出非本指标指数文件 {length(moved)} 件（保留 {token}）"
+    )
+  }
+  invisible(moved)
+}
+
 #' 把课题原始 Data/ 与 项目信息.md 同步进交付根（全项目默认）
 #'
 #' @param delivery_root summary_results 路径
@@ -585,10 +723,16 @@ pub_delivery_ensure_project_assets <- function(delivery_root, project_root = NUL
       dir.create(dst, recursive = TRUE, showWarnings = FALSE)
       # 增量同步：复制文件树
       ok <- tryCatch({
-        file.copy(list.files(src_data, full.names = TRUE, all.files = TRUE, no.. = TRUE),
-                  dst, recursive = TRUE, overwrite = TRUE)
+        src_items <- list.files(src_data, full.names = TRUE, all.files = TRUE, no.. = TRUE)
+        src_items <- src_items[!vapply(src_items, pub_delivery_is_forbidden_raw_data_file, logical(1L))]
+        if (length(src_items)) {
+          file.copy(src_items, dst, recursive = TRUE, overwrite = TRUE)
+        }
         TRUE
       }, error = function(e) FALSE)
+      ## 纳排账本不得留在交付 Data/（即便旧稿或课题 Data 误放入）
+      pub_delivery_scrub_raw_data_dir(dst)
+      pub_delivery_scrub_foreign_batch_indices(delivery_root)
       data_n <- length(list.files(dst, recursive = TRUE, all.files = TRUE, no.. = TRUE))
       data_ok <- isTRUE(ok) && data_n > 0L
       if (requireNamespace("cli", quietly = TRUE)) {

@@ -16,14 +16,19 @@ setwd(root)
 Sys.setenv(BLOCK_REPO_ROOT = root)
 
 source(file.path(root, "R/tj_liu2026_delivery_align.R"))
+source(file.path(root, "R/tj_joint_pe_delivery_finalize.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 only <- NULL
+tables_only <- FALSE
 i <- 1L
 while (i <= length(args)) {
   if (args[[i]] == "--only-unit" && i < length(args)) {
     only <- trimws(strsplit(args[[i + 1L]], ",", fixed = TRUE)[[1L]])
     i <- i + 2L
+  } else if (args[[i]] == "--tables-only") {
+    tables_only <- TRUE
+    i <- i + 1L
   } else i <- i + 1L
 }
 
@@ -51,6 +56,24 @@ for (u in units) {
       next
     }
   }
+  if (isTRUE(tables_only)) {
+    cli::cli_h2("只重算交付表: {basename(d)}")
+    source(file.path(root, "R/tj_pe_pub_tables.R"))
+    res_tab <- tryCatch(
+      tj_pe_rebuild_tables(d),
+      error = function(e) {
+        cli::cli_alert_danger("{u}: {conditionMessage(e)}")
+        NULL
+      }
+    )
+    if (!is.null(res_tab))
+      cat("  Tables:", paste(res_tab$files, collapse = " | "), "\n")
+    tryCatch(
+      tj_joint_pe_finalize_summary_delivery(d, write_midterm = FALSE, root = root),
+      error = function(e) cli::cli_alert_danger("{u} 收口失败: {conditionMessage(e)}")
+    )
+    next
+  }
   cli::cli_h2("重建交付图和表: {basename(d)}")
   res <- tryCatch(
     tj_rebuild_liu2026_delivery(d, wipe_old = TRUE, make_timeline = TRUE),
@@ -67,6 +90,14 @@ for (u in units) {
     if (length(res$missing_tables))
       cat("  MISS TAB:", paste(res$missing_tables, collapse = " | "), "\n")
   }
+  fin <- tryCatch(
+    tj_joint_pe_finalize_summary_delivery(d, write_midterm = FALSE, root = root),
+    error = function(e) {
+      cli::cli_alert_danger("{u} 收口失败: {conditionMessage(e)}")
+      NULL
+    }
+  )
+  if (!is.null(fin)) cat("  finalized:", fin$summary_root, "\n")
 }
 
 cli::cli_alert_success("全部处理完毕")

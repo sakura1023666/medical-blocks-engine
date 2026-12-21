@@ -207,26 +207,12 @@ pub_write_software_versions <- function(index_root, project_root = NULL, config 
   }
   footer <- as.character((config$software_versions %||% list())$footer_lines %||% character(0))
   footer <- footer[nzchar(footer)]
-  is_tcf_note <- isTRUE((config$ml_tcf_sklearn_rscv %||% list())$enable) ||
-    identical(tolower(as.character((config$methods %||% list())$kind %||% "")[1L]), "tcf")
   note_lines <- c(
     "",
     "Note: Versions reflect the machine that finalized this index;",
     "re-running on another host may change package patch levels."
   )
-  if (isTRUE(is_tcf_note)) {
-    note_lines <- c(
-      note_lines,
-      "For TCF studies, list only packages used on the delivered analysis path;",
-      "do not retain unused Cox/competing-risk template packages."
-    )
-  } else {
-    note_lines <- c(
-      note_lines,
-      "List only packages used on the delivered analysis path;",
-      "do not retain unused Cox/competing-risk/MICE template packages."
-    )
-  }
+  # 交付 Note 只保留环境说明；模板指令句不写入客户可见软件清单。
   if (length(footer)) {
     note_lines <- c(note_lines, "", footer)
   }

@@ -10,9 +10,17 @@
 #        name = "PHQ15",
 #        items = paste0("PHQ15", 1:15),
 #        value_map = c("No" = 0, "some" = 1, "a lot" = 2),
-#        na_rm = TRUE
+#        na_rm = TRUE,
+#        aggregate = "sum",          # "sum"（默认）| "mean"（分量表均值）
+#        item_clip_min = NULL,       # 条目合法下限；越界 clip 后再计分
+#        item_clip_max = NULL
 #      ),
 #      ...
+#    ),
+#    composites = list(
+#      list(name = "RAI", plus = c("Identified", "Integrated", "Intrinsic"),
+#           minus = c("External", "Introjected"),
+#           plus_name = "Autonomous", minus_name = "Controlled")
 #    ),
 #    write_to = c("cleaned", "imputed")
 #  )
@@ -63,12 +71,31 @@ block_psychometrics_scale_score <- function(ctx, ...) {
     if (!nzchar(nm) || !length(items)) return(df)
     vmap <- sc$value_map %||% NULL
     mat <- as.data.frame(lapply(df[items], function(x) .apply_map(x, vmap)))
+    clip_lo <- sc$item_clip_min %||% bl$item_clip_min %||% NULL
+    clip_hi <- sc$item_clip_max %||% bl$item_clip_max %||% NULL
+    if (!is.null(clip_lo) || !is.null(clip_hi)) {
+      lo <- if (is.null(clip_lo)) -Inf else as.numeric(clip_lo)[1L]
+      hi <- if (is.null(clip_hi)) Inf else as.numeric(clip_hi)[1L]
+      mat[] <- lapply(mat, function(z) {
+        z <- suppressWarnings(as.numeric(z))
+        z[is.finite(z) & z < lo] <- lo
+        z[is.finite(z) & z > hi] <- hi
+        z
+      })
+    }
     # 回写数值化条目（供 LPA / CFA / 网络）
     if (isTRUE(sc$write_items %||% TRUE)) {
       for (it in items) df[[it]] <- mat[[it]]
     }
     na_rm <- isTRUE(sc$na_rm %||% TRUE)
-    if (isTRUE(na_rm)) {
+    agg <- tolower(as.character(sc$aggregate %||% bl$aggregate %||% "sum")[1L])
+    if (identical(agg, "mean")) {
+      df[[nm]] <- rowMeans(mat, na.rm = na_rm)
+      if (isTRUE(na_rm)) {
+        all_na <- apply(mat, 1L, function(r) all(is.na(r)))
+        df[[nm]][all_na] <- NA_real_
+      }
+    } else if (isTRUE(na_rm)) {
       df[[nm]] <- rowSums(mat, na.rm = TRUE)
       all_na <- apply(mat, 1L, function(r) all(is.na(r)))
       df[[nm]][all_na] <- NA_real_
@@ -84,16 +111,39 @@ block_psychometrics_scale_score <- function(ctx, ...) {
     df
   }
 
+  .apply_composites <- function(df) {
+    comps <- bl$composites %||% list()
+    if (!length(comps)) return(df)
+    for (cp in comps) {
+      nm <- as.character(cp$name %||% "")[1L]
+      plus <- as.character(cp$plus %||% character(0))
+      minus <- as.character(cp$minus %||% character(0))
+      plus <- plus[plus %in% names(df)]
+      minus <- minus[minus %in% names(df)]
+      if (!nzchar(nm) || !length(plus) || !length(minus)) next
+      auto <- rowMeans(as.data.frame(lapply(df[plus], function(z) suppressWarnings(as.numeric(z)))), na.rm = TRUE)
+      ctrl <- rowMeans(as.data.frame(lapply(df[minus], function(z) suppressWarnings(as.numeric(z)))), na.rm = TRUE)
+      pn <- as.character(cp$plus_name %||% "")[1L]
+      mn <- as.character(cp$minus_name %||% "")[1L]
+      if (nzchar(pn)) df[[pn]] <- auto
+      if (nzchar(mn)) df[[mn]] <- ctrl
+      df[[nm]] <- auto - ctrl
+    }
+    df
+  }
+
   for (slot in slots) {
     df <- ctx$data[[slot]]
     if (is.null(df) || !is.data.frame(df)) next
     for (sc in scales) df <- .score_one(df, sc)
+    df <- .apply_composites(df)
     ctx$data[[slot]] <- df
   }
 
   if (is.null(ctx$data$cleaned) && !is.null(ctx$data$raw)) {
     df <- ctx$data$raw
     for (sc in scales) df <- .score_one(df, sc)
+    df <- .apply_composites(df)
     ctx$data$cleaned <- df
   }
 

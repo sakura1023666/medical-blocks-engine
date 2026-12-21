@@ -31,40 +31,72 @@ block_competing_pub_export <- function(ctx, ...) {
       " | Mortality: Fine-Gray (M1-3) treats ", primary_lbl0,
       " as competing event (discharge censored); ",
       "cause-specific Cox (M4-6) codes death as failure and censors ", primary_lbl0,
-      "/discharge. Unadjusted CIF may reverse vs adjusted HRs when baseline severity differs by class."
+      "/discharge. Unadjusted CIF may reverse vs adjusted HRs when baseline severity differs by group."
     )
   } else {
     footnote_mortality_dual <- paste0(
       footnote_dual,
       " | Mortality: Fine-Gray (M1-3) treats ", primary_lbl0,
       " as competing event; cause-specific Cox (M4-6) censors non-death events. ",
-      "Unadjusted CIF may reverse vs adjusted HRs when baseline severity differs by class."
+      "Unadjusted CIF may reverse vs adjusted HRs when baseline severity differs by group."
     )
   }
   covs_m3 <- ctx$results$competing_model_covs$m3 %||% character(0)
 
-  out_root <- cfg$project$output_dir %||% "Output"
+  out_root <- cfg$project$output_dir %||% ctx$root_output_dir %||% "Output"
   tab_dir <- file.path(out_root, "Tables")
   fig_dir <- file.path(out_root, "Figures")
+  # checkpoint 可能把 ctx 输出指到 step 子目录；当前 ctx 输出优先于 project$output_dir
+  if (!is.null(ctx$output_dir_tables) && nzchar(as.character(ctx$output_dir_tables)[1L])) {
+    tab_dir <- as.character(ctx$output_dir_tables)[1L]
+  }
+  if (!is.null(ctx$output_dir_figures) && nzchar(as.character(ctx$output_dir_figures)[1L])) {
+    fig_dir <- as.character(ctx$output_dir_figures)[1L]
+  }
   dir.create(tab_dir, recursive = TRUE, showWarnings = FALSE)
   dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
   # ---- Tables 1/3：SCI 三线（优先用 block 结果重写，避免被扁平 csv 覆盖）----
-  t1 <- ctx$results$competing_baseline_quartile$table
+  .competing_drop_baseline_leak_rows <- function(tab) {
+    if (is.null(tab) || !is.data.frame(tab) || !nrow(tab)) return(tab)
+    vn <- names(tab)[1L]
+    lab <- as.character(tab[[vn]])
+    leak <- grepl(
+      "(?i)^(stay[ _]?id|futime|fu[ _]?time|dn(\\s*=.*)?|kar)(\\b|,|$)",
+      lab, perl = TRUE
+    )
+    tab[!leak, , drop = FALSE]
+  }
+  t1 <- .competing_drop_baseline_leak_rows(ctx$results$competing_baseline_quartile$table)
   if (!is.null(t1) && nrow(t1)) {
+    t1_path <- file.path(tab_dir, sprintf("Table 1-%s. Baseline characteristics by %s quartile.xlsx", db, index_var))
     .competing_pub_write_xlsx(
       t1,
-      file.path(tab_dir, sprintf("Table 1-%s. Baseline characteristics by %s quartile.xlsx", db, index_var)),
+      t1_path,
       title = sprintf("Table 1-%s. Baseline characteristics by %s quartile", db, index_var)
     )
+    if (!exists(".competing_baseline_append_xlsx_footnote", mode = "function")) {
+      try(source(file.path(root, "Blocks/55_competing_risk_full/14block_competing_baseline_quartile.R"), local = FALSE), silent = TRUE)
+    }
+    if (exists(".competing_baseline_append_xlsx_footnote", mode = "function")) {
+      .competing_baseline_append_xlsx_footnote(
+        t1_path, .competing_baseline_mortality_footnote(data, exp_var, bl)
+      )
+    }
   }
-  t3 <- ctx$results$competing_baseline_trajectory$table
+  t3 <- .competing_drop_baseline_leak_rows(ctx$results$competing_baseline_trajectory$table)
   if (!is.null(t3) && nrow(t3)) {
+    t3_path <- file.path(tab_dir, sprintf("Table 3-%s. Baseline characteristics by %s trajectory.xlsx", db, index_var))
     .competing_pub_write_xlsx(
       t3,
-      file.path(tab_dir, sprintf("Table 3-%s. Baseline characteristics by %s trajectory.xlsx", db, index_var)),
+      t3_path,
       title = sprintf("Table 3-%s. Baseline characteristics by %s trajectory", db, index_var)
     )
+    if (exists(".competing_baseline_append_xlsx_footnote", mode = "function")) {
+      .competing_baseline_append_xlsx_footnote(
+        t3_path, .competing_baseline_mortality_footnote(data, traj_var, bl)
+      )
+    }
   }
 
   # ---- Tables 2/4：7/14/28-day CIF (%) + Gray P（cmprsk::cuminc）----
@@ -108,7 +140,11 @@ block_competing_pub_export <- function(ctx, ...) {
     if (is.null(tab) || !is.data.frame(tab) || !nrow(tab)) return(invisible(FALSE))
     if (!exists(".competing_write_supp_models_xlsx", mode = "function")) return(invisible(FALSE))
     sk <- ctx$results$competing_model_covs$m3 %||% character(0)
-    fn <- footnote_single
+    fn <- paste0(
+      footnote_single,
+      if (!grepl("[.]$", trimws(footnote_single))) "." else "",
+      " When a confidence interval would collapse to identical rounded bounds, when rounding would make an interval appear to include 1 while the unrounded interval does not, or when rounding a P value to 3 decimal places would change whether it is below 0.05, extra decimal places are shown."
+    )
     .competing_write_supp_models_xlsx(
       path,
       sections = list(
@@ -157,19 +193,19 @@ block_competing_pub_export <- function(ctx, ...) {
   # Fig3 RCS 2x3：单一规范文件名（含主事件+死亡），不再复制「for AKI」歧义副本
   fig3_path <- file.path(
     fig_dir,
-    sprintf("Figure 3-%s. RCS dose-response of %s for %s and mortality.pdf",
+    sprintf("Figure 3-%s. Natural cubic spline dose-response of %s for %s and mortality.pdf",
             db, index_var, primary_lbl)
   )
   .competing_pub_rcs_grid(
     data, index_var, time_var, event_col, primary, death, horizons, covs_m3,
-    sprintf("Figure 3-%s. RCS dose-response of %s", db, index_var),
+    sprintf("Figure 3-%s. Natural cubic spline dose-response of %s", db, index_var),
     fig3_path,
     primary_lab = primary_lbl
   )
-  # 清理历史歧义/重复 Figure 3
+  # 清理历史歧义/重复 Figure 3（含旧 RCS 图题）
   old_fig3 <- list.files(
     fig_dir,
-    pattern = sprintf("^Figure 3-%s\\. RCS dose-response of %s", db, index_var),
+    pattern = sprintf("^Figure 3-%s\\.", db),
     full.names = TRUE
   )
   old_fig3 <- setdiff(normalizePath(old_fig3, mustWork = FALSE),
@@ -216,6 +252,8 @@ block_competing_pub_export <- function(ctx, ...) {
       long2 <- merge(long, m, by = id_col, all.x = TRUE)
       long2 <- long2[!is.na(long2[[traj_var]]) & is.finite(long2[[val_col]]), , drop = FALSE]
       groups <- levels(factor(long2[[traj_var]]))
+      pref <- c("Decreasing", "Stable", "Increasing", "Low", "Middle", "High")
+      groups <- c(intersect(pref, groups), setdiff(groups, pref))
       cols <- grDevices::hcl.colors(max(1L, length(groups)), "Dark 3")
       # 先算各组日均曲线，纵轴自适应到曲线范围（而非个体极端值），避免均值线被压平
       agg_list <- lapply(groups, function(g) {
@@ -232,16 +270,56 @@ block_competing_pub_export <- function(ctx, ...) {
       yr <- c(yr[1] - pad, yr[2] + pad)
       xr <- range(long2$day, na.rm = TRUE)
       if (!all(is.finite(xr))) xr <- c(1, 28)
+      # 叠加各类 BLUP 均值轨迹（截距+斜率×day），类名按该拟合轨迹的斜率排序命名
+      fit_list <- lapply(groups, function(g) {
+        ids_g <- unique(as.character(long2[[id_col]][long2[[traj_var]] == g]))
+        sub <- long2[as.character(long2[[id_col]]) %in% ids_g, , drop = FALSE]
+        if (nrow(sub) < 2L) return(NULL)
+        # 每 ID 简单线性斜率/截距 → 类内均值（与聚类 BLUP 方向一致的展示层）
+        by_id <- split(sub, as.character(sub[[id_col]]))
+        coefs <- lapply(by_id, function(dd) {
+          ok <- is.finite(dd$day) & is.finite(dd[[val_col]])
+          if (sum(ok) < 2L) return(NULL)
+          cf <- stats::coef(stats::lm(dd[[val_col]][ok] ~ dd$day[ok]))
+          c(intercept = unname(cf[1L]), slope = unname(cf[2L]))
+        })
+        coefs <- Filter(Negate(is.null), coefs)
+        if (!length(coefs)) return(NULL)
+        int_m <- mean(vapply(coefs, `[[`, numeric(1), "intercept"), na.rm = TRUE)
+        sl_m <- mean(vapply(coefs, `[[`, numeric(1), "slope"), na.rm = TRUE)
+        days_g <- sort(unique(as.integer(sub$day)))
+        data.frame(day = days_g, y = int_m + sl_m * days_g, stringsAsFactors = FALSE)
+      })
+      fit_vals <- unlist(lapply(fit_list, function(a) if (is.null(a)) NULL else a$y), use.names = FALSE)
+      if (length(fit_vals) && any(is.finite(fit_vals))) {
+        yr <- range(c(curve_vals, fit_vals), na.rm = TRUE)
+        pad <- diff(yr) * 0.08
+        if (is.finite(pad) && pad > 0) yr <- c(yr[1] - pad, yr[2] + pad)
+      }
       plot(1, type = "n", xlim = xr, ylim = yr,
            xlab = "Day", ylab = index_var,
-           main = sprintf("Figure 6-%s. Trajectory of %s (K=%s)", db, index_var,
+           main = sprintf("Figure 6. Trajectory of %s (K=%s)", index_var,
                           traj_info$optimal_K %||% length(groups)))
       for (i in seq_along(groups)) {
         agg <- agg_list[[i]]
         if (is.null(agg) || !nrow(agg)) next
-        lines(agg$day, agg$x, col = cols[i], lwd = 2)
+        lines(agg$day, agg$x, col = cols[i], lwd = 2, lty = 1)
+        fitg <- fit_list[[i]]
+        if (!is.null(fitg) && nrow(fitg)) {
+          lines(fitg$day, fitg$y, col = cols[i], lwd = 2, lty = 2)
+        }
       }
-      legend("topright", legend = groups, col = cols, lty = 1, lwd = 2, bty = "n")
+      legend(
+        "topright",
+        legend = c(groups, "Solid: observed day-mean", "Dashed: LMM BLUP class mean"),
+        col = c(cols, "grey25", "grey25"),
+        lty = c(rep(1L, length(groups)), 1L, 2L),
+        lwd = 2, bty = "n", cex = 0.72
+      )
+      mtext(
+        "Class labels follow LMM BLUP mean slopes (dashed); solid = observed day-means",
+        side = 1, line = 3.6, cex = 0.62
+      )
     } else {
       plot.new(); title(main = "Figure 6 (no trajectory data)")
     }

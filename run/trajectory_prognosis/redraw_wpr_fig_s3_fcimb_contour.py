@@ -70,7 +70,9 @@ def _find(cands: list[Path]) -> Path:
     raise FileNotFoundError(f"no GAM among: {[str(x) for x in cands]}")
 
 
-def _predict_loghr_grid(rds: Path, *, n_day: int = 57, n_expo: int = 80) -> dict:
+def _predict_loghr_grid(
+    rds: Path, *, expo_lab: str = "WPR", n_day: int = 57, n_expo: int = 80
+) -> dict:
     """Call R once: eta grid, shift so min=0 → Log(HR) like literature."""
     import pandas as pd
     import tempfile
@@ -110,7 +112,7 @@ df$day <- days[match(grid$tend, days_pred)]
 df$day <- rep(days, times = length(expos))
 utils::write.csv(df, {csv_path.as_posix()!r}, row.names = FALSE)
 meta <- data.frame(
-  expo_lab = "WPR", n = nrow(mf),
+  expo_lab = {expo_lab!r}, n = nrow(mf),
   tend_lo = tend_rng[1], tend_hi = tend_rng[2],
   expo_lo = min(mf$expo, na.rm = TRUE), expo_hi = max(mf$expo, na.rm = TRUE)
 )
@@ -206,10 +208,33 @@ def _relocate_missing() -> None:
 
 
 def main() -> None:
-    pack_m = _predict_loghr_grid(_find(GAM_CANDS["mimic"]))
-    pack_e = _predict_loghr_grid(_find(GAM_CANDS["eicu"]))
+    ix_lab = str(_args.index)
+    pack_m = _predict_loghr_grid(_find(GAM_CANDS["mimic"]), expo_lab=ix_lab)
+    has_e = True
+    try:
+        pack_e = _predict_loghr_grid(_find(GAM_CANDS["eicu"]), expo_lab=ix_lab)
+    except FileNotFoundError:
+        has_e = False
+        pack_e = pack_m
+        print("WARN: eICU PAMM GAM missing; Figure S3 single-panel (MIMIC-only)")
 
     _relocate_missing()
+    # 单库交付勿保留错位 Missing / CutSearch
+    for stale in (
+        OUT_PDF.parent / "Figure S2. Piecewise Cox cut point search.pdf",
+        OUT_PDF.parent / "Figure S3. Missing value overview.pdf",
+        OUT_PDF.parent / "Figure S12. Missing value overview.pdf",
+    ):
+        if stale.is_file():
+            stale.unlink()
+    for stale_md in (
+        OUT_MD.parent / "Figure S2. Piecewise Cox cut point search.md",
+        OUT_MD.parent / "Figure S3. Missing value overview.md",
+        OUT_MD.parent / "Figure S12. Missing value overview.md",
+    ):
+        if stale_md.is_file():
+            stale_md.unlink()
+
     OUT_PDF.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
 
@@ -221,20 +246,33 @@ def main() -> None:
             "axes.unicode_minus": False,
         }
     )
-    fig, axes = plt.subplots(2, 1, figsize=(7.2, 9.0), dpi=150)
-    fig.patch.set_facecolor("white")
-    _panel(axes[0], pack_m, letter="a")
-    _panel(axes[1], pack_e, letter="b")
-    fig.tight_layout(h_pad=2.4)
+    if has_e:
+        fig, axes = plt.subplots(2, 1, figsize=(7.2, 9.0), dpi=150)
+        fig.patch.set_facecolor("white")
+        _panel(axes[0], pack_m, letter="a")
+        _panel(axes[1], pack_e, letter="b")
+        fig.tight_layout(h_pad=2.4)
+        panel_lines = [
+            f"- **面板 a（MIMIC-IV derivation）**：{_summ(pack_m, ix_lab)}",
+            f"- **面板 b（eICU-CRD validation）**：{_summ(pack_e, ix_lab)}",
+        ]
+        data_line = f"- 数据：a←{pack_m['path'].name}；b←{pack_e['path'].name}"
+        db_line = "- 数据库：MIMIC-IV（derivation）+ eICU-CRD（external validation）"
+        stack_line = "- 是否拼图：否（上下双面板）"
+    else:
+        fig, ax = plt.subplots(1, 1, figsize=(7.2, 4.8), dpi=150)
+        fig.patch.set_facecolor("white")
+        _panel(ax, pack_m, letter="a")
+        fig.tight_layout()
+        panel_lines = [
+            f"- **面板 a（MIMIC-IV study cohort）**：{_summ(pack_m, ix_lab)}",
+            "- 单库交付：无 eICU 面板。",
+        ]
+        data_line = f"- 数据：a←{pack_m['path'].name}"
+        db_line = "- 数据库：MIMIC-IV（single-database）"
+        stack_line = "- 是否拼图：否（单面板）"
     fig.savefig(OUT_PDF, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-
-    def _summ(p: dict) -> str:
-        z = np.clip(p["Z"], 0, None)
-        return (
-            f"n_ped≈{p['n']}; WPR 窗 {p['expos'].min():.3g}–{p['expos'].max():.3g}; "
-            f"Log(HR) 0–{np.nanmax(z):.2f}（相对网格最小风险）"
-        )
 
     md = "\n".join(
         [
@@ -242,32 +280,37 @@ def main() -> None:
             "",
             "## 图面说明",
             "",
-            "上下双面板等高/填色面（对齐 fcimb Supplementary Figure 3）：",
-            "横轴 Days（0–28），纵轴 WPR，颜色=Log(HR)；黑线=等值线；右侧色条。",
+            "等高/填色面（对齐 fcimb Supplementary Figure 3）：",
+            f"横轴 Days（0–28），纵轴 {ix_lab}，颜色=Log(HR)；黑线=等值线；右侧色条。",
             "PAMM：`s(tend)+s(expo)+ti(tend,expo)`；色标相对预测网格最小风险抬到 ≥0。",
             "",
             "### 图上标注",
             "",
-            f"- **面板 a（MIMIC-IV derivation）**：{_summ(pack_m)}",
-            f"- **面板 b（eICU-CRD validation）**：{_summ(pack_e)}",
-            "- 原「Missing value overview」已改编号为 Figure S12。",
+            *panel_lines,
             "",
             "## 分析上下文",
             "",
-            "- 暴露：WPR 连续时变（PAMM）",
+            f"- 暴露：{ix_lab} 连续时变（PAMM）",
             "- 结局：28 天院内死亡",
-            f"- 数据：a←{pack_m['path'].name}；b←{pack_e['path'].name}",
-            "- 数据库：MIMIC-IV（derivation）+ eICU-CRD（external validation）",
-            "- 是否拼图：否（上下双面板）",
+            data_line,
+            db_line,
+            stack_line,
             "",
         ]
     )
     OUT_MD.write_text(md, encoding="utf-8")
     print(f"OK → {OUT_PDF}")
     print(f"  a {pack_m['path']}")
-    print(f"  b {pack_e['path']}")
-    if NEW_MISS_PDF.is_file():
-        print(f"  relocated missing → {NEW_MISS_PDF.name}")
+    if has_e:
+        print(f"  b {pack_e['path']}")
+
+
+def _summ(p: dict, ix_lab: str) -> str:
+    z = np.clip(p["Z"], 0, None)
+    return (
+        f"n_ped≈{p['n']}; {ix_lab} 窗 {p['expos'].min():.3g}–{p['expos'].max():.3g}; "
+        f"Log(HR) 0–{np.nanmax(z):.2f}（相对网格最小风险）"
+    )
 
 
 if __name__ == "__main__":

@@ -50,7 +50,9 @@ trajectory_resolve_class_map <- function(class_vec, cfg = NULL, index = NULL,
   identity <- stats::setNames(as.integer(ux), as.character(ux))
   skip <- isTRUE(cfg$trajectory$skip_class_swap) ||
     isTRUE(cfg$trajectory_plot_jlcm$skip_class_swap) ||
-    isTRUE(cfg$trajectory_km_class$skip_class_swap)
+    isTRUE(cfg$trajectory_km_class$skip_class_swap) ||
+    isTRUE(cfg$trajectory_dynpred$skip_class_swap) ||
+    isTRUE(cfg$trajectory_pub$skip_class_swap)
   maps <- NULL
   if (!is.null(index)) {
     maps <- cfg$trajectory$class_align_maps[[index]] %||%

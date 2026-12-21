@@ -92,10 +92,12 @@ block_tj_pub_export <- function(ctx, ...) {
   }
   cont_vars <- .dedup_ci(cont_vars); cat_vars <- .dedup_ci(cat_vars)
   if (!is.null(prim) && length(prim$event) == nrow(df)) {
+    expo_tail <- intersect(paste0(inds_all, as.character(bl$wave_suffix %||% "_w")[1L],
+                                  as.integer((bl$waves %||% 1:3)[1L])), names(df))
     t1_out <- tj_table1_by_outcome(
       df, prim$event, cont_vars, cat_vars,
       case_lab = olabel, ctrl_lab = paste0("No ", olabel),
-      var_labels = pub$table1_labels)
+      var_labels = pub$table1_labels, tail_cont = expo_tail)
     export_sci_table(
       t1_out,
       file.path(TD, "Table 1 - baseline characteristics by preeclampsia status.xlsx"),
@@ -105,7 +107,7 @@ block_tj_pub_export <- function(ctx, ...) {
         "Continuous variables: median [IQR]; categorical: n (%). P from Wilcoxon / chi-square (or Fisher).",
         "SMD = absolute standardized mean difference (event vs non-event).",
         "Longitudinal haematological indices at waves 1-3 are excluded (shown in trajectory figures / Table S4).",
-        "Aligned with the reference-paper Table 1 layout (overall / non-event / event / P / SMD)."))
+        "Layout: overall / non-event / event / P / SMD."))
   } else {
     cli::cli_alert_warning("Table 1 by outcome 跳过：结局向量与主表行数不一致")
   }
@@ -118,7 +120,9 @@ block_tj_pub_export <- function(ctx, ...) {
     cont_c <- intersect(cont_vars, names(df))
     cat_c <- intersect(cat_vars, names(df))
     t1 <- tj_table1_by_class(df, gv, cont_c, cat_c, class_order = lv,
-                             var_labels = pub$table1_labels)
+                             var_labels = pub$table1_labels,
+                             tail_cont = intersect(paste0(inds_all, as.character(bl$wave_suffix %||% "_w")[1L],
+                                                          as.integer((bl$waves %||% 1:3)[1L])), names(df)))
     t1_path <- file.path(TD, paste0("Table S-class - baseline by trajectory class - ",
                                     dfname(sys), ".xlsx"))
     export_sci_table(t1, t1_path,

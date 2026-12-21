@@ -8,7 +8,7 @@
 #
 # 挂点：study_batch / incidence dual-batch / ML / trajectory / TST 收口末尾
 # 关闭 failed：config$*$prune_failed_on_finish = FALSE 或 MEDICAL_BLOCKS_PRUNE_FAILED=0
-# 查重未过：config$pubmed_novelty$enable = TRUE（见 R/pubmed_novelty_prune.R）
+# 查重未过：默认开启；收口后自动联网查新再删（见 R/pubmed_novelty_prune.R）
 ###############################################################################
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
@@ -310,6 +310,34 @@ batch_prune_after_batch <- function(output_base, statuses = NULL, config = list(
     path = character(0), bare = character(0), action = character(0),
     reason = character(0), stringsAsFactors = FALSE
   )
+  if (exists("pubmed_novelty_auto_search", mode = "function") &&
+      exists("pubmed_novelty_auto_search_enabled", mode = "function") &&
+      isTRUE(pubmed_novelty_auto_search_enabled(config))) {
+    csv_auto <- tryCatch(
+      pubmed_novelty_auto_search(output_base, config = config),
+      error = function(e) {
+        if (requireNamespace("cli", quietly = TRUE)) {
+          cli::cli_alert_warning("novelty auto-search: {conditionMessage(e)}")
+        }
+        NA_character_
+      }
+    )
+    if (is.character(csv_auto) && length(csv_auto) && !is.na(csv_auto[[1L]]) &&
+        nzchar(csv_auto[[1L]]) && file.exists(csv_auto[[1L]])) {
+      if (is.null(config$pubmed_novelty) || !is.list(config$pubmed_novelty)) {
+        config$pubmed_novelty <- list()
+      }
+      config$pubmed_novelty$enable <- TRUE
+      config$pubmed_novelty$result_csv <- csv_auto[[1L]]
+      config$pubmed_novelty$count_col <- "pubmed_4d"
+    } else if (isTRUE(pubmed_novelty_prune_enabled(config))) {
+      # 联网失败：本轮不按旧表误删 success
+      config$pubmed_novelty <- utils::modifyList(
+        as.list(config$pubmed_novelty %||% list()),
+        list(enable = FALSE)
+      )
+    }
+  }
   if (exists("batch_prune_novelty_failed_outputs", mode = "function")) {
     novelty_df <- tryCatch(
       batch_prune_novelty_failed_outputs(

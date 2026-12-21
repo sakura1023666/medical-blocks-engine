@@ -64,16 +64,18 @@ competing_write_methods_md <- function(path,
     paste0(
       "Primary inference used Fine-Gray subdistribution hazard models (cmprsk::crr) at pre-specified horizons (7, 14, and 28 days). ",
       "Cause-specific Cox models (event of interest coded as failure; competing events censored) were reported alongside Fine-Gray for mortality forests and in sensitivity tables. ",
-      "Unadjusted cumulative incidence used cmprsk::cuminc; table P values at each horizon are pointwise Wald tests of equality of CIFs (overall Gray test reported in the footnote). ",
+      "Unadjusted cumulative incidence used cmprsk::cuminc; table P values at each horizon are inverse-variance Wald chi-square tests of equality of CIFs across all groups at that horizon (degrees of freedom = number of groups minus 1; variances from cmprsk::timepoints). The overall Gray test is reported in the table footnote. ",
       "Model 1 was unadjusted; Model 2 adjusted for demographic covariates; Model 3 further adjusted for clinical covariates selected by the univariate→LASSO→random-forest pipeline (exact sets in table/figure footnotes; VIF diagnostics archived with the unit delivery workspace). ",
-      "Restricted cubic spline (natural spline, df = 3) dose–response plots report P-overall (spline joint test) and P-nonlinear (spline versus linear). ",
-      "Subgroup forests used the same Fine-Gray / cause-specific family as the corresponding main contrast, with multiplicative interaction tested by likelihood-ratio comparison of models with and without exposure×stratum terms."
+      "Natural cubic spline dose–response plots (splines::ns, df = 3; default quantile knots) report P-overall (spline joint test) and P-nonlinear (spline versus linear). ",
+      "Subgroup forests used the same Fine-Gray / cause-specific family as the corresponding main contrast, with multiplicative interaction tested by likelihood-ratio comparison of models with and without exposure×stratum terms. ",
+      "Table 1/3 Overall mortality counts deaths recorded during follow-up, including deaths after the primary event. ",
+      "Figure 4/8 and Table 2/4 CIF mortality events count death before the primary event within the horizon, with the primary event treated as competing; the two death counts are therefore not interchangeable."
     ),
     "",
     paste0(
       "Missing covariates were handled with multiple imputation by chained equations (MICE; method = cart; m = 5; maxit = 5). ",
       "Operational descriptive tables/figures and the main No-handle analytic sample used the first completed dataset after excluding non-computable exposure. ",
-      "Primary Fine-Gray and cause-specific Cox inference for manuscript tables/figures used Rubin pooling across imputations when the pipeline had rubin_pool enabled. ",
+      "Primary Fine-Gray and cause-specific Cox inference for manuscript tables/figures used Rubin pooling across the m = 5 imputations. ",
       "Supplementary 'imputed dataset 1/2' blocks are shown only when Model 2/3 covariates still had missingness in the analytic sample; ",
       "when those covariates were already complete after upstream MICE, the blocks are omitted to avoid duplicating the No-handle estimates. ",
       "A Handle-extreme-values sensitivity excludes participants with continuous exposure outside the 1st–99th percentiles (main analysis did not trim extremes)."
@@ -86,7 +88,10 @@ competing_write_methods_md <- function(path,
       "## Numeric reporting",
       "",
       sprintf(
-        "Reporting digits follow the Lai competing-risk template (Cardiovasc Diabetol 2025): hazard ratios and confidence intervals to %d decimal places; P values to %d decimal places (values <0.001 reported as <0.001); continuous descriptive statistics up to %d decimal place with trailing zeros trimmed; percentages typically 1 decimal place; counts as integers with thousands separators when ≥4 digits.",
+        paste0(
+          "Reporting digits follow the Lai competing-risk template (Cardiovasc Diabetol 2025): hazard ratios and confidence intervals to %d decimal places; P values to %d decimal places (values <0.001 reported as <0.001); continuous descriptive statistics up to %d decimal place with trailing zeros trimmed; percentages typically 1 decimal place; counts as integers with thousands separators when ≥4 digits. ",
+          "When a confidence interval would collapse to identical rounded bounds, when Handle and No-handle sensitivity estimates differ before rounding but would otherwise print as the same string, when rounding would make an interval appear to include 1 while the unrounded interval excludes 1, or when rounding a P value to 3 decimal places would change whether it is below 0.05, additional decimal places are retained so the unrounded result remains visible."
+        ),
         dig$est, dig$p, dig$desc
       ),
       ""
@@ -125,7 +130,8 @@ competing_finalize_unit_summary_results <- function(unit_root,
   for (rel in c(
     "R/utils.R", "R/pub_delivery_prune.R", "R/pub_figure_export.R",
     "R/pub_xlsx_surgical.R", "R/ml_index_summary_results.R",
-    "R/pub_software_versions.R", "R/pub_xlsx_force_times.R"
+    "R/pub_software_versions.R", "R/pub_xlsx_force_times.R",
+    "R/competing_risk_pub.R"
   )) {
     p <- file.path(eng, rel)
     if (file.exists(p)) try(source(p, local = FALSE), silent = TRUE)
@@ -165,12 +171,30 @@ competing_finalize_unit_summary_results <- function(unit_root,
     file.copy(f, file.path(tab_dest, basename(f)), overwrite = TRUE)
   }
 
-  # Figures: prefer pdf/ subdir Figure 1–9
-  pdf_src <- if (dir.exists(file.path(fig_src, "pdf"))) file.path(fig_src, "pdf") else fig_src
-  figs <- list.files(pdf_src, pattern = "^Figure [1-9].*\\.pdf$", full.names = TRUE)
-  for (f in figs) {
-    file.copy(f, file.path(fig_dest, basename(f)), overwrite = TRUE)
+  # Figures: pdf/ 与 Figures 根目录同名图取较新者，避免 checkpoint 误写后 pdf/ 残留旧图
+  .newer_fig <- function(a, b) {
+    if (!file.exists(a)) return(b)
+    if (!file.exists(b)) return(a)
+    if (isTRUE(file.info(a)$mtime >= file.info(b)$mtime)) a else b
   }
+  root_figs <- list.files(fig_src, pattern = "^Figure [1-9].*\\.pdf$", full.names = TRUE)
+  pdf_dir <- file.path(fig_src, "pdf")
+  pdf_figs <- if (dir.exists(pdf_dir)) {
+    list.files(pdf_dir, pattern = "^Figure [1-9].*\\.pdf$", full.names = TRUE)
+  } else {
+    character(0)
+  }
+  keys <- unique(c(basename(root_figs), basename(pdf_figs)))
+  for (bn in keys) {
+    src <- .newer_fig(file.path(fig_src, bn), file.path(pdf_dir, bn))
+    if (file.exists(src)) file.copy(src, file.path(fig_dest, bn), overwrite = TRUE)
+  }
+
+  # 旧 Figure 3 RCS 文件名不得与自然立方样条新图并存
+  stale_fig3 <- list.files(
+    fig_dest, pattern = "Figure 3.*RCS", full.names = TRUE, recursive = TRUE
+  )
+  if (length(stale_fig3)) unlink(stale_fig3)
 
   # 单库去 -DB 标签
   if (isTRUE(strip_db_tags) && exists("pub_strip_db_tags_from_delivery", mode = "function")) {
@@ -201,6 +225,25 @@ competing_finalize_unit_summary_results <- function(unit_root,
       error = function(e) warning("pub_figure_ensure_formats: ", conditionMessage(e), call. = FALSE)
     )
   }
+  if (exists("competing_write_pub_image_information", mode = "function")) {
+    n_an <- NA_integer_
+    t1p <- list.files(tab_dest, pattern = "^Table 1.*\\.xlsx$", full.names = TRUE)
+    if (length(t1p) && requireNamespace("openxlsx", quietly = TRUE)) {
+      t1 <- tryCatch(openxlsx::read.xlsx(t1p[[1L]], colNames = FALSE), error = function(e) NULL)
+      if (!is.null(t1) && nrow(t1) >= 3L) {
+        # Table 1 第 3 行：第 2 列是 Total N；不可把 Total+四分位再加总
+        tot <- suppressWarnings(as.integer(gsub("[^0-9]", "", as.character(t1[3, 2]))))
+        if (length(tot) && is.finite(tot[[1L]])) n_an <- tot[[1L]]
+      }
+    }
+    tryCatch(
+      competing_write_pub_image_information(
+        sum_root, exposure = exposure, primary = primary,
+        competing_ev = competing_ev, n_analytic = n_an, database = db
+      ),
+      error = function(e) warning("image_information: ", conditionMessage(e), call. = FALSE)
+    )
+  }
 
   # A1 = 文件名 stem
   if (exists("pub_sync_xlsx_a1_titles_to_filenames", mode = "function")) {
@@ -225,6 +268,17 @@ competing_finalize_unit_summary_results <- function(unit_root,
       database = db
     )
     if (exists("pub_write_software_versions", mode = "function")) {
+      if (is.null(config)) config <- list()
+      sv <- config$software_versions %||% list()
+      sv$exclude_pkgs <- unique(c(
+        as.character(sv$exclude_pkgs %||% character(0)),
+        "mediation", "pROC", "survminer", "rms", "Hmisc", "jstable", "patchwork"
+      ))
+      sv$extra_pkgs <- unique(c(
+        as.character(sv$extra_pkgs %||% character(0)),
+        "lme4", "mclust"
+      ))
+      config$software_versions <- sv
       tryCatch(
         pub_write_software_versions(sum_root, project_root = NULL, config = config),
         error = function(e) {
@@ -239,6 +293,12 @@ competing_finalize_unit_summary_results <- function(unit_root,
 
   # 禁下划线 + Times
   if (exists("pub_delivery_scrub_display", mode = "function")) {
+    old_est <- Sys.getenv("PUB_EST_DIGITS", unset = NA_character_)
+    Sys.setenv(PUB_EST_DIGITS = as.character(competing_lai_pub_digits()$est %||% 2L))
+    on.exit({
+      if (is.na(old_est) || !nzchar(old_est)) Sys.unsetenv("PUB_EST_DIGITS")
+      else Sys.setenv(PUB_EST_DIGITS = old_est)
+    }, add = TRUE)
     tryCatch(
       pub_delivery_scrub_display(sum_root, root = eng),
       error = function(e) warning("pub_delivery_scrub_display: ", conditionMessage(e), call. = FALSE)
@@ -271,6 +331,22 @@ competing_finalize_unit_summary_results <- function(unit_root,
       pub_delivery_ensure_project_assets(sum_root, project_root = .proj_root),
       error = function(e) warning("ensure project assets: ", conditionMessage(e), call. = FALSE)
     )
+  }
+
+  # 防再犯：交付 Data 内 0 字节「必列」文件一律删除并记警告（空 CSV 不可冒充可复算源）
+  .data_dir <- file.path(sum_root, "Data")
+  if (dir.exists(.data_dir)) {
+    .empty <- list.files(.data_dir, recursive = TRUE, full.names = TRUE)
+    .empty <- .empty[file.info(.empty)$isdir %in% FALSE]
+    .empty <- .empty[is.finite(file.info(.empty)$size) & file.info(.empty)$size <= 0]
+    if (length(.empty)) {
+      unlink(.empty)
+      warning(
+        "competing finalize: removed 0-byte Data files: ",
+        paste(basename(.empty), collapse = ", "),
+        call. = FALSE
+      )
+    }
   }
 
   if (isTRUE(prune) && exists("pub_prune_delivery_root", mode = "function")) {

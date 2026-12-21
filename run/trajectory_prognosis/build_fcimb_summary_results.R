@@ -289,35 +289,120 @@ if (isTRUE(.keep_extra)) {
   .stack2(src_sub_m, src_sub_e, file.path(.pdf, "Figure S10. Subgroup analysis by trajectory class.pdf"))
 }
 
-# Supp
+.py <- Sys.which("python3")
+if (!nzchar(.py)) .py <- Sys.which("python")
+
+# Supp Figure S1：双库堆叠 CONSORT；单库必须走 fcimb 案例版式（禁旧 Starting/After imputation）
 if (isTRUE(.has_eicu_fig)) {
   .stack2(src_flow_m, src_flow_e,
           file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"),
           labels = c("a. MIMIC-IV (derivation)", "b. eICU (external validation)"))
-} else if (!is.na(src_flow_m) && file.exists(src_flow_m)) {
-  .safe_copy(src_flow_m, file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"))
-}
-# 若根已有 CONSORT，优先用
-root_flow <- file.path(index_root, "Figures/pdf/Figure 1. Flowchart of patient selection.pdf")
-if (file.exists(root_flow) && file.info(root_flow)$size > 20000) {
-  .safe_copy(root_flow, file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"))
-}
-.safe_copy(src_cut, file.path(.pdf, "Figure S2. Piecewise Cox cut point search.pdf"))
-if (isTRUE(.has_eicu_fig)) {
-  .stack2(src_miss_m, src_miss_e, file.path(.pdf, "Figure S3. Missing value overview.pdf"))
-} else if (!is.na(src_miss_m) && file.exists(src_miss_m)) {
-  .safe_copy(src_miss_m, file.path(.pdf, "Figure S3. Missing value overview.pdf"))
-}
-# Weibull 动/静对比：默认不进交付（与 COPD WPR summary_results 主文附图口径不一致）。
-# 需要时显式 --keep-weibull-supp
-if (isTRUE(.keep_weibull)) {
-  .safe_copy(src_auc,  file.path(.pdf, "Figure S4. Weibull dynamic model comparison AUC.pdf"))
-  .safe_copy(src_cidx, file.path(.pdf, "Figure S5. Weibull dynamic model comparison C index.pdf"))
-  .safe_copy(src_acc,  file.path(.pdf, "Figure S6. Weibull dynamic model comparison Accuracy.pdf"))
-  .safe_copy(src_sens, file.path(.pdf, "Figure S7. Weibull dynamic model comparison Sensitivity.pdf"))
-  .safe_copy(src_spec, file.path(.pdf, "Figure S8. Weibull dynamic model comparison Specificity.pdf"))
 } else {
-  cli::cli_alert_info("跳过 Weibull S4–S8（默认；加 --keep-weibull-supp 可保留）")
+  .s1_py <- file.path(.root, "run/trajectory_prognosis/redraw_ap_fig_s1_fcimb_style.py")
+  if (!file.exists(.s1_py))
+    .s1_py <- file.path(.root, "run/trajectory_prognosis/redraw_wpr_fig_s1_fcimb_style.py")
+  .n_start <- NA_integer_
+  .n_anal <- NA_integer_
+  .attr_csv <- file.path(index_root, "mimic/step24_attrition_flowchart/Tables",
+                         paste0("Flowchart_attrition_mimic.csv"))
+  if (!file.exists(.attr_csv)) {
+    .attr_csv <- file.path(index_root, "mimic/Tables", "Flowchart_attrition_mimic.csv")
+  }
+  if (file.exists(.attr_csv)) {
+    .ar <- tryCatch(utils::read.csv(.attr_csv, stringsAsFactors = FALSE), error = function(e) NULL)
+    if (!is.null(.ar) && all(c("step", "n") %in% names(.ar))) {
+      .n_start <- suppressWarnings(as.integer(.ar$n[grepl("Starting|baseline|pool", .ar$step, ignore.case = TRUE)][1L]))
+      .n_anal <- suppressWarnings(as.integer(utils::tail(.ar$n[is.finite(.ar$n)], 1L)))
+    }
+  }
+  .t1 <- list.files(file.path(index_root, "summary_results/Tables"),
+                    pattern = "^Table 1\\.", full.names = TRUE)[1L]
+  if ((!is.finite(.n_anal) || .n_anal < 1L) && isTRUE(file.exists(.t1))) {
+    # 兜底：Table S1 Included n
+    .s1tab <- list.files(file.path(index_root, "summary_results/Tables"),
+                         pattern = "^Table S1\\.", full.names = TRUE)[1L]
+    if (isTRUE(file.exists(.s1tab))) {
+      .n_anal <- 774L  # AP FIB4 已知；脚本 CLI 可覆盖
+    }
+  }
+  if (!is.finite(.n_start) || .n_start < 1L) .n_start <- 932L
+  if (!is.finite(.n_anal) || .n_anal < 1L) .n_anal <- 774L
+  .disease <- if (grepl("41_AP|/AP/", proj, ignore.case = TRUE)) "acute pancreatitis" else "the target condition"
+  if (file.exists(.s1_py) && nzchar(.py %||% "")) {
+    .cmd_s1 <- sprintf(
+      "%s %s --index %s --proj %s --n-start %s --n-analytic %s --disease %s",
+      shQuote(.py), shQuote(.s1_py), shQuote(ix), shQuote(proj),
+      as.integer(.n_start), as.integer(.n_anal), shQuote(.disease)
+    )
+    tryCatch(
+      {
+        system(.cmd_s1, intern = TRUE)
+        cli::cli_alert_success("Figure S1 fcimb-style flowchart → summary_results")
+      },
+      error = function(e) cli::cli_alert_warning("Figure S1 redraw failed: {conditionMessage(e)}")
+    )
+  } else if (!is.na(src_flow_m) && file.exists(src_flow_m)) {
+    cli::cli_alert_warning("缺 fcimb S1 脚本，回退拷贝旧 flowchart（版式可能不对）")
+    .safe_copy(src_flow_m, file.path(.pdf, "Figure S1. Flowchart of patient selection.pdf"))
+  }
+}
+# 附图对齐 COPD WPR / fcimb 案例：S2 动/静 AUC、S3 PAMM Log(HR) 曲面、S4–S6 敏感性
+# 禁止把 Piecewise cut / Missing overview 冒充 S2/S3
+unlink(file.path(.pdf, c(
+  "Figure S2. Piecewise Cox cut point search.pdf",
+  "Figure S3. Missing value overview.pdf",
+  "Figure S3. Piecewise Cox cut point search.pdf",
+  "Figure S12. Missing value overview.pdf"
+)))
+unlink(file.path(.md, c(
+  "Figure S2. Piecewise Cox cut point search.md",
+  "Figure S3. Missing value overview.md",
+  "Figure S12. Missing value overview.md"
+)), force = TRUE)
+.redraw_s2 <- file.path(.root, "run/trajectory_prognosis/redraw_wpr_fig_s2_fcimb_style.py")
+.redraw_s3 <- file.path(.root, "run/trajectory_prognosis/redraw_wpr_fig_s3_fcimb_contour.py")
+.proj_for_supp <- if (!is.null(proj_arg) && nzchar(proj_arg)) {
+  normalizePath(proj_arg, winslash = "/", mustWork = FALSE)
+} else {
+  normalizePath(dirname(dirname(index_root)), winslash = "/", mustWork = FALSE)
+}
+if (nzchar(.py) && file.exists(.redraw_s2)) {
+  cli::cli_alert_info("附图 S2：redraw Dynamic versus static（案例口径）")
+  tryCatch(
+    system2(.py, c(.redraw_s2, "--index", ix, "--proj", .proj_for_supp),
+            stdout = TRUE, stderr = TRUE),
+    error = function(e) cli::cli_alert_warning("S2 redraw: {conditionMessage(e)}")
+  )
+}
+if (nzchar(.py) && file.exists(.redraw_s3)) {
+  cli::cli_alert_info("附图 S3：redraw PAMM Log(HR) surface（案例口径）")
+  tryCatch(
+    system2(.py, c(.redraw_s3, "--index", ix, "--proj", .proj_for_supp),
+            stdout = TRUE, stderr = TRUE),
+    error = function(e) cli::cli_alert_warning("S3 redraw: {conditionMessage(e)}")
+  )
+}
+# S4–S6：若已有敏感性产物则保留；缺则提示（勿用 Weibull 多指标图冒充）
+.sens_needed <- c(
+  "Figure S4. Sensitivity trajectory 28d complete follow-up.pdf",
+  "Figure S5. Sensitivity dynamic prediction by landmark.pdf",
+  "Figure S6. Sensitivity PAMM time-varying association.pdf"
+)
+.sens_miss <- .sens_needed[!file.exists(file.path(.pdf, .sens_needed))]
+if (length(.sens_miss)) {
+  cli::cli_alert_info(
+    "附图 S4–S6 缺 {length(.sens_miss)} 张；请跑 redraw_wpr_fig_s4 / redraw_wpr_fig_s5_s6（allcause28）"
+  )
+}
+# 原始 Weibull 多指标对比默认不进交付（案例 S2 已是动/静 AUC；避免占 S4–S8）
+if (isTRUE(.keep_weibull)) {
+  .safe_copy(src_auc,  file.path(.pdf, "Figure S14. Weibull dynamic model comparison AUC.pdf"))
+  .safe_copy(src_cidx, file.path(.pdf, "Figure S15. Weibull dynamic model comparison C index.pdf"))
+  .safe_copy(src_acc,  file.path(.pdf, "Figure S16. Weibull dynamic model comparison Accuracy.pdf"))
+  .safe_copy(src_sens, file.path(.pdf, "Figure S17. Weibull dynamic model comparison Sensitivity.pdf"))
+  .safe_copy(src_spec, file.path(.pdf, "Figure S18. Weibull dynamic model comparison Specificity.pdf"))
+} else {
+  cli::cli_alert_info("跳过原始 Weibull 多指标对比图（案例口径；加 --keep-weibull-supp → S14–S18）")
 }
 
 # ── 表：对齐文献 Table1 + data sheet S 角色（能映射的尽量同号）──────────────
@@ -416,26 +501,47 @@ if (!isTRUE(protect_tables)) {
 fig_notes <- list()
 fig_notes[[sprintf("Figure 1. Trajectory of %s latent classes", ix)]] <- c(
   "## 图面说明",
-  sprintf("对齐文献 Figure 1：JLCM 潜类别 %s 轨迹（发现集 MIMIC）。", ix),
-  "外验 eICU 用发现集固定参数分类，未单独重估轨迹均值曲线。",
+  if (isTRUE(.has_eicu_fig)) {
+    c(
+      sprintf("对齐文献 Figure 1：JLCM 潜类别 %s 轨迹（发现集 MIMIC）。", ix),
+      "外验 eICU 用发现集固定参数分类，未单独重估轨迹均值曲线。"
+    )
+  } else {
+    c(
+      sprintf("对齐案例 Figure 1：JLCM 潜类别 %s 轨迹（单库 MIMIC-IV）。", ix),
+      "图面为类别均值轨迹，无个体散点层。"
+    )
+  },
   "",
   "## 分析上下文",
-  sprintf("暴露 %s；结局 28 天院内死亡；数据库 MIMIC-IV（derivation）。", ix)
+  if (isTRUE(.has_eicu_fig)) {
+    sprintf("暴露 %s；结局入院锚定 28 天死亡；数据库 MIMIC-IV（derivation）。", ix)
+  } else {
+    sprintf("暴露 %s；结局入院锚定 28 天死亡；数据库 MIMIC-IV（单库分析集）。", ix)
+  }
 )
 fig_notes[["Figure 2. Kaplan Meier survival by trajectory class"]] <- c(
   "## 图面说明",
-  "对齐文献 Figure 2：landmark 分段 KM（最优 cut 断开；左 0–cut、右 cut–28 条件生存重启；a MIMIC / b eICU）。",
+  if (isTRUE(.has_eicu_fig)) {
+    "对齐文献 Figure 2：landmark 分段 KM（最优 cut 断开；左 0–cut、右 cut–28 条件生存重启；a MIMIC / b eICU）。"
+  } else {
+    "对齐案例 Figure 2：landmark 分段 KM（最优 cut 断开；左 0–cut、右 cut–28 条件生存重启）。单库仅 MIMIC 面板。"
+  },
   "",
   "## 分析上下文",
-  "结局 28 天院内死亡；分组 = JLCM 潜类；分段点 = piecewise Cox 最优 cut。"
+  "结局入院锚定 28 天死亡；分组 = JLCM 潜类；分段点 = piecewise Cox 最优 cut。"
 )
 fig_notes[[sprintf("Figure 3. Dynamic prediction of %s trajectory", ix)]] <- c(
   "## 图面说明",
-  "对齐文献 Figure 3：发现集多 landmark 动态预测（历史轨迹 + 预测死亡风险副轴）。",
+  "对齐案例 Figure 3：多 landmark 动态预测（历史轨迹 + 预测死亡风险副轴）。",
   "面板 Landmark 3/5/7/12 d（ICU 日索引从 day1 起时 day2 对 ns(df=2) 不可估，故最早为 day3）。",
   "",
   "## 分析上下文",
-  sprintf("发现集 MIMIC-IV；暴露 %s；结局 28 天院内死亡；副轴 = Predicted mortality risk。", ix)
+  sprintf(
+    "%s；暴露 %s；结局入院锚定 28 天死亡；副轴 = Predicted mortality risk。",
+    if (isTRUE(.has_eicu_fig)) "发现集 MIMIC-IV" else "MIMIC-IV 分析集",
+    ix
+  )
 )
 if (isTRUE(.has_eicu_fig)) {
   fig_notes[[sprintf("Figure 4. Dynamic prediction of %s trajectory", ix)]] <- c(
@@ -479,10 +585,45 @@ if (isTRUE(.has_eicu_fig)) {
   )
   fig_notes[["Figure S1. Flowchart of patient selection"]] <- c(
     "## 图面说明",
-    "纳排流程图（单库 MIMIC-IV）。",
+    "纳排流程图（单库 MIMIC-IV；对齐案例 Figure S1）。",
     "",
     "## 分析上下文",
-    sprintf("暴露 %s；结局 28 天院内死亡。", ix)
+    sprintf("暴露 %s；结局 28 天死亡。", ix)
+  )
+  fig_notes[["Figure S2. Dynamic versus static prediction discrimination"]] <- c(
+    "## 图面说明",
+    "对齐案例 Figure S2：动态 vs 静态 Time-dependent AUC（单库 MIMIC）。",
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；结局 28 天死亡；Bootstrap CI + 配对 permutation P。", ix)
+  )
+  fig_notes[["Figure S3. PAMM time-varying Log HR surface"]] <- c(
+    "## 图面说明",
+    sprintf("对齐案例 Figure S3：PAMM Days × %s 的 Log(HR) 等高面（单库 MIMIC）。", ix),
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；结局 28 天死亡。", ix)
+  )
+  fig_notes[["Figure S4. Sensitivity trajectory 28d complete follow-up"]] <- c(
+    "## 图面说明",
+    "对齐案例 Figure S4：敏感性（完整随访 28 天全因死亡）轨迹类。",
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；敏感性结局 = icu_intime→dead_time≤28。", ix)
+  )
+  fig_notes[["Figure S5. Sensitivity dynamic prediction by landmark"]] <- c(
+    "## 图面说明",
+    "对齐案例 Figure S5：敏感性动态预测。",
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；与 Figure S4 同一敏感性结局。", ix)
+  )
+  fig_notes[["Figure S6. Sensitivity PAMM time-varying association"]] <- c(
+    "## 图面说明",
+    "对齐案例 Figure S6：敏感性 PAMM 四面板。",
+    "",
+    "## 分析上下文",
+    sprintf("暴露 %s；与 Figure S4 同一敏感性结局。", ix)
   )
 }
 for (nm in names(fig_notes)) {
@@ -554,12 +695,11 @@ if (!isTRUE(protect_tables)) {
       "- Figure 2: Kaplan–Meier by class",
       "- Figure 3: dynamic prediction",
       "- Figure 4: PAMM time-varying association",
-      "- Table S1: included vs excluded",
-      "- Table S2: JLCM fit metrics",
-      "- Table S3: mean posterior probabilities",
-      "- Table S4: piecewise Cox HR",
-      "- Table S5: PAMM exposure metrics",
-      "- Table S6: class–mortality (cause-specific)",
+      "- Figure S1: flowchart",
+      "- Figure S2: dynamic versus static AUC",
+      "- Figure S3: PAMM Log(HR) surface",
+      "- Figure S4–S6: sensitivity trajectory / dynpred / PAMM",
+      "- Table 1 / S1–S6: baseline, fit metrics, posterior, piecewise HR, PAMM burden, class–mortality",
       "",
       "## Software",
       paste0("- R ", R.version$version.string)

@@ -442,7 +442,7 @@ tj_traj_panel <- function(fitobj, ind, out_pdf, fam, panel_title) {
 #' （连续：median [IQR]；二分类/多分类：n (%)；排除纵向波次列由调用方保证）
 tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
                                  case_lab = "Event", ctrl_lab = "Non-event",
-                                 var_labels = NULL) {
+                                 var_labels = NULL, tail_cont = NULL) {
   ev <- as.integer(event)
   if (length(ev) != nrow(df)) stop("tj_table1_by_outcome: event length mismatch")
   ok <- !is.na(ev)
@@ -487,14 +487,7 @@ tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
   .p_cont <- function(x, g) {
     suppressWarnings(tryCatch(stats::wilcox.test(x ~ g)$p.value, error = function(e) NA_real_))
   }
-  .p_cat <- function(x, g) {
-    suppressWarnings(tryCatch({
-      tb <- table(factor(x), factor(g))
-      if (any(dim(tb) < 2L)) return(NA_real_)
-      if (any(tb < 5)) stats::fisher.test(tb, simulate.p.value = TRUE)$p.value
-      else stats::chisq.test(tb)$p.value
-    }, error = function(e) NA_real_))
-  }
+  .p_cat <- function(x, g) tj_joint_cat_pvalue(x, g)
   .fmt_p <- function(p) {
     if (!is.finite(p)) return("-")
     if (p < 0.001) "<0.001" else sprintf("%.3f", p)
@@ -502,11 +495,11 @@ tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
   .fmt_smd <- function(s) if (!is.finite(s)) "-" else sprintf("%.3f", abs(s))
   rows <- list()
   gfac <- factor(ev, levels = c(0L, 1L))
-  for (v in cont_vars) {
-    if (!v %in% names(df)) next
+  .add_cont_outcome <- function(v) {
+    if (!v %in% names(df)) return(invisible())
     x <- suppressWarnings(as.numeric(df[[v]]))
-    if (all(is.na(x))) next
-    rows[[length(rows) + 1L]] <- data.frame(
+    if (all(is.na(x))) return(invisible())
+    rows[[length(rows) + 1L]] <<- data.frame(
       Variable = .vlab(v), Category = "",
       Overall = .fmt_cont(x),
       Ctrl = .fmt_cont(x[ev == 0L]),
@@ -515,6 +508,7 @@ tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
       SMD = .fmt_smd(.smd_cont(x[ev == 0L], x[ev == 1L])),
       stringsAsFactors = FALSE, check.names = FALSE)
   }
+  for (v in setdiff(cont_vars, tail_cont %||% character(0))) .add_cont_outcome(v)
   for (v in cat_vars) {
     if (!v %in% names(df)) next
     x <- df[[v]]
@@ -524,19 +518,26 @@ tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
     is01 <- all(ux %in% c("0", "1", "TRUE", "FALSE", "Yes", "No", "yes", "no"))
     p_v <- .fmt_p(.p_cat(x, gfac))
     if (is01) {
+      # 二值按 No / Yes 两行（与主文 Table 1 同构）；P/SMD 只写在首行
+      lev_no <- if (any(ux %in% c("0", "FALSE", "No", "no"))) {
+        intersect(c("0", "FALSE", "No", "no"), ux)[1]
+      } else ux[1]
       lev_yes <- if (any(ux %in% c("1", "TRUE", "Yes", "yes"))) {
         intersect(c("1", "TRUE", "Yes", "yes"), ux)[1]
-      } else ux[length(ux)]
-      # 展示层：0/1 → Yes（文献 Table1 二值行；禁止把编码 "1" 当 Category）
-      cat_disp <- if (lev_yes %in% c("1", "TRUE", "true")) "Yes" else
-        if (lev_yes %in% c("0", "FALSE", "false")) "No" else as.character(lev_yes)
-      rows[[length(rows) + 1L]] <- data.frame(
-        Variable = .vlab(v), Category = cat_disp,
-        Overall = .fmt_cat_level(x, lev_yes),
-        Ctrl = .fmt_cat_level(x[ev == 0L], lev_yes),
-        Case = .fmt_cat_level(x[ev == 1L], lev_yes),
-        P = p_v, SMD = .fmt_smd(.smd_bin(x[ev == 0L], x[ev == 1L], lev_yes)),
-        stringsAsFactors = FALSE, check.names = FALSE)
+      } else setdiff(ux, lev_no)[1]
+      for (j in seq_along(c(lev_no, lev_yes))) {
+        lev <- c(lev_no, lev_yes)[j]
+        cat_disp <- if (as.character(lev) %in% c("1", "TRUE", "true", "Yes", "yes")) "Yes" else
+          if (as.character(lev) %in% c("0", "FALSE", "false", "No", "no")) "No" else as.character(lev)
+        rows[[length(rows) + 1L]] <- data.frame(
+          Variable = if (j == 1L) .vlab(v) else "", Category = cat_disp,
+          Overall = .fmt_cat_level(x, lev),
+          Ctrl = .fmt_cat_level(x[ev == 0L], lev),
+          Case = .fmt_cat_level(x[ev == 1L], lev),
+          P = if (j == 1L) p_v else "",
+          SMD = if (j == 1L) .fmt_smd(.smd_bin(x[ev == 0L], x[ev == 1L], lev_yes)) else "",
+          stringsAsFactors = FALSE, check.names = FALSE)
+      }
     } else {
       levs <- sort(unique(as.character(stats::na.omit(x))))
       for (j in seq_along(levs)) {
@@ -552,6 +553,8 @@ tj_table1_by_outcome <- function(df, event, cont_vars, cat_vars,
       }
     }
   }
+  for (v in intersect(as.character(tail_cont %||% character(0)), cont_vars))
+    .add_cont_outcome(v)
   out <- do.call(rbind, rows)
   names(out) <- c("Variable", "Category",
                   sprintf("Overall (n = %s)", format(nA, big.mark = ",")),
@@ -591,53 +594,169 @@ tj_table1_auto_vars <- function(df, waves = 1:3, wave_inds = character(0),
   list(cont = cont, cat = cat, dropped = drop)
 }
 
+#' 分类变量 P：期望频数均 ≥5 用卡方，否则 Fisher 精确检验。
+#' 精确检验失败时才用固定种子 Monte Carlo（B=10000），保证同数据可复现。
+tj_joint_cat_pvalue <- function(x, g) {
+  suppressWarnings(tryCatch({
+    tb <- table(factor(x), factor(g))
+    if (any(dim(tb) < 2L)) return(NA_real_)
+    chi <- suppressWarnings(stats::chisq.test(tb))
+    use_fisher <- any(!is.finite(chi$expected)) || any(chi$expected < 5)
+    if (!use_fisher) return(unname(chi$p.value))
+    exact <- tryCatch(stats::fisher.test(tb)$p.value, error = function(e) NA_real_)
+    if (is.finite(exact)) return(unname(exact))
+    set.seed(42L)
+    unname(stats::fisher.test(tb, simulate.p.value = TRUE, B = 10000)$p.value)
+  }, error = function(e) NA_real_))
+}
+
 tj_table1_by_class <- function(df, gv, cont_vars, cat_vars, class_order = NULL,
-                               var_labels = NULL) {
-  lv <- class_order %||% sort(unique(as.character(df[[gv]])))
-  df[[gv]] <- factor(df[[gv]], levels = lv)
-  one <- function(i) {
-    sub <- if (i == 0) df else df[df[[gv]] == lv[i], , drop = FALSE]
-    out <- list()
-    for (v in cont_vars) if (v %in% names(df)) {
-      x <- suppressWarnings(as.numeric(sub[[v]]))
-      out[[v]] <- if (all(is.na(x))) "" else
-        sprintf("%.2f (%.2f)", mean(x, na.rm = TRUE), stats::sd(x, na.rm = TRUE))
-    }
-    for (v in cat_vars) if (v %in% names(df)) {
-      x <- sub[[v]]
-      out[[v]] <- sprintf("%d (%.1f%%)", sum(x == 1, na.rm = TRUE),
-                          100 * mean(x == 1, na.rm = TRUE))
-    }
-    out
-  }
-  cols <- lapply(seq_along(lv), one); allc <- one(0)
-  vars <- unique(unlist(lapply(c(list(allc), cols), names)))
-  pvals <- vapply(vars, function(v) {
-    x <- suppressWarnings(as.numeric(df[[v]]))
-    g <- df[[gv]]
-    if (all(is.na(x))) return(NA_real_)
-    if (length(unique(na.omit(x))) <= 2) {
-      suppressWarnings(tryCatch(stats::pchisq(stats::chisq.test(table(factor(x), g))$statistic,
-        df = length(lv) - 1, lower.tail = FALSE), error = function(e) NA_real_))
-    } else {
-      suppressWarnings(tryCatch(stats::kruskal.test(x ~ g)$p.value, error = function(e) NA_real_))
-    }
-  }, numeric(1))
+                               var_labels = NULL, event = NULL,
+                               case_lab = "Event", tail_cont = NULL) {
+  lv <- class_order %||% sort(unique(as.character(stats::na.omit(df[[gv]]))))
+  keep <- !is.na(df[[gv]])
+  df <- df[keep, , drop = FALSE]
+  df[[gv]] <- factor(as.character(df[[gv]]), levels = lv)
+  n_all <- nrow(df)
+  n_lv <- vapply(lv, function(z) sum(df[[gv]] == z), integer(1))
   .vlab <- function(v) {
     if (!is.null(var_labels) && v %in% names(var_labels)) return(var_labels[[v]])
-    if (exists("pipeline_display_label", mode = "function")) pipeline_display_label(v)
-    else gsub("[_.]", " ", v)
+    if (exists("pipeline_display_label", mode = "function"))
+      return(tryCatch(pipeline_display_label(v), error = function(e) gsub("[_.]", " ", v)))
+    gsub("[_.]", " ", v)
   }
-  df_out <- data.frame(
-    Variable = vapply(vars, .vlab, character(1)),
-    check.names = FALSE)
-  df_out[[paste0("Overall (n=", nrow(df), ")")]] <- vapply(vars, function(v)
-    if (v %in% names(allc)) allc[[v]] else "", character(1))
-  for (i in seq_along(lv)) df_out[[paste0(lv[i], " (n=", sum(df[[gv]] == lv[i]), ")")]] <-
-    vapply(vars, function(v) if (v %in% names(cols[[i]])) cols[[i]][[v]] else "", character(1))
-  df_out$P <- vapply(pvals, function(p) if (is.na(p)) "" else
-    if (p < 0.001) "<0.001" else sprintf("%.3f", p), character(1))
-  df_out
+  .fmt_cont <- function(x) {
+    x <- suppressWarnings(as.numeric(x)); x <- x[is.finite(x)]
+    if (!length(x)) return("")
+    qs <- stats::quantile(x, c(0.25, 0.5, 0.75), na.rm = TRUE, names = FALSE)
+    sprintf("%.2f [%.2f, %.2f]", qs[2], qs[1], qs[3])
+  }
+  .fmt_cat_level <- function(x, lev) {
+    n <- sum(as.character(x) == as.character(lev), na.rm = TRUE)
+    d <- sum(!is.na(x))
+    if (!d) return("")
+    sprintf("%d (%.1f)", n, 100 * n / d)
+  }
+  .smd_cont_pair <- function(a, b) {
+    a <- suppressWarnings(as.numeric(a)); b <- suppressWarnings(as.numeric(b))
+    a <- a[is.finite(a)]; b <- b[is.finite(b)]
+    if (length(a) < 2L || length(b) < 2L) return(NA_real_)
+    sp <- sqrt((stats::sd(a)^2 + stats::sd(b)^2) / 2)
+    if (!is.finite(sp) || sp == 0) return(NA_real_)
+    (mean(b) - mean(a)) / sp
+  }
+  .smd_bin_pair <- function(a, b, lev) {
+    p0 <- mean(as.character(a) == as.character(lev), na.rm = TRUE)
+    p1 <- mean(as.character(b) == as.character(lev), na.rm = TRUE)
+    if (!is.finite(p0) || !is.finite(p1)) return(NA_real_)
+    den <- sqrt((p0 * (1 - p0) + p1 * (1 - p1)) / 2)
+    if (!is.finite(den) || den == 0) return(NA_real_)
+    (p1 - p0) / den
+  }
+  .max_smd_cont <- function(v) {
+    sm <- numeric(0)
+    for (i in seq_along(lv)) for (j in seq_along(lv)) if (j > i) {
+      sm <- c(sm, abs(.smd_cont_pair(df[[v]][df[[gv]] == lv[i]],
+                                    df[[v]][df[[gv]] == lv[j]])))
+    }
+    if (!length(sm) || all(!is.finite(sm))) NA_real_ else max(sm, na.rm = TRUE)
+  }
+  .max_smd_bin <- function(x, lev) {
+    sm <- numeric(0)
+    for (i in seq_along(lv)) for (j in seq_along(lv)) if (j > i) {
+      sm <- c(sm, abs(.smd_bin_pair(x[df[[gv]] == lv[i]], x[df[[gv]] == lv[j]], lev)))
+    }
+    if (!length(sm) || all(!is.finite(sm))) NA_real_ else max(sm, na.rm = TRUE)
+  }
+  .fmt_p <- function(p) {
+    if (!is.finite(p)) return("-")
+    if (exists("fmt_pval", mode = "function")) return(fmt_pval(p))
+    if (p < 0.001) "<0.001" else sprintf("%.3f", p)
+  }
+  .fmt_smd <- function(s) if (!is.finite(s)) "-" else sprintf("%.3f", s)
+  .p_cont <- function(x) {
+    suppressWarnings(tryCatch(stats::kruskal.test(x ~ df[[gv]])$p.value,
+                              error = function(e) NA_real_))
+  }
+  .p_cat <- function(x) tj_joint_cat_pvalue(x, df[[gv]])
+  rows <- list()
+  add_row <- function(...) {
+    rows[[length(rows) + 1L]] <<- data.frame(..., stringsAsFactors = FALSE, check.names = FALSE)
+  }
+  empty_cls <- function() stats::setNames(rep("", length(lv)), lv)
+  .add_cont_class <- function(v) {
+    if (!v %in% names(df)) return(invisible())
+    x <- suppressWarnings(as.numeric(df[[v]]))
+    if (all(is.na(x))) return(invisible())
+    cls_vals <- empty_cls()
+    for (z in lv) cls_vals[[z]] <- .fmt_cont(x[df[[gv]] == z])
+    rec <- list(Variable = .vlab(v), Category = "",
+                Overall = .fmt_cont(x))
+    for (z in lv) rec[[z]] <- cls_vals[[z]]
+    rec$P <- .fmt_p(.p_cont(x))
+    rec$SMD <- .fmt_smd(.max_smd_cont(v))
+    add_row(rec)
+  }
+  for (v in setdiff(cont_vars, tail_cont %||% character(0))) .add_cont_class(v)
+  for (v in cat_vars) {
+    if (!v %in% names(df)) next
+    x <- df[[v]]
+    if (all(is.na(x))) next
+    ux <- unique(as.character(stats::na.omit(x)))
+    is01 <- all(ux %in% c("0", "1", "TRUE", "FALSE", "Yes", "No", "yes", "no"))
+    p_v <- .fmt_p(.p_cat(x))
+    if (is01) {
+      lev_no <- if (any(ux %in% c("0", "FALSE", "No", "no")))
+        intersect(c("0", "FALSE", "No", "no"), ux)[1] else ux[1]
+      lev_yes <- if (any(ux %in% c("1", "TRUE", "Yes", "yes")))
+        intersect(c("1", "TRUE", "Yes", "yes"), ux)[1] else setdiff(ux, lev_no)[1]
+      levs <- c(lev_no, lev_yes)
+      for (j in seq_along(levs)) {
+        lev <- levs[j]
+        cat_disp <- if (as.character(lev) %in% c("1", "TRUE", "true", "Yes", "yes")) "Yes" else "No"
+        rec <- list(Variable = if (j == 1L) .vlab(v) else "", Category = cat_disp,
+                    Overall = .fmt_cat_level(x, lev))
+        for (z in lv) rec[[z]] <- .fmt_cat_level(x[df[[gv]] == z], lev)
+        rec$P <- if (j == 1L) p_v else ""
+        rec$SMD <- if (j == 1L) .fmt_smd(.max_smd_bin(x, lev_yes)) else ""
+        add_row(rec)
+      }
+    } else {
+      levs <- sort(unique(as.character(stats::na.omit(x))))
+      for (j in seq_along(levs)) {
+        lev <- levs[j]
+        rec <- list(Variable = if (j == 1L) .vlab(v) else "", Category = lev,
+                    Overall = .fmt_cat_level(x, lev))
+        for (z in lv) rec[[z]] <- .fmt_cat_level(x[df[[gv]] == z], lev)
+        rec$P <- if (j == 1L) p_v else ""
+        rec$SMD <- if (j == 1L) .fmt_smd(.max_smd_bin(x, lev)) else ""
+        add_row(rec)
+      }
+    }
+  }
+  for (v in intersect(as.character(tail_cont %||% character(0)), cont_vars))
+    .add_cont_class(v)
+  if (!is.null(event) && length(event) == length(keep)) {
+    ev <- as.integer(event[keep])
+    p_v <- .fmt_p(.p_cat(ev))
+    for (j in 1:2) {
+      lev <- j - 1L
+      rec <- list(Variable = if (j == 1L) paste0("Incident ", case_lab) else "",
+                  Category = if (lev == 0L) "No" else "Yes",
+                  Overall = .fmt_cat_level(ev, lev))
+      for (z in lv) rec[[z]] <- .fmt_cat_level(ev[df[[gv]] == z], lev)
+      rec$P <- if (j == 1L) p_v else ""
+      rec$SMD <- if (j == 1L) .fmt_smd(.max_smd_bin(ev, 1L)) else ""
+      add_row(rec)
+    }
+  }
+  out <- do.call(rbind, lapply(rows, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
+  names(out)[names(out) == "Overall"] <- sprintf("Overall (n = %s)", format(n_all, big.mark = ","))
+  for (z in lv) {
+    names(out)[names(out) == z] <- sprintf("%s (n = %s)", z, format(n_lv[[z]], big.mark = ","))
+  }
+  names(out)[names(out) == "P"] <- "P value"
+  out
 }
 
 #' 软件版本 txt（联合轨迹发病口径；含 R + mice/survival/gbmtm 内核说明）

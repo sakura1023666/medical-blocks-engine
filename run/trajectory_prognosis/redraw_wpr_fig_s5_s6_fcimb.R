@@ -34,13 +34,37 @@ source("Blocks/26_trajectory/30block_trajectory_pamm.R")
 if (file.exists("R/trajectory_survival_utils.R")) source("R/trajectory_survival_utils.R")
 
 Sys.setenv(SMOKE_NO_FEISHU = "1", MEDICAL_BLOCKS_AUTO_PUB_QC = "0")
-source("configs/config_trajectory_prognosis_copd_jlcm_batch.R")
-config$feishu$enable <- FALSE
-
 ix <- .get("--index", "WPR")
 proj <- .get("--proj", "/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
 if (!dir.exists(proj)) proj <- "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177"
-ng <- as.integer(.get("--ng", "4"))
+.ng_cli <- .get("--ng", "")
+ix_root_early <- file.path(proj, paste0("by_index/\u3010success\u3011", .get("--index", "WPR")))
+.opt_ng_cands <- c(
+  file.path(ix_root_early, "mimic/Tables/Summary",
+            paste0("optimal_ng_", .get("--index", "WPR"), ".txt")),
+  file.path(ix_root_early, "mimic/step14_trajectory_jlcm/Tables/Summary",
+            paste0("optimal_ng_", .get("--index", "WPR"), ".txt"))
+)
+.opt_hit <- .opt_ng_cands[file.exists(.opt_ng_cands)][1L]
+.ng_from_opt <- if (!is.na(.opt_hit) && nzchar(.opt_hit)) {
+  .ln <- trimws(readLines(.opt_hit, warn = FALSE))
+  .ln <- .ln[nzchar(.ln) & !grepl("^\\s*#", .ln)]
+  suppressWarnings(as.integer(.ln[[1L]]))
+} else NA_integer_
+ng <- if (nzchar(.ng_cli)) as.integer(.ng_cli) else if (!is.na(.ng_from_opt)) .ng_from_opt else 4L
+
+.cfg_cand <- c(
+  .get("--config", ""),
+  if (grepl("41_AP|/AP/", proj, ignore.case = TRUE))
+    "configs/config_trajectory_prognosis_ap_mimic_jlcm_batch.R" else NA_character_,
+  "configs/config_trajectory_prognosis_copd_jlcm_batch.R"
+)
+.cfg_cand <- .cfg_cand[nzchar(as.character(.cfg_cand)) & !is.na(.cfg_cand)]
+.cfg_hit <- .cfg_cand[file.exists(.cfg_cand)][1L]
+if (is.na(.cfg_hit)) stop("缺轨迹 config")
+source(.cfg_hit)
+config$feishu$enable <- FALSE
+cli::cli_alert_info("S5/S6 config: {(.cfg_hit)}")
 
 ix_root <- file.path(proj, paste0("by_index/\u3010success\u3011", ix))
 ck_root <- file.path(proj, "checkpoints/by_index", ix)
@@ -51,8 +75,26 @@ dir.create(sum_md, recursive = TRUE, showWarnings = FALSE)
 db_out <- file.path(ix_root, "mimic")
 sens_model <- file.path(ix_root, "mimic/sensitivity_jlcm_landmark/allcause28/Data",
                         paste0("JLCM_", ix, "_ng", ng, "_allcause28.rds"))
-copd_csv <- file.path(proj, "data/mimic/COPD-预后(1).csv")
+.surv_cli <- .get("--surv-csv", "")
+.surv_cands <- c(
+  if (nzchar(.surv_cli)) .surv_cli else NULL,
+  file.path(proj, "data/mimic/COPD-预后(1).csv"),
+  file.path(proj, "data/mimic/mimic预后数据-all.csv"),
+  list.files(file.path(proj, "data/mimic"), pattern = "预后|surv", full.names = TRUE, ignore.case = TRUE)
+)
+.surv_cands <- unique(as.character(.surv_cands[nzchar(as.character(.surv_cands))]))
+.surv_cands <- .surv_cands[file.exists(.surv_cands)]
+copd_csv <- NA_character_
+for (p in .surv_cands) {
+  hdr <- names(data.table::fread(p, nrows = 0L))
+  if (all(c("dead_time", "icu_intime") %in% hdr)) {
+    copd_csv <- p
+    break
+  }
+}
+if (is.na(copd_csv) && length(.surv_cands)) copd_csv <- .surv_cands[[1L]]
 pri_models <- file.path(ix_root, "mimic/step14_trajectory_jlcm/Data", paste0("D01_jlcm_", ix, "_models.RData"))
+cli::cli_alert_info("S5/S6 surv CSV: {basename(copd_csv %||% 'MISSING')}")
 
 # ── 0) 错位 Weibull S5–S8 → S14–S17 ────────────────────────────────────────
 .reloc_weibull <- function() {

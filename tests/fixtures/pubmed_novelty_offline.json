@@ -1,0 +1,4 @@
+{
+  "KEEP": {"count": 0, "ids": [], "titles": []},
+  "DROP": {"count": 2, "ids": ["111", "222"], "titles": ["Paper A", "Paper B"]}
+}

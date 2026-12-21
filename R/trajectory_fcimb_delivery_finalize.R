@@ -229,8 +229,9 @@ trajectory_fcimb_methods_lines <- function(
       "- Figure 3: dynamic prediction",
       "- Figure 4: PAMM time-varying association",
       "- Figure S1: flowchart",
-      "- Figure S2: piecewise Cox cut-point search",
-      "- Figure S3: missing-value overview",
+      "- Figure S2: dynamic versus static prediction discrimination",
+      "- Figure S3: PAMM time-varying Log(HR) surface",
+      "- Figure S4–S6: sensitivity trajectory / dynpred / PAMM (28-day complete follow-up)",
       "- Table 1: baseline by trajectory class",
       "- Table S1: included vs excluded",
       "- Table S2: JLCM fit metrics",
@@ -436,20 +437,45 @@ trajectory_fcimb_write_midterm_report <- function(
   } else {
     gsub("_", " ", ix, fixed = TRUE)
   }
-  client <- as.character(client %||% "天涯")[1L]
+  client <- as.character(client %||% "")[1L]
+  if (!nzchar(client)) {
+    # 优先读已落盘项目信息；勿静默回退天涯冲掉用户指定名
+    .pi <- file.path(sr, "项目信息.md")
+    if (file.exists(.pi)) {
+      .ln <- readLines(.pi, warn = FALSE, encoding = "UTF-8")
+      .hit <- grep("^\\s*客户\\s*[:：]", .ln, value = TRUE)
+      if (length(.hit)) {
+        client <- trimws(sub("^\\s*客户\\s*[:：]\\s*", "", .hit[[1L]]))
+      }
+    }
+  }
   if (!nzchar(client)) client <- "天涯"
   if (is.null(formula_lines) || !length(formula_lines)) {
     formula_lines <- if (identical(toupper(ix), "WPR")) {
       "WPR = WBC / Platelet count"
+    } else if (identical(toupper(ix), "FIB4") || identical(ix, "FIB-4")) {
+      "FIB-4 = (Age [years] × AST [U/L]) / (Platelet count [×10⁹/L] × √ALT [U/L])"
     } else {
       sprintf("%s（见 Methods）", ix_disp)
     }
   }
+  .db_txt <- as.character(database %||% "")[1L]
+  .single_db <- identical(.db_txt, "MIMIC-IV") ||
+    grepl("MIMIC-IV only|单库", .db_txt) ||
+    (!grepl("eICU", .db_txt, ignore.case = TRUE) && grepl("MIMIC", .db_txt, ignore.case = TRUE))
+  .is_ap <- grepl("41_AP|/AP/|acute.?pancreat|急性胰腺炎", sr, ignore.case = TRUE) ||
+    grepl("41_AP|/AP/", getwd(), ignore.case = TRUE)
   .pop <- if (
     ix %in% c("Sodium", "eGFR", "Sodium_eGFR") ||
       grepl("Sodium|eGFR|AHF|heart\\s*failure", ix, ignore.case = TRUE)
   ) {
-    "急性心衰（AHF）ICU 患者（发现集 MIMIC-IV；外验 eICU）"
+    if (.single_db) "急性心衰（AHF）ICU 患者（MIMIC-IV）"
+    else "急性心衰（AHF）ICU 患者（发现集 MIMIC-IV；外验 eICU）"
+  } else if (.is_ap) {
+    if (.single_db) "急性胰腺炎（AP）ICU 患者（MIMIC-IV）"
+    else "急性胰腺炎（AP）ICU 患者（发现集 MIMIC-IV；外验 eICU）"
+  } else if (.single_db) {
+    "ICU 患者（MIMIC-IV）"
   } else {
     "COPD ICU 患者（发现集 MIMIC-IV；外验 eICU）"
   }
@@ -868,12 +894,15 @@ trajectory_fcimb_write_midterm_report <- function(
   }
   ix_fn <- gsub("[[:space:]]+", "-", ix_disp)
   .client_fn <- gsub("[[:space:]/\\\\:]+", "", client)
-  # AHF 双指标交付沿用「客户_暴露_中期」命名，避免与旧版核对路径漂移
+  # 缺省 = 「客户老师中期分析结果.pdf」(NB004 照录纪律)；AHF 双指标保留「客户_暴露」核对路径
   out_pdf <- if (
     exists("trajectory_ahf_dual_is_delivery", mode = "function") &&
       isTRUE(trajectory_ahf_dual_is_delivery(sr))
   ) {
     file.path(sr, sprintf("%s_%s_中期分析结果.pdf", .client_fn, gsub("[[:space:]]+", "_", ix_disp)))
+  } else if (nzchar(.client_fn)) {
+    .lab <- if (grepl("老师$", .client_fn)) .client_fn else paste0(.client_fn, "老师")
+    file.path(sr, sprintf("%s中期分析结果.pdf", .lab))
   } else {
     file.path(
       sr,
@@ -975,7 +1004,8 @@ trajectory_fcimb_finalize_summary_delivery <- function(
       if (!is.na(.m2_hit) && nzchar(.m2_hit)) {
         .lines <- trimws(readLines(.m2_hit, warn = FALSE))
         .lines <- .lines[nzchar(.lines) & !grepl("^#", .lines)]
-        covars <- unique(unlist(strsplit(paste(.lines, collapse = ","), "[,;\\s]+")))
+        # 禁止 [,;\s]：TRE 下 [\s] 会把字母 s 当分隔符（Marital_Status→Statu；cirrhosis→cirrho,i）
+        covars <- unique(unlist(strsplit(paste(.lines, collapse = ","), "[,;[:space:]]+")))
         covars <- covars[nzchar(covars)]
       } else {
         covars <- character(0)

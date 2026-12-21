@@ -57,11 +57,20 @@ block_competing_trajectory_cluster <- function(ctx, ...) {
     slope = slope[ok_slope],
     stringsAsFactors = FALSE
   )
+  min_prop <- as.numeric(bl$trajectory_min_class_prop %||% 0.05)[1L]
   traj_info <- list(
     method = "slope_blup",
     optimal_K = NA_integer_,
     labels = character(0),
-    n_post_trim = nrow(data)
+    n_post_trim = nrow(data),
+    day_window = if (nrow(long) && "day" %in% names(long)) {
+      range(as.integer(long$day), na.rm = TRUE)
+    } else {
+      c(NA_integer_, NA_integer_)
+    },
+    k_grid = 2:4,
+    min_class_prop = min_prop,
+    bic_table = NULL
   )
 
   if (requireNamespace("lme4", quietly = TRUE) && nrow(long) > 50L) {
@@ -92,7 +101,6 @@ block_competing_trajectory_cluster <- function(ctx, ...) {
 
   X <- scale(cbind(blups$intercept, blups$slope))
   X[!is.finite(X)] <- 0
-  min_prop <- as.numeric(bl$trajectory_min_class_prop %||% 0.05)[1L]
   allow_fb <- isTRUE(bl$trajectory_allow_tercile_fallback %||% FALSE)
   assigned <- NULL
   opt_k <- NA_integer_
@@ -107,23 +115,40 @@ block_competing_trajectory_cluster <- function(ctx, ...) {
     best_mc <- NULL
     best_bic <- -Inf
     fail_details <- character(0)
+    bic_rows <- list()
     for (g in 2:4) {
       mcg <- tryCatch(mclust::Mclust(X, G = g, verbose = FALSE), error = function(e) NULL)
       if (is.null(mcg) || is.null(mcg$classification)) {
         fail_details <- c(fail_details, sprintf("K=%d:未收敛", g))
+        bic_rows[[length(bic_rows) + 1L]] <- data.frame(
+          K = g, BIC = NA_real_, min_class_prop = NA_real_,
+          eligible = FALSE, selected = FALSE, stringsAsFactors = FALSE
+        )
         next
       }
       props <- as.numeric(prop.table(table(mcg$classification)))
-      if (any(props < min_prop)) {
+      bic_g <- suppressWarnings(as.numeric(mcg$bic)[1L])
+      if (!is.finite(bic_g)) bic_g <- -Inf
+      eligible <- !any(props < min_prop)
+      bic_rows[[length(bic_rows) + 1L]] <- data.frame(
+        K = g, BIC = bic_g, min_class_prop = min(props),
+        eligible = eligible, selected = FALSE, stringsAsFactors = FALSE
+      )
+      if (!eligible) {
         fail_details <- c(fail_details, sprintf("K=%d:min_prop=%.3f", g, min(props)))
         next
       }
-      bic_g <- suppressWarnings(as.numeric(mcg$bic)[1L])
-      if (!is.finite(bic_g)) bic_g <- -Inf
       if (bic_g > best_bic) {
         best_bic <- bic_g
         best_mc <- mcg
       }
+    }
+    if (length(bic_rows)) {
+      bic_df <- do.call(rbind, bic_rows)
+      if (!is.null(best_mc)) {
+        bic_df$selected[bic_df$K == as.integer(best_mc$G)[1L] & bic_df$eligible] <- TRUE
+      }
+      traj_info$bic_table <- bic_df
     }
     if (is.null(best_mc)) {
       fail_reason <- paste0(

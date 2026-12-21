@@ -57,6 +57,10 @@ def main() -> None:
     for d in ["资料01-Report", "资料02-Figures", "资料03-Tables", "资料04-Endnote", "资料05-原始数据", "资料06-参考案例文献"]:
         if not (pack / d).is_dir():
             die(f"missing {d}")
+    raw05 = pack / "资料05-原始数据"
+    bad_raw = [p.name for p in raw05.iterdir() if re.search(r"flowchart[_-]?attrition", p.name, re.I)]
+    if bad_raw:
+        die(f"资料05 must not contain attrition ledger: {bad_raw}")
     if (pack / "资料02-Figures" / "image_information").exists():
         die("资料02 must not contain image_information")
     for sub in ["pdf", "png", "tiff"]:

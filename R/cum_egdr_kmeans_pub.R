@@ -2400,14 +2400,17 @@ ckm_stroke_package_delivery_analysis_scripts <- function(
       if (isTRUE(ok)) copied <- c(copied, basename(ss))
     }
   }
-  if (!is.null(flowchart_csv) && nzchar(as.character(flowchart_csv)[1L]) &&
-      file.exists(as.character(flowchart_csv)[1L])) {
-    dir.create(file.path(sr, "Data"), recursive = TRUE, showWarnings = FALSE)
-    file.copy(
-      as.character(flowchart_csv)[1L],
-      file.path(sr, "Data", "Flowchart_attrition.csv"),
-      overwrite = TRUE
-    )
+  ## 纳排账本不是原始数据：禁止写入 Data/（用户 2026-12-21）
+  if (!is.null(flowchart_csv) && nzchar(as.character(flowchart_csv)[1L])) {
+    if (exists("pub_delivery_scrub_raw_data_dir", mode = "function")) {
+      try(pub_delivery_scrub_raw_data_dir(file.path(sr, "Data")), silent = TRUE)
+    } else {
+      old_flow <- list.files(
+        file.path(sr, "Data"), pattern = "(?i)flowchart[_-]?attrition",
+        recursive = TRUE, full.names = TRUE
+      )
+      if (length(old_flow)) unlink(old_flow, force = TRUE)
+    }
   }
   if (is.null(readme_lines)) {
     readme_lines <- c(

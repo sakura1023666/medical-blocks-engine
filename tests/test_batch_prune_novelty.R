@@ -1,6 +1,13 @@
 source("R/batch_prune_failed.R")
 source("R/pubmed_novelty_prune.R")
 
+# 默认开启；显式关闭仍有效
+stopifnot(isTRUE(pubmed_novelty_prune_enabled(list())))
+stopifnot(!isTRUE(pubmed_novelty_prune_enabled(list(pubmed_novelty = list(enable = FALSE)))))
+Sys.setenv(MEDICAL_BLOCKS_PRUNE_NOVELTY = "0")
+stopifnot(!isTRUE(pubmed_novelty_prune_enabled(list())))
+Sys.unsetenv("MEDICAL_BLOCKS_PRUNE_NOVELTY")
+
 tmp <- tempfile("prune_nov_")
 dir.create(file.path(tmp, "by_index", "【success】KEEP"), recursive = TRUE)
 dir.create(file.path(tmp, "by_index", "【success】DROP"), recursive = TRUE)

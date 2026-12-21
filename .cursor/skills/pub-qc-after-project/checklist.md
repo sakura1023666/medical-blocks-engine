@@ -23,6 +23,7 @@ Agent 按层打勾；不适用项写 `N/A` + 一句理由。
 - [ ] 双库：同角色同 S 号（或课题约定）；无次库独有列泄漏（Gate A）
 - [ ] 中介门控：未导出时无 Associations / Path diagram 残留
 - [ ] 成功指标 `code/README.md` + `run.R`（发病/预后/ML dual-batch 主分析）
+- [ ] **硬门控** 交付 `Data/` 与客户包资料05 **无** `Flowchart_attrition*` 纳排账本（只允许原始/分析输入）
 
 ## §B 交叉数字
 

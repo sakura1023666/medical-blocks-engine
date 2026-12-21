@@ -1,0 +1,21 @@
+{
+  "note": "Accepted graphical abstracts. Same report reuses this template+palette. A different report must redraw both.",
+  "locks": {
+    "stroke_nlrp3": {
+      "report_tokens": ["卒中", "NLRP3", "环境毒物"],
+      "template": {
+        "file": "82808e3d-5ac4-434b-9a7f-fe00f01cb24a.png",
+        "family": "four_stage_abcd",
+        "aspect": "wide"
+      },
+      "palette": {
+        "id": 148,
+        "url": "https://color.amfe.space/palette/148",
+        "title": "Nature Medicine 2025-04",
+        "colors": ["#0CA0D5", "#79AF97", "#DE8F42", "#B24846", "#394F55"],
+        "source": "https://color.amfe.space/",
+        "live": true
+      }
+    }
+  }
+}

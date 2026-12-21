@@ -133,4 +133,17 @@ r2 <- pub_normalize_pub_df(reg, filepath = "Table 2.xlsx", title = "Logistic")
 stopifnot(identical(r2[["P-value"]], "<0.001"))
 stopifnot(identical(r2$OR, "1.355"))
 
+## 表头 Sensitivity 若是分析名，不得按诊断灵敏度打成 NE
+sens_lab <- data.frame(
+  Method = "NLR SII",
+  Sensitivity = c("Primary analysis", "Complete-case analysis"),
+  stringsAsFactors = FALSE, check.names = FALSE
+)
+sens_out <- pub_normalize_pub_df(sens_lab, filepath = "Table S5.xlsx",
+                                 title = "Sensitivity analysis")
+stopifnot(identical(sens_out$Sensitivity, c("Primary analysis", "Complete-case analysis")))
+sens_num <- data.frame(Sensitivity = c("0.8512", "0.7"), stringsAsFactors = FALSE)
+sens_num_out <- pub_normalize_pub_df(sens_num)
+stopifnot(identical(sens_num_out$Sensitivity, c("0.851", "0.700")))
+
 message("OK test_pub_metric_digits")

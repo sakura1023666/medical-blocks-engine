@@ -101,3 +101,7 @@ cli::cli_alert_info(
 )
 run_study_batch(root, config, pipeline_shared, pipeline_unit = pipeline_unit,
                 run_opts = run_opts, config_path = config_path)
+# 交付收口：Methods / 软件版本 / Data / 项目信息 / 白名单。中期须等 wx04 P0=0。
+source(file.path(root, "R/tj_joint_pe_delivery_finalize.R"))
+.batch_out <- if (exists(".batch_root")) .batch_root else config$project$output_dir
+tj_joint_pe_finalize_batch(.batch_out, root = root)

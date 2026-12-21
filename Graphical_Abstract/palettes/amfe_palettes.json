@@ -1,0 +1,3115 @@
+{
+  "source": "https://color.amfe.space/",
+  "n": 246,
+  "palettes": [
+    {
+      "id": 101,
+      "url": "https://color.amfe.space/palette/101",
+      "title": "Nature 2023-06",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#CC247C",
+        "#E95351",
+        "#F7A24F",
+        "#FBEB66",
+        "#4EA660",
+        "#79CAFB",
+        "#5292F7",
+        "#AA77E9"
+      ]
+    },
+    {
+      "id": 103,
+      "url": "https://color.amfe.space/palette/103",
+      "title": "BMJ 2024-05",
+      "colors": [
+        "#C2D0EA",
+        "#0070B8",
+        "#00B3B0",
+        "#D40D8C"
+      ]
+    },
+    {
+      "id": 104,
+      "url": "https://color.amfe.space/palette/104",
+      "title": "BMJ 2024-06",
+      "colors": [
+        "#C2D0EA",
+        "#0070B8",
+        "#00B3B0",
+        "#D40D8C"
+      ]
+    },
+    {
+      "id": 105,
+      "url": "https://color.amfe.space/palette/105",
+      "title": "BMJ 2024-04",
+      "colors": [
+        "#C2D0EA",
+        "#0070B8",
+        "#00B3B0",
+        "#D40D8C"
+      ]
+    },
+    {
+      "id": 106,
+      "url": "https://color.amfe.space/palette/106",
+      "title": "The Lancet Public Health 2024-07",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#7B95C6",
+        "#49C2D9",
+        "#A1D8E8",
+        "#67A583",
+        "#A2C986",
+        "#D0E2C0",
+        "#FDED95",
+        "#FFC1A6",
+        "#F59C7C",
+        "#F47254",
+        "#C85E62"
+      ]
+    },
+    {
+      "id": 107,
+      "url": "https://color.amfe.space/palette/107",
+      "title": "Advanced Materials 2024-08",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#0A6DAF",
+        "#A72061",
+        "#926AAD",
+        "#059244",
+        "#AC5326",
+        "#848385",
+        "#D4E5F4",
+        "#FBB9BA",
+        "#F5EBF4",
+        "#C2E3D0",
+        "#F6E4D0",
+        "#C9C9C9"
+      ]
+    },
+    {
+      "id": 110,
+      "url": "https://color.amfe.space/palette/110",
+      "title": "Cell 2026-03",
+      "colors": [
+        "#85B373",
+        "#FF9FA0",
+        "#373737",
+        "#367FBD",
+        "#BD324C",
+        "#092DF1",
+        "#FC2704"
+      ]
+    },
+    {
+      "id": 111,
+      "url": "https://color.amfe.space/palette/111",
+      "title": "Cell 2026-02",
+      "colors": [
+        "#D3B3D9",
+        "#B7CFE7",
+        "#300A8B",
+        "#D2625F",
+        "#3132F0",
+        "#F8191A"
+      ]
+    },
+    {
+      "id": 112,
+      "url": "https://color.amfe.space/palette/112",
+      "title": "NeurIPS 2025",
+      "colors": [
+        "#E1D5E7",
+        "#EA98C9",
+        "#8CA0CB",
+        "#69B27A",
+        "#E5B09E"
+      ]
+    },
+    {
+      "id": 113,
+      "url": "https://color.amfe.space/palette/113",
+      "title": "NeurIPS 2025",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#5B99C5",
+        "#FAA256",
+        "#BADABA",
+        "#F0AFAF",
+        "#C2BFD7",
+        "#CDE0CC",
+        "#F7BFBF",
+        "#B1DDF0"
+      ]
+    },
+    {
+      "id": 114,
+      "url": "https://color.amfe.space/palette/114",
+      "title": "NeurIPS 2025",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#750014",
+        "#E3CCD0",
+        "#CCECDB",
+        "#7F3F98",
+        "#FFDE17",
+        "#587E92",
+        "#37A537",
+        "#E46240"
+      ]
+    },
+    {
+      "id": 115,
+      "url": "https://color.amfe.space/palette/115",
+      "title": "NeurIPS 2025",
+      "colors": [
+        "#9677B8",
+        "#E8D8FC",
+        "#E31A1C",
+        "#FB9A99",
+        "#FDBF6F",
+        "#B2DF8A",
+        "#33A02C"
+      ]
+    },
+    {
+      "id": 116,
+      "url": "https://color.amfe.space/palette/116",
+      "title": "NeurIPS 2025",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#670373",
+        "#528AAA",
+        "#C00405",
+        "#B2CDCE",
+        "#FEFFF0",
+        "#CAB2D7",
+        "#78969B",
+        "#FF878A",
+        "#343434"
+      ]
+    },
+    {
+      "id": 118,
+      "url": "https://color.amfe.space/palette/118",
+      "title": "CVPR 2026",
+      "colors": [
+        "#D9D9D9",
+        "#A8A8A9",
+        "#D57873",
+        "#F1C2AD",
+        "#4D93D6",
+        "#A4C8EA"
+      ]
+    },
+    {
+      "id": 119,
+      "url": "https://color.amfe.space/palette/119",
+      "title": "Nature Materials 2026-09",
+      "colors": [
+        "#3BB36C",
+        "#2C7DD9",
+        "#7EAAE8",
+        "#616C9A",
+        "#71484F"
+      ]
+    },
+    {
+      "id": 120,
+      "url": "https://color.amfe.space/palette/120",
+      "title": "Nature 2026-04",
+      "colors": [
+        "#F6E128",
+        "#E2BC2B",
+        "#6ACD6A",
+        "#11BEB9",
+        "#259CE7",
+        "#426AFE",
+        "#4434D0"
+      ]
+    },
+    {
+      "id": 121,
+      "url": "https://color.amfe.space/palette/121",
+      "title": "Nature Medicine 2026-03",
+      "colors": [
+        "#FAD69A",
+        "#6AAA6E",
+        "#6EAEF2",
+        "#1E4E92"
+      ]
+    },
+    {
+      "id": 123,
+      "url": "https://color.amfe.space/palette/123",
+      "title": "LREC 2026",
+      "colors": [
+        "#460256",
+        "#326A8E",
+        "#36B67A"
+      ]
+    },
+    {
+      "id": 124,
+      "url": "https://color.amfe.space/palette/124",
+      "title": "Nature Materials 2026-09",
+      "colors": [
+        "#AAB2C2",
+        "#9A569E",
+        "#D26666",
+        "#CA92CA",
+        "#C23A3A"
+      ]
+    },
+    {
+      "id": 126,
+      "url": "https://color.amfe.space/palette/126",
+      "title": "Nature 2026-04",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#EE7F31",
+        "#DC2234",
+        "#1F9A49",
+        "#7F649D",
+        "#0173B2",
+        "#C7C428",
+        "#79B549",
+        "#4FA988",
+        "#88554F",
+        "#1C9D49",
+        "#0176B2",
+        "#E57661",
+        "#CA79A6"
+      ]
+    },
+    {
+      "id": 127,
+      "url": "https://color.amfe.space/palette/127",
+      "title": "Nature Materials 2026-05",
+      "colors": [
+        "#4FA62E",
+        "#A02B94",
+        "#109DD6",
+        "#2E641C",
+        "#611958",
+        "#166182",
+        "#FEC202"
+      ]
+    },
+    {
+      "id": 128,
+      "url": "https://color.amfe.space/palette/128",
+      "title": "Nature Communications 2024-12",
+      "colors": [
+        "#2A6AE4",
+        "#57A05E",
+        "#9ED59C",
+        "#D68ED4",
+        "#7D99D7"
+      ]
+    },
+    {
+      "id": 129,
+      "url": "https://color.amfe.space/palette/129",
+      "title": "Nature 2025-04",
+      "colors": [
+        "#90B4D7",
+        "#EDB2A3",
+        "#EAD564",
+        "#DA9EBB",
+        "#CF7A98"
+      ]
+    },
+    {
+      "id": 130,
+      "url": "https://color.amfe.space/palette/130",
+      "title": "Nature 2026-01",
+      "colors": [
+        "#6B94CA",
+        "#A6CEE7",
+        "#9EC897",
+        "#2DAAC0",
+        "#2FA56A"
+      ]
+    },
+    {
+      "id": 131,
+      "url": "https://color.amfe.space/palette/131",
+      "title": "Nature Communications 2024-11",
+      "colors": [
+        "#785A86",
+        "#8E8CB3",
+        "#77A8C1",
+        "#7EC5B9",
+        "#D0E581"
+      ]
+    },
+    {
+      "id": 132,
+      "url": "https://color.amfe.space/palette/132",
+      "title": "Nature Methods 2025-10",
+      "colors": [
+        "#16078A",
+        "#4A09A1",
+        "#9415A1",
+        "#E36948",
+        "#409B93"
+      ]
+    },
+    {
+      "id": 133,
+      "url": "https://color.amfe.space/palette/133",
+      "title": "Nature Biotechnology 2024-10",
+      "colors": [
+        "#5A7DBF",
+        "#C77072",
+        "#DA895D",
+        "#76BF72",
+        "#E29D9B"
+      ]
+    },
+    {
+      "id": 134,
+      "url": "https://color.amfe.space/palette/134",
+      "title": "Nature Biotechnology 2024-10",
+      "colors": [
+        "#3A75B0",
+        "#5394C2",
+        "#88B8D7",
+        "#E7B981",
+        "#D04D3A"
+      ]
+    },
+    {
+      "id": 135,
+      "url": "https://color.amfe.space/palette/135",
+      "title": "Nature Medicine 2024-11",
+      "colors": [
+        "#D8849E",
+        "#DD9EC0",
+        "#BB598D",
+        "#461874",
+        "#515BA3"
+      ]
+    },
+    {
+      "id": 136,
+      "url": "https://color.amfe.space/palette/136",
+      "title": "Nature 2024-11",
+      "colors": [
+        "#306778",
+        "#F37C61",
+        "#89BDC9",
+        "#E3BC9E",
+        "#6EA7A4"
+      ]
+    },
+    {
+      "id": 137,
+      "url": "https://color.amfe.space/palette/137",
+      "title": "Nature 2024-12",
+      "colors": [
+        "#51AEC5",
+        "#98CBDD",
+        "#DE2826",
+        "#CF8D6C",
+        "#E191CD"
+      ]
+    },
+    {
+      "id": 138,
+      "url": "https://color.amfe.space/palette/138",
+      "title": "Nature 2025-04",
+      "colors": [
+        "#70227B",
+        "#8D48BD",
+        "#959FD7",
+        "#2146BA",
+        "#DF6646"
+      ]
+    },
+    {
+      "id": 139,
+      "url": "https://color.amfe.space/palette/139",
+      "title": "Nature Materials 2024-10",
+      "colors": [
+        "#A9DF08",
+        "#7B9F0B",
+        "#705A80",
+        "#D084C5",
+        "#8AA6D6"
+      ]
+    },
+    {
+      "id": 140,
+      "url": "https://color.amfe.space/palette/140",
+      "title": "Nature Materials 2025-01",
+      "colors": [
+        "#1A3B58",
+        "#25668E",
+        "#2E7DAC",
+        "#A17523",
+        "#DFBE78"
+      ]
+    },
+    {
+      "id": 141,
+      "url": "https://color.amfe.space/palette/141",
+      "title": "Nature Methods 2025-01",
+      "colors": [
+        "#214164",
+        "#274E8C",
+        "#70A8C8",
+        "#A02D59",
+        "#CF638C"
+      ]
+    },
+    {
+      "id": 142,
+      "url": "https://color.amfe.space/palette/142",
+      "title": "Nature Communications 2025-04",
+      "colors": [
+        "#430455",
+        "#49206D",
+        "#424C85",
+        "#3A7386",
+        "#54A672"
+      ]
+    },
+    {
+      "id": 143,
+      "url": "https://color.amfe.space/palette/143",
+      "title": "Nature Communications 2025-02",
+      "colors": [
+        "#DC8DB6",
+        "#C96298",
+        "#A28ABF",
+        "#F09E55",
+        "#E7C78B"
+      ]
+    },
+    {
+      "id": 144,
+      "url": "https://color.amfe.space/palette/144",
+      "title": "Nature 2025-04",
+      "colors": [
+        "#FEBC78",
+        "#94D5B2",
+        "#74BF96",
+        "#99CDFC",
+        "#45A6FC"
+      ]
+    },
+    {
+      "id": 145,
+      "url": "https://color.amfe.space/palette/145",
+      "title": "Nature 2024-11",
+      "colors": [
+        "#4A8ECA",
+        "#3F4EA0",
+        "#0C763D",
+        "#EFD219",
+        "#ED5D2A"
+      ]
+    },
+    {
+      "id": 146,
+      "url": "https://color.amfe.space/palette/146",
+      "title": "Nature Biotechnology 2024-11",
+      "colors": [
+        "#0E4A72",
+        "#5FAFD5",
+        "#8BCFEF",
+        "#C66961",
+        "#904946"
+      ]
+    },
+    {
+      "id": 147,
+      "url": "https://color.amfe.space/palette/147",
+      "title": "Nature Methods 2025-07",
+      "colors": [
+        "#E2D998",
+        "#75ABB7",
+        "#639298",
+        "#3A4F54",
+        "#6E7A40"
+      ]
+    },
+    {
+      "id": 148,
+      "url": "https://color.amfe.space/palette/148",
+      "title": "Nature Medicine 2025-04",
+      "colors": [
+        "#0CA0D5",
+        "#79AF97",
+        "#DE8F42",
+        "#B24846",
+        "#394F55"
+      ]
+    },
+    {
+      "id": 149,
+      "url": "https://color.amfe.space/palette/149",
+      "title": "Nature Medicine 2025-01",
+      "colors": [
+        "#6ED8D4",
+        "#A6E7E5",
+        "#E9D38B",
+        "#34B5B1",
+        "#3B5856"
+      ]
+    },
+    {
+      "id": 150,
+      "url": "https://color.amfe.space/palette/150",
+      "title": "Nature Medicine 2025-03",
+      "colors": [
+        "#EDA4A3",
+        "#F3B7B7",
+        "#425FAD",
+        "#54AC6E",
+        "#32435C"
+      ]
+    },
+    {
+      "id": 151,
+      "url": "https://color.amfe.space/palette/151",
+      "title": "Nature Medicine 2024-11",
+      "colors": [
+        "#0071C1",
+        "#996534",
+        "#B60305",
+        "#184768",
+        "#957614"
+      ]
+    },
+    {
+      "id": 152,
+      "url": "https://color.amfe.space/palette/152",
+      "title": "Nature Medicine 2025-08",
+      "colors": [
+        "#D4ADE0",
+        "#9C83AB",
+        "#7D6C91",
+        "#CE5136",
+        "#5A566F"
+      ]
+    },
+    {
+      "id": 153,
+      "url": "https://color.amfe.space/palette/153",
+      "title": "Nature Medicine 2025-07",
+      "colors": [
+        "#9798C9",
+        "#7673AC",
+        "#B22629",
+        "#5DA462",
+        "#DEA0A6"
+      ]
+    },
+    {
+      "id": 154,
+      "url": "https://color.amfe.space/palette/154",
+      "title": "Nature Machine Intelligence 2025-01",
+      "colors": [
+        "#19ADBB",
+        "#192E54",
+        "#36617B",
+        "#73869E",
+        "#02C4AA"
+      ]
+    },
+    {
+      "id": 155,
+      "url": "https://color.amfe.space/palette/155",
+      "title": "Nature Machine Intelligence 2025-01",
+      "colors": [
+        "#6CA8D5",
+        "#0A529C",
+        "#4694C7",
+        "#8CBADD",
+        "#C2DAED"
+      ]
+    },
+    {
+      "id": 156,
+      "url": "https://color.amfe.space/palette/156",
+      "title": "Nature Machine Intelligence 2025-06",
+      "colors": [
+        "#8AAFC1",
+        "#244D64",
+        "#CA5C1F",
+        "#63A53D",
+        "#3E72B6"
+      ]
+    },
+    {
+      "id": 157,
+      "url": "https://color.amfe.space/palette/157",
+      "title": "Nature Communications 2025-01",
+      "colors": [
+        "#F06820",
+        "#96A6CB",
+        "#26866D",
+        "#D75917",
+        "#712F0E"
+      ]
+    },
+    {
+      "id": 158,
+      "url": "https://color.amfe.space/palette/158",
+      "title": "Nature Communications 2025-04",
+      "colors": [
+        "#047C04",
+        "#062C7A",
+        "#676810",
+        "#710203",
+        "#B39843"
+      ]
+    },
+    {
+      "id": 159,
+      "url": "https://color.amfe.space/palette/159",
+      "title": "Nature Communications 2024-12",
+      "colors": [
+        "#EEEDA6",
+        "#86ADC1",
+        "#F1C894",
+        "#F19F62",
+        "#496EAF"
+      ]
+    },
+    {
+      "id": 160,
+      "url": "https://color.amfe.space/palette/160",
+      "title": "Nature Nanotechnology 2024-10",
+      "colors": [
+        "#E995BD",
+        "#D1D354",
+        "#9FD69B",
+        "#435596",
+        "#DE4434"
+      ]
+    },
+    {
+      "id": 161,
+      "url": "https://color.amfe.space/palette/161",
+      "title": "Nature Materials 2025-01",
+      "colors": [
+        "#642258",
+        "#8A357B",
+        "#9A6D86",
+        "#DE796C",
+        "#849178"
+      ]
+    },
+    {
+      "id": 162,
+      "url": "https://color.amfe.space/palette/162",
+      "title": "Nature Nanotechnology 2025-03",
+      "colors": [
+        "#DDAA0E",
+        "#51697F",
+        "#91B5C9",
+        "#B69A51",
+        "#667D91"
+      ]
+    },
+    {
+      "id": 163,
+      "url": "https://color.amfe.space/palette/163",
+      "title": "Nature Materials 2025-07",
+      "colors": [
+        "#6C9BB9",
+        "#0C79B7",
+        "#8FBADD",
+        "#C4837C",
+        "#54748B"
+      ]
+    },
+    {
+      "id": 164,
+      "url": "https://color.amfe.space/palette/164",
+      "title": "Nature Nanotechnology 2025-06",
+      "colors": [
+        "#30115F",
+        "#691A7F",
+        "#9C2D7C",
+        "#DF5166",
+        "#CC9A87"
+      ]
+    },
+    {
+      "id": 165,
+      "url": "https://color.amfe.space/palette/165",
+      "title": "Nature Materials 2025-07",
+      "colors": [
+        "#0BD0D0",
+        "#045FE4",
+        "#74AF5E",
+        "#E5C616",
+        "#C6D0A5"
+      ]
+    },
+    {
+      "id": 166,
+      "url": "https://color.amfe.space/palette/166",
+      "title": "Nature Communications 2025-04",
+      "colors": [
+        "#91CB7E",
+        "#AC661A",
+        "#A27BB7",
+        "#E1DD1E",
+        "#62262E"
+      ]
+    },
+    {
+      "id": 167,
+      "url": "https://color.amfe.space/palette/167",
+      "title": "Nature 2025-10",
+      "colors": [
+        "#4FA7B1",
+        "#79BFCE",
+        "#5C8D98",
+        "#4C7480",
+        "#A0BED3"
+      ]
+    },
+    {
+      "id": 168,
+      "url": "https://color.amfe.space/palette/168",
+      "title": "Nature Communications 2025-01",
+      "colors": [
+        "#EDBCAB",
+        "#6089A6",
+        "#9FD8DD",
+        "#897FC1",
+        "#CF772B"
+      ]
+    },
+    {
+      "id": 169,
+      "url": "https://color.amfe.space/palette/169",
+      "title": "Nature 2024-12",
+      "colors": [
+        "#043C74",
+        "#05713B",
+        "#52057B",
+        "#A34508",
+        "#AB0203"
+      ]
+    },
+    {
+      "id": 170,
+      "url": "https://color.amfe.space/palette/170",
+      "title": "Nature Communications 2025-06",
+      "colors": [
+        "#B0D294",
+        "#349F48",
+        "#1D79B2",
+        "#E9AB85",
+        "#CC695F"
+      ]
+    },
+    {
+      "id": 171,
+      "url": "https://color.amfe.space/palette/171",
+      "title": "Nature Machine Intelligence 2025-03",
+      "colors": [
+        "#11A17E",
+        "#48B2DF",
+        "#9CD5EF",
+        "#435466",
+        "#2A3F4A"
+      ]
+    },
+    {
+      "id": 172,
+      "url": "https://color.amfe.space/palette/172",
+      "title": "Nature Machine Intelligence 2025-06",
+      "colors": [
+        "#E45C5B",
+        "#9A1E21",
+        "#D8A5A1",
+        "#583543",
+        "#814E55"
+      ]
+    },
+    {
+      "id": 173,
+      "url": "https://color.amfe.space/palette/173",
+      "title": "Science Advances 2025-07",
+      "colors": [
+        "#E2A591",
+        "#7EB2D9",
+        "#249DC3",
+        "#C7D8A3",
+        "#B8E0F3"
+      ]
+    },
+    {
+      "id": 174,
+      "url": "https://color.amfe.space/palette/174",
+      "title": "Science Advances 2025-03",
+      "colors": [
+        "#D7AC9E",
+        "#7FAAC9",
+        "#F2CBA8",
+        "#F5D37E",
+        "#614D3F"
+      ]
+    },
+    {
+      "id": 175,
+      "url": "https://color.amfe.space/palette/175",
+      "title": "Nature Machine Intelligence 2025-01",
+      "colors": [
+        "#810280",
+        "#4FBE13",
+        "#7E61B1",
+        "#AF8FC7",
+        "#84D159"
+      ]
+    },
+    {
+      "id": 176,
+      "url": "https://color.amfe.space/palette/176",
+      "title": "Nature Machine Intelligence 2025-10",
+      "colors": [
+        "#3EA739",
+        "#EE9003",
+        "#A3508F",
+        "#C9B8A1",
+        "#73AC6B"
+      ]
+    },
+    {
+      "id": 177,
+      "url": "https://color.amfe.space/palette/177",
+      "title": "Nature Machine Intelligence 2025-10",
+      "colors": [
+        "#E32074",
+        "#CA1C66",
+        "#5F9D67",
+        "#78BF84",
+        "#7C1D48"
+      ]
+    },
+    {
+      "id": 178,
+      "url": "https://color.amfe.space/palette/178",
+      "title": "Nature Communications 2025-07",
+      "colors": [
+        "#427EB7",
+        "#E48D75",
+        "#13477D",
+        "#7CB5D5",
+        "#DB6051"
+      ]
+    },
+    {
+      "id": 179,
+      "url": "https://color.amfe.space/palette/179",
+      "title": "Nature Communications 2025-01",
+      "colors": [
+        "#85D0F2",
+        "#D6D98E",
+        "#434570",
+        "#D86F82",
+        "#7C99C1"
+      ]
+    },
+    {
+      "id": 180,
+      "url": "https://color.amfe.space/palette/180",
+      "title": "Nature Communications 2025-10",
+      "colors": [
+        "#E99A98",
+        "#92E0ED",
+        "#424052",
+        "#9E2622",
+        "#60748C"
+      ]
+    },
+    {
+      "id": 181,
+      "url": "https://color.amfe.space/palette/181",
+      "title": "Nature Communications 2025-05",
+      "colors": [
+        "#65157D",
+        "#9B1EC5",
+        "#962C63",
+        "#CB7A0A",
+        "#C06968"
+      ]
+    },
+    {
+      "id": 182,
+      "url": "https://color.amfe.space/palette/182",
+      "title": "Nature 2025-02",
+      "colors": [
+        "#428966",
+        "#4B4DAC",
+        "#BF834D",
+        "#896D4F",
+        "#E9B245"
+      ]
+    },
+    {
+      "id": 183,
+      "url": "https://color.amfe.space/palette/183",
+      "title": "Nature 2025-02",
+      "colors": [
+        "#ED7833",
+        "#675790",
+        "#EE76A3",
+        "#E73C7B",
+        "#C36735"
+      ]
+    },
+    {
+      "id": 184,
+      "url": "https://color.amfe.space/palette/184",
+      "title": "Nature Communications 2024-11",
+      "colors": [
+        "#5585AE",
+        "#939FCC",
+        "#865252",
+        "#D4494B",
+        "#E1A1B7"
+      ]
+    },
+    {
+      "id": 185,
+      "url": "https://color.amfe.space/palette/185",
+      "title": "Nature 2024-12",
+      "colors": [
+        "#EE995B",
+        "#B0CEEA",
+        "#4761B5",
+        "#E67925",
+        "#EEBF98"
+      ]
+    },
+    {
+      "id": 186,
+      "url": "https://color.amfe.space/palette/186",
+      "title": "Nature Communications 2025-03",
+      "colors": [
+        "#9DE2DE",
+        "#3B5A5E",
+        "#D7D390",
+        "#AF967E",
+        "#EDD1B2"
+      ]
+    },
+    {
+      "id": 187,
+      "url": "https://color.amfe.space/palette/187",
+      "title": "Nature Communications 2024-10",
+      "colors": [
+        "#6990B3",
+        "#A1C9E9",
+        "#895FC3",
+        "#B3DC5B",
+        "#EEE09B"
+      ]
+    },
+    {
+      "id": 188,
+      "url": "https://color.amfe.space/palette/188",
+      "title": "Nature 2025-01",
+      "colors": [
+        "#4371A2",
+        "#E86437",
+        "#F3BB26",
+        "#E93479",
+        "#ECB6A1"
+      ]
+    },
+    {
+      "id": 189,
+      "url": "https://color.amfe.space/palette/189",
+      "title": "Nature 2025-01",
+      "colors": [
+        "#034E71",
+        "#DA8125",
+        "#B38F93",
+        "#855E45",
+        "#2F6196"
+      ]
+    },
+    {
+      "id": 190,
+      "url": "https://color.amfe.space/palette/190",
+      "title": "Nature 2025-09",
+      "colors": [
+        "#87CEEA",
+        "#5C62C8",
+        "#507B75",
+        "#404050",
+        "#61A2A6"
+      ]
+    },
+    {
+      "id": 191,
+      "url": "https://color.amfe.space/palette/191",
+      "title": "Nature 2025-06",
+      "colors": [
+        "#856A55",
+        "#A8D7D6",
+        "#6A523F",
+        "#AB9C7B",
+        "#594331"
+      ]
+    },
+    {
+      "id": 192,
+      "url": "https://color.amfe.space/palette/192",
+      "title": "Nature 2024-12",
+      "colors": [
+        "#896E4B",
+        "#D0B78C",
+        "#E7C9A0",
+        "#A9874E",
+        "#7B4337"
+      ]
+    },
+    {
+      "id": 193,
+      "url": "https://color.amfe.space/palette/193",
+      "title": "Nature 2025-09",
+      "colors": [
+        "#CD6705",
+        "#213660",
+        "#933515",
+        "#5878B8",
+        "#EA594E"
+      ]
+    },
+    {
+      "id": 194,
+      "url": "https://color.amfe.space/palette/194",
+      "title": "Nature Mental Health 2025-03",
+      "colors": [
+        "#9DC3E7",
+        "#839AB1",
+        "#4A5B6D",
+        "#C9DFF0"
+      ]
+    },
+    {
+      "id": 195,
+      "url": "https://color.amfe.space/palette/195",
+      "title": "Nature Communications 2025-03",
+      "colors": [
+        "#5ABCD5",
+        "#E67D02",
+        "#356775",
+        "#F98400",
+        "#8A4C01"
+      ]
+    },
+    {
+      "id": 196,
+      "url": "https://color.amfe.space/palette/196",
+      "title": "Nature Communications 2025-10",
+      "colors": [
+        "#F19D77",
+        "#7CA8A7",
+        "#6974AB",
+        "#BE9095",
+        "#E2C1A5"
+      ]
+    },
+    {
+      "id": 197,
+      "url": "https://color.amfe.space/palette/197",
+      "title": "Nature 2025-01",
+      "colors": [
+        "#D58766",
+        "#E6AC9D",
+        "#C3BEE5",
+        "#719FEC",
+        "#7E6E5D"
+      ]
+    },
+    {
+      "id": 198,
+      "url": "https://color.amfe.space/palette/198",
+      "title": "eLife 2025-05",
+      "colors": [
+        "#D34733",
+        "#E8A791",
+        "#E3914F",
+        "#89C241",
+        "#5A89C4"
+      ]
+    },
+    {
+      "id": 199,
+      "url": "https://color.amfe.space/palette/199",
+      "title": "Genome Biology 2025-09",
+      "colors": [
+        "#D19C82",
+        "#CD713F",
+        "#CDE197",
+        "#4E9C67",
+        "#CD528E"
+      ]
+    },
+    {
+      "id": 200,
+      "url": "https://color.amfe.space/palette/200",
+      "title": "Genome Biology 2024-12",
+      "colors": [
+        "#C5452F",
+        "#E99970",
+        "#71B2AE",
+        "#375161",
+        "#D583B8"
+      ]
+    },
+    {
+      "id": 201,
+      "url": "https://color.amfe.space/palette/201",
+      "title": "Cell Reports Medicine 2025-01",
+      "colors": [
+        "#77BAB3",
+        "#694093",
+        "#DC8BB5",
+        "#AD4774",
+        "#DF6B6B"
+      ]
+    },
+    {
+      "id": 202,
+      "url": "https://color.amfe.space/palette/202",
+      "title": "EBioMedicine 2024-10",
+      "colors": [
+        "#D5281D",
+        "#3E9C6A",
+        "#12145F",
+        "#A53E7F",
+        "#E28E94"
+      ]
+    },
+    {
+      "id": 203,
+      "url": "https://color.amfe.space/palette/203",
+      "title": "EBioMedicine 2024-12",
+      "colors": [
+        "#9D4036",
+        "#E17E69",
+        "#DCB796",
+        "#89A16C",
+        "#7D96BF"
+      ]
+    },
+    {
+      "id": 204,
+      "url": "https://color.amfe.space/palette/204",
+      "title": "Molecular Systems Biology 2025-07",
+      "colors": [
+        "#DF6E61",
+        "#EBC587",
+        "#E0B93E",
+        "#4C6051",
+        "#139EA7"
+      ]
+    },
+    {
+      "id": 205,
+      "url": "https://color.amfe.space/palette/205",
+      "title": "Micromachines 2025-03",
+      "colors": [
+        "#E05104",
+        "#16A303",
+        "#09949B",
+        "#5A7FF2",
+        "#B40D57"
+      ]
+    },
+    {
+      "id": 206,
+      "url": "https://color.amfe.space/palette/206",
+      "title": "Micromachines 2025-07",
+      "colors": [
+        "#B1AE0F",
+        "#127752",
+        "#082458",
+        "#784C6E",
+        "#980F29"
+      ]
+    },
+    {
+      "id": 207,
+      "url": "https://color.amfe.space/palette/207",
+      "title": "Micromachines 2026-06",
+      "colors": [
+        "#C76A23",
+        "#0580CA",
+        "#015CA9",
+        "#043C81",
+        "#021D59"
+      ]
+    },
+    {
+      "id": 208,
+      "url": "https://color.amfe.space/palette/208",
+      "title": "Biomimetics 2024-12",
+      "colors": [
+        "#CD3505",
+        "#DE7D5D",
+        "#916893",
+        "#431E43",
+        "#7B3777"
+      ]
+    },
+    {
+      "id": 209,
+      "url": "https://color.amfe.space/palette/209",
+      "title": "Journal of NeuroEngineering and Rehabilitation 2025-02",
+      "colors": [
+        "#E21B0B",
+        "#574704",
+        "#A1940D",
+        "#DDD90D",
+        "#7CCC6B"
+      ]
+    },
+    {
+      "id": 210,
+      "url": "https://color.amfe.space/palette/210",
+      "title": "Frontiers in Robotics and AI 2025-02",
+      "colors": [
+        "#BF3938",
+        "#38543B",
+        "#68A070",
+        "#2C4772",
+        "#466EB3"
+      ]
+    },
+    {
+      "id": 211,
+      "url": "https://color.amfe.space/palette/211",
+      "title": "Frontiers in Bioengineering and Biotechnology 2025-11",
+      "colors": [
+        "#EEAB7E",
+        "#ED8536",
+        "#96C277",
+        "#92AEDD",
+        "#6A89C4"
+      ]
+    },
+    {
+      "id": 212,
+      "url": "https://color.amfe.space/palette/212",
+      "title": "Patterns 2025-01",
+      "colors": [
+        "#D4AB42",
+        "#DFC267",
+        "#E6D597",
+        "#294247",
+        "#7598A3"
+      ]
+    },
+    {
+      "id": 213,
+      "url": "https://color.amfe.space/palette/213",
+      "title": "JAMA Network Open 2025-04",
+      "colors": [
+        "#484312",
+        "#D5D837",
+        "#79A71B",
+        "#12534B",
+        "#0207A1"
+      ]
+    },
+    {
+      "id": 214,
+      "url": "https://color.amfe.space/palette/214",
+      "title": "eLife 2024-10",
+      "colors": [
+        "#987D24",
+        "#06894F",
+        "#089BDF",
+        "#E62127",
+        "#911A1B"
+      ]
+    },
+    {
+      "id": 215,
+      "url": "https://color.amfe.space/palette/215",
+      "title": "Molecular Systems Biology 2025-05",
+      "colors": [
+        "#CC654C",
+        "#C4C081",
+        "#303A84",
+        "#857BBB",
+        "#B4A8E7"
+      ]
+    },
+    {
+      "id": 216,
+      "url": "https://color.amfe.space/palette/216",
+      "title": "IEEE GLOBECOM 2026",
+      "colors": [
+        "#A1D938",
+        "#66CB5D",
+        "#3BBA74",
+        "#29778D",
+        "#422F77"
+      ]
+    },
+    {
+      "id": 217,
+      "url": "https://color.amfe.space/palette/217",
+      "title": "IEEE ICC 2026",
+      "colors": [
+        "#ADDB34",
+        "#78D055",
+        "#44BC76",
+        "#239B89",
+        "#3B598D"
+      ]
+    },
+    {
+      "id": 218,
+      "url": "https://color.amfe.space/palette/218",
+      "title": "WiMob 2026",
+      "colors": [
+        "#244733",
+        "#56E39F",
+        "#2E7755",
+        "#3890A5",
+        "#D3515E"
+      ]
+    },
+    {
+      "id": 219,
+      "url": "https://color.amfe.space/palette/219",
+      "title": "IEEE CDC 2026",
+      "colors": [
+        "#D98945",
+        "#5DCCC1",
+        "#264E60",
+        "#943698",
+        "#C54E57"
+      ]
+    },
+    {
+      "id": 220,
+      "url": "https://color.amfe.space/palette/220",
+      "title": "IEEE CDC 2026",
+      "colors": [
+        "#D58314",
+        "#079B73",
+        "#6FB8E1",
+        "#0774B1",
+        "#D49496"
+      ]
+    },
+    {
+      "id": 221,
+      "url": "https://color.amfe.space/palette/221",
+      "title": "COLM 2026",
+      "colors": [
+        "#E38067",
+        "#271A92",
+        "#724BB6",
+        "#6F15AC",
+        "#A730A2"
+      ]
+    },
+    {
+      "id": 222,
+      "url": "https://color.amfe.space/palette/222",
+      "title": "NeurIPS 2026",
+      "colors": [
+        "#EA9999",
+        "#B48672",
+        "#EEBF31",
+        "#9F8A34",
+        "#719EE4"
+      ]
+    },
+    {
+      "id": 223,
+      "url": "https://color.amfe.space/palette/223",
+      "title": "IEEE Transactions on Automation Science and Engineering 2026-09",
+      "colors": [
+        "#6F220E",
+        "#AD441B",
+        "#197122",
+        "#092381",
+        "#5A246F"
+      ]
+    },
+    {
+      "id": 224,
+      "url": "https://color.amfe.space/palette/224",
+      "title": "IROS 2026",
+      "colors": [
+        "#929FE5",
+        "#7683CF",
+        "#606AB4",
+        "#181B40",
+        "#303367"
+      ]
+    },
+    {
+      "id": 226,
+      "url": "https://color.amfe.space/palette/226",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#6F01A7",
+        "#890AA4",
+        "#5701A3",
+        "#B12E8B",
+        "#48039D",
+        "#CE4D73",
+        "#310496",
+        "#96189A"
+      ]
+    },
+    {
+      "id": 228,
+      "url": "https://color.amfe.space/palette/228",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#0288FA",
+        "#F2016F",
+        "#0576F1",
+        "#D10191",
+        "#FF0156",
+        "#AE11A5",
+        "#6E53D4",
+        "#972CB3"
+      ]
+    },
+    {
+      "id": 229,
+      "url": "https://color.amfe.space/palette/229",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#3D67A0",
+        "#97C3DD",
+        "#ADD0E4",
+        "#FCB691",
+        "#6F90BA",
+        "#4E74A8",
+        "#FB945D",
+        "#E7ABA7"
+      ]
+    },
+    {
+      "id": 230,
+      "url": "https://color.amfe.space/palette/230",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#0E6FB3",
+        "#E7B12D",
+        "#EF8C6E",
+        "#CD592A",
+        "#8CB1CD",
+        "#EDEDED",
+        "#7CAACF",
+        "#D2D3D3"
+      ]
+    },
+    {
+      "id": 231,
+      "url": "https://color.amfe.space/palette/231",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#022969",
+        "#0573C1",
+        "#385724",
+        "#ED7D31",
+        "#E20000",
+        "#F0F4F6",
+        "#345084",
+        "#318BCC"
+      ]
+    },
+    {
+      "id": 235,
+      "url": "https://color.amfe.space/palette/235",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#EFEFD0",
+        "#90B6D3",
+        "#F1F1EE",
+        "#166AAD",
+        "#D5D6E6",
+        "#2A75B0",
+        "#2A8CD4",
+        "#ADCEE6"
+      ]
+    },
+    {
+      "id": 236,
+      "url": "https://color.amfe.space/palette/236",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#EDECED",
+        "#D1D0D2",
+        "#EAD4D5",
+        "#B3B2B4",
+        "#D7D9E7",
+        "#E9B0B2",
+        "#CFB2B2",
+        "#D29193"
+      ]
+    },
+    {
+      "id": 237,
+      "url": "https://color.amfe.space/palette/237",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#EFF1EE",
+        "#F0EAD5",
+        "#F1D7B3",
+        "#7092AF",
+        "#D0D1D0",
+        "#8FAECA",
+        "#D8E9EA",
+        "#91A9B4"
+      ]
+    },
+    {
+      "id": 238,
+      "url": "https://color.amfe.space/palette/238",
+      "title": "Advanced Materials 2026-09",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#EDF3F1",
+        "#669EAD",
+        "#C7E18E",
+        "#D6E9EC",
+        "#8FD59C",
+        "#8C94C3",
+        "#D2D2D3",
+        "#5591A6"
+      ]
+    },
+    {
+      "id": 240,
+      "url": "https://color.amfe.space/palette/240",
+      "title": "BMJ 2026-01",
+      "colors": [
+        "#D9BC7D",
+        "#D9AA3D",
+        "#438EC4",
+        "#78AED5",
+        "#1170B7"
+      ]
+    },
+    {
+      "id": 241,
+      "url": "https://color.amfe.space/palette/241",
+      "title": "Nature Medicine 2026-01",
+      "colors": [
+        "#2A6927",
+        "#6AC4EE",
+        "#63359D",
+        "#392748",
+        "#A26BAD"
+      ]
+    },
+    {
+      "id": 242,
+      "url": "https://color.amfe.space/palette/242",
+      "title": "Nature Medicine 2026-02",
+      "colors": [
+        "#EB8C64",
+        "#3C463C",
+        "#5D9A77",
+        "#2F8B59",
+        "#7AB39B"
+      ]
+    },
+    {
+      "id": 243,
+      "url": "https://color.amfe.space/palette/243",
+      "title": "Nature Medicine 2026-02",
+      "colors": [
+        "#EE9A9A",
+        "#EA5F61",
+        "#E21D1F",
+        "#B96C6C",
+        "#771717"
+      ]
+    },
+    {
+      "id": 244,
+      "url": "https://color.amfe.space/palette/244",
+      "title": "eLife 2026-07",
+      "colors": [
+        "#DA9A81",
+        "#33A57C",
+        "#30698E",
+        "#46377D",
+        "#441A55"
+      ]
+    },
+    {
+      "id": 245,
+      "url": "https://color.amfe.space/palette/245",
+      "title": "Genome Biology 2026-01",
+      "colors": [
+        "#D45446",
+        "#F19171",
+        "#5CB559",
+        "#649BC7",
+        "#BB252F"
+      ]
+    },
+    {
+      "id": 246,
+      "url": "https://color.amfe.space/palette/246",
+      "title": "PLOS Medicine 2026-01",
+      "colors": [
+        "#E5B321",
+        "#2288E2",
+        "#3A77BF",
+        "#C92C68",
+        "#DC919B"
+      ]
+    },
+    {
+      "id": 247,
+      "url": "https://color.amfe.space/palette/247",
+      "title": "Cell Reports Medicine 2026-03",
+      "colors": [
+        "#AD6E51",
+        "#814B20",
+        "#CBA877",
+        "#2B441F",
+        "#AB1E22"
+      ]
+    },
+    {
+      "id": 248,
+      "url": "https://color.amfe.space/palette/248",
+      "title": "Nature Materials 2026-04",
+      "colors": [
+        "#0A7E0B",
+        "#9DD9E1",
+        "#0202A2",
+        "#0202D8",
+        "#07044A"
+      ]
+    },
+    {
+      "id": 249,
+      "url": "https://color.amfe.space/palette/249",
+      "title": "Nature Communications 2026-03",
+      "colors": [
+        "#4B4715",
+        "#ABCF3F",
+        "#458F77",
+        "#213750",
+        "#C7538C"
+      ]
+    },
+    {
+      "id": 250,
+      "url": "https://color.amfe.space/palette/250",
+      "title": "Nature Communications 2026-01",
+      "colors": [
+        "#DE8B7D",
+        "#04B804",
+        "#16491B",
+        "#82D0D5",
+        "#620305"
+      ]
+    },
+    {
+      "id": 251,
+      "url": "https://color.amfe.space/palette/251",
+      "title": "Science Advances 2026-01",
+      "colors": [
+        "#DD8881",
+        "#CA3D29",
+        "#32884E",
+        "#85B7D4",
+        "#4694C2"
+      ]
+    },
+    {
+      "id": 252,
+      "url": "https://color.amfe.space/palette/252",
+      "title": "Nature Communications 2026-01",
+      "colors": [
+        "#289D84",
+        "#34618D",
+        "#7B95B6",
+        "#48357F",
+        "#45065A"
+      ]
+    },
+    {
+      "id": 253,
+      "url": "https://color.amfe.space/palette/253",
+      "title": "JACS 2026-01",
+      "colors": [
+        "#A33E25",
+        "#C3922E",
+        "#79AB61",
+        "#197F10",
+        "#840E80"
+      ]
+    },
+    {
+      "id": 254,
+      "url": "https://color.amfe.space/palette/254",
+      "title": "JACS 2026-01",
+      "colors": [
+        "#BBA555",
+        "#1DBBB7",
+        "#138E8C",
+        "#0DE3E2",
+        "#7BC8CB"
+      ]
+    },
+    {
+      "id": 255,
+      "url": "https://color.amfe.space/palette/255",
+      "title": "ACS Nano 2026-01",
+      "colors": [
+        "#CB5546",
+        "#E1B92F",
+        "#E3DE56",
+        "#507DA3",
+        "#D39EA3"
+      ]
+    },
+    {
+      "id": 256,
+      "url": "https://color.amfe.space/palette/256",
+      "title": "Nature Materials 2026-02",
+      "colors": [
+        "#C78072",
+        "#AC2A04",
+        "#E53E03",
+        "#8E4915",
+        "#70A8BC"
+      ]
+    },
+    {
+      "id": 257,
+      "url": "https://color.amfe.space/palette/257",
+      "title": "Nature Communications 2026-02",
+      "colors": [
+        "#E4220E",
+        "#A12C18",
+        "#E36F20",
+        "#E8A92E",
+        "#71167D"
+      ]
+    },
+    {
+      "id": 258,
+      "url": "https://color.amfe.space/palette/258",
+      "title": "Nature Geoscience 2026-07",
+      "colors": [
+        "#DE7673",
+        "#6BAED5",
+        "#3582BC",
+        "#466D8B",
+        "#0D4E8F"
+      ]
+    },
+    {
+      "id": 259,
+      "url": "https://color.amfe.space/palette/259",
+      "title": "Nature Climate Change 2026-02",
+      "colors": [
+        "#634A29",
+        "#B08A45",
+        "#D6BC82",
+        "#3C96AB",
+        "#1D559C"
+      ]
+    },
+    {
+      "id": 260,
+      "url": "https://color.amfe.space/palette/260",
+      "title": "Nature Geoscience 2026-04",
+      "colors": [
+        "#712B21",
+        "#D25A3A",
+        "#0AC2C2",
+        "#0391A1",
+        "#06637D"
+      ]
+    },
+    {
+      "id": 261,
+      "url": "https://color.amfe.space/palette/261",
+      "title": "Nature Geoscience 2026-06",
+      "colors": [
+        "#A64F45",
+        "#D09180",
+        "#65C2A7",
+        "#8AA0C9",
+        "#691E28"
+      ]
+    },
+    {
+      "id": 262,
+      "url": "https://color.amfe.space/palette/262",
+      "title": "Nature Geoscience 2026-06",
+      "colors": [
+        "#DF8213",
+        "#535524",
+        "#2979A9",
+        "#365689",
+        "#322A67"
+      ]
+    },
+    {
+      "id": 263,
+      "url": "https://color.amfe.space/palette/263",
+      "title": "Nature 2026-03",
+      "colors": [
+        "#B4C428",
+        "#8BB4DA",
+        "#374A84",
+        "#757EB4",
+        "#B94F50"
+      ]
+    },
+    {
+      "id": 264,
+      "url": "https://color.amfe.space/palette/264",
+      "title": "Nature 2026-05",
+      "colors": [
+        "#705B59",
+        "#E3D5C6",
+        "#ABB6C6",
+        "#C6D7F1",
+        "#847B81"
+      ]
+    },
+    {
+      "id": 265,
+      "url": "https://color.amfe.space/palette/265",
+      "title": "Nature 2026-02",
+      "colors": [
+        "#3C4026",
+        "#403774",
+        "#2C2249",
+        "#8E558D",
+        "#D7959E"
+      ]
+    },
+    {
+      "id": 266,
+      "url": "https://color.amfe.space/palette/266",
+      "title": "Nature 2026-01",
+      "colors": [
+        "#95E38E",
+        "#83C4E2",
+        "#D969A0",
+        "#5E131A",
+        "#A44345"
+      ]
+    },
+    {
+      "id": 267,
+      "url": "https://color.amfe.space/palette/267",
+      "title": "Nature 2026-01",
+      "colors": [
+        "#E62928",
+        "#E1988C",
+        "#E5C793",
+        "#38445B",
+        "#AE737F"
+      ]
+    },
+    {
+      "id": 268,
+      "url": "https://color.amfe.space/palette/268",
+      "title": "Nature 2026-01",
+      "colors": [
+        "#D62E2C",
+        "#A9DD8B",
+        "#30A231",
+        "#227FB5",
+        "#D280B2"
+      ]
+    },
+    {
+      "id": 269,
+      "url": "https://color.amfe.space/palette/269",
+      "title": "Nature 2026-01",
+      "colors": [
+        "#E49F89",
+        "#67A483",
+        "#2A928B",
+        "#8CAFD8",
+        "#6A91C6"
+      ]
+    },
+    {
+      "id": 270,
+      "url": "https://color.amfe.space/palette/270",
+      "title": "National Science Review 2026-01",
+      "colors": [
+        "#AC5A58",
+        "#D7B877",
+        "#8BC489",
+        "#7692BC",
+        "#5164A4"
+      ]
+    },
+    {
+      "id": 271,
+      "url": "https://color.amfe.space/palette/271",
+      "title": "Nature Machine Intelligence 2026-05",
+      "colors": [
+        "#892B27",
+        "#A26E61",
+        "#E3B58A",
+        "#D17E31",
+        "#8EBAD8"
+      ]
+    },
+    {
+      "id": 272,
+      "url": "https://color.amfe.space/palette/272",
+      "title": "Nature Communications 2026-02",
+      "colors": [
+        "#ED9996",
+        "#CBAE6F",
+        "#8E7C52",
+        "#50472E",
+        "#E9D183"
+      ]
+    },
+    {
+      "id": 273,
+      "url": "https://color.amfe.space/palette/273",
+      "title": "Nature Communications 2026-07",
+      "colors": [
+        "#552262",
+        "#A34581",
+        "#AE1A68",
+        "#CD818F",
+        "#8C2E3F"
+      ]
+    },
+    {
+      "id": 274,
+      "url": "https://color.amfe.space/palette/274",
+      "title": "Nature Machine Intelligence 2026-06",
+      "colors": [
+        "#E6E41C",
+        "#9BD944",
+        "#41BC75",
+        "#2A9390",
+        "#424F87"
+      ]
+    },
+    {
+      "id": 275,
+      "url": "https://color.amfe.space/palette/275",
+      "title": "Nature Machine Intelligence 2026-05",
+      "colors": [
+        "#E7938E",
+        "#E7BB55",
+        "#B1D959",
+        "#7DB4D2",
+        "#C882C1"
+      ]
+    },
+    {
+      "id": 276,
+      "url": "https://color.amfe.space/palette/276",
+      "title": "NeurIPS 2026",
+      "colors": [
+        "#B38554",
+        "#493F26",
+        "#7B6B3B",
+        "#487804",
+        "#669ABC"
+      ]
+    },
+    {
+      "id": 277,
+      "url": "https://color.amfe.space/palette/277",
+      "title": "NeurIPS 2026",
+      "colors": [
+        "#DEB989",
+        "#958F7D",
+        "#598E33",
+        "#364733",
+        "#4EB382"
+      ]
+    },
+    {
+      "id": 278,
+      "url": "https://color.amfe.space/palette/278",
+      "title": "EMNLP 2026",
+      "colors": [
+        "#E27D64",
+        "#89BFDB",
+        "#2E77B4",
+        "#890B24",
+        "#BF3739"
+      ]
+    },
+    {
+      "id": 279,
+      "url": "https://color.amfe.space/palette/279",
+      "title": "IROS 2026",
+      "colors": [
+        "#2701E0",
+        "#4C04C6",
+        "#6F02A8",
+        "#44283A",
+        "#965462"
+      ]
+    },
+    {
+      "id": 280,
+      "url": "https://color.amfe.space/palette/280",
+      "title": "CoRL 2026",
+      "colors": [
+        "#DCB281",
+        "#D1B92B",
+        "#2A5572",
+        "#102449",
+        "#3D2372"
+      ]
+    },
+    {
+      "id": 281,
+      "url": "https://color.amfe.space/palette/281",
+      "title": "ICML 2026",
+      "colors": [
+        "#E67C50",
+        "#C04F15",
+        "#F1B383",
+        "#3E6F80",
+        "#93B2DF"
+      ]
+    },
+    {
+      "id": 282,
+      "url": "https://color.amfe.space/palette/282",
+      "title": "IROS 2026",
+      "colors": [
+        "#605540",
+        "#454220",
+        "#808D5D",
+        "#AE1022",
+        "#6F0A0E"
+      ]
+    },
+    {
+      "id": 283,
+      "url": "https://color.amfe.space/palette/283",
+      "title": "NeurIPS 2026",
+      "colors": [
+        "#76422B",
+        "#4D3224",
+        "#8A684E",
+        "#B69370",
+        "#DC6466"
+      ]
+    },
+    {
+      "id": 284,
+      "url": "https://color.amfe.space/palette/284",
+      "title": "IROS 2026",
+      "colors": [
+        "#245E7B",
+        "#57849A",
+        "#3D708A",
+        "#004466",
+        "#7297AA"
+      ]
+    },
+    {
+      "id": 285,
+      "url": "https://color.amfe.space/palette/285",
+      "title": "IEEE GLOBECOM 2026",
+      "colors": [
+        "#676912",
+        "#BEDE26",
+        "#72C05D",
+        "#218F8B",
+        "#3E3374"
+      ]
+    },
+    {
+      "id": 286,
+      "url": "https://color.amfe.space/palette/286",
+      "title": "IEEE GLOBECOM 2026",
+      "colors": [
+        "#008000",
+        "#48A448",
+        "#238E23",
+        "#7FB67F",
+        "#7A206D"
+      ]
+    },
+    {
+      "id": 288,
+      "url": "https://color.amfe.space/palette/288",
+      "title": "IEEE CDC 2026",
+      "colors": [
+        "#E47979",
+        "#80C17F",
+        "#78A6C4",
+        "#A0B9EB",
+        "#7399E6"
+      ]
+    },
+    {
+      "id": 289,
+      "url": "https://color.amfe.space/palette/289",
+      "title": "NeurIPS 2026",
+      "colors": [
+        "#54C46A",
+        "#64AFA2",
+        "#238D8C",
+        "#35608D",
+        "#4E3776"
+      ]
+    },
+    {
+      "id": 290,
+      "url": "https://color.amfe.space/palette/290",
+      "title": "航空学报 2025",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#77CE8F",
+        "#87D26C",
+        "#97D556",
+        "#A9DA46",
+        "#CFE536",
+        "#71CEAD",
+        "#701D22",
+        "#313567"
+      ]
+    },
+    {
+      "id": 291,
+      "url": "https://color.amfe.space/palette/291",
+      "title": "Nature Reviews Chemistry 2026",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#CDECFB",
+        "#FACAC5",
+        "#FFEEBD",
+        "#BDC4D2",
+        "#88C5E9",
+        "#DA6B68",
+        "#8B98AC",
+        "#C65352"
+      ]
+    },
+    {
+      "id": 292,
+      "url": "https://color.amfe.space/palette/292",
+      "title": "Nature Reviews Chemistry 2026",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#F2D58A",
+        "#8CC7E9",
+        "#ACCDE7",
+        "#F7CFCC",
+        "#E89697",
+        "#B9E5FB",
+        "#8A97AB",
+        "#DA746D"
+      ]
+    },
+    {
+      "id": 293,
+      "url": "https://color.amfe.space/palette/293",
+      "title": "Nature 2024-11",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#EF6F70",
+        "#ED4F50",
+        "#ED3033",
+        "#F08E8E",
+        "#F2D1D1",
+        "#F1B0B1",
+        "#181A45",
+        "#2B2D54"
+      ]
+    },
+    {
+      "id": 294,
+      "url": "https://color.amfe.space/palette/294",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#E4F1ED",
+        "#F8E5BC",
+        "#FCFC01",
+        "#49576A",
+        "#BCCBD9",
+        "#ACB40B",
+        "#CED307",
+        "#D0D3D3"
+      ]
+    },
+    {
+      "id": 295,
+      "url": "https://color.amfe.space/palette/295",
+      "title": "NeurIPS 2025",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#F4F1F2",
+        "#F8ECD8",
+        "#F4D8CE",
+        "#AACBEC",
+        "#95CAEB",
+        "#FCEF8C",
+        "#B4B0FB",
+        "#D3D3F7"
+      ]
+    },
+    {
+      "id": 296,
+      "url": "https://color.amfe.space/palette/296",
+      "title": "ICML 2025",
+      "colors": [
+        "#F5F8F1",
+        "#BB0506",
+        "#C40B0C",
+        "#CFD1D1",
+        "#D2D7EB",
+        "#F0EAD9"
+      ]
+    },
+    {
+      "id": 297,
+      "url": "https://color.amfe.space/palette/297",
+      "title": "Science Advances 2026-11",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#438EBA",
+        "#BC6C68",
+        "#98C3DD",
+        "#EEA89F",
+        "#EFB2AB",
+        "#B0D0E4",
+        "#3F8BB8",
+        "#71A9CA"
+      ]
+    },
+    {
+      "id": 298,
+      "url": "https://color.amfe.space/palette/298",
+      "title": "Cell Death &amp; Differentiation 2026-03",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#ECEBEC",
+        "#171812",
+        "#D2D0D0",
+        "#366AAE",
+        "#2E4D93",
+        "#B3B1B0",
+        "#928E8D",
+        "#2B512A"
+      ]
+    },
+    {
+      "id": 299,
+      "url": "https://color.amfe.space/palette/299",
+      "title": "Cell Death &amp; Differentiation 2026-03",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#322E2A",
+        "#B92F33",
+        "#1B1915",
+        "#4F4B47",
+        "#4D6BAE",
+        "#95908D",
+        "#11643A",
+        "#D6D2D1"
+      ]
+    },
+    {
+      "id": 300,
+      "url": "https://color.amfe.space/palette/300",
+      "title": "Nature Machine Intelligence 2026-10",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#F5F2EE",
+        "#0672AF",
+        "#FABB7C",
+        "#5396CD",
+        "#9AC9E8",
+        "#E2DBCB",
+        "#CCCED3",
+        "#8EB7D7"
+      ]
+    },
+    {
+      "id": 301,
+      "url": "https://color.amfe.space/palette/301",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#ECECEB",
+        "#D2EBB8",
+        "#94B6FC",
+        "#B7D991",
+        "#ECADB2",
+        "#EFEFD7",
+        "#B2CCFA",
+        "#F0DAA9"
+      ]
+    },
+    {
+      "id": 302,
+      "url": "https://color.amfe.space/palette/302",
+      "title": "Advanced Science 2026-08",
+      "colors": [
+        "#DDC47E",
+        "#5C7D99",
+        "#87AED6",
+        "#1866C0",
+        "#D84344"
+      ]
+    },
+    {
+      "id": 303,
+      "url": "https://color.amfe.space/palette/303",
+      "title": "Advanced Science 2026-09",
+      "colors": [
+        "#B76E67",
+        "#E59D89",
+        "#267526",
+        "#A4A3EF",
+        "#4D2568"
+      ]
+    },
+    {
+      "id": 304,
+      "url": "https://color.amfe.space/palette/304",
+      "title": "BMJ 2026-06",
+      "colors": [
+        "#E47252",
+        "#E1967C",
+        "#764E3F",
+        "#E2C68F",
+        "#287CB8"
+      ]
+    },
+    {
+      "id": 305,
+      "url": "https://color.amfe.space/palette/305",
+      "title": "Cell Metabolism 2026-07",
+      "colors": [
+        "#DE7653",
+        "#EBB484",
+        "#2A5B5F",
+        "#3CB1D3",
+        "#86B8D2"
+      ]
+    },
+    {
+      "id": 306,
+      "url": "https://color.amfe.space/palette/306",
+      "title": "Cell Reports 2026-06",
+      "colors": [
+        "#CF4328",
+        "#BA7B51",
+        "#D8A87C",
+        "#EBE18D",
+        "#73C6AE"
+      ]
+    },
+    {
+      "id": 307,
+      "url": "https://color.amfe.space/palette/307",
+      "title": "Cell Reports 2026-07",
+      "colors": [
+        "#966848",
+        "#1EAFC3",
+        "#7096B3",
+        "#4573A0",
+        "#3D408B"
+      ]
+    },
+    {
+      "id": 308,
+      "url": "https://color.amfe.space/palette/308",
+      "title": "Cell Reports Medicine 2026-08",
+      "colors": [
+        "#6C583C",
+        "#E59E29",
+        "#1F9A88",
+        "#65B9DA",
+        "#395278"
+      ]
+    },
+    {
+      "id": 309,
+      "url": "https://color.amfe.space/palette/309",
+      "title": "Cell Reports Medicine 2026-07",
+      "colors": [
+        "#E4A978",
+        "#1605D2",
+        "#1B066F",
+        "#5B121E",
+        "#C23641"
+      ]
+    },
+    {
+      "id": 312,
+      "url": "https://color.amfe.space/palette/312",
+      "title": "Frontiers in Robotics and AI 2026-07",
+      "colors": [
+        "#03D4A6",
+        "#608ABB",
+        "#394F7A",
+        "#90A0D4",
+        "#280DD1"
+      ]
+    },
+    {
+      "id": 313,
+      "url": "https://color.amfe.space/palette/313",
+      "title": "Frontiers in Robotics and AI 2026-07",
+      "colors": [
+        "#9EBD3B",
+        "#6873B3",
+        "#0904B2",
+        "#451C80",
+        "#7105D8"
+      ]
+    },
+    {
+      "id": 314,
+      "url": "https://color.amfe.space/palette/314",
+      "title": "Genome Biology 2026-07",
+      "colors": [
+        "#C64C4C",
+        "#63BF6F",
+        "#3F768B",
+        "#377EBC",
+        "#453571"
+      ]
+    },
+    {
+      "id": 315,
+      "url": "https://color.amfe.space/palette/315",
+      "title": "Genome Medicine 2026-08",
+      "colors": [
+        "#ECB39E",
+        "#9DB5EC",
+        "#1D03DD",
+        "#770487",
+        "#D1052C"
+      ]
+    },
+    {
+      "id": 316,
+      "url": "https://color.amfe.space/palette/316",
+      "title": "Genome Medicine 2026-07",
+      "colors": [
+        "#E58582",
+        "#283D11",
+        "#488A06",
+        "#95C875",
+        "#323F6C"
+      ]
+    },
+    {
+      "id": 317,
+      "url": "https://color.amfe.space/palette/317",
+      "title": "Immunity 2026-07",
+      "colors": [
+        "#262B66",
+        "#4C4D90",
+        "#C11324",
+        "#CA5159",
+        "#DB777B"
+      ]
+    },
+    {
+      "id": 318,
+      "url": "https://color.amfe.space/palette/318",
+      "title": "JAMA Network Open 2026-08",
+      "colors": [
+        "#F08410",
+        "#ED9F40",
+        "#EBC179",
+        "#5CED92",
+        "#2E5453"
+      ]
+    },
+    {
+      "id": 319,
+      "url": "https://color.amfe.space/palette/319",
+      "title": "JAMA Network Open 2026-07",
+      "colors": [
+        "#CC520E",
+        "#70310E",
+        "#84CCC7",
+        "#608E8D",
+        "#164B55"
+      ]
+    },
+    {
+      "id": 320,
+      "url": "https://color.amfe.space/palette/320",
+      "title": "Micromachines 2026-08",
+      "colors": [
+        "#EAA096",
+        "#79D192",
+        "#06A63D",
+        "#9CDBEC",
+        "#E13F93"
+      ]
+    },
+    {
+      "id": 321,
+      "url": "https://color.amfe.space/palette/321",
+      "title": "Micromachines 2026-08",
+      "colors": [
+        "#BA6B28",
+        "#7FDEF2",
+        "#0DACCE",
+        "#00C9F4",
+        "#4B93A3"
+      ]
+    },
+    {
+      "id": 322,
+      "url": "https://color.amfe.space/palette/322",
+      "title": "Molecular Cell 2026-09",
+      "colors": [
+        "#4E3C3B",
+        "#CC6231",
+        "#EB853D",
+        "#F0AE5D",
+        "#F2E2A4"
+      ]
+    },
+    {
+      "id": 323,
+      "url": "https://color.amfe.space/palette/323",
+      "title": "Molecular Cell 2026-10",
+      "colors": [
+        "#23917F",
+        "#76C4BD",
+        "#26CFD9",
+        "#41448A",
+        "#C41010"
+      ]
+    },
+    {
+      "id": 324,
+      "url": "https://color.amfe.space/palette/324",
+      "title": "Nature 2026-07",
+      "colors": [
+        "#DA7371",
+        "#E99F97",
+        "#80C4D6",
+        "#2990B0",
+        "#C8494C"
+      ]
+    },
+    {
+      "id": 325,
+      "url": "https://color.amfe.space/palette/325",
+      "title": "Nature Biotechnology 2026-08",
+      "colors": [
+        "#E07645",
+        "#E3C375",
+        "#3F4684",
+        "#826B9B",
+        "#A64053"
+      ]
+    },
+    {
+      "id": 326,
+      "url": "https://color.amfe.space/palette/326",
+      "title": "Nature Chemistry 2026-09",
+      "colors": [
+        "#E5BC37",
+        "#5F602E",
+        "#8DC758",
+        "#48C490",
+        "#248FD2"
+      ]
+    },
+    {
+      "id": 327,
+      "url": "https://color.amfe.space/palette/327",
+      "title": "Nature Chemistry 2026-06",
+      "colors": [
+        "#058D05",
+        "#217A46",
+        "#24DC90",
+        "#823CD1",
+        "#CA3FAE"
+      ]
+    },
+    {
+      "id": 329,
+      "url": "https://color.amfe.space/palette/329",
+      "title": "Nature Climate Change 2026-09",
+      "colors": [
+        "#DD6722",
+        "#8AB8DE",
+        "#2423CD",
+        "#D43F69",
+        "#CA1744"
+      ]
+    },
+    {
+      "id": 330,
+      "url": "https://color.amfe.space/palette/330",
+      "title": "Nature Communications 2026-09",
+      "colors": [
+        "#D7BC81",
+        "#3BC73B",
+        "#68A5DE",
+        "#3C3CD4",
+        "#DB3E52"
+      ]
+    },
+    {
+      "id": 331,
+      "url": "https://color.amfe.space/palette/331",
+      "title": "Nature Communications 2026-07",
+      "colors": [
+        "#E98232",
+        "#5DAA92",
+        "#0B7A60",
+        "#43B2CC",
+        "#286CA7"
+      ]
+    },
+    {
+      "id": 332,
+      "url": "https://color.amfe.space/palette/332",
+      "title": "Nature Geoscience 2026-06",
+      "colors": [
+        "#57CBE9",
+        "#93D8EE",
+        "#666CD0",
+        "#C50506",
+        "#E68A8A"
+      ]
+    },
+    {
+      "id": 333,
+      "url": "https://color.amfe.space/palette/333",
+      "title": "Nature Geoscience 2026-06",
+      "colors": [
+        "#B6AC4F",
+        "#1D7837",
+        "#479B96",
+        "#83CAEA",
+        "#ED6678"
+      ]
+    },
+    {
+      "id": 334,
+      "url": "https://color.amfe.space/palette/334",
+      "title": "Nature Machine Intelligence 2026-07",
+      "colors": [
+        "#E3B090",
+        "#91C9DD",
+        "#3F86BD",
+        "#6FA5CF",
+        "#D26769"
+      ]
+    },
+    {
+      "id": 335,
+      "url": "https://color.amfe.space/palette/335",
+      "title": "Nature Machine Intelligence 2026-08",
+      "colors": [
+        "#E2A662",
+        "#54069C",
+        "#87378A",
+        "#55263F",
+        "#D45E67"
+      ]
+    },
+    {
+      "id": 336,
+      "url": "https://color.amfe.space/palette/336",
+      "title": "Nature Materials 2026-11",
+      "colors": [
+        "#5B211E",
+        "#A6BD80",
+        "#83A15F",
+        "#49791B",
+        "#63893F"
+      ]
+    },
+    {
+      "id": 337,
+      "url": "https://color.amfe.space/palette/337",
+      "title": "Nature Materials 2026-07",
+      "colors": [
+        "#E7B696",
+        "#17519B",
+        "#1F356A",
+        "#8F1623",
+        "#62090E"
+      ]
+    },
+    {
+      "id": 338,
+      "url": "https://color.amfe.space/palette/338",
+      "title": "Nature Medicine 2026-08",
+      "colors": [
+        "#818B48",
+        "#A8C5BC",
+        "#257A72",
+        "#40A8CE",
+        "#5C2BA7"
+      ]
+    },
+    {
+      "id": 339,
+      "url": "https://color.amfe.space/palette/339",
+      "title": "Nature Methods 2026-10",
+      "colors": [
+        "#E8C060",
+        "#4A933B",
+        "#6BE1E7",
+        "#3721C2",
+        "#E05679"
+      ]
+    },
+    {
+      "id": 340,
+      "url": "https://color.amfe.space/palette/340",
+      "title": "Nature Methods 2026-08",
+      "colors": [
+        "#ECA73A",
+        "#189858",
+        "#2A5B97",
+        "#8297C2",
+        "#923974"
+      ]
+    },
+    {
+      "id": 341,
+      "url": "https://color.amfe.space/palette/341",
+      "title": "Nature Nanotechnology 2026-08",
+      "colors": [
+        "#82100A",
+        "#B4614A",
+        "#C2C11A",
+        "#888CC4",
+        "#3F3768"
+      ]
+    },
+    {
+      "id": 342,
+      "url": "https://color.amfe.space/palette/342",
+      "title": "Nature Nanotechnology 2026-07",
+      "colors": [
+        "#663F36",
+        "#CC6944",
+        "#956247",
+        "#34847A",
+        "#B81ABB"
+      ]
+    },
+    {
+      "id": 343,
+      "url": "https://color.amfe.space/palette/343",
+      "title": "Nature Physics 2026-07",
+      "colors": [
+        "#49BB5C",
+        "#28673A",
+        "#30769E",
+        "#232E86",
+        "#482559"
+      ]
+    },
+    {
+      "id": 344,
+      "url": "https://color.amfe.space/palette/344",
+      "title": "Nature Physics 2026-06",
+      "colors": [
+        "#CD1412",
+        "#844314",
+        "#D6C663",
+        "#199A34",
+        "#152DC3"
+      ]
+    },
+    {
+      "id": 345,
+      "url": "https://color.amfe.space/palette/345",
+      "title": "Neuron 2026-11",
+      "colors": [
+        "#D76133",
+        "#4360B3",
+        "#4E1462",
+        "#9B3B59",
+        "#BB7E89"
+      ]
+    },
+    {
+      "id": 346,
+      "url": "https://color.amfe.space/palette/346",
+      "title": "Neuron 2026-09",
+      "colors": [
+        "#D23333",
+        "#DE8C70",
+        "#80C087",
+        "#74CBD1",
+        "#E0298A"
+      ]
+    },
+    {
+      "id": 347,
+      "url": "https://color.amfe.space/palette/347",
+      "title": "PLOS Biology 2026-07",
+      "colors": [
+        "#E29576",
+        "#63AA5D",
+        "#0A97CD",
+        "#0862C6",
+        "#D2252A"
+      ]
+    },
+    {
+      "id": 348,
+      "url": "https://color.amfe.space/palette/348",
+      "title": "PLOS Biology 2026-08",
+      "colors": [
+        "#1D5826",
+        "#67B1C2",
+        "#237D9C",
+        "#131954",
+        "#7E1012"
+      ]
+    },
+    {
+      "id": 349,
+      "url": "https://color.amfe.space/palette/349",
+      "title": "PLOS Medicine 2026-07",
+      "colors": [
+        "#A4BF66",
+        "#8BADDE",
+        "#4470C2",
+        "#678BCD",
+        "#F0A7ED"
+      ]
+    },
+    {
+      "id": 350,
+      "url": "https://color.amfe.space/palette/350",
+      "title": "PLOS Medicine 2026-07",
+      "colors": [
+        "#06BF7F",
+        "#1C4870",
+        "#3F50B6",
+        "#89457B",
+        "#D3135A"
+      ]
+    },
+    {
+      "id": 351,
+      "url": "https://color.amfe.space/palette/351",
+      "title": "PNAS 2026-06",
+      "colors": [
+        "#E8A249",
+        "#33657B",
+        "#2C4D5D",
+        "#4C7A90",
+        "#B92A37"
+      ]
+    },
+    {
+      "id": 352,
+      "url": "https://color.amfe.space/palette/352",
+      "title": "Patterns 2026-07",
+      "colors": [
+        "#DFAE2D",
+        "#A2C57E",
+        "#7CA751",
+        "#7AB4D5",
+        "#2271A1"
+      ]
+    },
+    {
+      "id": 353,
+      "url": "https://color.amfe.space/palette/353",
+      "title": "Patterns 2026-07",
+      "colors": [
+        "#68B475",
+        "#2EABDF",
+        "#2589B9",
+        "#3D3252",
+        "#D95658"
+      ]
+    },
+    {
+      "id": 354,
+      "url": "https://color.amfe.space/palette/354",
+      "title": "Science Advances 2026-08",
+      "colors": [
+        "#DA8281",
+        "#88C1E3",
+        "#318FDE",
+        "#3E5EB6",
+        "#BD1515"
+      ]
+    },
+    {
+      "id": 355,
+      "url": "https://color.amfe.space/palette/355",
+      "title": "Science Advances 2026-07",
+      "colors": [
+        "#CCBB4D",
+        "#519B3F",
+        "#50B1D3",
+        "#110F95",
+        "#4C48CF"
+      ]
+    },
+    {
+      "id": 356,
+      "url": "https://color.amfe.space/palette/356",
+      "title": "Science Translational Medicine 2026-10",
+      "colors": [
+        "#D6AA77",
+        "#463F15",
+        "#A4B325",
+        "#60752A",
+        "#2F2D6E"
+      ]
+    },
+    {
+      "id": 357,
+      "url": "https://color.amfe.space/palette/357",
+      "title": "Science Translational Medicine 2026-09",
+      "colors": [
+        "#85A146",
+        "#223237",
+        "#0A2AB4",
+        "#8E8BD9",
+        "#E2061A"
+      ]
+    },
+    {
+      "id": 358,
+      "url": "https://color.amfe.space/palette/358",
+      "title": "eLife 2026-06",
+      "colors": [
+        "#41637B",
+        "#08294C",
+        "#851D44",
+        "#EE1F4E",
+        "#AD5F6D"
+      ]
+    },
+    {
+      "id": 359,
+      "url": "https://color.amfe.space/palette/359",
+      "title": "eLife 2026-09",
+      "colors": [
+        "#E34F2F",
+        "#E49F6F",
+        "#90BCE7",
+        "#6D91E0",
+        "#0C49E5"
+      ]
+    },
+    {
+      "id": 360,
+      "url": "https://color.amfe.space/palette/360",
+      "title": "npj Computational Materials 2026-07",
+      "colors": [
+        "#D97426",
+        "#E4AD7F",
+        "#4CDD3B",
+        "#8BE485",
+        "#4682C5"
+      ]
+    },
+    {
+      "id": 361,
+      "url": "https://color.amfe.space/palette/361",
+      "title": "npj Computational Materials 2026-08",
+      "colors": [
+        "#61E548",
+        "#61D9C4",
+        "#5F93DB",
+        "#3B5AE1",
+        "#2D18E9"
+      ]
+    },
+    {
+      "id": 362,
+      "url": "https://color.amfe.space/palette/362",
+      "title": "用户提交",
+      "colors": [
+        "#FAFAF9",
+        "#0B0B0D",
+        "#F7F408",
+        "#0CF4F3",
+        "#F3B3B2",
+        "#FECF02",
+        "#F6EFB2",
+        "#FEAE02",
+        "#FE9002",
+        "#02D1FD"
+      ]
+    }
+  ]
+}

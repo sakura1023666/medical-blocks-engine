@@ -47,7 +47,7 @@ if (!dir.exists(proj)) proj <- "G:/02block_result/55_COPD/Prognosis_Trajectory_v
 # 双库强对齐调整集：CLI --covs 优先；AHF 默认锁定集；COPD/WPR 沿用原定稿
 .covs_cli <- .get_arg("--covs", "")
 .shared_covs <- if (nzchar(.covs_cli)) {
-  trimws(unlist(strsplit(.covs_cli, "[,;\\s]+")))
+  trimws(unlist(strsplit(.covs_cli, "[,;[:space:]]+")))
 } else if (grepl("67_AHF|AHF", proj, ignore.case = TRUE) || ix %in% c("Sodium", "eGFR")) {
   c("APSIII", "CHARLSON", "Weight", "HR")
 } else {
@@ -137,9 +137,10 @@ if (isTRUE(.only_s1s2)) {
   cli::cli_alert_info("--only-s1s2：跳过 Table1 / S3–S11 重建")
 }
 
-.fmt_hr <- function(hr, lo, hi, digits = 2) {
+.fmt_hr <- function(hr, lo, hi, digits = 3) {
   if (!is.finite(hr)) return("NE")
-  sprintf(paste0("%.", digits, "f (%.", digits, "f\u2013%.", digits, "f)"), hr, lo, hi)
+  # 与 WPR 交付表一致：HR (95% CI) 用逗号，不用 en-dash
+  sprintf(paste0("%.", digits, "f (%.", digits, "f, %.", digits, "f)"), hr, lo, hi)
 }
 .event01 <- function(x) {
   if (is.numeric(x)) return(as.integer(x == 1))
@@ -171,6 +172,23 @@ if (isTRUE(.only_s1s2)) {
   if (!grepl(" ", out, fixed = TRUE) && grepl("[a-z][A-Z]", out))
     out <- gsub("([a-z])([A-Z])", "\\1 \\2", out)
   out
+}
+if (length(.shared_covs)) {
+  .cov_disp <- vapply(.shared_covs, .lab, character(1))
+  .shared_covs_methods_note <- if (isTRUE(.use_model2_covs)) {
+    paste0(
+      "Adjusted covariates = MIMIC Model2 (UV\u2192VIF\u2192MV\u2192VIF final): ",
+      paste(.cov_disp, collapse = ", "), "."
+    )
+  } else {
+    paste0(
+      "Adjusted covariates were selected by univariate screening followed by VIF ",
+      "multicollinearity screening, then finalized with dual-database availability ",
+      "as a single shared set: ",
+      paste(.cov_disp, collapse = ", "),
+      "."
+    )
+  }
 }
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -229,7 +247,9 @@ cli::cli_alert_info("共享分类 {length(cat_vars)} + 连续 {length(con_vars)}
   d$.cohort <- cohort
   for (v in cat_vars) {
     if (!v %in% names(d)) next
-    d[[v]] <- factor(as.character(d[[v]]))
+    xv <- trimws(as.character(d[[v]]))
+    xv[!nzchar(xv) | is.na(d[[v]])] <- "Unknown"
+    d[[v]] <- factor(xv)
   }
   for (v in con_vars) {
     if (!v %in% names(d)) next
@@ -255,8 +275,8 @@ if (isTRUE(.has_eicu)) {
   )
   both$.cohort <- factor(both$.cohort, levels = c("Derivation (MIMIC-IV)", "Validation (eICU)"))
 } else {
-  both <- dm[, intersect(keep_cols, names(dm)), drop = FALSE]
-  both$.cohort <- factor("Derivation (MIMIC-IV)", levels = "Derivation (MIMIC-IV)")
+  both <- dm[, intersect(c(keep_cols, "subject_id"), names(dm)), drop = FALSE]
+  both$.cohort <- factor("Study cohort (MIMIC-IV)", levels = "Study cohort (MIMIC-IV)")
 }
 
 # 小节：人口学 / 生命体征 / 实验室 / 评分 / 共病 / 干预 / 结局 / 暴露(末)
@@ -299,7 +319,7 @@ vars_ord <- vars_ord[vars_ord %in% vars_all]
 # 展示名 + 数据字典单位（Pretty,unit；无空格）
 .unit_ov <- baseline_dictionary_unit_label_map(.root, vars_ord)
 label_list <- setNames(lapply(vars_ord, function(v) {
-  if (identical(v, "Mortality_28d")) return("28-day in-hospital mortality")
+  if (identical(v, "Mortality_28d")) return("28-day mortality")
   disp <- .lab(v)
   u_lab <- .unit_ov[[v]]
   if (!is.null(u_lab) && nzchar(u_lab) && grepl(",", u_lab, fixed = TRUE)) {
@@ -371,9 +391,44 @@ if (isTRUE(.has_eicu)) {
       p.value ~ "**P value**"
     )
 } else {
+  # 单库：对齐案例多列基线。无外验库时用 Overall | Class | P，而不是只留总队列一列。
+  .asg_env <- new.env(parent = emptyenv())
+  load(
+    file.path(ix_root, "mimic/step14_trajectory_jlcm/Data", paste0("D01_jlcm_", ix, "_models.RData")),
+    envir = .asg_env
+  )
+  .asg_m <- list(models = .asg_env$models_list_with_cov, model_data = .asg_env$model_data_final)
+  .ng_t1_paths <- c(
+    file.path(ix_root, "mimic/step14_trajectory_jlcm/Tables/Summary", paste0("optimal_ng_", ix, ".txt")),
+    file.path(ix_root, "mimic/Tables/Summary", paste0("optimal_ng_", ix, ".txt"))
+  )
+  .ng_t1 <- suppressWarnings(as.integer(trimws(readLines(
+    .ng_t1_paths[file.exists(.ng_t1_paths)][1L], warn = FALSE
+  )[1L])))
+  if (!is.finite(.ng_t1) || .ng_t1 < 2L) .ng_t1 <- 2L
+  .m_t1 <- .asg_m$models[[paste0("m", .ng_t1)]]
+  if (is.null(.m_t1)) stop("Table 1 找不到 primary JLCM m", .ng_t1, call. = FALSE)
+  .pp_t1 <- as.data.frame(trajectory_unwrap_jointlcmm(.m_t1)$pprob)
+  .id_t1 <- unique(.asg_m$model_data[, c("subject_id", "subject_id_num")])
+  .id_t1$subject_id <- as.character(.id_t1$subject_id)
+  .map_t1 <- merge(
+    data.frame(subject_id_num = .pp_t1$subject_id_num, trajectory_class = .pp_t1$class),
+    .id_t1, by = "subject_id_num"
+  )
+  .map_t1 <- .map_t1[!duplicated(.map_t1$subject_id), , drop = FALSE]
+  both$subject_id <- as.character(both$subject_id)
+  both <- merge(both, .map_t1[, c("subject_id", "trajectory_class")], by = "subject_id", all.x = TRUE)
+  if (anyNA(both$trajectory_class))
+    stop("Table 1: 部分分析集未能匹配轨迹类别", call. = FALSE)
+  .cls_levels <- sort(unique(as.integer(both$trajectory_class)))
+  both$trajectory_class <- factor(
+    paste("Class", both$trajectory_class),
+    levels = paste("Class", .cls_levels)
+  )
   tbl1 <- both %>%
-    dplyr::select(dplyr::all_of(vars_ord)) %>%
+    dplyr::select(dplyr::all_of(c("trajectory_class", vars_ord))) %>%
     tbl_summary(
+      by = trajectory_class,
       include = dplyr::all_of(vars_ord),
       label = label_list,
       type = type_list,
@@ -387,10 +442,33 @@ if (isTRUE(.has_eicu)) {
       ),
       missing = "no"
     ) %>%
+    add_overall(last = FALSE) %>%
+    add_p(
+      test = list(
+        all_continuous() ~ "kruskal.test",
+        all_categorical() ~ "chisq.test"
+      ),
+      pvalue_fun = function(x) {
+        if (exists("fmt_pval", mode = "function")) fmt_pval(x) else style_pvalue(x, digits = 3)
+      }
+    ) %>%
     modify_header(
       label ~ "**Characteristic**",
-      stat_0 ~ "**Derivation (MIMIC-IV)**\nN = {n}"
+      stat_0 ~ "**Overall**\nN = {N}",
+      p.value ~ "**P value**"
     )
+  .n_cls <- as.integer(table(both$trajectory_class))
+  names(.n_cls) <- levels(both$trajectory_class)
+  for (i in seq_along(.n_cls)) {
+    stat_col <- paste0("stat_", i)
+    tbl1 <- modify_header(
+      tbl1,
+      stats::as.formula(sprintf(
+        "%s ~ \"**%s**\\nN = %s\"",
+        stat_col, names(.n_cls)[[i]], format(.n_cls[[i]], big.mark = ",")
+      ))
+    )
+  }
 }
 
 # 与 baseline_binary 同路径：as.data.frame(tbl) + section insert + guan-style
@@ -405,8 +483,7 @@ built <- table1_build_display_df(
 .t1_title <- if (isTRUE(.has_eicu)) {
   "Table 1. Baseline characteristics of the derivation and validation cohorts"
 } else {
-  paste0("Table 1. Baseline characteristics of patients stratified by ", ix,
-         " trajectory classes in the ", .sn$cohort)
+  "Table 1. Baseline characteristics by trajectory class in the study cohort"
 }
 t1_path <- file.path(tab_out, paste0(.t1_title, ".xlsx"))
 write_table1_xlsx_guan_style(
@@ -414,11 +491,12 @@ write_table1_xlsx_guan_style(
   filepath = t1_path,
   title = .t1_title,
   footnotes = c(
-    table1_baseline_xlsx_footnotes(weighted = FALSE),
+    if (isTRUE(.has_eicu)) table1_baseline_xlsx_footnotes(weighted = FALSE) else
+      "Continuous variables are presented as median (interquartile range). Categorical variables are presented as count (percentage).",
     if (isTRUE(.has_eicu))
       "Aligned with fcimb-16-1871653 main-text Table 1 (Derivation = MIMIC-IV; Validation = eICU)."
     else
-      "MIMIC-IV derivation cohort only (no external validation database in this study).",
+      "Single-database Table 1: Overall and trajectory classes; P value compares classes (Kruskal-Wallis or chi-squared). No external validation cohort.",
     sprintf(
       "Variables = baseline pool (categorical n=%s; continuous n=%s).",
       length(cat_vars), length(con_vars)
@@ -550,6 +628,11 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     levels = c("Excluded", "Included")
   )
   .prep_demo <- function(d) {
+    for (v in intersect(c("Marital_Status", "Language", "Gender", "Race"), names(d))) {
+      xv <- trimws(as.character(d[[v]]))
+      xv[!nzchar(xv) | is.na(d[[v]])] <- "Unknown"
+      d[[v]] <- xv
+    }
     if ("Gender" %in% names(d)) d$Gender_f <- .gender_t1(d$Gender)
     if ("Race" %in% names(d)) d$Race_f <- .race_t1(d$Race)
     if ("SIRS" %in% names(d)) {
@@ -623,44 +706,60 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     add_cat(var, lab, c("No", "Yes"), smd_on = "Yes")
   }
 
-  # —— 行序严格跟 Table 1 ——
-  add_sec("Demographics")
-  add_cont("Age")
-  add_cat("Gender", "Gender", c("Female", "Male"), smd_on = "Female", data_var = "Gender_f")
-  add_cat("Race", "Race", c("Asian", "Black", "Hispanic", "Other", "White"),
-          smd_on = "White", data_var = "Race_f")
-  add_cont("Weight"); add_cont("Height"); add_cont("BMI")
-
-  add_sec("Vital Signs")
-  add_cont("HR"); add_cont("PP"); add_cont("RR"); add_cont("SpO2")
-  add_cont("Temperature"); add_cont("NBPS"); add_cont("NBPD"); add_cont("NBPM")
-
-  add_sec("Laboratory Tests")
-  for (v in c(
-    "RBC", "Hemoglobin", "Hematocrit", "NeutrophilCount", "Lymphocytes", "RDW",
-    "BUN", "Creatinine", "Sodium", "Potassium", "Chloride", "CalciumTotal",
-    "AnionGap", "Glucose"
-  )) add_cont(v)
-
-  add_sec("Clinical Scores")
-  add_cont("APSIII"); add_cont("OASIS")
-  add_cat("SIRS", .lab_with_unit("SIRS"), as.character(0:4), smd_on = "0", data_var = "SIRS_f")
-  add_cont("SOFA"); add_cont("CHARLSON"); add_cont("PLR"); add_cont("Ponderal")
-
-  add_sec("Comorbidities")
-  for (v in c(
-    "Hypertension", "Diabetes", "T1DM", "T2DM", "Heart_Failure",
-    "Myocardial_Infarction", "Stroke", "CKD", "Acute_Renal_Failure",
-    "Malignant_Tumor", "Hyperlipidemia", "Liver_cirrhosis", "Hepatitis",
-    "Pneumonia", "CRRT"
-  )) add_ny(v)
-
-  add_sec("Interventions and Hospital Course")
-  add_ny("Ventilation")
-
+  # —— 行序严格跟 Table 1：用本库 baseline 变量，禁止写死 COPD 名单 ——
+  .cat_s <- trimws(readLines(file.path(ix_root, db, "step08_baseline_binary/categorical_vars.txt"), warn = FALSE))
+  .con_s <- trimws(readLines(file.path(ix_root, db, "step08_baseline_binary/continuous_vars.txt"), warn = FALSE))
+  .drop_s <- unique(c(
+    "survival_28d", "survival_time_28d", "surv_event", "surv_time", ix,
+    "hosp_day", "icu_los_day", "icu_day", "ICU_LOS", "Hospital_LOS"
+  ))
+  .cat_s <- setdiff(.cat_s[.cat_s %in% names(raw) | .cat_s %in% names(inc)], .drop_s)
+  .con_s <- setdiff(.con_s[.con_s %in% names(raw) | .con_s %in% names(inc)], .drop_s)
+  .sec_def <- .default_table1_sections()
+  .sec_s <- list(
+    "Demographics" = intersect(.sec_def[["Demographics"]], c(.cat_s, .con_s)),
+    "Vital Signs" = intersect(.sec_def[["Vital Signs"]], c(.cat_s, .con_s)),
+    "Laboratory Tests" = intersect(.sec_def[["Laboratory Tests"]], c(.cat_s, .con_s)),
+    "Clinical Scores" = intersect(c(.sec_def[["Clinical Scores"]], "PLR", "Ponderal"), c(.cat_s, .con_s)),
+    "Comorbidities" = intersect(.sec_def[["Comorbidities"]], c(.cat_s, .con_s)),
+    "Interventions and Hospital Course" = intersect(
+      c(.sec_def[["Interventions and Hospital Course"]], "CRRT"), c(.cat_s, .con_s)
+    )
+  )
+  .assigned_s <- unique(unlist(.sec_s, use.names = FALSE))
+  .rest_s <- setdiff(c(.cat_s, .con_s), .assigned_s)
+  if (length(.rest_s)) .sec_s[["Other clinical variables"]] <- .rest_s
+  .sec_s <- .sec_s[vapply(.sec_s, length, 1L) > 0L]
+  .is_dich <- function(var) {
+    vals <- unique(tolower(trimws(as.character(c(g_ex[[var]], g_in[[var]])))))
+    vals <- vals[!is.na(vals) & nzchar(vals)]
+    length(vals) > 0L && all(vals %in% c("yes", "no", "0", "1", "true", "false"))
+  }
+  for (sec in names(.sec_s)) {
+    add_sec(sec)
+    for (v in .sec_s[[sec]]) {
+      if (identical(v, "Gender")) {
+        add_cat("Gender", "Gender", c("Female", "Male"), smd_on = "Female", data_var = "Gender_f")
+      } else if (identical(v, "Race")) {
+        add_cat("Race", "Race", c("Asian", "Black", "Hispanic", "Other", "White"),
+                smd_on = "White", data_var = "Race_f")
+      } else if (identical(v, "SIRS") && "SIRS_f" %in% names(raw)) {
+        add_cat("SIRS", .lab_with_unit("SIRS"), as.character(0:4), smd_on = "0", data_var = "SIRS_f")
+      } else if (v %in% .con_s) {
+        add_cont(v)
+      } else if (.is_dich(v)) {
+        add_ny(v)
+      } else {
+        lv <- unique(c(as.character(g_ex[[v]]), as.character(g_in[[v]])))
+        lv <- lv[!is.na(lv) & nzchar(lv)]
+        lv <- sort(lv)
+        lv <- c(setdiff(lv, "Unknown"), intersect(lv, "Unknown"))
+        if (length(lv)) add_cat(v, .lab(v), lv, smd_on = lv[[1L]])
+      }
+    }
+  }
   add_sec("Outcomes")
   add_ny("Mortality_28d", "28-day mortality")
-
   add_sec("Exposure")
   add_cont(ix, ix)
 
@@ -818,7 +917,9 @@ cli::cli_h1("Table S3–S6 (data-sheet layout)")
   .opt_ng_paths[file.exists(.opt_ng_paths)][1L], warn = FALSE
 )[1L])))
 if (!is.finite(.opt_ng) || .opt_ng < 2L) .opt_ng <- 4L
-s3 <- .jlcm_sheet_s3(.mim$models, max(5L, .opt_ng))
+.ng_fit <- max(suppressWarnings(as.integer(gsub("^m", "", names(.mim$models)))), na.rm = TRUE)
+if (!is.finite(.ng_fit) || .ng_fit < 2L) .ng_fit <- max(5L, .opt_ng)
+s3 <- .jlcm_sheet_s3(.mim$models, .ng_fit)
 .write_one(
   s3,
   .sn_path("metrics", paste0("Model fit metrics for determining the optimal number of classes in the ", .sn$cohort)),
@@ -835,7 +936,7 @@ s3 <- .jlcm_sheet_s3(.mim$models, max(5L, .opt_ng))
   )
 )
 
-s4 <- .jlcm_sheet_s4(.mim$models, 5L)
+s4 <- .jlcm_sheet_s4(.mim$models, .ng_fit)
 .write_one(
   s4,
   .sn_path("post", paste0("Mean posterior probabilities for candidate latent class solutions in the ", .sn$cohort)),
@@ -1051,8 +1152,18 @@ s7 <- data.frame(
   `Trajectory class` = hr_m$class_label,
   check.names = FALSE, stringsAsFactors = FALSE
 )
-s7[[lab_early]] <- as.character(hr_m[[lab_early]])
-s7[[lab_late]] <- as.character(hr_m[[lab_late]])
+.reformat_hr_cell <- function(x) {
+  x <- as.character(x)
+  vapply(x, function(one) {
+    if (!nzchar(one) || grepl("Reference|^1$|^NE", one)) return(one)
+    nums <- suppressWarnings(as.numeric(unlist(regmatches(
+      one, gregexpr("-?[0-9]+\\.?[0-9]*", one)
+    ))))
+    if (length(nums) >= 3L && all(is.finite(nums[1:3]))) .fmt_hr(nums[1], nums[2], nums[3]) else one
+  }, character(1), USE.NAMES = FALSE)
+}
+s7[[lab_early]] <- .reformat_hr_cell(hr_m[[lab_early]])
+s7[[lab_late]] <- .reformat_hr_cell(hr_m[[lab_late]])
 .ref7 <- data.frame(
   `Trajectory class` = paste0("Class ", ref_v, " (Reference)"),
   check.names = FALSE, stringsAsFactors = FALSE
@@ -1069,8 +1180,9 @@ s7 <- rbind(.ref7, s7)
   df_body = s7,
   h1 = .h1, h2 = .h2,
   footnotes = c(
-    sprintf("Piecewise Cox time-dependent HR (delivery id Table %s).", .sn$hr),
-    sprintf("Piecewise Cox; cutpoint = %s days; reference = Class %s; outcome = admission-anchored 28-day mortality.", cut_v, ref_v)
+    sprintf("Adjusted piecewise Cox; cut locked at %s days; reference = Class %s; outcome = admission-anchored 28-day mortality.", cut_v, ref_v),
+    .shared_covs_methods_note,
+    sprintf("Study cohort n = %s.", format(nrow(.m), big.mark = ","))
   )
 )
 cli::cli_alert_success(paste0("Table ", .sn$hr))
@@ -1336,8 +1448,8 @@ cli::cli_h1("Table S9/S10")
 .thr_mimic <- file.path(ix_root, "mimic/step25_trajectory_pamm/Tables/PAMM", paste0("PAMM_thresholds_", ix, ".rds"))
 .pamm_build(
   "mimic", .thr_mimic,
-  .sn_title("pamm", paste0("Associations between ", ix, " exposure metrics and in-hospital mortality in the ", .sn$cohort)),
-  .sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and in-hospital mortality in the ", .sn$cohort)),
+  .sn_title("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day mortality in the ", .sn$cohort)),
+  .sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day mortality in the ", .sn$cohort)),
   if (isTRUE(.has_eicu)) "derivation" else "study"
 )
 if (isTRUE(.has_eicu)) {
@@ -1349,8 +1461,8 @@ if (isTRUE(.has_eicu)) {
   if (!file.exists(.thr_e)) .thr_e <- .thr_mimic
   .pamm_build(
     "eicu", .thr_e,
-    paste0("Table S10. Associations between ", ix, " exposure metrics and in-hospital mortality in the validation cohort"),
-    file.path(tab_out, paste0("Table S10. Associations between ", ix, " exposure metrics and in-hospital mortality in the validation cohort.xlsx")),
+    paste0("Table S10. Associations between ", ix, " exposure metrics and 28-day mortality in the validation cohort"),
+    file.path(tab_out, paste0("Table S10. Associations between ", ix, " exposure metrics and 28-day mortality in the validation cohort.xlsx")),
     "validation"
   )
 } else {
@@ -1411,17 +1523,17 @@ if (isTRUE(.has_hosp_day)) {
   .s11$fstatus[.s11$event28 == 1L] <- 1L
   .s11$fstatus[.s11$event28 == 0L & is.finite(.s11$hosp_day) & .s11$hosp_day < 28] <- 2L
 } else {
-  cli::cli_alert_warning("S11：无 hosp_day → 仅用 28 天随访做 cause-specific Cox（不做 Fine-Gray）")
+  cli::cli_alert_warning("S11: no hosp_day; cause-specific Cox on 28-day follow-up only (no Fine-Gray)")
   .s11$ftime <- ifelse(is.finite(.s11$t_surv) & .s11$t_surv > 0, .s11$t_surv, 28)
   .s11$fstatus <- as.integer(.s11$event28 == 1L)
 }
 .s11 <- .s11[is.finite(.s11$ftime) & .s11$ftime > 0 & !is.na(.s11$trajectory_class), ]
 .s11$class <- factor(.s11$trajectory_class)
 .s11$class <- stats::relevel(.s11$class, ref = as.character(ref_v))
-# 共享协变量
+# shared covariates
 miss_cov <- setdiff(.shared_covs, names(.s11))
 if (length(miss_cov))
-  stop("S11 缺共享协变量: ", paste(miss_cov, collapse = ", "), call. = FALSE)
+  stop("S11 missing shared covariates: ", paste(miss_cov, collapse = ", "), call. = FALSE)
 .coerce_num_cov_s11 <- function(x) {
   if (is.numeric(x)) return(as.numeric(x))
   xs <- trimws(as.character(x))
@@ -1443,12 +1555,11 @@ for (cv in .shared_covs) {
       length(unique(.s11[[cv]][is.finite(.s11[[cv]])])) >= 2L) {
     .s11_covs <- c(.s11_covs, cv)
   } else {
-    cli::cli_alert_warning("S11: 跳过不可数值化协变量 {cv}")
+    cli::cli_alert_warning("S11: skip non-numeric covariate {cv}")
   }
 }
-if (!length(.s11_covs)) stop("S11: 无可用数值协变量", call. = FALSE)
+if (!length(.s11_covs)) stop("S11: no usable numeric covariates", call. = FALSE)
 .shared_covs <- .s11_covs
-# Cause-specific：死亡为事件，出院/删失均作删失
 .s11$event_cs <- as.integer(.s11$fstatus == 1L)
 .fml_cs <- stats::as.formula(
   paste("survival::Surv(ftime, event_cs) ~ class +", paste(.shared_covs, collapse = " + "))
@@ -1467,16 +1578,11 @@ s11 <- do.call(rbind, lapply(lev, function(cl) {
 }))
 .s11_title <- .sn_title(
   "classmort",
-  paste0(
-    "Association between ", ix, " trajectory classes and in-hospital mortality: ",
-    "comparison of cause-specific and competing-risk models"
-  )
+  paste0("Association between ", ix, " trajectory classes and 28-day mortality")
 )
 .s11_path <- file.path(tab_out, paste0(.s11_title, ".xlsx"))
-# P0: primary event includes post-discharge deaths → Fine-Gray (alive discharge competing) invalid.
 .h1_s11 <- c("Item", "Cause-specific hazard models")
 .h2_s11 <- c("", "HR (95% CI)")
-# drop sHR column if present
 if (ncol(s11) >= 3) s11 <- s11[, 1:2, drop = FALSE]
 .sci_xlsx_double_header_booktabs(
   filepath = .s11_path,
@@ -1499,13 +1605,7 @@ if (ncol(s11) >= 3) s11 <- s11[, 1:2, drop = FALSE]
 )
 cli::cli_alert_success(paste0("Table ", .sn$classmort))
 
-# 单库：清掉双库空号残留（S3/S4/S7/S9/S11 及旧 derivation 文件名）
 if (!isTRUE(.has_eicu)) {
-  .gap_pat <- paste0(
-    "^Table (S3|S4|S7|S9|S11)\\.|",
-    "derivation cohort\\.xlsx$|",
-    "^Table S11\\. Association"
-  )
   .old <- list.files(tab_out, pattern = "\\.xlsx$", full.names = TRUE)
   .keep_now <- c(
     basename(t1_path),
@@ -1513,34 +1613,15 @@ if (!isTRUE(.has_eicu)) {
     basename(.sn_path("metrics", paste0("Model fit metrics for determining the optimal number of classes in the ", .sn$cohort))),
     basename(.sn_path("post", paste0("Mean posterior probabilities for candidate latent class solutions in the ", .sn$cohort))),
     basename(.sn_path("hr", paste0("Time-dependent HR for trajectory classes in the ", .sn$cohort))),
-    basename(.sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and in-hospital mortality in the ", .sn$cohort))),
+    basename(.sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day mortality in the ", .sn$cohort))),
     basename(.s11_path)
   )
   .drop <- .old[!(basename(.old) %in% .keep_now)]
   if (length(.drop)) {
     unlink(.drop)
-    cli::cli_alert_info("mimic-only：已删除旧空号/旧题名表 {length(.drop)} 个")
+    cli::cli_alert_info("mimic-only: removed stale table files {length(.drop)}")
   }
 }
 
-# Methods：走引擎 finalize 文案（含 R4 五句参数）；禁止再用短模板冲掉交付 Methods
-source("R/trajectory_fcimb_delivery_finalize.R")
-.meth_paths <- trajectory_fcimb_write_methods_software(
-  summary_root = file.path(ix_root, "summary_results"),
-  index_lab = ix,
-  ng = as.integer(.opt_ng %||% 4L),
-  formula_line = if (identical(ix, "WPR")) {
-    "WPR = WBC / Platelet count (unitless; components excluded from adjustment models)."
-  } else if (identical(ix, "FIB4")) {
-    "FIB-4 = (Age [years] × AST [U/L]) / (Platelet count [×10⁹/L] × √ALT [U/L]); components excluded from adjustment models."
-  } else {
-    paste0(ix, " trajectory exposure (components excluded from adjustment models where applicable).")
-  },
-  covars = .shared_covs,
-  disease_lab = if (grepl("41_AP|/AP/", proj, ignore.case = TRUE)) "acute pancreatitis (AP)" else NULL,
-  single_db = !isTRUE(.has_eicu)
-)
-cli::cli_alert_success("Methods: {.file {(.meth_paths$methods)}}")
-
-cli::cli_alert_success("全部表已按三线表 + Times New Roman 重建")
+cli::cli_alert_success("All tables rebuilt as booktabs Times New Roman")
 print(list.files(tab_out, pattern = "\\.xlsx$"))

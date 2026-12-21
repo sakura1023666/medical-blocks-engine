@@ -34,6 +34,11 @@ block_competing_baseline_trajectory <- function(ctx, ...) {
   } else if (requireNamespace("openxlsx", quietly = TRUE)) {
     openxlsx::write.xlsx(tab, dest, overwrite = TRUE)
   }
+  if (exists(".competing_baseline_append_xlsx_footnote", mode = "function")) {
+    .competing_baseline_append_xlsx_footnote(
+      dest, .competing_baseline_mortality_footnote(data, group_var, bl)
+    )
+  }
   ctx$results$competing_baseline_trajectory <- list(table = tab, vars = vars)
 
   early_stop <- isTRUE(bl$early_stop_if_index_ns %||% TRUE)

@@ -7,6 +7,12 @@
   if (!nzchar(db)) "MIMIC" else db
 }
 
+#' 单库图内题去掉 Figure N-DB 后缀（文件名可仍带库名，由 finalize strip）
+.competing_pub_strip_fig_db_title <- function(title) {
+  title <- as.character(title %||% "")[1L]
+  sub("^(Figure [0-9]+)-[A-Za-z0-9]+\\. ", "\\1. ", title)
+}
+
 .competing_pub_write_xlsx <- function(df, path, title = NULL) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   if (is.null(title) || !nzchar(title)) {
@@ -87,6 +93,7 @@
   # HR 文案 "1.35(0.97-1.88)"（无空格）。
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
   title <- gsub("_", " ", title, fixed = TRUE)
+  title <- sub("^(Figure [0-9]+)-[A-Za-z0-9]+\\. ", "\\1. ", title)
   footnote <- if (!is.null(footnote)) .competing_scrub_footnote_display(footnote) else footnote
   .ff <- if (exists("resolve_plot_font_family", mode = "function")) {
     resolve_plot_font_family()
@@ -154,7 +161,10 @@
     if ("model_id" %in% names(d)) {
       d <- d[d$model_id %in% 1:3 | d$model %in% c("Model 1", "Model 2", "Model 3"), , drop = FALSE]
     }
-    sections <- list(list(title = NULL, ids = 1:3, models = c("Model 1", "Model 2", "Model 3")))
+    sections <- list(list(
+      title = "Fine-Gray competing-risk regression",
+      ids = 1:3, models = c("Model 1", "Model 2", "Model 3")
+    ))
   }
 
   row_df <- do.call(rbind, lapply(sections, function(sec) {
@@ -197,13 +207,13 @@
   } else {
     grDevices::pdf(outfile, width = page_w, height = page_h, family = .ff)
   }
-  on.exit(dev.off(), add = TRUE)
+  .dev_id <- grDevices::dev.cur()
   par(family = .ff)
 
   widths <- c(1.55, rep(c(2.15, 1.55, 0.72), n_h))
   layout(matrix(seq_len(1L + 3L * n_h), nrow = 1L), widths = widths)
   op <- par(mar = c(3.6, 0.12, 3.0, 0.12), oma = c(2.6, 0.2, 0.35, 0.2))
-  on.exit(par(op), add = TRUE)
+  on.exit(.competing_close_opened_device(.dev_id, op), add = TRUE)
 
   col_sec <- "#D0D0D0"
   col_hdr <- "#E6E6E6"
@@ -283,7 +293,12 @@
       if (identical(row_df$level[i], ref_lv)) next
       rr <- .lookup(row_df$model[i], h, row_df$level[i], row_df$section[i])
       if (is.null(rr) || !is.finite(rr$HR[1])) next
-      text(0.5, y_at[i], sprintf("%.2f(%.2f-%.2f)", rr$HR[1], rr$lo[1], rr$hi[1]), cex = 0.78)
+      hr_txt <- if (exists(".competing_supp_fmt_hr_ci", mode = "function")) {
+        .competing_supp_fmt_hr_ci(rr$HR[1], rr$lo[1], rr$hi[1])
+      } else {
+        sprintf("%.2f(%.2f-%.2f)", rr$HR[1], rr$lo[1], rr$hi[1])
+      }
+      text(0.5, y_at[i], hr_txt, cex = 0.78)
     }
 
     plot(1, type = "n", xlim = c(0, 1), ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
@@ -294,10 +309,14 @@
       if (identical(row_df$level[i], ref_lv)) next
       rr <- .lookup(row_df$model[i], h, row_df$level[i], row_df$section[i])
       if (is.null(rr) || !is.finite(rr$p[1])) next
-      p_txt <- if (exists("pub_format_p", mode = "function")) {
-        pub_format_p(rr$p[1])
+      p_txt <- if (exists(".competing_supp_fmt_p", mode = "function")) {
+        .competing_supp_fmt_p(rr$p[1])
+      } else if (exists("pub_format_p", mode = "function")) {
+        pub_format_p(rr$p[1], digits = 3L)
+      } else if (is.finite(rr$p[1]) && rr$p[1] < 0.001) {
+        "<0.001"
       } else {
-        format(signif(rr$p[1], 3), scientific = FALSE)
+        sprintf("%.3f", rr$p[1])
       }
       text(0.5, y_at[i], p_txt, cex = 0.78)
     }
@@ -317,6 +336,18 @@
   invisible(NULL)
 }
 
+#' 关图设备：先恢复 par，再关指定 device。
+#' 本环境 on.exit(add=TRUE) 按登记顺序执行；若先 dev.off 再 par()，
+#' par() 会在无设备时打开默认 pdf（Rplots.pdf），后续图的 text() 会失败。
+.competing_close_opened_device <- function(dev_id, op = NULL) {
+  if (!is.null(op)) try(graphics::par(op), silent = TRUE)
+  ids <- as.integer(grDevices::dev.list())
+  if (is.finite(dev_id) && as.integer(dev_id) %in% ids) {
+    try(grDevices::dev.off(as.integer(dev_id)), silent = TRUE)
+  }
+  invisible(NULL)
+}
+
 .competing_pdf_open <- function(outfile, width, height) {
   .ff <- if (exists("resolve_plot_font_family", mode = "function")) {
     resolve_plot_font_family()
@@ -332,7 +363,7 @@
   invisible(.ff)
 }
 
-#' Figure 3: 2×3 RCS（主事件 7/14/28 + 死亡 7/14/28），可带 Model3 协变量
+#' Figure 3: 2×3 natural cubic spline（主事件 7/14/28 + 死亡 7/14/28），可带 Model3 协变量
 #' 双库统一版式：面板标题 A) CRRT — 7-day；xlab=index_lab；ylab=HR；红色 CI 带
 .competing_pub_rcs_grid <- function(data, index_var, time_var, event_col,
                                     primary, death, horizons = c(7, 14, 28),
@@ -342,7 +373,7 @@
                                     index_lab = NULL) {
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
   .competing_pdf_open(outfile, width = 11.0, height = 7.2)
-  on.exit(dev.off(), add = TRUE)
+  .dev_id <- grDevices::dev.cur()
   op <- par(
     mfrow = c(2, 3),
     mar = c(4.0, 3.6, 2.4, 0.6),
@@ -351,7 +382,7 @@
     tcl = -0.3,
     bty = "l"
   )
-  on.exit(par(op), add = TRUE)
+  on.exit(.competing_close_opened_device(.dev_id, op), add = TRUE)
   primary_lab <- as.character(primary_lab %||% "Diabetes")[1L]
   if (!nzchar(primary_lab)) primary_lab <- "Diabetes"
   death_lab <- as.character(death_lab %||% "Mortality")[1L]
@@ -458,12 +489,20 @@
           if (p < 0.001) return("<0.001")
           sprintf("%.3f", p)
         }
-        sprintf("P-overall = %s\nP-nonlinear = %s", fmtp(p_ov), fmtp(p_nl))
+        c(
+          sprintf("P-overall = %s", fmtp(p_ov)),
+          sprintf("P-nonlinear = %s", fmtp(p_nl))
+        )
       }, error = function(e) NULL)
-      if (!is.null(p_lab) && nzchar(p_lab)) {
+      if (!is.null(p_lab) && length(p_lab) && all(nzchar(p_lab))) {
         usr <- par("usr")
-        text(usr[1] + 0.02 * diff(usr[1:2]), usr[4] - 0.08 * diff(usr[3:4]),
-             p_lab, adj = c(0, 1), cex = 0.72, family = "sans")
+        x_lab <- usr[1] + 0.02 * diff(usr[1:2])
+        y_top <- usr[4] - 0.06 * diff(usr[3:4])
+        dy <- 0.075 * diff(usr[3:4])
+        text(x_lab, y_top, p_lab[[1L]], adj = c(0, 1), cex = 0.72)
+        if (length(p_lab) >= 2L) {
+          text(x_lab, y_top - dy, p_lab[[2L]], adj = c(0, 1), cex = 0.72)
+        }
       }
     }
   }
@@ -542,6 +581,7 @@
                                                times = NULL) {
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
   title <- gsub("_", " ", title, fixed = TRUE)
+  title <- .competing_pub_strip_fig_db_title(title)
   d <- data[!is.na(data[[strata]]) & !is.na(data[[time_var]]) & !is.na(data[[event_col]]), , drop = FALSE]
   if (!nrow(d) || !is.finite(horizon) || horizon <= 0) {
     .competing_pdf_open(outfile, width = 8, height = 6); plot.new(); title(main = paste0(title, "\n(no data)")); dev.off()
@@ -658,6 +698,108 @@
     text(x_num, ys_ev[gi], as.character(events[gi, ]), cex = 0.60)
   }
   invisible(list(at_risk = at_risk, events = events, times = times, y_top = y_top))
+}
+
+#' 竞争风险 Figure 1–9 image_information：覆盖模板桩，数字只取交付表/图文本
+competing_write_pub_image_information <- function(sum_root,
+                                                  exposure = "GAR",
+                                                  primary = "CRRT",
+                                                  competing_ev = "death",
+                                                  n_analytic = NA_integer_,
+                                                  database = "MIMIC") {
+  sum_root <- as.character(sum_root %||% "")[1L]
+  fig_root <- file.path(sum_root, "Figures")
+  ii <- file.path(fig_root, "image_information")
+  pdf_dir <- file.path(fig_root, "pdf")
+  if (!dir.exists(pdf_dir)) pdf_dir <- fig_root
+  dir.create(ii, recursive = TRUE, showWarnings = FALSE)
+  n_txt <- if (is.finite(n_analytic)) as.character(as.integer(n_analytic)) else "见 Table 1 / Figure 1"
+  ctx_lines <- function(grp) {
+    c(
+      "## 分析上下文",
+      paste0("- 暴露: ", exposure),
+      paste0("- 结局: ", primary, "（", competing_ev, " 为竞争事件；死亡终点则 ", primary, " 为竞争事件）"),
+      paste0("- 样本量: 分析集 N=", n_txt),
+      paste0("- Grouping: ", grp),
+      paste0("- 数据库: ", database),
+      "- 拼图: 否（单库）"
+    )
+  }
+  pdf_txt <- function(stem) {
+    hits <- list.files(pdf_dir, pattern = paste0("^", gsub("([.|()\\^{}+$*?]|\\[|\\])", "\\\\\\1", stem), ".*\\.pdf$"), full.names = TRUE)
+    if (!length(hits)) {
+      hits <- list.files(pdf_dir, pattern = "\\.pdf$", full.names = TRUE)
+      hits <- hits[grepl(stem, basename(hits), fixed = TRUE)]
+    }
+    if (!length(hits) || !nzchar(Sys.which("pdftotext"))) return("")
+    tf <- tempfile(fileext = ".txt")
+    on.exit(unlink(tf), add = TRUE)
+    ok <- tryCatch({
+      # 本机 R 的 system2 会走 shell；路径含空格必须 shQuote
+      cmd <- paste("pdftotext -layout", shQuote(hits[[1L]]), shQuote(tf))
+      status <- system(cmd, ignore.stdout = TRUE, ignore.stderr = TRUE)
+      identical(as.integer(status), 0L) && file.exists(tf)
+    }, error = function(e) FALSE)
+    if (!isTRUE(ok)) return("")
+    paste(readLines(tf, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  }
+  write_md <- function(stem, body) {
+    writeLines(c(paste0("# ", stem), "", body), file.path(ii, paste0(stem, ".md")), useBytes = TRUE)
+  }
+  # Fig1
+  t1 <- pdf_txt("Figure 1")
+  t1_lines <- if (nzchar(t1)) {
+    ln <- trimws(unlist(strsplit(t1, "\n", fixed = TRUE)))
+    ln <- ln[nzchar(ln)]
+    paste(ln, collapse = "；")
+  } else {
+    paste0("分析集 N=", n_txt)
+  }
+  write_md(
+    "Figure 1. Flowchart of patient selection",
+    c(
+      "## 图面说明",
+      "纳排流程图。逐步排除与底部分叉人数以图面为准。",
+      paste0("图面文字：", t1_lines),
+      "",
+      ctx_lines("纳排后四分位与轨迹分叉")
+    )
+  )
+  specs <- list(
+    list(stem = "Figure 2. Association of GAR quartile with CRRT", grp = "GAR 四分位；Fine-Gray Model 1–3；7/14/28 天",
+         desc = "主事件 Fine-Gray 森林图（四分位）。图面含家族行 Fine-Gray competing-risk regression；HR 与 P 与 Table 5 同源。"),
+    list(stem = "Figure 3. Natural cubic spline dose-response of GAR for CRRT and mortality", grp = "连续 GAR；natural cubic spline ns df=3",
+         desc = "六面板自然立方样条剂量-反应（splines::ns，df = 3）：上排 CRRT 7/14/28 天，下排死亡 7/14/28 天。各面板标注 P-overall 与 P-nonlinear。"),
+    list(stem = "Figure 4. CIF of mortality by GAR quartile", grp = "GAR 四分位；死亡 CIF",
+         desc = "按四分位的死亡累积发生率曲线，底部为 At Risk 与 Events。点估计与 Table 2 同源。"),
+    list(stem = "Figure 5. Association of GAR quartile with mortality", grp = "GAR 四分位；死亡终点 Fine-Gray 与病因别 Cox",
+         desc = "死亡终点双家族森林图：Fine-Gray（CRRT 为竞争事件）与 cause-specific Cox。"),
+    list(stem = "Figure 6. Trajectory of GAR", grp = "轨迹三类日均曲线",
+         desc = "Decreasing / Increasing / Stable 三类 GAR 日均轨迹。类名按拟合均值轨迹命名，可与观测日均曲线有视觉差异。"),
+    list(stem = "Figure 7. Association of GAR trajectory with CRRT", grp = "轨迹三类；Fine-Gray Model 1–3；参照 Decreasing",
+         desc = "主事件 Fine-Gray 森林图（轨迹）。图面含家族行；HR 与 P 与 Table 6 同源。"),
+    list(stem = "Figure 8. CIF of mortality by GAR trajectory", grp = "轨迹三类；死亡 CIF",
+         desc = "按轨迹类别的死亡累积发生率曲线，底部为 At Risk 与 Events。点估计与 Table 4 同源。"),
+    list(stem = "Figure 9. Association of GAR trajectory with mortality", grp = "轨迹三类；死亡终点 Fine-Gray 与病因别 Cox",
+         desc = "死亡终点双家族森林图（轨迹）。未调整 CIF 与调整后 HR 方向可能因基线严重度混杂而不一致。")
+  )
+  for (sp in specs) {
+    extra <- character(0)
+    tx <- pdf_txt(sub("\\..*$", "", sp$stem))
+    if (grepl("Figure 3", sp$stem) && nzchar(tx)) {
+      ps <- unlist(regmatches(tx, gregexpr("P[- ]?(overall|nonlinear)\\s*=\\s*[^\\n]+", tx, perl = TRUE, ignore.case = TRUE)))
+      if (length(ps)) extra <- c("### 图上标注", paste0("- ", trimws(ps)))
+    }
+    if (nzchar(tx)) {
+      ln <- trimws(unlist(strsplit(tx, "\n", fixed = TRUE)))
+      ln <- ln[nzchar(ln)]
+      if (length(ln)) extra <- c(extra, "### 图面文字摘录", paste(ln, collapse = "；"))
+    }
+    write_md(sp$stem, c("## 图面说明", sp$desc, extra, "", ctx_lines(sp$grp)))
+  }
+  stale_fig3 <- list.files(ii, pattern = "^Figure 3\\..*RCS", full.names = TRUE)
+  if (length(stale_fig3)) unlink(stale_fig3)
+  invisible(ii)
 }
 
 #' Table 2/4：Group × 7/14/28-day CIF (%) + P（cmprsk::cuminc；禁 crude rate / 1−KM）

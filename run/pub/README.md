@@ -33,6 +33,10 @@ Rscript run/trajectory_prognosis/finalize_fcimb_summary_delivery.R \
 # 结构 QC + nature stub
 Rscript run/pub/run_pub_qc_after_project.R --project /mnt/g/02block_result/<课题>
 
+# 结果齐后自动联网 PubMed 查新并删除未过 success/检查点（全流程步骤 2）
+Rscript run/pub/run_pubmed_novelty_auto.R --project /mnt/g/02block_result/<课题>
+# 只查不删：加 --search-only；关闭：MEDICAL_BLOCKS_PRUNE_NOVELTY=0
+
 # 四目录 / image_information 补刷
 Rscript run/pub/refresh_image_information.R --dir ".../Figures"
 Rscript run/pub/repair_zero_tiffs.R --dir ".../Figures"
