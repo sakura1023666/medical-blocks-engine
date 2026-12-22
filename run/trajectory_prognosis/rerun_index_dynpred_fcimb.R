@@ -121,7 +121,10 @@ config$trajectory$jlcm <- config$trajectory_dynpred$jlcm
   asg[[id_col]] <- as.character(asg[[id_col]])
   cls_col <- if ("trajectory_class" %in% names(asg)) "trajectory_class" else "class"
 
-  # 与外验块同口径：Value → scr_std（未再 scale）
+  # 与外验块同口径：先做与发现集相同的 value_transform，再写入 scr_std
+  if (!exists("trajectory_apply_index_transform", mode = "function")) {
+    source("R/trajectory_value_transform.R")
+  }
   id_chr <- as.character(long[[id_col]])
   id_levels <- unique(id_chr)
   id_num <- match(id_chr, id_levels)
@@ -166,7 +169,7 @@ config$trajectory$jlcm <- config$trajectory_dynpred$jlcm
     subject_id = id_chr,
     subject_id_num = as.integer(id_num),
     time_day = as.numeric(long$time_day),
-    scr_std = as.numeric(long$Value),
+    scr_std = trajectory_apply_index_transform(as.numeric(long$Value), config, ix),
     stringsAsFactors = FALSE
   )
   md <- merge(md, b1, by = id_col, all.x = TRUE)

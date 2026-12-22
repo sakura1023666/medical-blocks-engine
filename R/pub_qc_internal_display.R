@@ -46,10 +46,12 @@ pub_qc_scan_internal_display <- function(project_root) {
     unique(c(
       file.path(project_root, "summary_results"),
       file.path(project_root, "summary_result"),
+      file.path(project_root, "summary_all"),
       project_root
     )[dir.exists(c(
       file.path(project_root, "summary_results"),
       file.path(project_root, "summary_result"),
+      file.path(project_root, "summary_all"),
       project_root
     ))])
   }

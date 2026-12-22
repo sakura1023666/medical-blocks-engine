@@ -19,6 +19,12 @@ source("R/utils.R")
 source("R/trajectory_paper_tables.R")
 source("R/baseline_dictionary_labels.R")
 source("R/pv2_table1_smd.R")
+if (file.exists("R/trajectory_survival_utils.R")) source("R/trajectory_survival_utils.R")
+if (file.exists("R/trajectory_fcimb_delivery_finalize.R")) source("R/trajectory_fcimb_delivery_finalize.R")
+if (exists("pipeline_apply_pub_digits", mode = "function") &&
+    exists("trajectory_fcimb_pub_digits_defaults", mode = "function")) {
+  pipeline_apply_pub_digits(list(pub_digits = trajectory_fcimb_pub_digits_defaults()))
+}
 suppressPackageStartupMessages({
   library(dplyr)
   library(gtsummary)
@@ -35,6 +41,7 @@ suppressPackageStartupMessages({
   .args_rebuild[[i + 1L]]
 }
 .only_s1s2 <- "--only-s1s2" %in% .args_rebuild
+.only_s5 <- "--only-s5" %in% .args_rebuild
 
 ix <- .get_arg("--index", "WPR")
 proj <- .get_arg("--proj", "/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
@@ -129,6 +136,9 @@ old <- old[file.info(old)$isdir %in% FALSE]
 if (isTRUE(.only_s1s2)) {
   old <- old[grepl("^Table S[12]\\.", basename(old))]
 }
+if (isTRUE(.only_s5)) {
+  old <- old[grepl("^Table S5\\.", basename(old))]
+}
 if (length(old)) {
   file.rename(old, file.path(.arch, basename(old)))
   cli::cli_alert_info("归档 {length(old)} → {.file {basename(.arch)}}")
@@ -136,11 +146,34 @@ if (length(old)) {
 if (isTRUE(.only_s1s2)) {
   cli::cli_alert_info("--only-s1s2：跳过 Table1 / S3–S11 重建")
 }
+if (isTRUE(.only_s5)) {
+  cli::cli_alert_info("--only-s5：仅重建 PAMM 暴露关联表")
+}
 
-.fmt_hr <- function(hr, lo, hi, digits = 3) {
+# 文献 fcimb-16-1871653：HR / 95% CI 固定 2 位（如 2.85, 2.03-3.99）
+.hr_digits <- 2L
+if (exists("trajectory_fcimb_pub_digits_defaults", mode = "function")) {
+  .hr_digits <- as.integer(trajectory_fcimb_pub_digits_defaults()$est %||% 2L)[1L]
+}
+.fmt_hr_num <- function(x, d) {
+  if (!is.finite(x)) return("NE")
+  if (x > 0 && x < 10^(-d)) return(paste0("<", sprintf(paste0("%.", d, "f"), 10^(-d))))
+  sprintf(paste0("%.", d, "f"), x)
+}
+.fmt_hr <- function(hr, lo, hi, digits = .hr_digits) {
   if (!is.finite(hr)) return("NE")
-  # 与 WPR 交付表一致：HR (95% CI) 用逗号，不用 en-dash
-  sprintf(paste0("%.", digits, "f (%.", digits, "f, %.", digits, "f)"), hr, lo, hi)
+  d <- as.integer(digits)[1L]
+  # 文献默认 2 位；升到 3 位为止。更小的正数写成 <0.001，避免 0.00 / 0.0003
+  while (d < 3L) {
+    same2 <- is.finite(lo) && is.finite(hi) &&
+      identical(round(hr, d), round(lo, d)) && identical(round(lo, d), round(hi, d))
+    distinct <- is.finite(lo) && is.finite(hi) &&
+      (abs(hr - lo) > 10^(-(d + 2L)) || abs(hi - lo) > 10^(-(d + 2L)))
+    zero_hit <- any(vapply(c(hr, lo, hi), function(z) is.finite(z) && z > 0 && round(z, d) == 0, logical(1)))
+    if (!(isTRUE(same2) && isTRUE(distinct)) && !isTRUE(zero_hit)) break
+    d <- d + 1L
+  }
+  paste0(.fmt_hr_num(hr, d), " (", .fmt_hr_num(lo, d), ", ", .fmt_hr_num(hi, d), ")")
 }
 .event01 <- function(x) {
   if (is.numeric(x)) return(as.integer(x == 1))
@@ -168,8 +201,10 @@ if (isTRUE(.only_s1s2)) {
   out <- if (exists("pipeline_display_label", mode = "function"))
     pipeline_display_label(x)
   else gsub("_", " ", x, fixed = TRUE)
-  # 字典驼峰列名（NeutrophilCount / CalciumTotal）拆成可读词
-  if (!grepl(" ", out, fixed = TRUE) && grepl("[a-z][A-Z]", out))
+  # 临床缩写保持原样（含带单位的 SpO2, % / eGFR）；仅拆 NeutrophilCount 一类字典驼峰
+  .keep_abbr <- c("eGFR", "SpO2", "PaO2", "FiO2", "PaCO2", "SaO2", "HbA1c")
+  .stem <- sub("[, ].*$", "", out)
+  if (!(.stem %in% .keep_abbr) && !grepl(" ", out, fixed = TRUE) && grepl("[a-z][A-Z]", out))
     out <- gsub("([a-z])([A-Z])", "\\1 \\2", out)
   out
 }
@@ -194,7 +229,7 @@ if (length(.shared_covs)) {
 # ═══════════════════════════════════════════════════════════════════════════
 # Table 1：双库共有基线全集（三线表）
 # ═══════════════════════════════════════════════════════════════════════════
-if (!isTRUE(.only_s1s2)) {
+if (!isTRUE(.only_s1s2) && !isTRUE(.only_s5)) {
 cli::cli_h1(if (isTRUE(.has_eicu)) "Table 1 · dual shared baseline (SCI booktabs)" else "Table 1 · MIMIC derivation baseline")
 .m <- .load_imp("mimic")
 if (isTRUE(.has_eicu)) {
@@ -319,13 +354,13 @@ vars_ord <- vars_ord[vars_ord %in% vars_all]
 # 展示名 + 数据字典单位（Pretty,unit；无空格）
 .unit_ov <- baseline_dictionary_unit_label_map(.root, vars_ord)
 label_list <- setNames(lapply(vars_ord, function(v) {
-  if (identical(v, "Mortality_28d")) return("28-day mortality")
+  if (identical(v, "Mortality_28d")) return("28-day in-hospital mortality")
   disp <- .lab(v)
   u_lab <- .unit_ov[[v]]
   if (!is.null(u_lab) && nzchar(u_lab) && grepl(",", u_lab, fixed = TRUE)) {
     u <- sub("^[^,]*,\\s*", "", u_lab)
-    if (nzchar(u) && !grepl(paste0(",", u, "$"), disp))
-      return(paste0(disp, ",", u))
+    if (nzchar(u) && !grepl(paste0(", ", u, "$"), disp) && !grepl(paste0(",", u, "$"), disp))
+      return(paste0(disp, ", ", u))
   }
   disp
 }), vars_ord)
@@ -371,7 +406,7 @@ if (isTRUE(.has_eicu)) {
       ),
       digits = list(
         all_continuous() ~ 2,
-        all_categorical() ~ c(0, 1)
+        all_categorical() ~ c(0, 2)
       ),
       missing = "no"
     ) %>%
@@ -438,7 +473,7 @@ if (isTRUE(.has_eicu)) {
       ),
       digits = list(
         all_continuous() ~ 2,
-        all_categorical() ~ c(0, 1)
+        all_categorical() ~ c(0, 2)
       ),
       missing = "no"
     ) %>%
@@ -501,7 +536,7 @@ write_table1_xlsx_guan_style(
       "Variables = baseline pool (categorical n=%s; continuous n=%s).",
       length(cat_vars), length(con_vars)
     ),
-    "Section headers: Demographics, Vital Signs, Laboratory Tests, Clinical Scores, Comorbidities, Interventions and Hospital Course, Outcomes, Exposure.",
+    "Section headers follow rows present in this table (Demographics, Vital Signs, Laboratory Tests, Comorbidities, Outcomes, Exposure).",
     "Continuous labels append units from the baseline dictionary (e.g. Age,years; Hemoglobin,g/dL).",
     "Dichotomous covariates show both No and Yes levels as n (%).",
     sprintf("Last section = Exposure (%s).", .lab(.wpr_col))
@@ -513,6 +548,7 @@ cli::cli_alert_info(
   "小节: {paste(names(sec_use), collapse=' | ')}; level rows={length(built$level_row_idx)}"
 )
 } # end !only_s1s2 Table 1
+if (!isTRUE(.only_s5)) {
 # ═══════════════════════════════════════════════════════════════════════════
 # S1 / S2：Included vs Excluded + SMD（列角色对齐 data sheet；行序对齐 Table 1）
 # ═══════════════════════════════════════════════════════════════════════════
@@ -521,13 +557,21 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
 .med_iqr_br <- function(x) {
   x <- as.numeric(x); x <- x[is.finite(x)]
   if (!length(x)) return("")
-  q <- stats::quantile(x, c(0.25, 0.5, 0.75), names = FALSE, na.rm = TRUE)
-  sprintf("%.2f [%.2f, %.2f]", q[2], q[1], q[3])
+  # Table 1 / gtsummary 连续分位走 type=2；S1 必须同型，否则 Included IQR 与 Table 1 Overall 对不上
+  q <- stats::quantile(x, c(0.25, 0.5, 0.75), names = FALSE, na.rm = TRUE, type = 2)
+  .fmt_desc <- function(z) {
+    if (exists("trajectory_fcimb_fmt_desc", mode = "function"))
+      return(as.character(trajectory_fcimb_fmt_desc(z, digits = 2L)))
+    if (requireNamespace("cards", quietly = TRUE))
+      return(formatC(cards::round5(z, digits = 2L), format = "f", digits = 2L))
+    formatC(z, format = "f", digits = 2L)
+  }
+  sprintf("%s [%s, %s]", .fmt_desc(q[2]), .fmt_desc(q[1]), .fmt_desc(q[3]))
 }
 .n_pct2 <- function(k, n) {
   if (!is.finite(n) || n <= 0) return("")
-  # 与 Table 1 同口径：百分比 1 位小数（Included 对齐主表）
-  sprintf("%s (%.1f%%)", format(as.integer(k), big.mark = ",", scientific = FALSE), 100 * k / n)
+  # 与 Table 1 同口径：百分比 2 位小数（对齐 fcimb Table 1，如 10.54%）
+  sprintf("%s (%.2f%%)", format(as.integer(k), big.mark = ",", scientific = FALSE), 100 * k / n)
 }
 .yes01 <- function(x) {
   if (is.logical(x)) return(as.integer(x))
@@ -562,8 +606,8 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
   u_lab <- baseline_dictionary_unit_label_map(.root, v)[[v]]
   if (!is.null(u_lab) && nzchar(u_lab) && grepl(",", u_lab, fixed = TRUE)) {
     u <- sub("^[^,]*,\\s*", "", u_lab)
-    if (nzchar(u) && !grepl(paste0(",", u, "$"), disp))
-      return(paste0(disp, ",", u))
+    if (nzchar(u) && !grepl(paste0(", ", u, "$"), disp) && !grepl(paste0(",", u, "$"), disp))
+      return(paste0(disp, ", ", u))
   }
   disp
 }
@@ -576,6 +620,15 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
   inc <- as.data.frame(imp$ctx$data$imputed, stringsAsFactors = FALSE)
   raw$subject_id <- as.character(raw$subject_id)
   inc$subject_id <- as.character(inc$subject_id)
+  # eICU 插补表可能丢掉未入模的基线列（SIRS / T1DM / Liver cirrhosis / Hepatitis）。
+  # Included 人数仍以插补分析集为准；缺列从 raw 按 subject_id 回填，禁止 Included 格留空。
+  .miss_inc <- setdiff(names(raw), names(inc))
+  if (length(.miss_inc)) {
+    .idx_inc <- match(inc$subject_id, raw$subject_id)
+    for (.v in .miss_inc) {
+      inc[[.v]] <- raw[[.v]][.idx_inc]
+    }
+  }
   # 暴露列：优先 imputed，回填 raw（列名用 ix，兼容旧 WPR）
   .expo_src <- .resolve_col(inc, c(ix, "WPR"))
   if (!is.na(.expo_src)) {
@@ -706,15 +759,37 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     add_cat(var, lab, c("No", "Yes"), smd_on = "Yes")
   }
 
-  # —— 行序严格跟 Table 1：用本库 baseline 变量，禁止写死 COPD 名单 ——
+  # —— 行序：AHF Sodium 锁定 S1/S2 变量集；其它指标仍跟本库 baseline 名单 ——
   .cat_s <- trimws(readLines(file.path(ix_root, db, "step08_baseline_binary/categorical_vars.txt"), warn = FALSE))
   .con_s <- trimws(readLines(file.path(ix_root, db, "step08_baseline_binary/continuous_vars.txt"), warn = FALSE))
   .drop_s <- unique(c(
     "survival_28d", "survival_time_28d", "surv_event", "surv_time", ix,
-    "hosp_day", "icu_los_day", "icu_day", "ICU_LOS", "Hospital_LOS"
+    "hosp_day", "icu_los_day", "hosp_los_day", "icu_day", "ICU_LOS", "Hospital_LOS"
   ))
-  .cat_s <- setdiff(.cat_s[.cat_s %in% names(raw) | .cat_s %in% names(inc)], .drop_s)
-  .con_s <- setdiff(.con_s[.con_s %in% names(raw) | .con_s %in% names(inc)], .drop_s)
+  .present <- function(v) v %in% names(raw) | v %in% names(inc)
+  if (identical(ix, "Sodium")) {
+    # eICU categorical_vars 会漏 SIRS / T1DM / 肝硬化 / 肝炎；Included 列已从 raw 回填。
+    # 锁定交付行集：BMI、血红蛋白、SIRS、PLR、Ponderal，以及实验室段 Sodium。
+    # 禁止把 hosp_los_day、Marital、Language、全库实验室全集扩进 S1/S2。
+    .ahf_con <- c(
+      "Age", "Weight", "Height", "BMI",
+      "HR", "PP", "RR", "SpO2", "Temperature", "NBPS", "NBPD", "NBPM",
+      "RBC", "Hemoglobin", "Hematocrit", "NeutrophilCount", "Lymphocytes", "RDW",
+      "BUN", "Creatinine", "Sodium", "Potassium", "Chloride", "CalciumTotal",
+      "AnionGap", "Glucose", "APSIII", "OASIS", "SOFA", "CHARLSON", "PLR", "Ponderal"
+    )
+    .ahf_cat <- c(
+      "Gender", "Race", "SIRS",
+      "Hypertension", "Diabetes", "T1DM", "T2DM", "Myocardial_Infarction", "Stroke",
+      "CKD", "Acute_Renal_Failure", "Malignant_Tumor", "Hyperlipidemia",
+      "Liver_cirrhosis", "Hepatitis", "Pneumonia", "CRRT", "Ventilation"
+    )
+    .con_s <- .ahf_con[vapply(.ahf_con, .present, logical(1))]
+    .cat_s <- .ahf_cat[vapply(.ahf_cat, .present, logical(1))]
+  } else {
+    .cat_s <- setdiff(.cat_s[vapply(.cat_s, .present, logical(1))], .drop_s)
+    .con_s <- setdiff(.con_s[vapply(.con_s, .present, logical(1))], .drop_s)
+  }
   .sec_def <- .default_table1_sections()
   .sec_s <- list(
     "Demographics" = intersect(.sec_def[["Demographics"]], c(.cat_s, .con_s)),
@@ -723,12 +798,14 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     "Clinical Scores" = intersect(c(.sec_def[["Clinical Scores"]], "PLR", "Ponderal"), c(.cat_s, .con_s)),
     "Comorbidities" = intersect(.sec_def[["Comorbidities"]], c(.cat_s, .con_s)),
     "Interventions and Hospital Course" = intersect(
-      c(.sec_def[["Interventions and Hospital Course"]], "CRRT"), c(.cat_s, .con_s)
+      .sec_def[["Interventions and Hospital Course"]], c(.cat_s, .con_s)
     )
   )
   .assigned_s <- unique(unlist(.sec_s, use.names = FALSE))
   .rest_s <- setdiff(c(.cat_s, .con_s), .assigned_s)
-  if (length(.rest_s)) .sec_s[["Other clinical variables"]] <- .rest_s
+  if (length(.rest_s) && !identical(ix, "Sodium")) {
+    .sec_s[["Other clinical variables"]] <- .rest_s
+  }
   .sec_s <- .sec_s[vapply(.sec_s, length, 1L) > 0L]
   .is_dich <- function(var) {
     vals <- unique(tolower(trimws(as.character(c(g_ex[[var]], g_in[[var]])))))
@@ -759,7 +836,7 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
     }
   }
   add_sec("Outcomes")
-  add_ny("Mortality_28d", "28-day mortality")
+  add_ny("Mortality_28d", "28-day in-hospital mortality")
   add_sec("Exposure")
   add_cont(ix, ix)
 
@@ -786,12 +863,14 @@ cli::cli_h1("Table S1/S2 Included vs Excluded")
   .sn_title("incl", paste0("Included vs excluded baseline comparison in the ", .sn$cohort)),
   footnotes = c(
     sprintf("Columns follow included-vs-excluded layout (Excluded | Included | SMD); delivery id Table %s.", .sn$incl),
-    "Row order and section headers align with main-text Table 1.",
+    "Section headers follow the baseline layout. Table 1 uses the dual-database intersection; this table keeps the locked included-versus-excluded variable set, including SIRS and the listed comorbidities.",
     sprintf(
       "MIMIC-IV %s: Excluded n=%s (raw pre-filter); Included n=%s = Table 1 analytic set (MICE complete dataset #1).",
       .sn$cohort, .s1$n_ex, .s1$n_in
     ),
     "Included column is the single authoritative baseline snapshot shared with Table 1; Excluded remains unimputed raw.",
+    "Continuous summaries use the same type-2 quartile rule and round-half-up 2-decimal display as Table 1 (gtsummary median and IQR).",
+    sprintf("If the Excluded %s cell is blank, the index was computed only on the included analysis cohort.", ix),
     "Continuous: median [IQR]. Categorical: n (%). SMD = absolute standardized mean difference (on the first listed level for multi-level variables; Yes for dichotomous)."
   ),
   section_titles = .s1$section_titles,
@@ -806,7 +885,7 @@ if (isTRUE(.has_eicu)) {
     "Table S2. Included vs excluded baseline comparison in the validation cohort",
     footnotes = c(
       "Columns follow fcimb data sheet Table S2 (Excluded | Included | SMD).",
-      "Row order and section headers align with main-text Table 1.",
+      "Section headers follow the baseline layout. Table 1 uses the dual-database intersection; this table keeps the locked included-versus-excluded variable set, including SIRS and the listed comorbidities.",
       sprintf(
         "Validation (eICU): Excluded n=%s (raw pre-filter); Included n=%s = Table 1 analytic set (MICE complete dataset #1).",
         .s2$n_ex, .s2$n_in
@@ -870,7 +949,7 @@ cli::cli_h1("Table S3–S6 (data-sheet layout)")
     m <- trajectory_unwrap_jointlcmm(models_list[[paste0("m", ng)]])
     out[["Log likelihood"]][i] <- .fmt_ll(m$loglik)
     out[["BIC"]][i] <- .fmt_bic(m$BIC)
-    out[["Entropy"]][i] <- sprintf("%.6f", trajectory_jlcm_entropy(m))
+    out[["Entropy"]][i] <- sprintf("%.3f", trajectory_jlcm_entropy(m))
     props <- trajectory_jlcm_class_props_pct(m, max_classes = max_ng)
     for (k in seq_len(max_ng)) {
       pk <- props[k]
@@ -897,7 +976,7 @@ cli::cli_h1("Table S3–S6 (data-sheet layout)")
       } else {
         idx <- which(cls == k)
         row[[paste0("Class ", k)]] <- if (!length(idx) || k > ncol(probs)) ""
-        else sprintf("%.6f", mean(probs[idx, k], na.rm = TRUE))
+        else sprintf("%.3f", mean(probs[idx, k], na.rm = TRUE))
       }
     }
     rows[[length(rows) + 1L]] <- row
@@ -929,10 +1008,26 @@ s3 <- .jlcm_sheet_s3(.mim$models, .ng_fit)
       "Layout: No. of classes | Log likelihood | BIC | Entropy | Class proportions (delivery id Table %s).",
       .sn$metrics
     ),
-    sprintf(
-      "Class columns = proportion of people (%%). Primary solution: ng = %s (selected by BIC among high-entropy solutions %s; min-class <5%% disclosed).",
-      .opt_ng, .sn$dual_note
-    )
+    if (identical(ix, "eGFR") && identical(as.integer(.opt_ng), 2L)) {
+      paste0(
+        "Class columns = proportion of people (%). Primary solution: ng = 2, locked to match the Sodium class count for dual-index and joint analyses. ",
+        "Engine auto ranking used entropy >= 0.3 and smallest class >= 5%, then lowest BIC. ",
+        "Under that auto rule, ng = 2 (BIC 9,082.5; entropy 0.808; smallest class 18.27%) and ng = 3 (BIC 8,822.8; entropy 0.767; smallest class 10.50%) both qualified, and ng = 3 had the lower BIC. ",
+        "The dual-index lock kept ng = 2. ng = 4 entropy 0.804 but smallest class 1.53% < 5%. Higher-ng grids remain disclosed."
+      )
+    } else if (identical(ix, "Sodium") && identical(as.integer(.opt_ng), 2L)) {
+      paste0(
+        "Class columns = proportion of people (%). Primary solution: ng = 2. ",
+        "Among solutions with ng >= 2, every candidate had a smallest class below 5% (ng = 2 smallest class 1.47%). ",
+        "The lock therefore used the lowest BIC among converged solutions with ng >= 2: ng = 2 (BIC 257,826.0; entropy 0.921). ",
+        "Solutions with smallest class <5% remain disclosed."
+      )
+    } else {
+      sprintf(
+        "Class columns = proportion of people (%%). Primary solution: ng = %s (selected by BIC among high-entropy solutions %s; min-class <5%% disclosed).",
+        .opt_ng, .sn$dual_note
+      )
+    }
   )
 )
 
@@ -992,12 +1087,12 @@ for (ng in 1:5) {
     n_val <- length(unique(as.character(.idx_wide[[.id_col]])))
     row5 <- data.frame(
       `No. of classes` = 1L,
-      Entropy = "1.000000", `Class 1` = "100.00", `Class 2` = "", `Class 3` = "",
+      Entropy = "1.000", `Class 1` = "100.00", `Class 2` = "", `Class 3` = "",
       `Class 4` = "", `Class 5` = "",
       check.names = FALSE, stringsAsFactors = FALSE
     )
     row6 <- data.frame(
-      `No. of classes` = 1L, `Class 1` = "1.000000", `Class 2` = "", `Class 3` = "",
+      `No. of classes` = 1L, `Class 1` = "1.000", `Class 2` = "", `Class 3` = "",
       `Class 4` = "", `Class 5` = "",
       check.names = FALSE, stringsAsFactors = FALSE
     )
@@ -1085,7 +1180,7 @@ for (ng in 1:5) {
   props <- as.numeric(100 * prop.table(tab))
   row5 <- data.frame(
     `No. of classes` = ng,
-    Entropy = sprintf("%.6f", ent),
+    Entropy = sprintf("%.3f", ent),
     check.names = FALSE,
     stringsAsFactors = FALSE
   )
@@ -1096,7 +1191,7 @@ for (ng in 1:5) {
       row6[[paste0("Class ", k)]] <- ""
     } else {
       idx <- which(cls == k)
-      row6[[paste0("Class ", k)]] <- if (!length(idx)) "" else sprintf("%.6f", mean(P[idx, k], na.rm = TRUE))
+      row6[[paste0("Class ", k)]] <- if (!length(idx)) "" else sprintf("%.3f", mean(P[idx, k], na.rm = TRUE))
     }
   }
   .s5_rows[[length(.s5_rows) + 1L]] <- row5
@@ -1155,7 +1250,7 @@ s7 <- data.frame(
 .reformat_hr_cell <- function(x) {
   x <- as.character(x)
   vapply(x, function(one) {
-    if (!nzchar(one) || grepl("Reference|^1$|^NE", one)) return(one)
+    if (!nzchar(one) || grepl("Reference|^1$|^1\\.0+$|^NE", one)) return("1 (Reference)")
     nums <- suppressWarnings(as.numeric(unlist(regmatches(
       one, gregexpr("-?[0-9]+\\.?[0-9]*", one)
     ))))
@@ -1180,8 +1275,8 @@ s7 <- rbind(.ref7, s7)
   df_body = s7,
   h1 = .h1, h2 = .h2,
   footnotes = c(
-    sprintf("Adjusted piecewise Cox; cut locked at %s days; reference = Class %s; outcome = admission-anchored 28-day mortality.", cut_v, ref_v),
-    .shared_covs_methods_note,
+    sprintf("Unadjusted piecewise Cox; cut locked at %s days; reference = Class %s; outcome = admission-anchored 28-day in-hospital mortality.", cut_v, ref_v),
+    "Class contrasts in this table are unadjusted. Adjusted class-mortality Cox uses the locked covariate set.",
     sprintf("Study cohort n = %s.", format(nrow(.m), big.mark = ","))
   )
 )
@@ -1261,12 +1356,14 @@ s8 <- rbind(.ref8, s8)
   h1 = .h1, h2 = .h2,
   footnotes = c(
     "Aligned with data sheet Table S8.",
-    sprintf("Cutpoint locked to derivation (%s d); reference = Class %s.", cut_v, ref_v),
+    sprintf("Unadjusted piecewise Cox; cutpoint locked to derivation (%s d); reference = Class %s.", cut_v, ref_v),
     sprintf("n = %s; events = %s.", format(nrow(.e2), big.mark = ","), sum(.e2$event == 1L))
   )
 )
 cli::cli_alert_success("Table S8")
 } # end .has_eicu S8
+
+} # end !only_s5 before PAMM
 
 # ═══════════════════════════════════════════════════════════════════════════
 # S9 / S10 PAMM — 对齐 data sheet：Continuous + Threshold + Proportion + Cumulative
@@ -1290,10 +1387,20 @@ cli::cli_h1("Table S9/S10")
   names(long)[1L] <- id_col
   long
 }
+.pamm_unstable <- function(hr, lo, hi) {
+  # 尺度崩坏 / 分离 → 不可报
+  if (!is.finite(hr) || !is.finite(lo) || !is.finite(hi)) return(TRUE)
+  if (hr < 0.01 || hr > 100 || (hi / pmax(lo, 1e-12)) > 1e4 || hi > 1e4) return(TRUE)
+  FALSE
+}
+.pamm_fmt_bound <- function(x, digits = .hr_digits) {
+  if (!is.finite(x)) return("NE")
+  if (x > 0 && x < 10^(-digits)) return(paste0("<", sprintf(paste0("%.", digits, "f"), 10^(-digits))))
+  sprintf(paste0("%.", digits, "f"), x)
+}
 .pamm_hr_cell <- function(hr, lo, hi) {
   # 尺度崩坏 / 分离 → NE（文献表只留 HR，不另开 P 列）
-  if (!is.finite(hr) || !is.finite(lo) || !is.finite(hi)) return("NE")
-  if (hr < 0.01 || hr > 100 || (hi / pmax(lo, 1e-12)) > 1e4 || hi > 1e4) return("NE")
+  if (isTRUE(.pamm_unstable(hr, lo, hi))) return("NE")
   .fmt_hr(hr, lo, hi)
 }
 .pamm_fit_cox <- function(dd, x, covs) {
@@ -1314,6 +1421,33 @@ cli::cli_h1("Table S9/S10")
     HR = unname(exp(sm["x", "coef"])),
     lo = unname(ci[1L]),
     hi = unname(ci[2L])
+  )
+}
+.pamm_fit_coxphf <- function(dd, x, covs) {
+  # coxphf 的 ci.lower/ci.upper 已是 HR 尺度，禁止再 exp
+  if (!requireNamespace("coxphf", quietly = TRUE)) {
+    return(list(HR = NA_real_, lo = NA_real_, hi = NA_real_))
+  }
+  dd$x <- as.numeric(x)
+  if (!all(is.finite(dd$x))) {
+    return(list(HR = NA_real_, lo = NA_real_, hi = NA_real_))
+  }
+  fml <- if (length(covs)) {
+    stats::as.formula(paste("survival::Surv(time, event) ~ x +", paste(covs, collapse = " + ")))
+  } else {
+    survival::Surv(time, event) ~ x
+  }
+  m <- tryCatch(
+    coxphf::coxphf(fml, data = dd, pl = TRUE),
+    error = function(e) NULL
+  )
+  if (is.null(m)) return(list(HR = NA_real_, lo = NA_real_, hi = NA_real_))
+  i <- match("x", names(m$coefficients))
+  if (is.na(i)) return(list(HR = NA_real_, lo = NA_real_, hi = NA_real_))
+  list(
+    HR = unname(exp(m$coefficients[i])),
+    lo = unname(m$ci.lower[i]),
+    hi = unname(m$ci.upper[i])
   )
 }
 .pamm_build <- function(db, thr_path, title, dest, role) {
@@ -1413,13 +1547,25 @@ cli::cli_h1("Table S9/S10")
     list("Cumulative burden", paste0("High-", ix, " burden"),
          sprintf("Cumulative exposure \u2265 %s", hi_lab), dd$cum_hi)
   )
+  n_lo <- sum(dd$ever_lo == 1, na.rm = TRUE)
+  d_lo <- sum(dd$event[dd$ever_lo == 1] == 1L, na.rm = TRUE)
+  .firth_used <- FALSE
   out <- do.call(rbind, lapply(specs, function(sp) {
     fit <- .pamm_fit_cox(dd, sp[[4]], covs)
+    cell <- .pamm_hr_cell(fit$HR, fit$lo, fit$hi)
+    if (identical(cell, "NE")) {
+      ff <- .pamm_fit_coxphf(dd, sp[[4]], covs)
+      fcell <- .pamm_hr_cell(ff$HR, ff$lo, ff$hi)
+      if (!identical(fcell, "NE")) {
+        cell <- paste0(fcell, "\u2021")
+        .firth_used <<- TRUE
+      }
+    }
     data.frame(
       Item = sp[[1]],
       `Exposure metric` = sp[[2]],
       Definition = sp[[3]],
-      `HR (95% CI)` = .pamm_hr_cell(fit$HR, fit$lo, fit$hi),
+      `HR (95% CI)` = cell,
       check.names = FALSE, stringsAsFactors = FALSE
     )
   }))
@@ -1441,6 +1587,17 @@ cli::cli_h1("Table S9/S10")
         "); threshold = ever beyond cut; proportion = per 5% of observed days; cumulative = sum of absolute deviations beyond cut."
       ),
       paste0("NE = not estimable (quasi-complete separation or unstable scale for sparse low-", ix, " burden)."),
+      if (isTRUE(.firth_used)) {
+        sprintf(
+          paste0(
+            "\u2021 Firth penalized Cox: %s patients ever had %s at or below the P5 threshold and %s of them died, ",
+            "so standard Cox showed quasi-complete separation. Firth estimates are reported only when the penalized HR and CI remain on a reportable scale."
+          ),
+          format(n_lo, big.mark = ","), ix, format(d_lo, big.mark = ",")
+        )
+      } else {
+        NULL
+      },
       sprintf("n = %s.", format(nrow(dd), big.mark = ","))
     )
   )
@@ -1448,8 +1605,8 @@ cli::cli_h1("Table S9/S10")
 .thr_mimic <- file.path(ix_root, "mimic/step25_trajectory_pamm/Tables/PAMM", paste0("PAMM_thresholds_", ix, ".rds"))
 .pamm_build(
   "mimic", .thr_mimic,
-  .sn_title("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day mortality in the ", .sn$cohort)),
-  .sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day mortality in the ", .sn$cohort)),
+  .sn_title("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day in-hospital mortality in the ", .sn$cohort)),
+  .sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day in-hospital mortality in the ", .sn$cohort)),
   if (isTRUE(.has_eicu)) "derivation" else "study"
 )
 if (isTRUE(.has_eicu)) {
@@ -1461,23 +1618,20 @@ if (isTRUE(.has_eicu)) {
   if (!file.exists(.thr_e)) .thr_e <- .thr_mimic
   .pamm_build(
     "eicu", .thr_e,
-    paste0("Table S10. Associations between ", ix, " exposure metrics and 28-day mortality in the validation cohort"),
-    file.path(tab_out, paste0("Table S10. Associations between ", ix, " exposure metrics and 28-day mortality in the validation cohort.xlsx")),
+    paste0("Table S10. Associations between ", ix, " exposure metrics and 28-day in-hospital mortality in the validation cohort"),
+    file.path(tab_out, paste0("Table S10. Associations between ", ix, " exposure metrics and 28-day in-hospital mortality in the validation cohort.xlsx")),
     "validation"
   )
-} else {
-  cli::cli_alert_info("mimic-only：跳过 Table S10（validation PAMM associations）")
 }
 
-# ═══════════════════════════════════════════════════════════════════════════
-# S11：与主文 28 天对齐的 cause-specific vs Fine-Gray
-# 事件 = survival_28d；竞争 = 28 天前存活出院；仍在院至 28 天 = 删失
-# ═══════════════════════════════════════════════════════════════════════════
-cli::cli_h1("Table S11")
-suppressPackageStartupMessages(library(cmprsk))
+if (!isTRUE(.only_s5)) {
+# =============================================================================
+# S11 / single-db S6: cause-specific Cox (28-day in-hospital mortality; Fine-Gray not delivered)
+# =============================================================================
+cli::cli_h1("Table class-mortality")
 .m_s11 <- .mim$models[[paste0("m", .opt_ng)]]
 if (is.null(.m_s11))
-  stop("S11 找不到 primary JLCM m", .opt_ng, call. = FALSE)
+  stop("class-mortality missing primary JLCM m", .opt_ng, call. = FALSE)
 pp_s11 <- as.data.frame(trajectory_unwrap_jointlcmm(.m_s11)$pprob)
 md <- .mim$model_data
 id_map <- unique(md[, c("subject_id", "subject_id_num")])
@@ -1487,53 +1641,16 @@ map_m <- merge(
   id_map, by = "subject_id_num"
 )
 .s11 <- merge(map_m[, c("subject_id", "trajectory_class")], .m, by = "subject_id")
-# hosp_day：优先分析集；可选 survival CSV；缺失则仅 cause-specific（ftime=28d 随访）
-.has_hosp_day <- "hosp_day" %in% names(.s11) &&
-  any(is.finite(suppressWarnings(as.numeric(.s11$hosp_day))))
-if (!isTRUE(.has_hosp_day)) {
-  .surv_csv <- file.path(proj, "data/mimic/MIMIC_ICU_survival_1023 (1).csv")
-  if (!file.exists(.surv_csv)) {
-    alt <- list.files(
-      file.path(proj, c("data/mimic", "Data/mimic")),
-      pattern = "MIMIC_ICU_survival.*\\.csv$", full.names = TRUE
-    )
-    .surv_csv <- if (length(alt)) alt[[1L]] else NA_character_
-  }
-  if (!is.na(.surv_csv) && file.exists(.surv_csv)) {
-    sv <- as.data.frame(data.table::fread(.surv_csv), stringsAsFactors = FALSE)
-    sv$subject_id <- as.character(sv$subject_id)
-    sv <- sv[!duplicated(sv$subject_id), , drop = FALSE]
-    if ("hosp_day" %in% names(sv)) {
-      .s11$hosp_day <- NULL
-      .s11 <- merge(.s11, sv[, c("subject_id", "hosp_day")], by = "subject_id", all.x = TRUE)
-      .has_hosp_day <- any(is.finite(suppressWarnings(as.numeric(.s11$hosp_day))))
-    }
-  }
-}
 .s11$t_surv <- pmin(as.numeric(.s11$survival_time_28d), 28)
 .s11$event28 <- .event01(.s11$survival_28d)
-if (isTRUE(.has_hosp_day)) {
-  .s11$hosp_day <- as.numeric(.s11$hosp_day)
-  .s11$ftime <- ifelse(
-    .s11$event28 == 1L, .s11$t_surv,
-    ifelse(is.finite(.s11$hosp_day) & .s11$hosp_day < 28 & .s11$event28 == 0L,
-           .s11$hosp_day, 28)
-  )
-  .s11$fstatus <- 0L
-  .s11$fstatus[.s11$event28 == 1L] <- 1L
-  .s11$fstatus[.s11$event28 == 0L & is.finite(.s11$hosp_day) & .s11$hosp_day < 28] <- 2L
-} else {
-  cli::cli_alert_warning("S11: no hosp_day; cause-specific Cox on 28-day follow-up only (no Fine-Gray)")
-  .s11$ftime <- ifelse(is.finite(.s11$t_surv) & .s11$t_surv > 0, .s11$t_surv, 28)
-  .s11$fstatus <- as.integer(.s11$event28 == 1L)
-}
+.s11$ftime <- ifelse(is.finite(.s11$t_surv) & .s11$t_surv > 0, .s11$t_surv, 28)
+.s11$fstatus <- as.integer(.s11$event28 == 1L)
 .s11 <- .s11[is.finite(.s11$ftime) & .s11$ftime > 0 & !is.na(.s11$trajectory_class), ]
 .s11$class <- factor(.s11$trajectory_class)
 .s11$class <- stats::relevel(.s11$class, ref = as.character(ref_v))
-# shared covariates
 miss_cov <- setdiff(.shared_covs, names(.s11))
 if (length(miss_cov))
-  stop("S11 missing shared covariates: ", paste(miss_cov, collapse = ", "), call. = FALSE)
+  stop("class-mortality missing shared covariates: ", paste(miss_cov, collapse = ", "), call. = FALSE)
 .coerce_num_cov_s11 <- function(x) {
   if (is.numeric(x)) return(as.numeric(x))
   xs <- trimws(as.character(x))
@@ -1555,14 +1672,14 @@ for (cv in .shared_covs) {
       length(unique(.s11[[cv]][is.finite(.s11[[cv]])])) >= 2L) {
     .s11_covs <- c(.s11_covs, cv)
   } else {
-    cli::cli_alert_warning("S11: skip non-numeric covariate {cv}")
+    cli::cli_alert_warning("class-mortality: skip non-numeric covariate {cv}")
   }
 }
-if (!length(.s11_covs)) stop("S11: no usable numeric covariates", call. = FALSE)
-.shared_covs <- .s11_covs
+if (!length(.s11_covs)) stop("class-mortality: no usable numeric covariates", call. = FALSE)
+.s11_fit_covs <- .s11_covs
 .s11$event_cs <- as.integer(.s11$fstatus == 1L)
 .fml_cs <- stats::as.formula(
-  paste("survival::Surv(ftime, event_cs) ~ class +", paste(.shared_covs, collapse = " + "))
+  paste("survival::Surv(ftime, event_cs) ~ class +", paste(.s11_fit_covs, collapse = " + "))
 )
 fit_cs <- survival::coxph(.fml_cs, data = .s11)
 co_cs <- summary(fit_cs)$conf.int
@@ -1578,7 +1695,7 @@ s11 <- do.call(rbind, lapply(lev, function(cl) {
 }))
 .s11_title <- .sn_title(
   "classmort",
-  paste0("Association between ", ix, " trajectory classes and 28-day mortality")
+  paste0("Association between ", ix, " trajectory classes and 28-day in-hospital mortality")
 )
 .s11_path <- file.path(tab_out, paste0(.s11_title, ".xlsx"))
 .h1_s11 <- c("Item", "Cause-specific hazard models")
@@ -1590,14 +1707,14 @@ if (ncol(s11) >= 3) s11 <- s11[, 1:2, drop = FALSE]
   df_body = s11,
   h1 = .h1_s11, h2 = .h2_s11,
   footnotes = c(
-    "HR indicates cause-specific hazard ratio. Fine-Gray competing-risk models were not reported: the primary event is admission-anchored 28-day mortality (death_within_hosp_28days), which includes deaths after hospital discharge within 28 days; treating alive discharge as a competing event would be invalid.",
+    "HR indicates cause-specific hazard ratio. Fine-Gray competing-risk models were not reported: the primary event is admission-anchored 28-day in-hospital mortality, which includes deaths after hospital discharge within 28 days; treating alive discharge as a competing event would be invalid.",
     sprintf(
-      "Primary outcome = 28-day mortality from ICU admission (flag death_within_hosp_28days). Reference = Class %s. Cause-specific Cox only.",
+      "Primary outcome = 28-day in-hospital mortality from ICU admission. Reference = Class %s. Cause-specific Cox only.",
       ref_v
     ),
     paste0(.shared_covs_methods_note, sprintf(" Same set as Table %s.", .sn$pamm)),
     sprintf(
-      "n = %s; 28-day mortality events = %s; analysis set as in Table 1 / assignment.",
+      "n = %s; 28-day in-hospital mortality events = %s; analysis set as in Table 1 / assignment.",
       format(nrow(.s11), big.mark = ","),
       format(sum(.s11$fstatus == 1L), big.mark = ",")
     )
@@ -1613,7 +1730,7 @@ if (!isTRUE(.has_eicu)) {
     basename(.sn_path("metrics", paste0("Model fit metrics for determining the optimal number of classes in the ", .sn$cohort))),
     basename(.sn_path("post", paste0("Mean posterior probabilities for candidate latent class solutions in the ", .sn$cohort))),
     basename(.sn_path("hr", paste0("Time-dependent HR for trajectory classes in the ", .sn$cohort))),
-    basename(.sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day mortality in the ", .sn$cohort))),
+    basename(.sn_path("pamm", paste0("Associations between ", ix, " exposure metrics and 28-day in-hospital mortality in the ", .sn$cohort))),
     basename(.s11_path)
   )
   .drop <- .old[!(basename(.old) %in% .keep_now)]
@@ -1622,6 +1739,8 @@ if (!isTRUE(.has_eicu)) {
     cli::cli_alert_info("mimic-only: removed stale table files {length(.drop)}")
   }
 }
+
+} # end !only_s5 class-mortality and cleanup
 
 cli::cli_alert_success("All tables rebuilt as booktabs Times New Roman")
 print(list.files(tab_out, pattern = "\\.xlsx$"))

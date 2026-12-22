@@ -30,6 +30,8 @@ suppressPackageStartupMessages({
 }
 setwd(.root)
 source("R/utils.R")
+source("R/trajectory_value_transform.R")
+source("configs/config_trajectory_prognosis_ahf_jlcm_batch.R")
 
 .args <- commandArgs(trailingOnly = TRUE)
 .get <- function(flag, default = NULL) {
@@ -53,12 +55,14 @@ mod_path <- file.path(
 )
 stopifnot(file.exists(mod_path))
 
-surv_csv <- file.path(proj, "Data/mimic/MIMIC_ICU_survival_1023.csv")
-if (!file.exists(surv_csv)) {
-  alt <- file.path(proj, "data/mimic/MIMIC_ICU_survival_1023.csv")
-  if (file.exists(alt)) surv_csv <- alt
-}
-stopifnot(file.exists(surv_csv))
+.surv_cands <- c(
+  file.path(proj, "Data/mimic/MIMIC_ICU_survival_1023.csv"),
+  file.path(proj, "data/mimic/MIMIC_ICU_survival_1023.csv"),
+  file.path(proj, "summary_all/Data/mimic/MIMIC_ICU_survival_1023.csv")
+)
+.surv_ok <- .surv_cands[file.exists(.surv_cands) & file.info(.surv_cands)$size > 0]
+if (!length(.surv_ok)) stop("找不到非空 MIMIC_ICU_survival_1023.csv", call. = FALSE)
+surv_csv <- .surv_ok[[1L]]
 
 e_m <- new.env(parent = emptyenv())
 load(mod_path, envir = e_m)
@@ -220,7 +224,10 @@ if (!length(cov_lock)) stop("model_data 无 AHF 生存协变量 Weight/HR/APSIII
     hit <- grep(paste0("(class|_Y)", k, "$"), cn, ignore.case = TRUE, value = TRUE)
     pick <- if (length(hit)) hit[1L] else cn[min(k, length(cn))]
     data.frame(
-      time = time_v, value = as.numeric(pred_mat[[pick]]),
+      time = time_v,
+      value = trajectory_backtransform_for_display(
+        as.numeric(pred_mat[[pick]]), config, ix
+      ),
       class_num = k, stringsAsFactors = FALSE
     )
   }) %>%
@@ -257,7 +264,8 @@ if (!length(cov_lock)) stop("model_data 无 AHF 生存协变量 Weight/HR/APSIII
       legend.position = "right",
       legend.justification = "center",
       legend.background = element_rect(fill = "white", color = NA),
-      legend.key.height = grid::unit(0.42, "cm"),
+      legend.key.height = grid::unit(1.35, "cm"),
+      legend.spacing.y = grid::unit(0.85, "cm"),
       legend.text = element_text(size = 9),
       axis.title = element_text(face = "bold", size = 11),
       axis.text = element_text(size = 10, color = "black"),
@@ -319,8 +327,8 @@ writeLines(c(
   "单栏多类均值轨迹叠图（对齐 fcimb Supplementary Figure 4）。",
   paste0("敏感性：", sens_lab, "；主文为 28 天**院内**死亡。"),
   paste0(
-    "MIMIC 用 icu_intime→dead_time≤28 天定义全因死亡（含出院后死亡）；",
-    "分析 ID=stay_id；相对院内终点新增事件约 ", n_extra, " 人。"
+    "MIMIC 用 ICU 入科至死亡时间不超过 28 天定义全因死亡（含出院后死亡）；",
+    "分析单位为 ICU stay；相对院内终点新增事件约 ", n_extra, " 人。"
   ),
   paste0("重估 JLCM ng=", ng, " 后 predictY；图例外置右侧。横轴 Days 0–28，纵轴 ", ix, "。"),
   "",

@@ -185,7 +185,9 @@ e_pri <- new.env(parent = emptyenv())
 load(pri_models, envir = e_pri)
 mp <- .allcause_map()
 md <- .apply_allcause_to_df(e_pri$model_data_final, mp)
-md <- .pad_time0(md)
+.do_pad <- identical(tolower(.get("--pad-time0", "FALSE")), "true") ||
+  isTRUE(config$trajectory_weibull_compare$pad_early_landmark_history)
+if (isTRUE(.do_pad)) md <- .pad_time0(md)
 models <- e_pri$models_list_with_cov
 models[[paste0("m", ng)]] <- m_sens
 .md_id <- md[!duplicated(md$subject_id), c("subject_id", "surv_event"), drop = FALSE]
@@ -201,8 +203,9 @@ ctx$config <- config
 ctx$config$trajectory_dynpred$pred_scale <- "mortality"
 ctx$config$trajectory_dynpred$index_vars <- ix
 ctx$config$trajectory_dynpred$jlcm$prefer_ng <- as.integer(ng)
-# 文献 image5：2/5/7/12；已 pad time=0 以保住 Day2
-ctx$config$trajectory_dynpred$jlcm$assessment_times <- c(2, 5, 7, 12)
+.atimes <- config$trajectory_dynpred$jlcm$assessment_times
+if (is.null(.atimes) || !length(.atimes)) .atimes <- c(3, 5, 7, 12)
+ctx$config$trajectory_dynpred$jlcm$assessment_times <- as.integer(.atimes)
 ctx$config$trajectory_dynpred$jlcm$ndraws <- as.integer(.get("--ndraws", "120"))
 if (is.null(ctx$config$trajectory)) ctx$config$trajectory <- list()
 ctx$config$trajectory$jlcm <- ctx$config$trajectory_dynpred$jlcm
@@ -259,9 +262,9 @@ writeLines(c(
   "## 图面说明",
   "",
   "2×2 landmark 动态预测（对齐 fcimb Supplementary Figure 5 / image 5.tif）。",
-  "各面板：竖虚线=landmark；左侧=该类 WPR 历史均值（点线）；右侧=Predicted mortality risk 至第 28 天。",
+  paste0("各面板：竖虚线=landmark；左侧=该类 ", ix, " 历史均值（点线）；右侧=Predicted mortality risk 至第 28 天。"),
   "敏感性结局：MIMIC **完整随访 28 天死亡**（含出院后）；JLCM 为 allcause28 重估模型。",
-  "Landmark = 2 / 5 / 7 / 12 天（time=0 历史垫底以保证 Day2 可估）。",
+  paste0("Landmark = ", paste(as.integer(.atimes), collapse = " / "), " 天；未做 time=0 虚拟历史垫底。"),
   "",
   "## 分析上下文",
   "",
@@ -281,7 +284,9 @@ ctxp <- packed_p$ctx %||% packed_p
 ctxp$config <- config
 ctxp$config$trajectory_pamm$index_vars <- ix
 ctxp$config$trajectory_pamm$export_figures <- TRUE
-ctxp$config$trajectory_pamm$plot_landmarks <- c(2, 5, 12)
+.pamm_lm <- config$trajectory_pamm$plot_landmarks
+if (is.null(.pamm_lm) || !length(.pamm_lm)) .pamm_lm <- c(3, 5, 12)
+ctxp$config$trajectory_pamm$plot_landmarks <- as.numeric(.pamm_lm)
 ctxp$config$trajectory_pamm$hr_ylab <- "HR for 28-day mortality"
 ctxp$config$project$database <- "MIMIC"
 ctxp$config$project$output_dir <- db_out
@@ -325,7 +330,7 @@ writeLines(c(
   "## 图面说明",
   "",
   "四联图（对齐 fcimb Supplementary Figure 6 / image 6.tif）：",
-  "(a) HR~WPR；(b) 按 landmark 分层；(c) HR~Days；(d) 按 WPR 水平分层。",
+  paste0("(a) HR~", ix, "；(b) 按 landmark 分层；(c) HR~Days；(d) 按 ", ix, " 水平分层。"),
   "敏感性结局：MIMIC **完整随访 28 天死亡**（与 S4/S5 同口径）。",
   "",
   "## 分析上下文",

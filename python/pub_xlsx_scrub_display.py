@@ -4,7 +4,7 @@
 - underscores -> spaces; strip/replace CJK
 - force Times New Roman on all cell/style fonts (pub_times_new_roman)
 - publication digits (same contract as R/utils.R pub_format_* / pub_digits_consistency):
-  OR/HR/beta/VIF and their CIs: 3 decimal places (trailing zeros kept)
+  OR/HR/beta/VIF and their CIs: EST_DIGITS decimal places (default 3; Lai competing-risk 2)
   P: 3 decimal places; P<0.001 -> <0.001; P>0.999 -> >0.999; bare 0 is not a P
   percentages in n (%): 1 decimal place
   integer counts stored as N.0 / N.00: integer with thousands separator
@@ -213,6 +213,9 @@ def scrub_text(s: str, *, skip_desc_trim: bool = False) -> str:
     # Midterm / Excel: cells sometimes store literal "&lt;0.001" (double-escaped XML)
     if "&" in out and ENTITY_RE.search(out):
         out = html.unescape(out)
+        # 双重转义 &amp;#215; 一次 unescape 仍留下字面 &#215;
+        if "&" in out and ENTITY_RE.search(out):
+            out = html.unescape(out)
     for zh, en in DICT:
         if zh in out:
             out = out.replace(zh, en)
@@ -340,6 +343,20 @@ def _token_decimals(tok: str) -> int:
     if "." not in s:
         return 0
     return len(s.split(".", 1)[1])
+
+
+def _token_sig_decimals(tok: str, floor: int | None = None) -> int:
+    """Ignore trailing-zero padding beyond the study EST_DIGITS floor.
+
+    `1.380` at floor=2 counts as 2; `1.001` stays 3; `0.97873` stays 5.
+    """
+    d = _token_decimals(tok)
+    fl = EST_DIGITS if floor is None else int(floor)
+    s = str(tok).strip()
+    while d > fl and s.endswith("0"):
+        d -= 1
+        s = s[:-1]
+    return d
 
 
 def _est_digits_adaptive(lo: float, hi: float, base: int | None = None) -> int:
@@ -480,8 +497,13 @@ def _scrub_effect_patterns(s: str) -> str:
         try:
             lo = float(m.group(1))
             hi = float(m.group(2))
-            # Keep extra decimals already written (Handle/No-handle separation)
-            base = max(EST_DIGITS, _token_decimals(m.group(1)), _token_decimals(m.group(2)))
+            # Keep extra decimals already written (Handle/No-handle separation);
+            # trailing-zero pads (1.380) may drop back to EST_DIGITS.
+            base = max(
+                EST_DIGITS,
+                _token_sig_decimals(m.group(1)),
+                _token_sig_decimals(m.group(2)),
+            )
             txt = _fmt_hr_ci_adaptive(lo, lo, hi, base=base)
             return txt[txt.find("(") + 1 : -1]
         except Exception:
@@ -497,9 +519,9 @@ def _scrub_effect_patterns(s: str) -> str:
         try:
             base = max(
                 EST_DIGITS,
-                _token_decimals(m.group(1)),
-                _token_decimals(m.group(2)),
-                _token_decimals(m.group(3)),
+                _token_sig_decimals(m.group(1)),
+                _token_sig_decimals(m.group(2)),
+                _token_sig_decimals(m.group(3)),
             )
             return _fmt_hr_ci_adaptive(
                 float(m.group(1)), float(m.group(2)), float(m.group(3)), base=base

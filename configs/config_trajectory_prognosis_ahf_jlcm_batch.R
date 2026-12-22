@@ -160,11 +160,12 @@ config <- list(
     survival_time_var = "survival_time_28d",
     survival_event_var = "survival_28d",
     max_followup = 28,
-    # 协变量：Sodium/eGFR **同一锁定集**（交集队列并报）；最多 5 个连续变量。
-    # 文献口径（AHF/ICU 短期死亡常用）：急性严重度 + 共病负担 + 人体测量 + 贫血 + 生命体征。
+    # 协变量：Sodium/eGFR **同一锁定集**（交集队列并报）。
+    # 交付锁定以 FinalCovariates_*_mimic.txt 为准：APSIII, CHARLSON, Weight, HR。
+    # Hemoglobin 曾列入候选，但 2026-12-03/04 的 JLCM 生存子模型最终名单未纳入，禁止下次重跑悄悄加回。
     # 禁止：Age（eGFR=CKD-EPI 成分）、Creatinine/Sodium（暴露域）、BAR 等其它复合指标。
     # 对标 COPD 轨迹定稿写法：手锁 + 关 VIF 扩池；外验直接套同一名单。
-    covariate_vars = c("APSIII", "CHARLSON", "Weight", "Hemoglobin", "HR"),
+    covariate_vars = c("APSIII", "CHARLSON", "Weight", "HR"),
     covariate_vars_from_vif = FALSE,
     dual_db_harmonize_survival_covariates = FALSE,
     survival_covariate_max = 5L,
@@ -237,7 +238,9 @@ config <- list(
     validation_apply_locked = TRUE,
     export_figures = TRUE,
     # 对齐 fcimb Fig5b：Days=2/5/12（PAMM 对 tend 平滑可估 day2）
-    plot_landmarks = c(2, 5, 12)
+    plot_landmarks = c(2, 5, 12),
+    # 主文事件 = death_within_hosp_28days（院内 28 天死亡）；敏感性完整随访另标 28-day mortality
+    hr_ylab = "HR for 28-day in-hospital mortality"
   ),
 
   trajectory_pub = list(

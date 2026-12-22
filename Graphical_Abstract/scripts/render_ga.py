@@ -155,10 +155,10 @@ def _forest_rows(svg: SVG, rows: list[tuple], x, y, w, h, accent: str) -> None:
     svg.line(xpos(1.0), y + 2, xpos(1.0), y + h - 2, "#C5CED3", 1.0)
     for i, (name, est, lo, hi) in enumerate(rows):
         cy = y + (i + 0.5) * row_h
-        svg.text(x, cy + 4, name, 11, "#1F2933")
-        svg.line(xpos(lo), cy, xpos(hi), cy, accent, 1.6)
-        svg.circle(xpos(est), cy, 3.4, accent)
-        svg.text(x + w, cy + 4, f"{est:.3f} ({lo:.3f}–{hi:.3f})", 10, "#1F2933", anchor="end")
+        svg.text(x, cy + 4, name, 13, "#1A1F24")
+        svg.line(xpos(lo), cy, xpos(hi), cy, accent, 1.8)
+        svg.circle(xpos(est), cy, 3.6, accent)
+        svg.text(x + w, cy + 4, f"{est:.3f} ({lo:.3f}–{hi:.3f})", 12, "#1A1F24", anchor="end")
 
 
 def _plain_fig(svg: SVG, brief: dict, key: str, x, y, w, h, label: str | None = None) -> bool:
@@ -171,32 +171,45 @@ def _plain_fig(svg: SVG, brief: dict, key: str, x, y, w, h, label: str | None = 
 
 
 def layout_four_stage(svg: SVG, brief: dict, theme: dict, root: Path) -> None:
-    """Journal-style A–D path. Palette colors stay on type and rules, not pastel cards."""
+    """A–D path with one library tint per section. No rounded cards or badges."""
     w, h = svg.w, svg.h
-    from ga_common import contrast_ratio, rel_luminance
+    from ga_common import contrast_ratio, darken, hex_to_rgb, lighten, rel_luminance, rgb_to_hex
 
     palette_cols = [c.upper() if str(c).startswith("#") else f"#{c}".upper() for c in (theme.get("colors") or [])]
-    ink = "#394F55"
-    if palette_cols:
-        darkest = min(palette_cols, key=rel_luminance)
-        if contrast_ratio(darkest, "#FFFFFF") >= 4.5:
-            ink = darkest
-    accent = "#B24846" if "#B24846" in palette_cols else (palette_cols[0] if palette_cols else ink)
-    rule = "#D5DADD"
-    muted = "#5C676C"
+    ink = "#1A1F24"
+    accents = palette_cols[:4] or ["#E05104", "#16A303", "#09949B", "#5A7FF2"]
+    while len(accents) < 4:
+        accents.append(accents[-1])
+    darks = [c for c in palette_cols if contrast_ratio(c, "#FFFFFF") >= 4.5]
+    footer_raw = darks[-1] if darks else (min(palette_cols, key=rel_luminance) if palette_cols else "#B40D57")
+    footer = lighten(footer_raw, 0.10)
+    rule = "#D5DCE0"
+    muted = "#3D474E"
+    # Pale paper is the mean of locked AMFE colors; section washes stay lighter so columns do not read as blocks.
+    wash_src = palette_cols or (accents + [footer_raw])
+    acc = [0, 0, 0]
+    for c in wash_src:
+        r, g, b = hex_to_rgb(lighten(c, 0.955))
+        acc[0] += r
+        acc[1] += g
+        acc[2] += b
+    n_wash = max(len(wash_src), 1)
+    page = rgb_to_hex((acc[0] / n_wash, acc[1] / n_wash, acc[2] / n_wash))
+    section_bg = [lighten(c, 0.91) for c in accents]
+    labels = [darken(c, 0.34) for c in accents]
 
-    svg.rect(0, 0, w, h, "#FFFFFF")
-    svg.text(w / 2, 46, brief.get("title") or "", 22, ink, anchor="middle", weight="bold")
+    svg.rect(0, 0, w, h, page)
+    svg.text(w / 2, 46, brief.get("title") or "", 23, footer_raw, anchor="middle", weight="bold")
     svg.text(
         w / 2,
         70,
         brief.get("subtitle")
         or "NHANES  ·  mixture models  ·  network pharmacology  ·  transcriptomics",
-        12,
+        13,
         muted,
         anchor="middle",
     )
-    svg.line(40, 86, w - 40, 86, ink, 1.2)
+    svg.line(40, 86, w - 40, 86, footer_raw, 1.2)
 
     col_y = 104
     col_w = 400
@@ -205,35 +218,34 @@ def layout_four_stage(svg: SVG, brief: dict, theme: dict, root: Path) -> None:
     titles = [
         ("A", "Cohort and exposome"),
         ("B", "Mixture epidemiology"),
-        ("C", "Candidate mechanism"),
+        ("C", "Candidate targets"),
         ("D", "Single-cell locus"),
     ]
     for i, x in enumerate(xs):
-        svg.text(x, col_y + 18, titles[i][0], 18, ink, weight="bold")
-        svg.text(x + 22, col_y + 18, titles[i][1], 15, ink, weight="bold")
-        svg.line(x, col_y + 28, x + col_w, col_y + 28, rule, 1.0)
-        if i < 3:
-            svg.line(x + col_w + 18, col_y + 36, x + col_w + 18, 860, rule, 1.0)
+        svg.rect(x - 16, 92, col_w + 32, 812, section_bg[i])
+        svg.text(x, col_y + 18, titles[i][0], 19, labels[i], weight="bold")
+        svg.text(x + 24, col_y + 18, titles[i][1], 16, ink, weight="bold")
+        svg.line(x, col_y + 28, x + col_w, col_y + 28, accents[i], 1.8)
 
     # ----- A -----
     ax = xs[0]
-    _plain_fig(svg, brief, "flowchart", ax, col_y + 36, col_w, 340, "Cohort")
-    svg.text(ax, col_y + 396, "3,840 adults; 140 stroke history; 3,700 controls", 12, ink, weight="bold")
-    svg.text(ax, col_y + 424, "39 urinary toxicants, 8 classes", 13, ink, weight="bold")
-    svg.text(ax, col_y + 448, "Acrylamides, aromatic amines, PAHs,", 12, "#1F2933")
-    svg.text(ax, col_y + 468, "VOC metabolites, nicotine metabolites,", 12, "#1F2933")
-    svg.text(ax, col_y + 488, "metals, arsenic, nitrosamines", 12, "#1F2933")
-    svg.text(ax, col_y + 516, "Creatinine-adjusted and log-transformed", 12, muted)
-    svg.text(ax, col_y + 544, "Univariable screen retained 8 toxicants", 12, "#1F2933")
-    svg.text(ax, col_y + 566, "DHBMA, PGA, CEMA, PHEMA, AMC,", 12, "#1F2933")
-    svg.text(ax, col_y + 586, "Napthol 1, MHA 3 4, MHBMA 2", 12, "#1F2933")
-    svg.text(ax, col_y + 616, "Models: GLM, WQS, BKMR, QGC", 12, ink, weight="bold")
-    svg.text(ax, col_y + 640, "Covariates screened with Boruta", 12, "#1F2933")
-    svg.text(ax, col_y + 670, "NHANES 2001–2018 and 2021–2023", 12, muted)
+    _plain_fig(svg, brief, "flowchart", ax, col_y + 36, col_w, 338, "Cohort")
+    svg.text(ax, col_y + 396, "3,840 adults: 140 with stroke history, 3,700 controls", 13, labels[0], weight="bold")
+    svg.text(ax, col_y + 422, "39 urinary toxicants in 8 classes", 14, labels[0], weight="bold")
+    svg.text(ax, col_y + 446, "Acrylamides, aromatic amines, PAHs,", 13, ink)
+    svg.text(ax, col_y + 466, "VOC metabolites, nicotine metabolites,", 13, ink)
+    svg.text(ax, col_y + 486, "metals, arsenic, nitrosamines", 13, ink)
+    svg.text(ax, col_y + 512, "Creatinine-adjusted, then log-transformed", 13, muted)
+    svg.text(ax, col_y + 538, "Boruta screened covariates for adjustment", 13, ink)
+    svg.text(ax, col_y + 564, "Univariable screen kept 8 toxicants", 13, ink)
+    svg.text(ax, col_y + 586, "DHBMA, PGA, CEMA, PHEMA, AMC,", 13, ink)
+    svg.text(ax, col_y + 606, "Napthol 1, MHA 3 4, MHBMA 2", 13, ink)
+    svg.text(ax, col_y + 634, "Then GLM, WQS, BKMR and QGC", 13, ink, weight="bold")
+    svg.text(ax, col_y + 660, "NHANES 2001–2018 and 2021–2023", 13, muted)
 
     # ----- B -----
     bx = xs[1]
-    svg.text(bx, col_y + 52, "GLM Model 2, Q4 vs Q1", 13, ink, weight="bold")
+    svg.text(bx, col_y + 50, "Single toxicants, GLM Model 2, Q4 vs Q1", 13, labels[1], weight="bold")
     _forest_rows(
         svg,
         [
@@ -242,64 +254,81 @@ def layout_four_stage(svg: SVG, brief: dict, theme: dict, root: Path) -> None:
             ("CEMA", 2.084, 1.252, 3.588),
         ],
         bx,
-        col_y + 64,
+        col_y + 60,
         col_w,
-        108,
-        accent,
+        100,
+        accents[1],
     )
-    svg.text(bx, col_y + 186, "All 8 continuous Model 2 associations were positive", 11, muted)
-    _plain_fig(svg, brief, "wqs", bx, col_y + 200, col_w, 280, "WQS weights")
-    svg.text(bx, col_y + 504, "WQS OR 1.42 (95% CI 1.05–1.93), P = 0.023", 13, ink, weight="bold")
-    svg.text(bx, col_y + 526, "Top 4 weights account for 76.6%", 12, "#1F2933")
-    svg.line(bx, col_y + 542, bx + col_w, col_y + 542, rule, 1.0)
-    svg.text(bx, col_y + 566, "Subgroup notes", 13, ink, weight="bold")
+    svg.text(bx, col_y + 172, "All 8 continuous Model 2 associations were positive", 12, muted)
+    _plain_fig(svg, brief, "wqs", bx, col_y + 184, col_w, 248, "WQS weights")
+    svg.text(bx, col_y + 452, "Mixture models", 13, labels[1], weight="bold")
+    svg.text(bx, col_y + 474, "WQS index OR 1.42 (95% CI 1.05–1.93), P = 0.023", 13, labels[1], weight="bold")
+    svg.text(bx, col_y + 496, "Top 4 WQS weights sum to 76.6%", 13, ink)
+    svg.text(bx, col_y + 516, "These weights are not single-toxicant ORs", 12, muted)
+    svg.text(bx, col_y + 538, "BKMR mixture effect positive; CEMA PIP 0.9375", 13, ink)
+    svg.text(bx, col_y + 558, "QGC also gave a positive mixture association", 13, ink)
+    svg.line(bx, col_y + 572, bx + col_w, col_y + 572, rule, 1.0)
+    svg.text(bx, col_y + 594, "Subgroups", 13, labels[1], weight="bold")
     notes = [
-        "Age ≤65 y: WQS OR 2.089; P-int 0.009",
-        "Male: DHBMA OR 3.232; P-int 0.014",
-        "Current smokers: WQS OR 3.007",
-        "Smoking P-int for WQS = 0.028",
-        "BKMR: CEMA PIP 0.9375",
+        "Age ≤65 y: WQS OR 2.089; interaction P = 0.009",
+        "Men: continuous DHBMA OR 3.232; interaction P = 0.014",
+        "Current smokers: WQS OR 3.007; interaction P = 0.028",
     ]
     for i, line in enumerate(notes):
-        svg.text(bx, col_y + 592 + i * 24, line, 12, "#1F2933")
+        svg.text(bx, col_y + 618 + i * 24, line, 12, ink)
 
-    # ----- C -----
+    # ----- C: network first, then bulk DEG, then Venn of 446 up genes and 27 hubs -----
     cx = xs[2]
-    _plain_fig(svg, brief, "venn", cx, col_y + 40, 190, 168, "Overlap")
-    svg.text(cx + 204, col_y + 68, "309 overlap targets", 12, ink, weight="bold")
-    svg.text(cx + 204, col_y + 90, "PPI 305 nodes, 2,107 edges", 12, "#1F2933")
-    svg.text(cx + 204, col_y + 112, "27 hub targets", 12, "#1F2933")
-    svg.text(cx + 204, col_y + 134, "Venn 445 / 1 / 26", 12, "#1F2933")
-    svg.text(cx + 204, col_y + 158, "Only NLRP3 overlaps", 12, accent, weight="bold")
-    _plain_fig(svg, brief, "ppi", cx + 20, col_y + 220, col_w - 40, 250, "PPI")
-    svg.text(cx + col_w / 2, col_y + 486, "PPI network of candidate targets", 11, muted, anchor="middle")
-    _plain_fig(svg, brief, "volcano", cx, col_y + 502, 196, 196, "Volcano")
-    _plain_fig(svg, brief, "nlrp3", cx + 204, col_y + 502, 196, 196, "NLRP3")
-    svg.text(cx + 98, col_y + 714, "700 DEGs", 11, muted, anchor="middle")
-    svg.text(cx + 302, col_y + 714, "Blood NLRP3", 11, muted, anchor="middle")
-    svg.text(cx, col_y + 738, "GSE16561, n = 63; 39 stroke, 24 control", 12, ink, weight="bold")
-    svg.text(cx, col_y + 758, "446 up, 254 down; NLRP3 log2FC 0.320", 12, "#1F2933")
-    svg.text(cx, col_y + 778, "P = 5.23e-4", 12, "#1F2933")
+    _plain_fig(svg, brief, "ppi", cx + 16, col_y + 36, col_w - 32, 214, "PPI")
+    svg.text(cx, col_y + 268, "Toxicant and stroke targets share 309 genes", 13, labels[2], weight="bold")
+    svg.text(cx, col_y + 290, "PPI: 305 nodes, 2,107 edges, 27 hub targets", 13, ink)
+    _plain_fig(svg, brief, "volcano", cx, col_y + 306, 196, 158, "Volcano")
+    _plain_fig(svg, brief, "nlrp3", cx + 204, col_y + 306, 196, 158, "NLRP3")
+    svg.text(cx + 98, col_y + 476, "700 DEGs", 12, muted, anchor="middle")
+    svg.text(cx + 302, col_y + 476, "Blood NLRP3", 12, muted, anchor="middle")
+    svg.text(cx, col_y + 498, "Human blood GSE16561, n = 63", 12, ink)
+    svg.text(cx, col_y + 516, "NLRP3 log2FC 0.320, P = 5.23e-4", 12, ink)
+    _plain_fig(svg, brief, "venn", cx, col_y + 530, 188, 164, "Overlap")
+    svg.text(cx + 200, col_y + 562, "A separate overlap:", 12, labels[2], weight="bold")
+    svg.text(cx + 200, col_y + 582, "446 upregulated genes", 12, ink)
+    svg.text(cx + 200, col_y + 600, "and 27 hub targets", 12, ink)
+    svg.text(cx + 200, col_y + 622, "Left 445, shared 1, right 26", 12, ink)
+    svg.text(cx + 200, col_y + 644, "Only NLRP3 is shared", 13, footer_raw, weight="bold")
 
     # ----- D -----
     dx = xs[3]
-    _plain_fig(svg, brief, "nlrp3_umap", dx, col_y + 40, col_w, 430, "Nlrp3 UMAP")
-    svg.text(dx, col_y + 492, "GSE174574 MCAO; 50,401 cells, 14 types", 12, ink, weight="bold")
-    svg.text(dx, col_y + 520, "Nlrp3-positive cells: 1,880", 13, ink, weight="bold")
-    svg.text(dx, col_y + 546, "Monocyte-derived cells, 3.74%", 12, "#1F2933")
-    svg.text(dx, col_y + 568, "CNS-associated macrophages, 3.49%", 12, "#1F2933")
-    svg.text(dx, col_y + 596, "Nlrp3 concentrated in monocyte and", 12, "#1F2933")
-    svg.text(dx, col_y + 616, "macrophage populations", 12, "#1F2933")
-    svg.text(dx, col_y + 644, "Virtual knockout perturbed 97 genes;", 12, "#1F2933")
-    svg.text(dx, col_y + 664, "top gene S100a8", 12, "#1F2933")
-    svg.text(dx, col_y + 692, "MIF–(CD74+CD44) to monocyte-derived cells", 12, "#1F2933")
-    svg.text(dx, col_y + 724, "Candidate pathway only;", 12, muted)
-    svg.text(dx, col_y + 744, "causation is not established", 12, muted)
-    svg.text(dx, col_y + 772, "Mouse atlas; human extrapolation needs care", 11, muted)
+    _plain_fig(svg, brief, "nlrp3_umap", dx, col_y + 40, col_w, 392, "Nlrp3 UMAP")
+    svg.text(dx, col_y + 454, "Mouse MCAO atlas GSE174574", 13, labels[3], weight="bold")
+    svg.text(dx, col_y + 476, "50,401 cells, 14 types", 13, ink)
+    svg.text(dx, col_y + 500, "1,880 cells express Nlrp3", 14, labels[3], weight="bold")
+    svg.text(dx, col_y + 524, "Of all cells: monocyte-derived 3.74%", 13, ink)
+    svg.text(dx, col_y + 544, "CNS-associated macrophages 3.49%", 13, ink)
+    svg.text(dx, col_y + 568, "Nlrp3 is concentrated in these", 13, ink)
+    svg.text(dx, col_y + 588, "monocyte and macrophage populations", 13, ink)
+    svg.text(dx, col_y + 614, "Virtual knockout of Nlrp3 perturbed 97 genes", 13, ink)
+    svg.text(dx, col_y + 634, "Top perturbed gene: S100a8", 13, ink)
+    svg.text(dx, col_y + 658, "MIF–(CD74+CD44) to monocyte-derived cells", 13, ink)
+    svg.text(dx, col_y + 684, "These are candidate findings;", 12, muted)
+    svg.text(dx, col_y + 704, "causation is not established", 12, muted)
+    svg.text(dx, col_y + 728, "Mouse data; human extrapolation needs care", 12, muted)
 
-    svg.rect(0, 900, w, 100, ink)
-    svg.text(w / 2, 938, "WQS mixture OR 1.42    ·    NLRP3 is the only overlapping candidate target    ·    Nlrp3 localizes to monocyte and macrophage cells", 14, "#FFFFFF", anchor="middle")
-    svg.text(w / 2, 966, "Stroke history in NHANES. Computational findings require experimental confirmation.", 12, "#E6EBED", anchor="middle")
+    svg.line(40, 918, w - 40, 918, footer_raw, 1.2)
+    svg.text(
+        w / 2,
+        946,
+        "WQS mixture OR 1.42.  NLRP3 is the only shared candidate target.  In mouse brain, Nlrp3 is highest in monocyte and macrophage cells.",
+        14,
+        ink,
+        anchor="middle",
+    )
+    svg.text(
+        w / 2,
+        970,
+        "NHANES stroke history. Computational findings need experimental confirmation.",
+        13,
+        muted,
+        anchor="middle",
+    )
 
 
 def header(svg: SVG, theme, title, w):

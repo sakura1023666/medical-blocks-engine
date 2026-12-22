@@ -69,14 +69,14 @@ description: >-
 | B 栏 | 报告 Model 2 数字 + WQS 真图只出现一次 | 示意假森林，或 WQS 贴两次 |
 | C 栏 | Venn 445/1/26、PPI 整网白边、火山图与 NLRP3 箱线来自报告 | 贴边、缺角、只剩半网 |
 | D 栏 Nlrp3 | image8 Panel A，细胞名与色标完整 | 渗入 Panel B，或切掉标签 |
-| 标题栏 | 白底衬线标题，无色卡、无圆角色块 | AMFE 色块、浅彩卡片墙、胶囊标签 |
-| Take-home | 写 stroke history，机制用 candidate | `incidence`、`not incidence`、`Unweighted` |
+| 标题栏 | 配色站浅洗标题，无色卡、无圆角色块 | AMFE 色块、圆角卡片墙、胶囊标签 |
+| Take-home | 写 stroke history，机制用 candidate；落在浅底上，不要粉色通栏色块 | `incidence`、`not incidence`、`Unweighted`、底部粉色框 |
 | 全文 | 无 Figure 编号残留 | `(Figure 2)` |
 
 ## 本对话已踩过的错（禁止再犯）
 
 1. 用示意假图 / 简图顶替报告插图。
-2. 图面用无衬线字体，或做成浅彩卡片、圆角徽章、胶囊标签的生成稿样式。本课题保留 A–D 阅读顺序和报告真图，版式按期刊图：白底、细线、少装饰。
+2. 图面用无衬线字体，或做成浅彩卡片、圆角徽章、胶囊标签的生成稿样式。本课题保留 A–D 阅读顺序和报告真图。背景不得留成纯白：标题与 A/B/C/D 用锁定配色站色板的浅洗色，栏底直角、少装饰；禁止另造库外颜色。底部 take-home 不要做成粉色通栏框。
 3. 四象限随机模板硬套本报告；重叠文字、OR 压在柱子上。
 4. docx 抽出空图却不改用 Inbox 真图。
 5. 裁错邻格：WQS 渗入 C、GLM 误当 D、UMAP 把 C+D+E 一起切。

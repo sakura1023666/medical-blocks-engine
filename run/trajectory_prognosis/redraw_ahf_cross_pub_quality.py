@@ -23,12 +23,14 @@ SR = Path(
     "/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/summary_all"
 )
 # Prefer stable workspace copy (delivery prune removes summary_all/_internal)
-INTERNAL = Path(
-    "/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/"
-    "summary_all_delivery_workspace/_cross_engine"
-)
-if not (INTERNAL / "cross_class_patient_level.csv").exists():
-    INTERNAL = SR / "_internal"
+# Prefer the current summary_all rebuild. The workspace copy is only a fallback
+# after prune; an older workspace CSV must not override a fresh patient-level file.
+INTERNAL = SR / "_internal"
+if not (INTERNAL / "cross_cox_primary.csv").exists():
+    INTERNAL = Path(
+        "/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3/"
+        "summary_all_delivery_workspace/_cross_engine"
+    )
 FIG_PDF = SR / "Figures" / "pdf"
 FIG_MD = SR / "Figures" / "image_information"
 FIG_PDF.mkdir(parents=True, exist_ok=True)
@@ -209,41 +211,47 @@ for _, r in cells.iterrows():
 cmap_a = mpl.colors.LinearSegmentedColormap.from_list(
     "mort", ["#EEF3F8", "#9BB8D3", "#3A6EA5", "#1B3F6B"]
 )
-im = ax_a.imshow(
-    mort_mat,
-    cmap=cmap_a,
-    vmin=0,
-    vmax=100,
-    aspect="equal",
-    interpolation="nearest",
-)
-# outline sparse row once
-ax_a.add_patch(
-    mpatches.Rectangle(
-        (-0.5, -0.5),
-        2.0,
-        1.0,
-        fill=False,
-        lw=1.8,
-        edgecolor=C_NA,
-        linestyle=(0, (3.2, 1.8)),
-        zorder=5,
-    )
-)
+norm_a = mpl.colors.Normalize(vmin=0, vmax=100)
+# 矢量色块：避免 PDF 把 imshow 栅格洗成四格同色
 for yi in range(2):
     for xi in range(2):
-        txt_c = "white" if mort_mat[yi, xi] >= 40 else "#111827"
+        ax_a.add_patch(
+            mpatches.Rectangle(
+                (xi - 0.5, yi - 0.5),
+                1.0,
+                1.0,
+                facecolor=cmap_a(norm_a(mort_mat[yi, xi])),
+                edgecolor="white",
+                lw=1.2,
+                zorder=2,
+            )
+        )
+        # 一律深字 + 浅底衬，避免浅格白字或深格对比不足
         ax_a.text(
             xi,
             yi,
             f"n = {n_mat[yi, xi]:,}\n{d_mat[yi, xi]} deaths\n{mort_mat[yi, xi]:.1f}%",
             ha="center",
             va="center",
-            color=txt_c,
+            color="#111827",
             fontsize=8.0,
             linespacing=1.2,
             zorder=6,
+            bbox={
+                "boxstyle": "round,pad=0.18",
+                "facecolor": "white",
+                "edgecolor": "none",
+                "alpha": 0.88,
+            },
         )
+# outline sparse Sodium class 1 row with axis lines, not a dashed rectangle
+ax_a.plot([-0.5, 1.5], [-0.5, -0.5], color=C_NA, lw=1.6, ls=(0, (3.2, 1.8)), zorder=5)
+ax_a.plot([-0.5, 1.5], [0.5, 0.5], color=C_NA, lw=1.6, ls=(0, (3.2, 1.8)), zorder=5)
+ax_a.plot([-0.5, -0.5], [-0.5, 0.5], color=C_NA, lw=1.6, ls=(0, (3.2, 1.8)), zorder=5)
+ax_a.plot([1.5, 1.5], [-0.5, 0.5], color=C_NA, lw=1.6, ls=(0, (3.2, 1.8)), zorder=5)
+ax_a.set_xlim(-0.5, 1.5)
+ax_a.set_ylim(1.5, -0.5)
+ax_a.set_aspect("equal")
 
 ax_a.set_xticks([0, 1])
 ax_a.set_xticklabels(["eGFR class 1", "eGFR class 2"])
@@ -253,7 +261,9 @@ ax_a.set_xlabel("eGFR trajectory class")
 ax_a.set_ylabel("Sodium trajectory class")
 ax_a.set_title("A  Raw 2×2 cells (Sodium class 1 outlined)", loc="left", fontweight="bold", pad=6)
 # Merge note only in figure footnote (avoids colliding with panel C title bbox)
-cb = fig.colorbar(im, ax=ax_a, fraction=0.046, pad=0.04)
+sm_a = mpl.cm.ScalarMappable(norm=norm_a, cmap=cmap_a)
+sm_a.set_array([])
+cb = fig.colorbar(sm_a, ax=ax_a, fraction=0.046, pad=0.04)
 cb.set_label("Mortality (%)", fontsize=7.5)
 cb.ax.tick_params(labelsize=7)
 
@@ -300,7 +310,7 @@ ax_b.set_xticklabels(
     [f"{SHORT[g]}\n(n = {int(n):,})" for g, n in zip(gsum["joint3"], gsum["N"])],
     fontsize=7.4,
 )
-ax_b.set_ylabel("28-day mortality (%)")
+ax_b.set_ylabel("28-day in-hospital mortality (%)")
 ax_b.set_title("B  Collapsed joint groups (Wilson 95% CI)", loc="left", fontweight="bold", pad=8)
 # no y-grid: horizontal grid strokes cross bar % labels in collision audit
 ax_b.set_axisbelow(True)
@@ -377,7 +387,7 @@ for i, (lab, ns) in enumerate(risk_rows):
 fig.text(
     0.01,
     0.01,
-    "MIMIC derivation; primary endpoint = 28-day in-hospital death. "
+    "MIMIC derivation; primary endpoint = admission-anchored 28-day in-hospital mortality. "
     "Dashed outline in A: Sodium class 1 cells are sparse and merged into one joint group for primary reporting (B–C).",
     fontsize=7.2,
     color=C_MUTED,
@@ -386,10 +396,10 @@ fig.text(
 save_pdf(fig, FIG_PDF / "Figure 12. Collapsed joint Sodium eGFR risk groups.pdf")
 write_md(
     "Figure 12. Collapsed joint Sodium eGFR risk groups",
-    "三面板。(A) 原始 Sodium×eGFR 2×2：填色为 28 天死亡率，格内 n/死亡数/%；Sodium 类1 虚线框标稀疏格并注明并入主文。"
-    "(B) 合并三组死亡率柱 + Wilson 95% CI 与 n。"
+    "三面板。(A) 原始 Sodium×eGFR 2×2：填色为 28 天院内死亡率，格内 n/死亡数/%；Sodium 类1 虚线框标稀疏格并注明并入主文。"
+    "(B) 合并三组院内死亡率柱 + Wilson 95% CI 与 n。"
     "(C) 合并三组 Kaplan–Meier，下方风险表（日 0/7/14/21/28）。",
-    "- MIMIC 发现集；与 Table 2 同源；主终点 28 天院内死亡。",
+    "- MIMIC 发现集；与 Table 2 同源；主终点为入院锚定 28 天院内死亡。",
 )
 
 
@@ -627,7 +637,8 @@ for yi in range(2):
         r = 0.12 + 0.28 * math.sqrt(n / n_mat.max())
         circ = plt.Circle((xi, yi), r, facecolor="white", edgecolor="#111827", lw=0.7, alpha=0.35)
         ax_main.add_patch(circ)
-        tc = "white" if mort_mat[yi, xi] > 50 else "#111827"
+        # 气泡是浅色半透明圆，高死亡率格也必须用深字，否则浅底白字不可读
+        tc = "#111827"
         ax_main.text(
             xi,
             yi,
@@ -689,7 +700,7 @@ cb.set_label("Cell mortality (%)", fontsize=8)
 fig.text(
     0.02,
     0.02,
-    "Exploratory only. Dashed cells (Sodium class 1) are sparse (n=31 and 39) and merged in primary Table 2 / Figure 12.",
+    "Exploratory only. Dashed cells (Sodium class 1) are sparse (n=31 and 39) and merged in primary Table 2 / Figure 7.",
     fontsize=7.5,
     color=C_MUTED,
 )
@@ -697,7 +708,7 @@ save_pdf(fig, FIG_PDF / "Figure S11. Exploratory 2 by 2 Sodium eGFR class heatma
 write_md(
     "Figure S11. Exploratory 2 by 2 Sodium eGFR class heatmap",
     "探索性 2×2：中心格填色为死亡率，白圈大小示意 n；上/右侧为列/行合计死亡率。"
-    "Sodium 类1 虚线框标稀疏；主文合并后见表2/图12。",
+    "Sodium 类1 虚线框标稀疏；主文合并后见表2/图7。",
     "- 对应 Table S21；MIMIC 发现集。",
 )
 
@@ -787,7 +798,7 @@ def draw_panel_forest(ax, fdf, title, hr_min, hr_max, show_legend=False):
         lo, hi, hr = r["LCL"], r["UCL"], r["HR"]
         ax.plot([xm(lo), xm(hi)], [y, y], color=col, lw=1.2, zorder=3)
         ax.plot(xm(hr), y, "o", color=col, ms=4.5, zorder=4, markeredgecolor="white", markeredgewidth=0.5)
-    for tv in [1, 2, 5, 10, 20]:
+    for tv in [1, 2, 5, 10, 20, 30]:
         if hr_min <= tv <= hr_max:
             ax.text(xm(tv), n - 0.05, f"{tv:g}", ha="center", va="top", fontsize=6.8, color="#6B7280")
     if show_legend:
@@ -798,13 +809,13 @@ def draw_panel_forest(ax, fdf, title, hr_min, hr_max, show_legend=False):
         ax.legend(handles=leg, loc="lower right", frameon=False, fontsize=7.5)
 
 
-fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.4))
-draw_panel_forest(axes[0], left, "A  Collapsed joint contrasts (incl. rare Sodium group)", 0.8, 30, True)
+fig, axes = plt.subplots(1, 2, figsize=(10.6, 5.2))
+draw_panel_forest(axes[0], left, "A  Collapsed joint contrasts (incl. rare Sodium group)", 0.8, 36, True)
 draw_panel_forest(axes[1], right, "B  Sparse 2×2 class contrasts (exploratory)", 0.8, 20, False)
 fig.text(
     0.01,
     0.02,
-    "Exploratory. Large HRs for Sodium class 1 reflect rarity and near-uniform fatality; primary inference uses collapsed eGFR-focused models (Figure 13).",
+    "Exploratory. Large HRs for Sodium class 1 reflect rarity and near-uniform fatality; primary inference uses collapsed eGFR-focused models (Figure 8).",
     fontsize=7.3,
     color=C_MUTED,
 )

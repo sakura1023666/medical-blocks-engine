@@ -448,6 +448,17 @@ pub_delivery_scrub_display <- function(delivery_root, root = NULL) {
     }
     if (nzchar(py) && file.exists(py_script)) {
       est_digits <- Sys.getenv("PUB_EST_DIGITS", unset = "")
+      if (!nzchar(est_digits)) {
+        meth <- file.path(delivery_root, "Methods_statistical_analysis.md")
+        if (file.exists(meth)) {
+          mtxt <- paste(readLines(meth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+          if (grepl("hazard ratios and confidence intervals to 2 decimal places", mtxt, fixed = TRUE) ||
+              grepl("hazard ratios and 95% CIs to 2 decimal places", mtxt, fixed = TRUE) ||
+              grepl("hazard ratios and 95% CI to 2 decimal places", mtxt, fixed = TRUE)) {
+            est_digits <- "2"
+          }
+        }
+      }
       scrub_args <- c(py_script, "--dir", tab)
       if (nzchar(est_digits)) scrub_args <- c(scrub_args, "--est-digits", est_digits)
       st <- tryCatch(
@@ -635,6 +646,54 @@ pub_delivery_scrub_foreign_batch_indices <- function(delivery_root,
   for (nm in c("Data", "data")) {
     dd <- file.path(delivery_root, nm)
     if (!dir.exists(dd)) next
+    # 批量指数文件可能直接落在 Data/mimic/，不限于名为 index 的子目录
+    files <- list.files(dd, pattern = "^12_.*\\.RData$", recursive = TRUE, full.names = TRUE)
+    # 交付 Data 若仍是指向课题源目录的符号链接，list.files 会扫到源文件；禁止移走交付根之外的文件
+    files <- files[vapply(files, .pub_delivery_path_inside, logical(1L), root = delivery_root)]
+    if (length(files) >= 2L) {
+      keep <- grepl(keep_re, basename(files), ignore.case = TRUE, perl = TRUE)
+      foreign <- if (any(keep)) files[!keep] else character(0)
+    } else {
+      foreign <- character(0)
+    }
+    # 列审阅 / 覆盖率账本不是原始输入
+    review_hits <- list.files(
+      dd, recursive = TRUE, full.names = TRUE, all.files = TRUE, no.. = TRUE
+    )
+    review_hits <- review_hits[grepl(
+      "(?i)(^|/)(_column_review|trajectory_index_coverage)",
+      gsub("\\\\", "/", review_hits), perl = TRUE
+    )]
+    review_hits <- review_hits[vapply(review_hits, .pub_delivery_path_inside, logical(1L), root = delivery_root)]
+    foreign <- unique(c(foreign, review_hits))
+    if (length(foreign)) {
+      if (isTRUE(archive)) {
+        if (is.null(dest_root)) {
+          arch <- if (exists("pub_delivery_archive_dir", mode = "function")) {
+            pub_delivery_archive_dir(delivery_root)
+          } else {
+            paste0(delivery_root, "_delivery_workspace")
+          }
+          dest_root <- file.path(
+            arch,
+            paste0(format(Sys.time(), "%Y%m%d_%H%M%S"), "_foreign_index")
+          )
+          dir.create(dest_root, recursive = TRUE, showWarnings = FALSE)
+        }
+        rel <- substring(foreign, nchar(delivery_root) + 2L)
+        for (i in seq_along(foreign)) {
+          to <- file.path(dest_root, rel[[i]])
+          dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+          if (!file.rename(foreign[[i]], to)) {
+            ok <- file.copy(foreign[[i]], to, overwrite = TRUE)
+            if (isTRUE(ok)) unlink(foreign[[i]])
+          }
+        }
+      } else {
+        unlink(foreign, force = TRUE)
+      }
+      moved <- c(moved, foreign)
+    }
     all_dirs <- list.dirs(dd, recursive = TRUE, full.names = TRUE)
     idx_dirs <- all_dirs[grepl("^index(_[0-9]+d)?$", basename(all_dirs), perl = TRUE)]
     for (idir in idx_dirs) {
@@ -681,6 +740,72 @@ pub_delivery_scrub_foreign_batch_indices <- function(delivery_root,
   invisible(moved)
 }
 
+.pub_delivery_norm <- function(path, must_work = FALSE) {
+  path <- as.character(path %||% "")[1L]
+  if (!nzchar(path)) return(NA_character_)
+  tryCatch(
+    normalizePath(path, winslash = "/", mustWork = isTRUE(must_work)),
+    error = function(e) NA_character_
+  )
+}
+
+.pub_delivery_path_inside <- function(path, root) {
+  rp <- .pub_delivery_norm(path, must_work = TRUE)
+  rr <- .pub_delivery_norm(root, must_work = TRUE)
+  if (is.na(rp) || is.na(rr)) return(FALSE)
+  identical(rp, rr) || startsWith(rp, paste0(rr, "/"))
+}
+
+#' 把课题 Data 复制进交付根，且绝不经符号链接写回源文件
+#'
+#' WSL /mnt 盘大小写不敏感：交付 `Data/MIMIC` 若链到课题 `data/mimic`，
+#' `file.copy(..., overwrite=TRUE)` 会把源文件截成 0 字节。
+pub_delivery_copy_data_tree <- function(src_data, dst) {
+  src_data <- as.character(src_data %||% "")[1L]
+  dst <- as.character(dst %||% "")[1L]
+  if (!nzchar(src_data) || !dir.exists(src_data)) {
+    stop("源 Data 不存在: ", src_data, call. = FALSE)
+  }
+  src_real <- .pub_delivery_norm(src_data, must_work = TRUE)
+  if (nzchar(Sys.readlink(dst))) unlink(dst)
+  dir.create(dst, recursive = TRUE, showWarnings = FALSE)
+  dst_real <- .pub_delivery_norm(dst, must_work = TRUE)
+  if (!is.na(src_real) && !is.na(dst_real) && identical(src_real, dst_real)) {
+    warning("交付 Data 与课题 Data 是同一目录，跳过同步以免覆盖源文件", call. = FALSE)
+    return(TRUE)
+  }
+  kids <- list.files(dst, full.names = TRUE, all.files = TRUE, no.. = TRUE)
+  for (k in kids) {
+    if (nzchar(Sys.readlink(k))) unlink(k)
+  }
+  src_items <- list.files(src_data, full.names = TRUE, all.files = TRUE, no.. = TRUE)
+  if (exists("pub_delivery_is_forbidden_raw_data_file", mode = "function")) {
+    src_items <- src_items[!vapply(src_items, pub_delivery_is_forbidden_raw_data_file, logical(1L))]
+  }
+  for (src in src_items) {
+    dest <- file.path(dst, basename(src))
+    if (nzchar(Sys.readlink(dest))) unlink(dest)
+    if (isTRUE(file.info(src)$isdir) && !nzchar(Sys.readlink(src))) {
+      pub_delivery_copy_data_tree(src, dest)
+      next
+    }
+    src_sz <- file.info(src)$size
+    if (!is.na(src_sz) && src_sz <= 0) {
+      stop("源数据为 0 字节，拒绝同步: ", src, call. = FALSE)
+    }
+    src_norm <- .pub_delivery_norm(src, must_work = TRUE)
+    dest_norm <- .pub_delivery_norm(dest, must_work = file.exists(dest))
+    if (!is.na(src_norm) && !is.na(dest_norm) && identical(src_norm, dest_norm)) next
+    ok <- file.copy(src, dest, overwrite = TRUE, copy.date = TRUE)
+    if (!isTRUE(ok)) stop("复制失败: ", src, call. = FALSE)
+    dest_sz <- file.info(dest)$size
+    if (!is.na(src_sz) && !is.na(dest_sz) && dest_sz != src_sz) {
+      stop("复制后大小不一致: ", dest, call. = FALSE)
+    }
+  }
+  TRUE
+}
+
 #' 把课题原始 Data/ 与 项目信息.md 同步进交付根（全项目默认）
 #'
 #' @param delivery_root summary_results 路径
@@ -721,15 +846,14 @@ pub_delivery_ensure_project_assets <- function(delivery_root, project_root = NUL
     if (!is.na(src_data)) {
       dst <- file.path(delivery_root, "Data")
       dir.create(dst, recursive = TRUE, showWarnings = FALSE)
-      # 增量同步：复制文件树
+      # 增量同步：复制文件树。禁止经交付目录符号链接写回课题源文件
+      # （WSL 大小写不敏感时 Data/MIMIC 链到 data/mimic，file.copy overwrite 会把源文件截成 0 字节）。
       ok <- tryCatch({
-        src_items <- list.files(src_data, full.names = TRUE, all.files = TRUE, no.. = TRUE)
-        src_items <- src_items[!vapply(src_items, pub_delivery_is_forbidden_raw_data_file, logical(1L))]
-        if (length(src_items)) {
-          file.copy(src_items, dst, recursive = TRUE, overwrite = TRUE)
-        }
-        TRUE
-      }, error = function(e) FALSE)
+        pub_delivery_copy_data_tree(src_data, dst)
+      }, error = function(e) {
+        warning("交付 Data 同步失败: ", conditionMessage(e), call. = FALSE)
+        FALSE
+      })
       ## 纳排账本不得留在交付 Data/（即便旧稿或课题 Data 误放入）
       pub_delivery_scrub_raw_data_dir(dst)
       pub_delivery_scrub_foreign_batch_indices(delivery_root)

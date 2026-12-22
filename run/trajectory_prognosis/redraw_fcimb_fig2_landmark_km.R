@@ -280,17 +280,18 @@ cols <- c(
       legend.position = "right",
       legend.direction = "vertical",
       legend.background = element_rect(fill = "white", color = NA),
-      legend.key.height = grid::unit(0.55, "cm"),
+      legend.key.height = grid::unit(1.35, "cm"),
       legend.key.width = grid::unit(0.7, "cm"),
-      legend.spacing.y = grid::unit(0.2, "cm"),
-      legend.text = element_text(size = 9),
+      legend.spacing.y = grid::unit(0.85, "cm"),
+      legend.text = element_text(size = 9, margin = margin(t = 3, b = 3)),
       plot.margin = margin(4, 14, 2, 4)
     )
 
   # 风险表（0,7,14,21,28）
   risk <- .risk_at(df, c(0, 7, 14, 21, 28)) %>%
     mutate(class = factor(as.character(class), levels = lvl))
-  p_risk <- ggplot(risk, aes(x = t, y = class, label = n)) +
+  risk$n_lab <- format(risk$n, big.mark = ",", scientific = FALSE, trim = TRUE)
+  p_risk <- ggplot(risk, aes(x = t, y = class, label = n_lab)) +
     geom_text(size = 3.1, family = .font) +
     scale_x_continuous(breaks = c(0, 7, 14, 21, 28), limits = c(0, max_fu)) +
     scale_y_discrete(limits = rev(lvl)) +

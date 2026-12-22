@@ -115,6 +115,20 @@ def combine_as_images(
     out.close()
 
 
+_TNR_BOLD = "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf"
+
+
+def _insert_panel_label(page, xy, text: str) -> None:
+    """Panel letters use embedded Times New Roman Bold so later Times scrub skips them."""
+    if os.path.isfile(_TNR_BOLD):
+        page.insert_font(fontname="tnrbold", fontfile=_TNR_BOLD)
+        page.insert_text(
+            xy, text, fontsize=16, fontname="tnrbold", fontfile=_TNR_BOLD
+        )
+    else:
+        page.insert_text(xy, text, fontsize=16, fontname="times-bold")
+
+
 def combine_vector(
     pdf_a: str,
     pdf_b: str,
@@ -133,7 +147,8 @@ def combine_vector(
         rb = pb.rect
         gap = 10.0
         band = max(0.0, float(label_band))
-        label_y = max(14.0, band - 6.0) if band > 0 else 22.0
+        # 标签基线距面板顶边留出字高，避免面板描边穿过 A/B 标题
+        label_y = max(16.0, band - 14.0) if band > 0 else 22.0
         if stack:
             width = max(ra.width, rb.width)
             scale_a = width / ra.width if ra.width > 0 else 1.0
@@ -143,20 +158,22 @@ def combine_vector(
             height = ha + hb + gap + 2 * band
             out = fitz.open()
             page = out.new_page(width=width, height=height)
-            page.show_pdf_page(fitz.Rect(0, band, width, band + ha), src_a, 0)
+            dest_a = fitz.Rect(0, band, width, band + ha)
+            page.show_pdf_page(dest_a, src_a, 0, clip=src_a[0].rect)
             second_top = band + ha + gap
-            page.show_pdf_page(
-                fitz.Rect(0, second_top + band, width, second_top + band + hb),
-                src_b,
-                0,
-            )
-            page.insert_text((14, label_y), labels[0], fontsize=16, fontname="times-bold")
-            page.insert_text(
-                (14, second_top + label_y),
-                labels[1],
-                fontsize=16,
-                fontname="times-bold",
-            )
+            dest_b = fitz.Rect(0, second_top + band, width, second_top + band + hb)
+            page.show_pdf_page(dest_b, src_b, 0, clip=src_b[0].rect)
+            # 白底标签带盖住源页边框外溢，避免 A/B 标签被描边穿过
+            if band > 0:
+                page.draw_rect(fitz.Rect(0, 0, width, band), color=(1, 1, 1), fill=(1, 1, 1), width=0)
+                page.draw_rect(
+                    fitz.Rect(0, second_top, width, second_top + band),
+                    color=(1, 1, 1),
+                    fill=(1, 1, 1),
+                    width=0,
+                )
+            _insert_panel_label(page, (14, label_y), labels[0])
+            _insert_panel_label(page, (14, second_top + label_y), labels[1])
         else:
             content_height = max(ra.height, rb.height)
             height = content_height + band
@@ -167,19 +184,14 @@ def combine_vector(
             width = wa + wb + gap
             out = fitz.open()
             page = out.new_page(width=width, height=height)
-            page.show_pdf_page(fitz.Rect(0, band, wa, band + content_height), src_a, 0)
-            page.show_pdf_page(
-                fitz.Rect(wa + gap, band, wa + gap + wb, band + content_height),
-                src_b,
-                0,
-            )
-            page.insert_text((14, label_y), labels[0], fontsize=16, fontname="times-bold")
-            page.insert_text(
-                (wa + gap + 14, label_y),
-                labels[1],
-                fontsize=16,
-                fontname="times-bold",
-            )
+            dest_a = fitz.Rect(0, band, wa, band + content_height)
+            dest_b = fitz.Rect(wa + gap, band, wa + gap + wb, band + content_height)
+            page.show_pdf_page(dest_a, src_a, 0, clip=src_a[0].rect)
+            page.show_pdf_page(dest_b, src_b, 0, clip=src_b[0].rect)
+            if band > 0:
+                page.draw_rect(fitz.Rect(0, 0, width, band), color=(1, 1, 1), fill=(1, 1, 1), width=0)
+            _insert_panel_label(page, (14, label_y), labels[0])
+            _insert_panel_label(page, (wa + gap + 14, label_y), labels[1])
         os.makedirs(os.path.dirname(os.path.abspath(dest)) or ".", exist_ok=True)
         out.save(dest, deflate=True, garbage=3)
         out.close()

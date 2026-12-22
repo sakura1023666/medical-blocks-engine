@@ -41,7 +41,7 @@ Sys.setenv(MEDICAL_BLOCKS_ROOT = .root)
 
 .dir <- .get("--dir")
 .index <- .get("--index", "WPR")
-.client <- .get("--client", "天涯")
+.client <- .get("--client", "")
 .ng <- as.integer(.get("--ng", "4"))
 .no_date <- .has("--no-date") || isTRUE(as.logical(.get("--no-date", "TRUE")))
 .skip_mid <- .has("--skip-midterm")

@@ -88,6 +88,8 @@ def _a1_inline_replace(sheet_bytes: bytes, new_title: str) -> tuple[bool, bytes]
         if t_el.text != new_title:
             t_el.text = new_title
             hit = True
+        else:
+            return True, sheet_bytes
         break
     if not hit:
         return False, sheet_bytes

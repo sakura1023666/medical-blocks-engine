@@ -16,7 +16,8 @@
   hits <- character(0)
   for (cand in c(
     file.path(project_root, "summary_results", "Tables"),
-    file.path(project_root, "summary_result", "Tables")
+    file.path(project_root, "summary_result", "Tables"),
+    file.path(project_root, "summary_all", "Tables")
   )) {
     if (dir.exists(cand)) hits <- c(hits, normalizePath(cand, winslash = "/", mustWork = FALSE))
   }

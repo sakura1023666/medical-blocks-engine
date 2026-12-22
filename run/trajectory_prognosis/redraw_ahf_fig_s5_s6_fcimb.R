@@ -55,11 +55,14 @@ sens_model <- file.path(
   ix_root, "mimic/sensitivity_jlcm_landmark/allcause28/Data",
   paste0("JLCM_", ix, "_ng", ng, "_allcause28.rds")
 )
-surv_csv <- file.path(proj, "Data/mimic/MIMIC_ICU_survival_1023.csv")
-if (!file.exists(surv_csv)) {
-  alt <- file.path(proj, "data/mimic/MIMIC_ICU_survival_1023.csv")
-  if (file.exists(alt)) surv_csv <- alt
-}
+.surv_cands <- c(
+  file.path(proj, "Data/mimic/MIMIC_ICU_survival_1023.csv"),
+  file.path(proj, "data/mimic/MIMIC_ICU_survival_1023.csv"),
+  file.path(proj, "summary_all/Data/mimic/MIMIC_ICU_survival_1023.csv")
+)
+.surv_ok <- .surv_cands[file.exists(.surv_cands) & file.info(.surv_cands)$size > 0]
+if (!length(.surv_ok)) stop("找不到非空 MIMIC_ICU_survival_1023.csv", call. = FALSE)
+surv_csv <- .surv_ok[[1L]]
 pri_models <- file.path(
   ix_root, "mimic/step14_trajectory_jlcm/Data",
   paste0("D01_jlcm_", ix, "_models.RData")
@@ -243,6 +246,8 @@ packed_p <- readRDS(prev_p)
 ctxp <- packed_p$ctx %||% packed_p
 ctxp$config <- config
 ctxp$config$trajectory_pamm$index_vars <- ix
+ctxp$config$survival$index_var <- ix
+ctxp$config$project$index <- ix
 ctxp$config$trajectory_pamm$export_figures <- TRUE
 ctxp$config$trajectory_pamm$plot_landmarks <- c(2, 5, 12)
 ctxp$config$trajectory_pamm$hr_ylab <- "HR for 28-day mortality"

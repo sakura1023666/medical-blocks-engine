@@ -101,16 +101,14 @@ if (!is.na(.m2_hit) && nzchar(.m2_hit)) {
   .cov_from_m2 <- unique(unlist(strsplit(paste(.ln, collapse = ","), "[,;[:space:]]+")))
   .cov_from_m2 <- .cov_from_m2[nzchar(.cov_from_m2)]
 }
-cov_lock <- intersect(
-  c(.cov_from_pri, .cov_from_m2, "CHARLSON", "Age", "RDW", "NeutrophilCount", "Neutrophil_Count"),
-  names(md0)
-)
-# 若主文有 survival 协变量，严格跟主文（避免 B 维不匹配）
+# 优先主文 Jointlcmm survival 公式（B 维可 warm-start）；否则本指标 Model2
 if (length(.cov_from_pri)) {
   cov_lock <- intersect(.cov_from_pri, names(md0))
+} else {
+  cov_lock <- intersect(.cov_from_m2, names(md0))
 }
 if (!length(cov_lock)) {
-  cov_lock <- intersect(c("Age", "RDW", "WBC"), names(md0))
+  cov_lock <- intersect(.cov_from_m2, names(md0))
 }
 cli::cli_alert_info("S4 cov_lock: {paste(cov_lock, collapse = ', ')}")
 
@@ -244,9 +242,15 @@ cli::cli_alert_info("S4 cov_lock: {paste(cov_lock, collapse = ', ')}")
   })
   if (is.null(m) || !inherits(m, "Jointlcmm") || !isTRUE(m$conv %in% c(1, 2, 3))) {
     args$B <- NULL
-    m <- tryCatch(do.call(lcmm::Jointlcmm, args), error = function(e) NULL)
+    m <- tryCatch(do.call(lcmm::Jointlcmm, args), error = function(e) {
+      cli::cli_alert_warning("cold-start 失败: {e$message}")
+      NULL
+    })
   }
   if (is.null(m) || !inherits(m, "Jointlcmm")) stop("敏感性 JLCM 未收敛")
+  if (!isTRUE(m$conv %in% c(1, 2, 3))) {
+    cli::cli_alert_warning("敏感性 JLCM conv={m$conv}（未达 1–3），仍保存供作图")
+  }
   cli::cli_alert_success("收敛 conv={m$conv} loglik={round(m$loglik, 2)}")
   pprob <- tryCatch(m$pprob, error = function(e) NULL)
   if (!is.null(pprob) && "class" %in% names(pprob)) {
@@ -320,8 +324,10 @@ cli::cli_alert_info("S4 cov_lock: {paste(cov_lock, collapse = ', ')}")
       legend.position = "right",
       legend.justification = "center",
       legend.background = element_rect(fill = "white", color = NA),
-      legend.key.height = grid::unit(0.42, "cm"),
-      legend.text = element_text(size = 9),
+      # PDF 文本框会膨胀：加大 key/行距，避免 Class 1 / Class 2 碰撞 FAIL
+      legend.key.height = grid::unit(0.90, "cm"),
+      legend.spacing.y = grid::unit(0.40, "cm"),
+      legend.text = element_text(size = 9, margin = margin(t = 3, b = 3)),
       axis.title = element_text(face = "bold", size = 11),
       axis.text = element_text(size = 10, color = "black"),
       plot.margin = margin(8, 8, 6, 8)
@@ -384,10 +390,10 @@ writeLines(c(
   "",
   "## 图面说明",
   "",
-  "单栏多类均值轨迹叠图（对齐 fcimb Supplementary Figure 4 / image 4.tif）。",
-  paste0("敏感性：", sens_lab, "；主文为 28 天**院内**死亡。"),
+  "单栏多类均值轨迹叠图（对齐 fcimb Supplementary Figure 4）。",
+  paste0("敏感性：", sens_lab, "；主文为入院锚定 28 天死亡。"),
   if (identical(mode, "allcause28"))
-    paste0("MIMIC 用 icu_intime→dead_time≤28 天定义全因死亡（含出院后死亡）；相对院内终点新增事件约 ", n_extra, " 人。")
+    paste0("MIMIC 用 ICU 入科至死亡间隔 ≤28 天定义全因死亡（含出院后死亡）；相对院内终点新增事件约 ", n_extra, " 人。")
   else NULL,
   paste0("重估 JLCM ng=", ng, " 后 predictY；图例外置右侧以免挡曲线。横轴 Days 0–28，纵轴 ", ix, "。"),
   "",
@@ -397,7 +403,7 @@ writeLines(c(
   "",
   "## 分析上下文",
   "",
-  paste0("- 暴露：", ix, "；主文结局：28 天院内死亡；敏感性：", sens_lab),
+  paste0("- 暴露：", ix, "；主文结局：入院锚定 28 天死亡；敏感性：", sens_lab),
   "- 数据库：MIMIC-IV derivation（文献 Supp Fig4 同）",
   "- 是否拼图：否（单面板）",
   ""

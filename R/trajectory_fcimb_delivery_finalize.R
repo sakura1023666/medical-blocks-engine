@@ -14,12 +14,15 @@
 
 #' 文献对齐小数位口径（fcimb / JLCM+PAMM 轨迹预后）
 #'
-#' 对标 Frontiers CIMB fcimb-16-1871653 及同类轨迹表：
-#' - HR / 95% CI：2 位小数（如 7.19 (3.79, 13.64)）
-#' - P：3 位或 <0.001 / >0.999（NEJM 可变位亦可）
-#' - 描述 mean/SD、%、中位/IQR：最多 2–3 位，去尾随 0
-#' - Entropy：3 位；BIC/AIC：整数或 1 位
+#' 对标 Frontiers CIMB fcimb-16-1871653：
+#' - HR / 95% CI：固定 2 位（文献 2.85, 2.03-3.99）；若两位会把 CI 收成同一点而真值仍分开，升到 3 位
+#' - P：3 位或 <0.001 / >0.999
+#' - 描述中位数/IQR：固定 2 位（含尾随 0，与 Table 1 gtsummary / cards::round5 一致）
+#' - 百分比：2 位（文献 Table 1，如 10.54%）
+#' - Entropy / 后验概率：3 位（文献正文报 >0.70）
 #' - AUC / C-index：3 位
+#' - Log-likelihood / BIC：1 位
+#' - SMD：3 位
 #' - 人数：千分位逗号
 trajectory_fcimb_pub_digits_defaults <- function() {
   list(
@@ -28,9 +31,37 @@ trajectory_fcimb_pub_digits_defaults <- function() {
     desc = 2L,
     cutoff = 3L,
     int_big_mark = TRUE,
-    desc_trim = TRUE,
-    p_style = "nejm"
+    desc_trim = FALSE, # Table 1/S1 keep 2-decimal trailing zeros (fcimb / gtsummary)
+    p_style = "nejm",
+    entropy = 3L,
+    posterior = 3L,
+    auc = 3L,
+    smd = 3L,
+    pct = 2L
   )
+}
+
+#' 描述统计格式：与 Table 1 gtsummary 同一套 round-half-up（cards::round5）
+#' 固定 2 位并保留尾随 0，避免 S1 用 fmt_num 银行家舍入把 0.965 写成 0.96、Table 1 写成 0.97。
+trajectory_fcimb_fmt_desc <- function(x, digits = NULL) {
+  dig <- digits
+  if (is.null(dig) || !is.finite(suppressWarnings(as.integer(dig)[1L]))) {
+    dig <- trajectory_fcimb_pub_digits_defaults()$desc
+  }
+  dig <- as.integer(dig)[1L]
+  x <- suppressWarnings(as.numeric(x))
+  if (!length(x)) return(character(0))
+  y <- if (requireNamespace("cards", quietly = TRUE)) {
+    cards::round5(x, digits = dig)
+  } else {
+    # 无 cards 时仍走 half-up，避免 R round() 的 banker's rounding
+    z <- abs(x) * 10^dig
+    z <- floor(z + 0.5 + sqrt(.Machine$double.eps))
+    sign(x) * z / 10^dig
+  }
+  out <- formatC(y, format = "f", digits = dig)
+  out[!is.finite(x)] <- ""
+  out
 }
 
 trajectory_fcimb_methods_lines <- function(
@@ -41,7 +72,12 @@ trajectory_fcimb_methods_lines <- function(
     disease_lab = NULL,
     boot_n = 2000L,
     perm_n = 2000L,
-    single_db = FALSE) {
+    single_db = FALSE,
+    jlcm_covars = NULL,
+    mice_seed = NULL,
+    mice_m = 5L,
+    mice_maxit = 5L,
+    pw_cut_days = NULL) {
   ix <- as.character(index_lab %||% "Index")[1L]
   .disease <- {
     dl <- as.character(disease_lab %||% "")[1L]
@@ -88,6 +124,13 @@ trajectory_fcimb_methods_lines <- function(
   } else {
     "see Model 2 footnotes in the inferential tables"
   }
+  jlcm_covars <- as.character(jlcm_covars %||% character(0))
+  jlcm_covars <- jlcm_covars[nzchar(jlcm_covars)]
+  .jlcm_cov_txt <- if (length(jlcm_covars)) {
+    paste0(" (", paste(vapply(jlcm_covars, .disp_cov, character(1)), collapse = ", "), ")")
+  } else {
+    ""
+  }
   formula_line <- as.character(formula_line %||% "")[1L]
   if (!nzchar(formula_line)) {
     if (identical(toupper(ix), "WPR")) {
@@ -120,7 +163,16 @@ trajectory_fcimb_methods_lines <- function(
       "Exposure components were not entered as covariates."
     )
   }
-  .pw_cut <- if (.is_ahf) "cut locked from derivation search" else if (.single) "cut from MIMIC search" else "WPR cut = 14 days"
+  .cut_n <- suppressWarnings(as.integer(pw_cut_days)[1L])
+  .pw_cut <- if (is.finite(.cut_n) && .cut_n >= 1L) {
+    sprintf("cut locked at %d days", .cut_n)
+  } else if (.is_ahf) {
+    "cut locked from derivation search"
+  } else if (.single) {
+    "cut locked on the analysis cohort; see the piecewise Cox table"
+  } else {
+    "WPR cut = 14 days"
+  }
   .B_boot <- format(as.integer(boot_n %||% 2000L)[1L], big.mark = ",")
   .B_perm <- format(as.integer(perm_n %||% 2000L)[1L], big.mark = ",")
   .fig_pamm <- if (.single) "Figure 4" else "Figures 5–6"
@@ -154,17 +206,21 @@ trajectory_fcimb_methods_lines <- function(
   .exposure_ng <- if (.single) {
     sprintf(
       paste0(
-        "Primary JLCM solution used **%d** latent classes (BIC among high-entropy candidates on the ",
-        "analysis cohort; classes <5%% of the cohort are disclosed). ",
-        "Dynamic-prediction legends (Figure 3) must show exactly %d classes (no extra Class bands)."
+        "Primary JLCM solution used **%d** latent classes. ",
+        "Selection followed the analysis code: among converged solutions with at least 2 classes, ",
+        "entropy >= 0.3, and every class >= 5%% of the analysis cohort, the lowest BIC was chosen. ",
+        "Solutions whose smallest class was below 5%% remain in Table S2 and are disclosed. ",
+        "Dynamic-prediction legends (Figure 3) show these %d classes."
       ),
       ng, ng
     )
   } else {
     sprintf(
       paste0(
-        "Primary JLCM solution used **%d** latent classes (BIC among high-entropy candidates after ",
-        "dual-database covariate lock; classes <5%% of the derivation cohort are disclosed). ",
+        "Primary JLCM solution used **%d** latent classes. ",
+        "Selection followed the analysis code: among converged solutions with at least 2 classes, ",
+        "entropy >= 0.3, and every class >= 5%% of the derivation cohort, the lowest BIC was chosen. ",
+        "Solutions whose smallest class was below 5%% remain in the fit-metrics table and are disclosed. ",
         "Validation applied discovery parameters without re-estimating mean trajectories. ",
         "Dynamic-prediction legends (Figures 3–4) must show exactly %d classes (no extra Class bands)."
       ),
@@ -176,10 +232,11 @@ trajectory_fcimb_methods_lines <- function(
       paste0(
         "Candidate clinical covariates were screened on the analysis cohort with univariate Cox ",
         "models (entry P < 0.10), then multicollinearity screening with GVIF (strict threshold = 4; ",
-        "loose = 10). The final Model 2 adjustment set for JLCM survival linkage, PAMM, and ",
-        "class–mortality models was **%s**. %s"
+        "loose = 10). The final Model 2 adjustment set for PAMM and class–mortality Cox models was **%s**. ",
+        "The JLCM joint survival component used the numeric covariates retained in the fitted joint model",
+        "%s. %s"
       ),
-      cov_txt, .cov_extra
+      cov_txt, .jlcm_cov_txt, .cov_extra
     )
   } else {
     sprintf(
@@ -194,30 +251,34 @@ trajectory_fcimb_methods_lines <- function(
   }
   .models_para <- if (.single) {
     paste0(
-      "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
+      "JLCM (lcmm) estimated class-specific trajectories and posterior class probabilities. ",
       "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
-      "searched cut on MIMIC (", .pw_cut, "). Dynamic prediction used Weibull landmark models at days ",
-      "3, 5, 7, and 12. ",
-      "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
+      "searched cut on MIMIC (", .pw_cut, "). Piecewise class contrasts are unadjusted. Dynamic prediction used the fitted JLCM ",
+      "(lcmm::dynpred) at landmark days 3, 5, 7, and 12. Figure S2 compares that dynamic AUC ",
+      "with a static Weibull comparator from the first estimable landmark (day 3) through day 14; ",
+      "days 1–2 were not estimated because JLCM dynpred is not identified with fewer than three ",
+      "unique history times, and early-history padding was not used. ",
+      "PAMM (pammtools + mgcv) estimated continuous time-varying log-hazard surfaces and ",
       "exposure-burden associations; ", .fig_pamm, " y-axis labels report HR for 28-day mortality. ",
       .tab_inf, " (adjusted piecewise Cox, PAMM exposure-metric Cox, and class–mortality Cox) ",
-      "were fit on each of the m = 5 completed datasets and combined by Rubin's rules; latent class ",
-      "labels were fixed from the JLCM solution on complete dataset #1."
+      "were fit on complete dataset #1 with the same Model 2 set; latent class labels were fixed ",
+      "from the JLCM solution on that same completed dataset. When a PAMM exposure-metric row showed ",
+      "quasi-complete separation, Firth penalized Cox (coxphf) was used and marked with a double dagger."
     )
   } else {
     paste0(
-      "JLCM (`lcmm`) estimated class-specific trajectories and posterior class probabilities. ",
+      "JLCM (lcmm) estimated class-specific trajectories and posterior class probabilities. ",
       "Piecewise Cox models summarized time-dependent class–mortality hazard ratios with an optimally ",
-      "searched cut on derivation (locked for validation; ", .pw_cut, "). Dynamic prediction used ",
-      "Weibull landmark models at days 3, 5, 7, and 12. Figure S2 compares dynamic versus static ",
-      "time-dependent AUC with percentile 95% bootstrap CIs (B = ", .B_boot, ") and paired permutation tests ",
-      "of the AUC difference (B = ", .B_perm, "; not DeLong; engine `trajectory_weibull_compare` ",
-      "`boot_n` / `perm_n`). ",
-      "PAMM (`pammtools` + `mgcv`) estimated continuous time-varying log-hazard surfaces and ",
-      "exposure-burden associations; Figures 5–6 y-axis labels report HR for 28-day mortality. ",
-      "Tables S7–S11 (adjusted piecewise Cox, PAMM exposure-metric Cox, ",
-      "and class–mortality Cox) were fit on each of the m = 5 completed datasets and combined by ",
-      "Rubin's rules; latent class labels were fixed from the JLCM solution on complete dataset #1."
+      "searched cut on derivation (locked for validation; ", .pw_cut, "). ",
+      "Piecewise class contrasts are unadjusted. Dynamic prediction used ",
+      "the fitted JLCM dynamic prediction at days 3, 5, 7, and 12. Figure S2 compares that dynamic AUC ",
+      "with a static Weibull comparator. Time-dependent AUC used percentile 95% bootstrap CIs (B = ", .B_boot, ") and paired permutation tests ",
+      "of the AUC difference (B = ", .B_perm, "; not DeLong). ",
+      "PAMM (pammtools + mgcv) estimated continuous time-varying log-hazard surfaces and ",
+      "exposure-burden associations; Figures 5–6 y-axis labels report HR for 28-day in-hospital mortality. ",
+      "Tables S7–S8 report unadjusted piecewise class contrasts. Tables S9–S11 (PAMM exposure-metric Cox ",
+      "and class–mortality Cox) were fit on MICE complete dataset #1 rather than Rubin-pooled across m = 5; ",
+      "latent class labels were fixed from the JLCM solution on that same completed dataset."
     )
   }
   .fig_order <- if (.single) {
@@ -266,30 +327,27 @@ trajectory_fcimb_methods_lines <- function(
     "",
     "## Cohort attrition (version F; sole reporting version)",
     paste0(
-      "Starting pools were the ", .disease, " D02 extracts with 28-day survival fields ",
-      "(Figure S1). **Excluded for insufficient ", ix_disp, " trajectory data** is the union of ",
-      "two coded filters: (i) fewer than 2 non-missing index days when building `12_", toupper(ix),
-      ".RData`; (ii) day-1 index not finite after merge (`trajectory_filter_to_index_cohort`). ",
-      "Analytic samples are the post-filter ",
-      "JLCM cohorts. MICE fit on these rows **did not remove additional participants**; older ",
-      "attrition labels “After imputation” were misnomers for the trajectory filter. ",
-      "**Do not report a parallel ICU-wide stepwise chain (legacy version I) alongside version F.**"
+      "Starting pools were the ", .disease, " baseline extracts with 28-day mortality fields ",
+      "(Figure S1). Participants were excluded for insufficient ", ix_disp, " trajectory data when ",
+      "fewer than 2 non-missing index days were available or the day-1 index was not finite after merge. ",
+      "Analytic samples are the post-filter JLCM cohorts. Multiple imputation on these rows ",
+      "did not remove additional participants."
     ),
     "",
-    "## Outcome definition (P0-critical)",
+    "## Outcome definition",
     paste0(
       "- Time zero: ICU admission.\n",
-      "- Primary event: admission-anchored **28-day mortality** (extract flag ",
-      "`death_within_hosp_28days` → `survival_28d`), including deaths after hospital discharge ",
-      "within the 28-day window. Not identical to in-hospital death only (`is_hosp_dead`).\n",
-      "- Display term in tables/figures: **28-day mortality** (", .fig_pamm, " y-axis: ",
-      "HR for 28-day mortality).\n",
+      "- Primary event: admission-anchored **28-day in-hospital mortality**. ",
+      "Live discharge before day 28 is censored in the primary models. ",
+      "Deaths after hospital discharge within 28 days are not counted in the primary event.\n",
+      "- Display term in tables/figures: **28-day in-hospital mortality** (", .fig_pamm, " y-axis: ",
+      "HR for 28-day in-hospital mortality).\n",
       if (.single) {
         "- Fine–Gray competing-risk models for alive discharge are **not** the primary reporting path.\n"
       } else {
         paste0(
           "- Sensitivity (Figures S4–S6) re-derives the event from timestamps ",
-          "(`dead_time − icu_intime`).\n",
+          "(ICU admission to death time).\n",
           "- Fine–Gray competing-risk models for alive discharge are **not** the primary reporting path.\n"
         )
       }
@@ -306,7 +364,7 @@ trajectory_fcimb_methods_lines <- function(
     paste0(
       "Daily ", ix_disp, " values were taken from ICU hospital-day laboratory panels relative to ICU admission ",
       "(hospital/ICU day 1 through day 28), not calendar dates. JLCM / PAMM used the same day index ",
-      "(`time_day` = 1…28)."
+      "(hospital day index 1 through 28)."
     ),
     "",
     "## Statistical models",
@@ -325,52 +383,69 @@ trajectory_fcimb_methods_lines <- function(
       }
     ),
     "",
-    if (.single) NULL else c(
-      "## Sensitivity: 28-day complete follow-up (Figures S4–S6)",
-      paste0(
-        "Primary event uses admission-anchored 28-day mortality (`death_within_hosp_28days`). ",
-        "Sensitivity re-derived a complete-follow-up 28-day all-cause event from timestamps: ",
-        "let Δ = dead_time − icu_intime (days); event = 1 if dead_time is observed and ",
-        "0 ≤ Δ ≤ 28 (including post-discharge deaths), else 0; follow-up time = min(28, Δ) if event = 1, ",
-        "else 28. JLCM / dynpred / PAMM were refit under this definition (Figures S4–S6)."
-      ),
-      ""
+    "## Sensitivity: 28-day complete follow-up (Figures S4–S6)",
+    paste0(
+      "Primary event uses admission-anchored 28-day in-hospital mortality. ",
+      "Sensitivity re-derived a complete-follow-up 28-day all-cause event from timestamps: ",
+      "let the interval be death time minus ICU admission (days); event = 1 if death time is observed and ",
+      "the interval is between 0 and 28 days (including post-discharge deaths), else 0; follow-up time = min(28, interval) if event = 1, ",
+      "else 28. JLCM, dynamic prediction, and PAMM were refit under this definition (Figures S4–S6)."
     ),
+    "",
     "## Imputation",
     paste0(
-      "MICE (`mice`), method = cart, m = 5, maxit = 5, seed = 42558177. The imputed variable set was ",
-      "the analysis baseline matrix after analysis_exclusion, excluding composite-index columns and ",
-      "outcome/administrative leak variables listed in config (`exclude_from_mice_cols`); the outcome ",
-      "was not used to drop rows at the MI step. Complete dataset #1 was used for operational layers ",
-      "(Table 1, Figures, JLCM class assignment). Inferential Cox ", .tab_inf, " used Rubin's rules ",
-      "across m = 5. Baseline ", .tab_base, " Included columns mirror Table 1 (complete #1); Excluded ",
+      sprintf(
+        "MICE (mice), method = cart, m = %d, maxit = %d%s. The imputed variable set was ",
+        as.integer(mice_m %||% 5L)[1L],
+        as.integer(mice_maxit %||% 5L)[1L],
+        {
+          sd <- suppressWarnings(as.integer(mice_seed %||% NA_integer_)[1L])
+          if (is.finite(sd)) sprintf(", seed = %d", sd) else ""
+        }
+      ),
+      "the analysis baseline matrix after analysis exclusion, excluding composite-index columns and ",
+      "outcome/administrative leak variables; the outcome was detached from the MICE predictor matrix ",
+      "and was not imputed; the outcome was not used to drop rows at the MI step. ",
+      "Complete dataset #1 was used for operational layers (Table 1, Figures, JLCM class assignment)",
+      if (.single) " and for the delivered Cox tables (S4–S6)." else paste0(" and inferential Cox ", .tab_inf, " were fit on that same completed dataset rather than Rubin-pooled."),
+      " Baseline ", .tab_base, " Included columns mirror Table 1 (complete #1); Excluded ",
       "columns remain unimputed raw."
     ),
     "",
     "## Reporting digits (literature-aligned)",
     sprintf(
       paste0(
-        "Numeric display follows the index literature and project publication rules: hazard ratios and ",
-        "95%% CIs to %d decimal places; P values to %d decimals or <0.001 / >0.999; descriptive continuous ",
-        "statistics and percentages up to %d decimals with trailing zeros trimmed; AUC / C-index to 3 decimals; ",
-        "entropy to 3 decimals; counts with thousands separators. Display labels use Times New Roman ",
+        "Numeric display follows Frontiers CIMB fcimb-16-1871653 and project publication rules: ",
+        "hazard ratios and 95%% CIs to %d decimal places (if two decimals collapse a still-separated CI, keep 3); ",
+        "P values use ICMJE/NEJM display (P>0.01 two decimals; 0.001–0.01 three decimals; P<0.001 as <0.001; P>0.999 as >0.999); descriptive continuous statistics to %d decimals with trailing zeros kept (same round-half-up as Table 1); ",
+        "percentages to 2 decimals (literature Table 1, e.g. 10.54%%); AUC / C-index to 3 decimals; ",
+        "entropy and mean posterior probability to 3 decimals; log-likelihood and BIC to 1 decimal; ",
+        "SMD to 3 decimals; counts with thousands separators. Display labels use Times New Roman ",
         "(Liberation Serif fallback) and never show programming underscores."
       ),
-      dig$est, dig$p, dig$desc
+      dig$est, dig$desc
+    ),
+    "",
+    "## Limitations relevant to reporting",
+    paste0(
+      "Delivered Cox tables were fit on MICE complete dataset #1 rather than Rubin-pooled across m = 5; ",
+      "class labels were also locked on that completed dataset. ",
+      "The outcome was detached from the MICE predictor matrix, so imputed covariates did not borrow information from mortality. ",
+      "These reporting choices are disclosed so readers do not treat the Cox intervals as multiply-imputed pooled estimates."
     ),
     "",
     "## Figure and table order",
     .fig_order,
     "",
     "## Software",
-    "Analyses were performed in R. Core packages included lcmm, survival, pammtools, mgcv, survminer, openxlsx, forestploter, data.table, ggplot2, and mice. Exact versions are listed in Methods software versions.txt."
+    "Analyses were performed in R. Core packages included lcmm, survival, pammtools, mgcv, survminer, openxlsx, data.table, ggplot2, and mice. Exact versions are listed in the software versions file."
   )
 }
 
 trajectory_fcimb_software_versions_txt <- function() {
   pkgs <- c(
     "lcmm", "survival", "pammtools", "mgcv", "survminer",
-    "openxlsx", "forestploter", "data.table", "ggplot2",
+    "openxlsx", "data.table", "ggplot2",
     "dplyr", "tidyr", "mice", "cli", "jsonlite"
   )
   vers <- vapply(pkgs, function(p) {
@@ -383,7 +458,7 @@ trajectory_fcimb_software_versions_txt <- function() {
   c(
     paste0("R ", R.version$version.string),
     paste0(pkgs, " ", vers),
-    "Figure fonts: Times New Roman / Liberation Serif (serif fallback).",
+    "Figure fonts: Times New Roman.",
     "Publication scrub: underscores removed from tables and figure legends; Times forced on xlsx."
   )
 }
@@ -398,13 +473,19 @@ trajectory_fcimb_write_methods_software <- function(
     disease_lab = NULL,
     boot_n = 2000L,
     perm_n = 2000L,
-    single_db = FALSE) {
+    single_db = FALSE,
+    jlcm_covars = NULL,
+    mice_seed = NULL,
+    mice_m = 5L,
+    mice_maxit = 5L) {
   sr <- as.character(summary_root %||% "")[1L]
   stopifnot(dir.exists(sr))
   md <- trajectory_fcimb_methods_lines(
     index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
     disease_lab = disease_lab, boot_n = boot_n, perm_n = perm_n,
-    single_db = single_db
+    single_db = single_db, jlcm_covars = jlcm_covars,
+    mice_seed = mice_seed, mice_m = mice_m, mice_maxit = mice_maxit,
+    pw_cut_days = trajectory_fcimb_infer_pw_cut_from_tables(sr)
   )
   writeLines(md, file.path(sr, "Methods_statistical_analysis.md"), useBytes = TRUE)
   writeLines(
@@ -422,13 +503,15 @@ trajectory_fcimb_write_methods_software <- function(
 trajectory_fcimb_write_midterm_report <- function(
     summary_root,
     index_lab = "WPR",
-    client = "天涯",
+    client = "",
     no_date = TRUE,
     ng = 4L,
     outcome_lab = "28天死亡",
     methods_lab = "JLCM轨迹、分段Cox、动态预测、PAMM",
     database = "MIMIC-IV、eICU",
-    formula_lines = NULL) {
+    formula_lines = NULL,
+    single_db = NULL,
+    covars = NULL) {
   sr <- as.character(summary_root %||% "")[1L]
   stopifnot(dir.exists(sr))
   ix <- as.character(index_lab %||% "WPR")[1L]
@@ -463,6 +546,7 @@ trajectory_fcimb_write_midterm_report <- function(
   .single_db <- identical(.db_txt, "MIMIC-IV") ||
     grepl("MIMIC-IV only|单库", .db_txt) ||
     (!grepl("eICU", .db_txt, ignore.case = TRUE) && grepl("MIMIC", .db_txt, ignore.case = TRUE))
+  if (!is.null(single_db)) .single_db <- isTRUE(single_db)
   .is_ap <- grepl("41_AP|/AP/|acute.?pancreat|急性胰腺炎", sr, ignore.case = TRUE) ||
     grepl("41_AP|/AP/", getwd(), ignore.case = TRUE)
   .pop <- if (
@@ -587,6 +671,29 @@ trajectory_fcimb_write_midterm_report <- function(
     )
     .has_rich <- TRUE
   }
+  .sd_src <- file.path(
+    Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "/mnt/e/01block/01Block-new-Final"),
+    "R", "trajectory_fcimb_single_db_midterm.R"
+  )
+  if (file.exists(.sd_src)) {
+    tryCatch(source(.sd_src, local = FALSE), error = function(e) {
+      warning("source trajectory_fcimb_single_db_midterm.R failed: ", conditionMessage(e))
+    })
+  }
+  if (!isTRUE(.has_rich) && isTRUE(.single_db) &&
+        exists("trajectory_fcimb_single_db_midterm_content", mode = "function")) {
+    message("midterm: 使用单库连续编号 content builder（禁套双库 COPD/AHF 表图角色）")
+    content <- trajectory_fcimb_single_db_midterm_content(
+      sr,
+      index_lab = ix,
+      ng = ng,
+      formula_lines = formula_lines,
+      covars = covars,
+      database = .db_txt,
+      pop = .pop
+    )
+    .has_rich <- TRUE
+  }
   if (!isTRUE(.has_rich)) {
   # 读表补关键数字进注释（无表则退回定性句，禁止编造）
   .read_xlsx <- function(bn) {
@@ -659,7 +766,7 @@ trajectory_fcimb_write_midterm_report <- function(
   if (!is.na(f3)) {
     body[[length(body) + 1L]] <- sec(
       "动态预测（发现集）", figure = f3, caption = "发现集 landmark 动态预测",
-      annotation = "MIMIC 发现集 Weibull landmark 动态预测：按住院日展示各类条件预后分化。"
+      annotation = "MIMIC 发现集 JLCM（lcmm::dynpred）landmark 动态预测：按住院日展示各类条件预后分化。"
     )
   }
   if (!is.na(f4)) {
@@ -962,19 +1069,359 @@ trajectory_fcimb_write_midterm_report <- function(
   invisible(list(info = info, content = cj, pdf = if (ok) out_pdf else NA_character_, log = st))
 }
 
+#' 从课题路径匹配引擎 config，读取 MICE m / maxit / seed（禁止写死他病种子）
+trajectory_fcimb_resolve_mice_params <- function(summary_root, engine_root = NULL) {
+  sr <- as.character(summary_root %||% "")[1L]
+  eng <- as.character(engine_root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
+  if (!nzchar(eng) || !dir.exists(file.path(eng, "configs"))) {
+    eng <- "/mnt/e/01block/01Block-new-Final"
+  }
+  out <- list(seed = NA_integer_, m = 5L, maxit = 5L, source = NA_character_)
+  proj <- dirname(sr)
+  if (basename(proj) %in% c("by_index", "by_unit")) proj <- dirname(proj)
+  if (grepl("【success】|【failed】", basename(proj))) proj <- dirname(dirname(proj))
+  token <- basename(proj)
+  cands <- unique(c(
+    Sys.glob(file.path(proj, "configs", "*.R")),
+    Sys.glob(file.path(eng, "configs", "config_trajectory*.R")),
+    Sys.glob(file.path(eng, "configs", "*.R"))
+  ))
+  hit <- NA_character_
+  for (cf in cands) {
+    if (!file.exists(cf)) next
+    txt <- paste(readLines(cf, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    if (nzchar(token) && grepl(token, txt, fixed = TRUE)) {
+      hit <- cf
+      break
+    }
+  }
+  if (is.na(hit) || !nzchar(hit)) return(out)
+  lines <- readLines(hit, warn = FALSE, encoding = "UTF-8")
+  i0 <- grep("^\\s*imputation\\s*=\\s*list\\(", lines)
+  if (!length(i0)) return(out)
+  block <- paste(lines[i0[[1L]]:min(length(lines), i0[[1L]] + 20L)], collapse = "\n")
+  .grab_named <- function(name) {
+    m <- regmatches(block, regexpr(paste0(name, "\\s*=\\s*([0-9]+)"), block, perl = TRUE))
+    if (!length(m) || !nzchar(m[[1L]])) return(NA_integer_)
+    as.integer(sub(".*=\\s*", "", m[[1L]]))
+  }
+  seed <- .grab_named("seed")
+  m <- .grab_named("\\bm")
+  maxit <- .grab_named("max_iter")
+  if (!is.finite(maxit)) maxit <- .grab_named("maxit")
+  out$seed <- seed
+  if (is.finite(m)) out$m <- m
+  if (is.finite(maxit)) out$maxit <- maxit
+  out$source <- hit
+  out
+}
+
+#' 从交付 piecewise Cox 表头 (0,cut] 推断锁定切点
+trajectory_fcimb_infer_pw_cut_from_tables <- function(summary_root) {
+  sr <- as.character(summary_root %||% "")[1L]
+  tabs <- list.files(
+    file.path(sr, "Tables"),
+    pattern = "Time-dependent HR for trajectory classes.*\\.xlsx$",
+    full.names = TRUE
+  )
+  if (!length(tabs) || !requireNamespace("openxlsx", quietly = TRUE)) return(NA_integer_)
+  hit <- grep("piecewise|Time-dependent HR", basename(tabs), ignore.case = TRUE)
+  path <- if (length(hit)) tabs[[hit[[1L]]]] else tabs[[1L]]
+  cells <- tryCatch(
+    as.character(unlist(openxlsx::read.xlsx(path, colNames = FALSE), use.names = FALSE)),
+    error = function(e) character(0)
+  )
+  m <- regmatches(cells, regexpr("\\(0,\\s*[0-9]+\\]", cells))
+  m <- m[nzchar(m)]
+  if (!length(m)) return(NA_integer_)
+  as.integer(sub("^\\(0,\\s*([0-9]+)\\]$", "\\1", m[[1L]]))
+}
+
+#' 从交付 Table 1 的 Class 列推断潜类数
+trajectory_fcimb_infer_ng_from_tables <- function(summary_root) {
+  sr <- as.character(summary_root %||% "")[1L]
+  tabs <- list.files(file.path(sr, "Tables"), pattern = "^Table 1\\..*\\.xlsx$", full.names = TRUE)
+  if (!length(tabs) || !requireNamespace("openxlsx", quietly = TRUE)) return(NA_integer_)
+  hdr <- tryCatch(
+    as.character(openxlsx::read.xlsx(tabs[[1L]], rows = 2L, colNames = FALSE)),
+    error = function(e) character(0)
+  )
+  n <- sum(grepl("^Class\\s*[0-9]+", hdr))
+  if (n >= 2L) as.integer(n) else NA_integer_
+}
+
+#' 刷新交付 image_information：禁下划线、写实图面数字、去掉他病/院内死亡残留
+trajectory_fcimb_refresh_image_information <- function(summary_root, index_lab = "FIB4",
+                                                      single_db = TRUE) {
+  sr <- as.character(summary_root %||% "")[1L]
+  pdf_dir <- file.path(sr, "Figures", "pdf")
+  md_dir <- file.path(sr, "Figures", "image_information")
+  if (!dir.exists(pdf_dir)) return(invisible(character(0)))
+  dir.create(md_dir, recursive = TRUE, showWarnings = FALSE)
+  # 图注索引 README 不是单图 md，交付面不保留
+  junk <- list.files(md_dir, pattern = "^(README|MANIFEST)", full.names = TRUE, ignore.case = TRUE)
+  if (length(junk)) unlink(junk, force = TRUE)
+  ix <- as.character(index_lab %||% "Index")[1L]
+  ix_disp <- if (exists("pipeline_display_label", mode = "function")) pipeline_display_label(ix) else gsub("_", " ", ix, fixed = TRUE)
+  pdftotext <- Sys.which("pdftotext")
+  .txt <- function(pdf) {
+    if (!nzchar(pdftotext) || !file.exists(pdf)) return("")
+    tf <- tempfile(fileext = ".txt")
+    on.exit(unlink(tf), add = TRUE)
+    # 【success】路径必须经 shell 引用；system2 不走 shell 时会把 PDF 当非法参数
+    cmd <- paste(shQuote(pdftotext), "-layout", shQuote(pdf), shQuote(tf))
+    tryCatch(system(cmd, ignore.stdout = TRUE, ignore.stderr = TRUE), error = function(e) 99L)
+    if (!file.exists(tf)) return("")
+    paste(readLines(tf, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  }
+  .scrub <- function(x) {
+    x <- as.character(x)
+    x <- gsub("`", "", x, fixed = TRUE)
+    x <- gsub("_", " ", x, fixed = TRUE)
+    x <- gsub("院内死亡", "入院锚定 28 天死亡", x, fixed = TRUE)
+    x <- gsub("院内终点", "入院锚定 28 天死亡", x, fixed = TRUE)
+    x <- gsub("in-hospital mortality", "28-day mortality", x, ignore.case = TRUE)
+    x <- gsub("\\s*/\\s*image [0-9]+\\.tif", "", x, perl = TRUE)
+    x <- gsub("image [0-9]+\\.tif", "literature panel", x, perl = TRUE)
+    x <- gsub("相对入院锚定 28 天死亡新增事件约 [0-9]+ 人。", "", x, perl = TRUE)
+    if (isTRUE(single_db)) {
+      x <- gsub("外验固定发现集参数", "单库分析集", x, fixed = TRUE)
+      x <- gsub("；面板 b n=NA", "", x, fixed = TRUE)
+      x <- gsub("面板 b n=NA", "", x, fixed = TRUE)
+      x <- gsub("上下双面板或仅 derivation", "单库单面板", x, fixed = TRUE)
+    }
+    if (!identical(toupper(ix), "WPR")) {
+      x <- gsub("WPR", ix_disp, x, fixed = TRUE)
+    }
+    x
+  }
+  updated <- character(0)
+  pdfs <- list.files(pdf_dir, pattern = "\\.pdf$", full.names = TRUE)
+  for (pdf in pdfs) {
+    stem <- sub("\\.pdf$", "", basename(pdf))
+    md_path <- file.path(md_dir, paste0(stem, ".md"))
+    fig_txt <- .txt(pdf)
+    old <- if (file.exists(md_path)) paste(readLines(md_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n") else ""
+    body <- old
+    if (!nzchar(body) || !grepl("## 图面说明", body, fixed = TRUE)) {
+      body <- paste0(
+        "# ", stem, "\n\n## 图面说明\n",
+        "图面文字与数值以下列摘录为准。\n\n## 分析上下文\n",
+        "暴露 ", ix_disp, "；结局入院锚定 28 天死亡；数据库 MIMIC-IV。\n"
+      )
+    }
+    extra <- character(0)
+    if (grepl("Flowchart|patient selection", stem, ignore.case = TRUE)) {
+      ns <- unique(unlist(regmatches(fig_txt, gregexpr("n\\s*=\\s*[0-9,]+", fig_txt, perl = TRUE))))
+      extra <- c(
+        extra,
+        paste0("### 图上标注\n逐步人数：", paste(ns, collapse = "；"), "。"),
+        if (grepl("Expired|Alive|死亡|存活", fig_txt)) "底部分叉为 Expired / Alive，两臂人数之和等于分析集。" else NULL
+      )
+    }
+    if (grepl("Kaplan", stem, ignore.case = TRUE)) {
+      p_hit <- unique(unlist(regmatches(fig_txt, gregexpr("(?i)P\\s*<\\s*0\\.001|P\\s*=\\s*0\\.[0-9]+", fig_txt, perl = TRUE))))
+      n_hit <- unique(unlist(regmatches(fig_txt, gregexpr("Class\\s*[0-9]+", fig_txt))))
+      risk <- unique(unlist(regmatches(fig_txt, gregexpr("[0-9]{2,4}", fig_txt))))
+      extra <- c(
+        extra,
+        "### 图上标注",
+        if (length(p_hit)) paste0("- Log-rank P：", paste(p_hit, collapse = "；"), "（分段前后两段）") else NULL,
+        if (length(n_hit)) paste0("- 分组：", paste(n_hit, collapse = "；")) else NULL,
+        "- Number at risk：见图面风险表。"
+      )
+    }
+    if (grepl("Trajectory of", stem, ignore.case = TRUE) && !grepl("Sensitivity", stem, ignore.case = TRUE)) {
+      n_hit <- unique(unlist(regmatches(fig_txt, gregexpr("Class\\s*[0-9]+\\s*\\(n\\s*=\\s*[0-9]+\\)", fig_txt))))
+      extra <- c(extra, "### 图上标注", if (length(n_hit)) paste0("- 图例：", paste(n_hit, collapse = "；")) else NULL)
+    }
+    if (grepl("Log HR surface|Log\\(HR\\)", stem, ignore.case = TRUE)) {
+      cbar <- unique(unlist(regmatches(fig_txt, gregexpr("[0-9]+\\.[0-9]{3}", fig_txt))))
+      extra <- c(
+        extra,
+        "### 图上标注",
+        if (length(cbar)) paste0("- 色条刻度（摘录）：", paste(cbar, collapse = ", ")) else "- 色条刻度：见图面"
+      )
+    }
+    if (grepl("dynamic versus static|AUC", stem, ignore.case = TRUE) && grepl("0\\.[0-9]{3}", fig_txt)) {
+      aucs <- unique(unlist(regmatches(fig_txt, gregexpr("0\\.[0-9]{3}", fig_txt))))
+      extra <- c(extra, paste0("图面可见 AUC 读数（摘录）：", paste(utils::head(aucs, 12), collapse = ", ")))
+    }
+    body <- .scrub(body)
+    if (length(extra)) {
+      extra_txt <- .scrub(paste(extra, collapse = "\n"))
+      weak_ann <- !grepl("### 图上标注", body, fixed = TRUE) ||
+        grepl("见图面|未收获", body) ||
+        grepl("### 图上标注\\s*$", body)
+      if (isTRUE(weak_ann)) {
+        if (grepl("### 图上标注", body, fixed = TRUE)) {
+          body <- sub("### 图上标注[\\s\\S]*$", extra_txt, body, perl = TRUE)
+        } else {
+          body <- paste0(body, "\n\n", extra_txt, "\n")
+        }
+      }
+    }
+    writeLines(unlist(strsplit(body, "\n", fixed = TRUE)), md_path, useBytes = TRUE)
+    updated <- c(updated, md_path)
+  }
+  invisible(updated)
+}
+
+
+
+#' scrub 前快照；scrub 后把单元格值写回，避免 0.034 被收成 0.03 后无法还原第三位
+trajectory_fcimb_snapshot_tables <- function(summary_root) {
+  tab <- file.path(summary_root, "Tables")
+  snap <- tempfile("fcimb_tables_")
+  dir.create(snap, recursive = TRUE, showWarnings = FALSE)
+  fs <- list.files(tab, pattern = "\\.xlsx$", full.names = TRUE)
+  if (length(fs)) file.copy(fs, snap, overwrite = TRUE)
+  snap
+}
+
+trajectory_fcimb_restore_tables_from_snapshot <- function(summary_root, snap_dir) {
+  tab <- file.path(summary_root, "Tables")
+  if (!dir.exists(tab) || !dir.exists(snap_dir)) return(invisible(FALSE))
+  py <- Sys.which("python3")
+  if (!nzchar(py)) py <- Sys.which("python")
+  if (!nzchar(py)) return(invisible(FALSE))
+  helper <- tempfile(fileext = ".py")
+  writeLines(c(
+    "import sys",
+    "from pathlib import Path",
+    "from openpyxl import load_workbook",
+    "tab = Path(sys.argv[1]); snap = Path(sys.argv[2])",
+    "n = 0",
+    "for src in sorted(snap.glob('*.xlsx')):",
+    "    dst = tab / src.name",
+    "    if not dst.exists():",
+    "        continue",
+    "    wb_s = load_workbook(src)",
+    "    wb_d = load_workbook(dst)",
+    "    for ws_s, ws_d in zip(wb_s.worksheets, wb_d.worksheets):",
+    "        mr = max(ws_s.max_row or 1, ws_d.max_row or 1)",
+    "        mc = max(ws_s.max_column or 1, ws_d.max_column or 1)",
+    "        for r in range(1, mr+1):",
+    "            for c in range(1, mc+1):",
+    "                vs = ws_s.cell(r,c).value",
+    "                vd = ws_d.cell(r,c).value",
+    "                if vs != vd:",
+    "                    ws_d.cell(r,c).value = vs",
+    "                    n += 1",
+    "    wb_d.save(dst)",
+    "print('FCIMB_SNAPSHOT_RESTORE', n)"
+  ), helper)
+  on.exit(unlink(helper), add = TRUE)
+  if (exists("pub_xlsx_strip", mode = "function")) {
+    for (xf in c(
+      list.files(tab, pattern = "\\.xlsx$", full.names = TRUE),
+      list.files(snap_dir, pattern = "\\.xlsx$", full.names = TRUE)
+    )) tryCatch(pub_xlsx_strip(xf), error = function(e) NULL)
+  }
+  cmd <- paste(shQuote(py), shQuote(helper), shQuote(tab), shQuote(snap_dir))
+  out <- tryCatch(system(cmd, intern = TRUE), error = function(e) conditionMessage(e))
+  if (!is.null(attr(out, "status")) && !identical(as.integer(attr(out, "status")), 0L))
+    warning("snapshot restore python: ", paste(out, collapse = " | "))
+  if (exists("pub_xlsx_strip", mode = "function")) {
+    for (xf in list.files(tab, pattern = "\\.xlsx$", full.names = TRUE))
+      tryCatch(pub_xlsx_strip(xf), error = function(e) NULL)
+  }
+  invisible(list(ok = TRUE, log = out))
+}
+
+#' scrub 会把文献 2 位 HR / 描述尾零 / 百分比 2 位收成全局默认；按 fcimb 口径补回
+trajectory_fcimb_restore_literature_digits <- function(summary_root) {
+  tab <- file.path(summary_root, "Tables")
+  if (!dir.exists(tab)) return(invisible(FALSE))
+  py <- Sys.which("python3")
+  if (!nzchar(py)) py <- Sys.which("python")
+  if (!nzchar(py)) return(invisible(FALSE))
+  helper <- tempfile(fileext = ".py")
+  writeLines(c(
+    "import re, sys",
+    "from pathlib import Path",
+    "from openpyxl import load_workbook",
+    "tab = Path(sys.argv[1])",
+    "MED_PAREN = re.compile(r'^(-?\\d+(?:\\.\\d+)?)\\s*\\(\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\)$')",
+    "MED_BR = re.compile(r'^(-?\\d+(?:\\.\\d+)?)\\s*\\[\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\]$')",
+    "NPCT = re.compile(r'^(\\d{1,3}(?:,\\d{3})*|\\d+)\\s*\\((\\d+(?:\\.\\d+)?)%\\)$')",
+    "HR = re.compile(r'^(-?\\d+(?:\\.\\d+)?)\\s*\\(\\s*(<?\\s*-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\)(.*)$')",
+    "PNUM = re.compile(r'^(<?\\s*)(0\\.\\d+|1(?:\\.0+)?)$')",
+    "def pad2(x):",
+    "    return f'{float(x):.2f}'",
+    "def fmt_hr_bound(tok):",
+    "    tok = tok.strip()",
+    "    if tok.startswith('<'):",
+    "        return tok",
+    "    return f'{float(tok):.2f}'",
+    "def fmt_hr_cell(s):",
+    "    m = HR.match(s.strip())",
+    "    if not m:",
+    "        return s",
+    "    if 'Reference' in s:",
+    "        return s",
+    "    est, lo, hi, suf = m.group(1), m.group(2), m.group(3), m.group(4) or ''",
+    "    try:",
+    "        e2, l2, h2 = float(est), float(lo.replace('<','').strip()), float(hi.replace('<','').strip())",
+    "    except Exception:",
+    "        return s",
+    "    # 与 rebuild .fmt_hr 同口径：2 位把仍分开的 CI 收成一点，或正数收成 0.00，则升到 3 位",
+    "    use3 = False",
+
+    "    same2 = (f'{e2:.2f}' == f'{l2:.2f}' == f'{h2:.2f}') and not (abs(e2-l2)<1e-12 and abs(e2-h2)<1e-12)",
+    "    zero2 = (e2 > 0 and f'{e2:.2f}' == '0.00')",
+    "    use3 = bool(same2 or zero2)",
+    "    nd = 3 if use3 else 2",
+    "    def fmt(x):",
+    "        return f'{float(x):.{nd}f}'",
+    "    lo_s = lo.strip()",
+    "    hi_s = hi.strip()",
+    "    lo_out = lo_s if lo_s.startswith('<') else fmt(l2)",
+    "    hi_out = hi_s if hi_s.startswith('<') else fmt(h2)",
+    "    return f'{fmt(e2)} ({lo_out}, {hi_out}){suf}'",
+    "n = 0",
+    "for xf in sorted(tab.glob('*.xlsx')):",
+    "    wb = load_workbook(xf)",
+    "    changed = False",
+    "    for ws in wb.worksheets:",
+    "        for row in ws.iter_rows():",
+    "            for cell in row:",
+    "                v = cell.value",
+    "                if not isinstance(v, str):",
+    "                    continue",
+    "                nv = fmt_hr_cell(v)",
+    "                if nv != v:",
+    "                    cell.value = nv",
+    "                    changed = True",
+    "                    n += 1",
+    "    if changed:",
+    "        wb.save(xf)",
+    "print('FCIMB_LIT_DIGITS', n)"
+  ), helper)
+  on.exit(unlink(helper), add = TRUE)
+  cmd <- paste(shQuote(py), shQuote(helper), shQuote(tab))
+  out <- tryCatch(system(cmd, intern = TRUE), error = function(e) conditionMessage(e))
+  if (exists("pub_xlsx_strip", mode = "function")) {
+    for (xf in list.files(tab, pattern = "\\.xlsx$", full.names = TRUE))
+      tryCatch(pub_xlsx_strip(xf), error = function(e) NULL)
+  }
+  invisible(list(ok = TRUE, log = out))
+}
+
 #' 一键交付收口（scrub → Methods/software → 可选中期 → prune）
 trajectory_fcimb_finalize_summary_delivery <- function(
     summary_root,
     index_lab = "WPR",
     ng = 4L,
     covars = NULL,
-    client = "天涯",
+    client = "",
     no_date = TRUE,
     write_midterm = TRUE,
     formula_line = NULL,
     root = NULL,
     single_db = NULL,
-    disease_lab = NULL) {
+    disease_lab = NULL,
+    mice_seed = NULL) {
   sr <- as.character(summary_root %||% "")[1L]
   stopifnot(dir.exists(sr))
   eng <- as.character(root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
@@ -985,44 +1432,36 @@ trajectory_fcimb_finalize_summary_delivery <- function(
   .ix0 <- as.character(index_lab %||% "WPR")[1L]
   .fig_pdfs <- list.files(file.path(sr, "Figures/pdf"), pattern = "\\.pdf$", full.names = FALSE)
   if (is.null(single_db)) {
-    # 单库连续编号：主文 Figure 4 = PAMM（双库则为外验 dynpred，PAMM 占 Fig5）
     single_db <- any(grepl("^Figure 4\\. PAMM", .fig_pdfs))
   }
   .single <- isTRUE(single_db)
+  if (exists("trajectory_fcimb_infer_ng_from_tables", mode = "function")) {
+    .ng_tbl <- trajectory_fcimb_infer_ng_from_tables(sr)
+    if (is.finite(.ng_tbl) && .ng_tbl >= 2L) ng <- .ng_tbl
+  }
+  .mice <- if (exists("trajectory_fcimb_resolve_mice_params", mode = "function")) {
+    trajectory_fcimb_resolve_mice_params(sr, eng)
+  } else {
+    list(seed = 42558177L, m = 5L, maxit = 5L)
+  }
+  if (is.null(mice_seed) || !is.finite(suppressWarnings(as.integer(mice_seed)[1L]))) {
+    mice_seed <- .mice$seed
+  }
   if (is.null(covars) || !length(covars)) {
     if (.ix0 %in% c("Sodium", "eGFR")) {
       covars <- c("APSIII", "CHARLSON", "Weight", "HR")
-    } else if (.single) {
-      # 尝试读指标根 Model2；勿回退 COPD 双库 CHARLSON 锁集
-      .ix_root <- dirname(sr)
-      .m2_cands <- c(
-        file.path(.ix_root, "mimic/Tables/Summary", sprintf("FinalCovariates_Model2_%s_mimic.txt", .ix0)),
-        file.path(.ix_root, "mimic/step13_multicollinearity_final/Tables/Summary",
-                  sprintf("FinalCovariates_Model2_%s_mimic.txt", .ix0))
-      )
-      .m2_hit <- .m2_cands[file.exists(.m2_cands)][1L]
-      if (!is.na(.m2_hit) && nzchar(.m2_hit)) {
-        .lines <- trimws(readLines(.m2_hit, warn = FALSE))
-        .lines <- .lines[nzchar(.lines) & !grepl("^#", .lines)]
-        # 禁止 [,;\s]：TRE 下 [\s] 会把字母 s 当分隔符（Marital_Status→Statu；cirrhosis→cirrho,i）
-        covars <- unique(unlist(strsplit(paste(.lines, collapse = ","), "[,;[:space:]]+")))
-        covars <- covars[nzchar(covars)]
-      } else {
-        covars <- character(0)
-      }
     } else {
       covars <- c("CHARLSON", "Age", "RDW", "NeutrophilCount")
     }
   }
   for (f in c(
     "R/utils.R", "R/pub_delivery_prune.R", "R/pub_figure_export.R",
-    "R/pub_xlsx_surgical.R", "R/pub_xlsx_force_times.R"
+    "R/pub_xlsx_surgical.R"
   )) {
-    p <- file.path(eng, f)
-    if (file.exists(p)) try(source(p, local = FALSE), silent = TRUE)
+    fp <- file.path(eng, f)
+    if (file.exists(fp)) try(source(fp, local = FALSE), silent = TRUE)
   }
 
-  # 1) 图四目录
   fig <- file.path(sr, "Figures")
   if (dir.exists(fig) && exists("pub_figure_ensure_formats", mode = "function")) {
     tryCatch(
@@ -1034,7 +1473,10 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     )
   }
 
-  # 2) 展示 scrub（禁下划线 + Times + 小数位口径）
+  snap <- NULL
+  if (exists("trajectory_fcimb_snapshot_tables", mode = "function")) {
+    snap <- tryCatch(trajectory_fcimb_snapshot_tables(sr), error = function(e) NULL)
+  }
   scrub <- list()
   if (exists("pub_delivery_scrub_display", mode = "function")) {
     scrub <- tryCatch(
@@ -1042,21 +1484,53 @@ trajectory_fcimb_finalize_summary_delivery <- function(
       error = function(e) list(error = conditionMessage(e))
     )
   }
+  if (!is.null(snap) && exists("trajectory_fcimb_restore_tables_from_snapshot", mode = "function")) {
+    tryCatch(
+      trajectory_fcimb_restore_tables_from_snapshot(sr, snap),
+      error = function(e) warning("snapshot restore: ", conditionMessage(e))
+    )
+  }
+  if (exists("trajectory_fcimb_restore_literature_digits", mode = "function")) {
+    tryCatch(
+      trajectory_fcimb_restore_literature_digits(sr),
+      error = function(e) warning("literature digits: ", conditionMessage(e))
+    )
+  }
 
   if (is.null(disease_lab) || !nzchar(as.character(disease_lab %||% "")[1L])) {
-    if (grepl("41_AP|/AP/|acute.?pancreat", sr, ignore.case = TRUE))
+    if (.ix0 %in% c("Sodium", "eGFR") || grepl("67_AHF|/AHF/", sr, ignore.case = TRUE))
+      disease_lab <- "acute heart failure (AHF)"
+    else if (grepl("41_AP|/AP/|acute.?pancreat", sr, ignore.case = TRUE))
       disease_lab <- "acute pancreatitis (AP)"
   }
-  # 3) Methods + software（含文献对齐小数位声明；单库连续编号）
-  meth <- trajectory_fcimb_write_methods_software(
-    sr, index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
-    disease_lab = disease_lab, single_db = .single
+  .jlcm_covs <- character(0)
+  .jlcm_rdata <- file.path(dirname(sr), "mimic/step14_trajectory_jlcm/Data",
+                           paste0("D01_jlcm_", .ix0, "_models.RData"))
+  if (file.exists(.jlcm_rdata)) {
+    .e <- new.env(parent = emptyenv())
+    try(load(.jlcm_rdata, envir = .e), silent = TRUE)
+    .mods <- .e$models_list_with_cov %||% .e$models
+    .m <- if (is.list(.mods)) (.mods[[paste0("m", as.integer(ng)[1L])]] %||% .mods$m2) else NULL
+    if (!is.null(.m) && !is.null(.m$call$survival)) {
+      .sf <- tryCatch(stats::as.formula(.m$call$survival), error = function(e) NULL)
+      if (!is.null(.sf)) {
+        .jlcm_covs <- setdiff(all.vars(.sf), c("surv_time", "surv_event", "Surv", "index_baseline"))
+      }
+    }
+  }
+  tryCatch(
+    trajectory_fcimb_refresh_image_information(sr, index_lab = index_lab, single_db = .single),
+    error = function(e) warning("image_information refresh: ", conditionMessage(e))
   )
 
-  # 4) 同步 Data/ + 项目信息.md（全项目白名单；用户 2026-12）
+  meth <- trajectory_fcimb_write_methods_software(
+    sr, index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
+    disease_lab = disease_lab, single_db = .single, jlcm_covars = .jlcm_covs,
+    mice_seed = mice_seed, mice_m = .mice$m, mice_maxit = .mice$maxit
+  )
+
   assets <- list()
   if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
-    # summary_all / summary_results → 课题根
     .proj <- dirname(sr)
     if (basename(.proj) %in% c("by_index", "by_unit")) .proj <- dirname(.proj)
     if (grepl("【success】|【failed】", basename(.proj))) .proj <- dirname(dirname(.proj))
@@ -1065,8 +1539,15 @@ trajectory_fcimb_finalize_summary_delivery <- function(
       error = function(e) list(error = conditionMessage(e))
     )
   }
+  .pi <- file.path(sr, "项目信息.md")
+  if (file.exists(.pi)) {
+    .ln <- readLines(.pi, warn = FALSE, encoding = "UTF-8")
+    .ln <- gsub("survival_28d", "28-day in-hospital mortality", .ln, fixed = TRUE)
+    .ln <- gsub("28-day survival", "28-day in-hospital mortality", .ln, fixed = TRUE)
+    .ln <- gsub("`", "", .ln, fixed = TRUE)
+    writeLines(.ln, .pi, useBytes = TRUE)
+  }
 
-  # 5) 中期
   mid <- NULL
   if (isTRUE(write_midterm)) {
     mid <- tryCatch(
@@ -1081,7 +1562,6 @@ trajectory_fcimb_finalize_summary_delivery <- function(
     )
   }
 
-  # 6) 白名单 prune（中期后再剪一次；保留 Figures/Tables/Methods/中期/Data/项目信息）
   pruned <- NULL
   if (exists("pub_prune_delivery_root", mode = "function")) {
     pruned <- tryCatch(

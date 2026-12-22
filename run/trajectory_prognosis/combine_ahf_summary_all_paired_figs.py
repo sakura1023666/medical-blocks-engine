@@ -32,6 +32,34 @@ def _p(name: str) -> Path:
     return FIG / name
 
 
+
+def scale_pdf_to_max_edge(path: Path, max_edge: float = 11.0) -> None:
+    try:
+        import fitz
+    except ImportError:
+        import pymupdf as fitz  # type: ignore
+    doc = fitz.open(path)
+    page = doc[0]
+    w_in = page.rect.width / 72.0
+    h_in = page.rect.height / 72.0
+    edge = max(w_in, h_in)
+    if edge <= max_edge + 1e-6:
+        doc.close()
+        return
+    scale = max_edge / edge
+    new_w = page.rect.width * scale
+    new_h = page.rect.height * scale
+    out = fitz.open()
+    npage = out.new_page(width=new_w, height=new_h)
+    npage.show_pdf_page(npage.rect, doc, 0)
+    tmp = path.with_suffix(".scaled.pdf")
+    out.save(tmp)
+    out.close()
+    doc.close()
+    tmp.replace(path)
+    print(f"  scaled {path.name}: {w_in:.2f}x{h_in:.2f}in → {new_w/72:.2f}x{new_h/72:.2f}in")
+
+
 def combine_pair(
     a: str,
     b: str,
@@ -50,7 +78,7 @@ def combine_pair(
         str(dest),
         (label_a, label_b),
         stack=not side,
-        label_band=26.0,
+        label_band=48.0,
         as_images=False,
         auto_raster_if_black=True,
     )
@@ -84,21 +112,159 @@ def combine_pair(
     return dest
 
 
-def write_md(stem: str, face: str, ctx: str) -> None:
+def _pdf_text(path: Path) -> str:
+    try:
+        out = subprocess.check_output(
+            ["pdftotext", "-layout", str(path), "-"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        return ""
+    return out
+
+
+def _outcome_ctx(dest_name: str) -> str:
+    if dest_name.startswith("Figure S3.") or dest_name.startswith("Figure S4.") or dest_name.startswith("Figure S5."):
+        outcome = "完整随访 28 天死亡（含出院后 28 天内死亡；敏感性）"
+    else:
+        outcome = "入院锚定 28 天院内死亡"
+    ctx = (
+        "- 暴露：Sodium 与 eGFR 分指标 JLCM 轨迹类。\n"
+        f"- 结局：{outcome}。\n"
+        "- 数据库：MIMIC-IV 发现集 / eICU-CRD 外验（按面板）。"
+    )
+    if "Kaplan Meier" in dest_name:
+        ctx += (
+            "\n- 图面红字为 piecewise 分段日（Sodium 与 eGFR 各自最优 cut）；"
+            "左段为入科后至分段日，右段为分段日仍在险者的条件生存。"
+            "\n- 面板 a 为 MIMIC-IV 发现集，面板 b 为 eICU-CRD 外验。"
+        )
+    return ctx
+
+
+def write_md(stem: str, face: str, ctx: str, pdf: Path | None = None) -> None:
+    extra = ""
+    if pdf is not None and pdf.exists():
+        txt = _pdf_text(pdf).strip()
+        if txt:
+            # 只收录图面可见行，避免空话；过长则截前 40 行
+            lines = [ln.rstrip() for ln in txt.splitlines() if ln.strip()]
+            extra = "\n\n图上标注（pdftotext）：\n" + "\n".join(f"- {ln.strip()}" for ln in lines[:40])
     (MD / f"{stem}.md").write_text(
-        f"# {stem}\n\n## 图面说明\n\n{face}\n\n## 分析上下文\n\n{ctx}\n",
+        f"# {stem}\n\n## 图面说明\n\n{face}{extra}\n\n## 分析上下文\n\n{ctx}\n",
         encoding="utf-8",
     )
 
 
+def restore_pair_sources() -> None:
+    """从 by_index 成功目录回补拼图源面板（交付根在上次拼图后会删掉单指标底稿）。"""
+    proj = SR.parent
+    sod = proj / "by_index" / "【success】Sodium" / "summary_results" / "Figures" / "pdf"
+    egfr = proj / "by_index" / "【success】eGFR" / "summary_results" / "Figures" / "pdf"
+    mapping = [
+        (sod, "Figure 1. Trajectory of Sodium latent classes.pdf",
+         "Figure 2. Trajectory of Sodium latent classes.pdf"),
+        (egfr, "Figure 1. Trajectory of eGFR latent classes.pdf",
+         "Figure 3. Trajectory of eGFR latent classes.pdf"),
+        (sod, "Figure 2. Kaplan Meier survival by trajectory class.pdf",
+         "Figure 4. Kaplan Meier survival by Sodium trajectory class.pdf"),
+        (egfr, "Figure 2. Kaplan Meier survival by trajectory class.pdf",
+         "Figure 5. Kaplan Meier survival by eGFR trajectory class.pdf"),
+        (sod, "Figure 3. Dynamic prediction of Sodium trajectory.pdf",
+         "Figure 6. Dynamic prediction of Sodium trajectory (derivation).pdf"),
+        (sod, "Figure 4. Dynamic prediction of Sodium trajectory.pdf",
+         "Figure 7. Dynamic prediction of Sodium trajectory (validation).pdf"),
+        (egfr, "Figure 3. Dynamic prediction of eGFR trajectory.pdf",
+         "Figure 8. Dynamic prediction of eGFR trajectory (derivation).pdf"),
+        (egfr, "Figure 4. Dynamic prediction of eGFR trajectory.pdf",
+         "Figure 9. Dynamic prediction of eGFR trajectory (validation).pdf"),
+        (sod, "Figure 5. PAMM time-varying association.pdf",
+         "Figure 10. PAMM time-varying association for Sodium.pdf"),
+        (egfr, "Figure 5. PAMM time-varying association.pdf",
+         "Figure 11. PAMM time-varying association for eGFR.pdf"),
+        (sod, "Figure S2. Dynamic versus static prediction discrimination.pdf",
+         "Figure S1. Dynamic versus static prediction discrimination Sodium.pdf"),
+        (sod, "Figure S3. PAMM time-varying Log HR surface.pdf",
+         "Figure S3. PAMM time-varying Log HR surface Sodium.pdf"),
+        (egfr, "Figure S3. PAMM time-varying Log HR surface.pdf",
+         "Figure S4. PAMM time-varying Log HR surface eGFR.pdf"),
+        (sod, "Figure S4. Sensitivity trajectory 28d complete follow-up.pdf",
+         "Figure S5. Sensitivity trajectory 28d complete follow-up Sodium.pdf"),
+        (egfr, "Figure S4. Sensitivity trajectory 28d complete follow-up.pdf",
+         "Figure S8. Sensitivity trajectory 28d complete follow-up eGFR.pdf"),
+        (sod, "Figure S5. Sensitivity dynamic prediction by landmark.pdf",
+         "Figure S6. Sensitivity dynamic prediction by landmark Sodium.pdf"),
+        (egfr, "Figure S5. Sensitivity dynamic prediction by landmark.pdf",
+         "Figure S9. Sensitivity dynamic prediction by landmark eGFR.pdf"),
+        (sod, "Figure S6. Sensitivity PAMM time-varying association.pdf",
+         "Figure S7. Sensitivity PAMM time-varying association Sodium.pdf"),
+        (egfr, "Figure S6. Sensitivity PAMM time-varying association.pdf",
+         "Figure S10. Sensitivity PAMM time-varying association eGFR.pdf"),
+        (sod, "Figure S1. Flowchart of patient selection.pdf",
+         "Figure 1. Flowchart of patient selection.pdf"),
+    ]
+    FIG.mkdir(parents=True, exist_ok=True)
+    for src_dir, src_name, dst_name in mapping:
+        src = src_dir / src_name
+        dst = FIG / dst_name
+        if src.exists():
+            shutil.copy2(src, dst)
+            print(f"restore {dst_name}")
+        elif not dst.exists():
+            print(f"MISSING source {src}")
+    # eGFR S2 derivation crop if missing
+    s2 = FIG / "Figure S2. Dynamic versus static prediction discrimination eGFR derivation.pdf"
+    src_s2 = egfr / "Figure S2. Dynamic versus static prediction discrimination.pdf"
+    if src_s2.exists():
+        try:
+            import fitz
+        except ImportError:
+            import pymupdf as fitz  # type: ignore
+        doc = fitz.open(src_s2)
+        page = doc[0]
+        r = page.rect
+        # panel b 标题约在 y=329；先涂掉验证面板再裁切，避免裁切后仍留下页外 texttrace
+        b_top = None
+        for blk in page.get_text("dict")["blocks"]:
+            if blk.get("type") != 0:
+                continue
+            for ln in blk.get("lines", []):
+                txt = "".join(sp.get("text", "") for sp in ln.get("spans", [])).strip()
+                if txt == "b":
+                    b_top = ln["bbox"][1]
+                    break
+            if b_top is not None:
+                break
+        cut = (b_top - 6.0) if b_top else (r.y0 + r.height * 0.48)
+        page.add_redact_annot(fitz.Rect(r.x0 - 2, cut, r.x1 + 2, r.y1 + 2), fill=(1, 1, 1))
+        page.apply_redactions()
+        clip = fitz.Rect(r.x0, r.y0, r.x1, cut)
+        new = fitz.open()
+        npage = new.new_page(width=r.width, height=clip.height)
+        npage.show_pdf_page(npage.rect, doc, 0, clip=clip)
+        new.save(s2, garbage=4, deflate=True)
+        new.close()
+        doc.close()
+        print("restore eGFR S2 derivation crop")
+
+
 def main() -> int:
-    # backup current pdfs once
+    # 先备份当前交付图，再回补单指标底稿（回补会覆盖 Fig1 等同名文件）
     bak = SR / "_internal" / "_figs_before_pair_combine"
-    if not bak.exists():
-        bak.mkdir(parents=True, exist_ok=True)
-        for p in FIG.glob("*.pdf"):
-            shutil.copy2(p, bak / p.name)
-        print(f"backup → {bak}")
+    if bak.exists():
+        shutil.rmtree(bak)
+    bak.mkdir(parents=True, exist_ok=True)
+    bak_md = SR / "_internal" / "_md_before_pair_combine"
+    if bak_md.exists():
+        shutil.rmtree(bak_md)
+    bak_md.mkdir(parents=True, exist_ok=True)
+    for p in FIG.glob("*.pdf"):
+        shutil.copy2(p, bak / p.name)
+    for p in MD.glob("*.md"):
+        shutil.copy2(p, bak_md / p.name)
+    print(f"backup → {bak}")
+    restore_pair_sources()
 
     pairs = [
         # dest_name, a, b, label_a, label_b, md_face
@@ -108,7 +274,7 @@ def main() -> int:
             "Figure 3. Trajectory of eGFR latent classes.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：A Sodium、B eGFR 潜类别轨迹（各含发现/外验子面板，若源图已有）。",
+            "各含发现集与外验子面板。",
         ),
         (
             "Figure 3. Kaplan Meier survival by Sodium and eGFR trajectory class.pdf",
@@ -116,7 +282,7 @@ def main() -> int:
             "Figure 5. Kaplan Meier survival by eGFR trajectory class.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：A Sodium、B eGFR 轨迹类别 Kaplan–Meier。",
+            "A Sodium、B eGFR 轨迹类别 Kaplan–Meier。",
         ),
         (
             "Figure 4. Dynamic prediction of Sodium and eGFR trajectory (derivation).pdf",
@@ -124,7 +290,7 @@ def main() -> int:
             "Figure 8. Dynamic prediction of eGFR trajectory (derivation).pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：发现集动态预测，A Sodium、B eGFR。",
+            "发现集动态预测，A Sodium、B eGFR。",
         ),
         (
             "Figure 5. Dynamic prediction of Sodium and eGFR trajectory (validation).pdf",
@@ -132,7 +298,7 @@ def main() -> int:
             "Figure 9. Dynamic prediction of eGFR trajectory (validation).pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：外验集动态预测，A Sodium、B eGFR。",
+            "外验集动态预测，A Sodium、B eGFR。",
         ),
         (
             "Figure 6. PAMM time-varying association for Sodium and eGFR.pdf",
@@ -140,7 +306,7 @@ def main() -> int:
             "Figure 11. PAMM time-varying association for eGFR.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：PAMM 时变关联，A Sodium、B eGFR。",
+            "PAMM 时变关联，A Sodium、B eGFR。",
         ),
         (
             "Figure S1. Dynamic versus static prediction discrimination Sodium and eGFR.pdf",
@@ -148,7 +314,7 @@ def main() -> int:
             "Figure S2. Dynamic versus static prediction discrimination eGFR derivation.pdf",
             "A  Sodium",
             "B  eGFR (derivation)",
-            "左右拼图：动态 vs 静态判别。B 为 eGFR 发现集（外验 landmark 不可估故未拼外验）。",
+            "动态 vs 静态判别。点上方数字为配对置换 P，不是 AUC。B 为 eGFR 发现集（外验 landmark 不可估故未拼外验）。",
         ),
         (
             "Figure S2. PAMM time-varying Log HR surface Sodium and eGFR.pdf",
@@ -156,7 +322,7 @@ def main() -> int:
             "Figure S4. PAMM time-varying Log HR surface eGFR.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：PAMM 时变 log-HR 曲面，A Sodium、B eGFR。",
+            "PAMM 时变 log-HR 曲面，A Sodium、B eGFR。",
         ),
         (
             "Figure S3. Sensitivity trajectory 28d complete follow-up Sodium and eGFR.pdf",
@@ -164,7 +330,7 @@ def main() -> int:
             "Figure S8. Sensitivity trajectory 28d complete follow-up eGFR.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：敏感性（完整随访 28 天全因死亡）轨迹，A Sodium、B eGFR。",
+            "敏感性完整随访 28 天全因死亡轨迹，A Sodium、B eGFR。敏感性分析重新拟合 JLCM，类别人数可与主分析 Figure 2 不同。",
         ),
         (
             "Figure S4. Sensitivity dynamic prediction by landmark Sodium and eGFR.pdf",
@@ -172,7 +338,7 @@ def main() -> int:
             "Figure S9. Sensitivity dynamic prediction by landmark eGFR.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：敏感性 landmark 动态预测，A Sodium、B eGFR。",
+            "敏感性 landmark 动态预测，A Sodium、B eGFR。",
         ),
         (
             "Figure S5. Sensitivity PAMM time-varying association Sodium and eGFR.pdf",
@@ -180,20 +346,27 @@ def main() -> int:
             "Figure S10. Sensitivity PAMM time-varying association eGFR.pdf",
             "A  Sodium",
             "B  eGFR",
-            "左右拼图：敏感性 PAMM 时变关联，A Sodium、B eGFR。",
+            "敏感性 PAMM 时变关联，A Sodium、B eGFR。",
         ),
     ]
 
     produced: list[Path] = []
     for dest_name, a, b, la, lb, face in pairs:
         print(f"combine → {dest_name}")
-        out = combine_pair(a, b, dest_name, la, lb, side=True)
+        # 源图已接近 11 in 宽：左右拼再缩到 11 in 会把轴标压到 5 pt 以下
+        stack_tall = dest_name.startswith((
+            "Figure 2.", "Figure 4.", "Figure 5.", "Figure 6.",
+            "Figure S1.", "Figure S4.", "Figure S5.",
+        ))
+        out = combine_pair(a, b, dest_name, la, lb, side=not stack_tall)
         produced.append(out)
         stem = dest_name.replace(".pdf", "")
+        layout = "上下拼图（A Sodium 在上，B eGFR 在下）" if stack_tall else "左右拼图（A Sodium | B eGFR）"
         write_md(
             stem,
-            face,
-            "- MIMIC 发现集 / eICU 外验（按面板）；Sodium 与 eGFR 左右对照。",
+            f"{layout}。{face}",
+            _outcome_ctx(dest_name),
+            pdf=out,
         )
 
     # rename cross figures 12→7, 13→8, S11→S6, S12→S7
@@ -229,123 +402,91 @@ def main() -> int:
     # re-write mds for produced (were deleted)
     for dest_name, a, b, la, lb, face in pairs:
         stem = dest_name.replace(".pdf", "")
+        stack_tall = dest_name.startswith((
+            "Figure 2.", "Figure 4.", "Figure 5.", "Figure 6.",
+            "Figure S1.", "Figure S4.", "Figure S5.",
+        ))
+        layout = "上下拼图（A Sodium 在上，B eGFR 在下）" if stack_tall else "左右拼图（A Sodium | B eGFR）"
         write_md(
             stem,
-            face,
-            "- MIMIC 发现集 / eICU 外验（按面板）；Sodium 与 eGFR 左右对照。",
+            f"{layout}。{face}",
+            _outcome_ctx(dest_name),
+            pdf=FIG / dest_name,
         )
 
-    # copy renames from backup
-    for old, new in renames:
-        src = bak / old
-        if not src.exists():
-            # try staging from earlier run in bak of previous names via TMP parent
-            alt = list(bak.glob(old))
-            if not alt:
-                raise FileNotFoundError(old)
-            src = alt[0]
-        shutil.copy2(src, FIG / new)
-        # md
-        old_md = bak.parent.parent / "Figures" / "image_information"  # may not exist
-        # craft md from known text
-        stem = new.replace(".pdf", "")
-        if "Figure 7." in new:
-            write_md(
-                stem,
-                "三面板：原始 2×2 稀疏行标注、合并三组死亡率（Wilson 95% CI）、合并组 Kaplan–Meier 与风险表。",
-                "- MIMIC 发现集；与 Table 2 同源。",
-            )
-        elif "Figure 8." in new:
-            write_md(
-                stem,
-                "表格式森林图：合并组 eGFR 高危、Firth、eGFR 类别与连续互调；橙点 Firth，蓝点调整 Cox。",
-                "- 与 Table 3 同源；稀疏未惩罚估计见图 S7。",
-            )
-        elif "Figure S6." in new:
-            write_md(
-                stem,
-                "探索性 2×2 交叉热图（含行列边际死亡率）；Sodium 类1 虚线标稀疏。",
-                "- 对应 Table S21。",
-            )
-        elif "Figure S7." in new:
-            write_md(
-                stem,
-                "探索性双面板森林：合并组全对比与稀疏 2×2 类别对比。",
-                "- 对应 Table S22；主文见图 8。",
-            )
+    def _first_existing(*names: str) -> Path | None:
+        for nm in names:
+            for folder in (FIG, bak, TMP):
+                hit = folder / nm
+                if hit.exists():
+                    return hit
+        return None
 
-    # also need Fig 1 from backup
-    shutil.copy2(bak / "Figure 1. Flowchart of patient selection.pdf", FIG / "Figure 1. Flowchart of patient selection.pdf")
-    write_md(
-        "Figure 1. Flowchart of patient selection",
-        "课题级共用纳排流程图（Sodium 与 eGFR 同一分析队列）。",
-        "- MIMIC / eICU；终点 28 天院内死亡。",
-    )
+    # copy renames: 优先新交叉重画的 Fig12，否则保留已编号的 Fig7
+    rename_sources = [
+        (
+            ("Figure 12. Collapsed joint Sodium eGFR risk groups.pdf",
+             "Figure 7. Collapsed joint Sodium eGFR risk groups.pdf"),
+            "Figure 7. Collapsed joint Sodium eGFR risk groups.pdf",
+            "三面板：原始 2×2 稀疏行标注、合并三组死亡率（Wilson 95% CI）、合并组 Kaplan–Meier 与风险表。",
+            "- MIMIC 发现集；与 Table 2 同源；主终点为入院锚定 28 天院内死亡。",
+        ),
+        (
+            ("Figure 13. Primary joint and eGFR focused associations.pdf",
+             "Figure 8. Primary joint and eGFR focused associations.pdf"),
+            "Figure 8. Primary joint and eGFR focused associations.pdf",
+            "表格式森林图：合并组 eGFR 高危、Firth、eGFR 类别与连续互调；橙点 Firth，蓝点调整 Cox。",
+            "- 与 Table 3 同源；稀疏未惩罚估计见图 S7。",
+        ),
+        (
+            ("Figure S11. Exploratory 2 by 2 Sodium eGFR class heatmap.pdf",
+             "Figure S6. Exploratory 2 by 2 Sodium eGFR class heatmap.pdf"),
+            "Figure S6. Exploratory 2 by 2 Sodium eGFR class heatmap.pdf",
+            "探索性 2×2 交叉热图（含行列边际死亡率）；Sodium 类1 虚线标稀疏。",
+            "- 对应 Table S21。",
+        ),
+        (
+            ("Figure S12. Exploratory cross association forest including sparse contrasts.pdf",
+             "Figure S7. Exploratory cross association forest including sparse contrasts.pdf"),
+            "Figure S7. Exploratory cross association forest including sparse contrasts.pdf",
+            "探索性双面板森林：合并组全对比与稀疏 2×2 类别对比。",
+            "- 对应 Table S22；主文见图 8。",
+        ),
+    ]
+    for aliases, new, face, ctx in rename_sources:
+        src = _first_existing(*aliases)
+        if src is None:
+            raise FileNotFoundError(f"missing cross figure for {new}: {aliases}")
+        shutil.copy2(src, FIG / new)
+        scale_pdf_to_max_edge(FIG / new)
+        write_md(new.replace(".pdf", ""), face, ctx, pdf=FIG / new)
+
+    keep_delivery = [
+        "Figure 1. Flowchart of patient selection.pdf",
+        "Figure S8. Subgroup associations of eGFR class.pdf",
+        "Figure S9. Secondary endpoint and competing-risk sensitivity.pdf",
+        "Figure S10. Sodium correction rate quartile associations.pdf",
+    ]
+    for name in keep_delivery:
+        src = bak / name
+        if src.exists():
+            shutil.copy2(src, FIG / name)
+        md_src = bak_md / name.replace(".pdf", ".md")
+        if md_src.exists():
+            shutil.copy2(md_src, MD / md_src.name)
+        md_now = MD / name.replace(".pdf", ".md")
+        if md_now.exists():
+            txt = md_now.read_text(encoding="utf-8")
+            txt = txt.replace(
+                "入院锚定 28 天死亡（含出院后 28 天内死亡）",
+                "入院锚定 28 天院内死亡",
+            )
+            txt = txt.replace("主终点 28 天死亡 Cox", "主终点 28 天院内死亡 Cox")
+            md_now.write_text(txt, encoding="utf-8")
 
     print("FIGS now:")
     for p in sorted(FIG.glob("*.pdf")):
         print(" ", p.name)
-
-    # update Methods cross figure numbers
-    md_path = SR / "Methods_statistical_analysis.md"
-    if md_path.exists():
-        txt = md_path.read_text(encoding="utf-8")
-        txt = txt.replace("Figures 12–13", "Figures 7–8")
-        txt = txt.replace("Tables 2–3; S21–S22", "Tables 2–3; S21–S22")
-        txt = txt.replace("Table 2; Figure 12", "Table 2; Figure 7")
-        txt = txt.replace("Table 3 / Figure 13", "Table 3 / Figure 8")
-        txt = txt.replace("Tables S22 / Figure S12", "Tables S22 / Figure S7")
-        txt = txt.replace("(Table S21; Figure S11)", "(Table S21; Figure S6)")
-        # add paired-figures sentence if missing
-        if "side-by-side" not in txt and "左右" not in txt:
-            txt = txt.replace(
-                "## Shared versus index-specific deliverables\n",
-                "## Shared versus index-specific deliverables\n"
-                "Index-specific trajectory, KM, dynamic prediction, PAMM, and sensitivity figures "
-                "are presented as Sodium|eGFR side-by-side panels (A/B) under a single figure number.\n\n",
-            )
-        md_path.write_text(txt, encoding="utf-8")
-        print("Methods updated")
-
-    # patch Table 3 / S22 footnotes if they mention Figure 13 / S12
-    try:
-        import zipfile
-        import re
-
-        def patch_xlsx_shared(path: Path, replacements: list[tuple[str, str]]) -> None:
-            if not path.exists():
-                return
-            tmp = path.with_suffix(".tmp.xlsx")
-            with zipfile.ZipFile(path, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
-                for item in zin.infolist():
-                    data = zin.read(item.filename)
-                    if item.filename == "xl/sharedStrings.xml":
-                        s = data.decode("utf-8")
-                        for a, b in replacements:
-                            s = s.replace(a, b)
-                        data = s.encode("utf-8")
-                    zout.writestr(item, data)
-            tmp.replace(path)
-            print("patched", path.name)
-
-        patch_xlsx_shared(
-            SR / "Tables" / "Table 3. Primary joint and eGFR focused associations.xlsx",
-            [("Figure 13", "Figure 8"), ("Figure S11", "Figure S6"), ("Tables S21–S22, Figure S11", "Tables S21–S22, Figure S6")],
-        )
-        patch_xlsx_shared(
-            SR / "Tables" / "Table 2. Collapsed joint Sodium eGFR risk groups.xlsx",
-            [("Figure S11", "Figure S6"), ("Figure 12", "Figure 7")],
-        )
-        patch_xlsx_shared(
-            SR / "Tables" / "Table S21. Exploratory 2 by 2 Sodium eGFR class cross tabulation.xlsx",
-            [("Figure S11", "Figure S6")],
-        )
-        patch_xlsx_shared(
-            SR / "Tables" / "Table S22. Exploratory sparse class Cox and Firth estimates.xlsx",
-            [("Figure S12", "Figure S7"), ("Figure 13", "Figure 8")],
-        )
-    except Exception as e:
-        print("xlsx footnote patch warn:", e)
 
     print("COMBINE_OK")
     return 0

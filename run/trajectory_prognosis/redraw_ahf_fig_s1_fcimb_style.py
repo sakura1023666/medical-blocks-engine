@@ -198,9 +198,9 @@ def main() -> None:
                 f"- 底部分叉：Derivation（MIMIC）n={_fmt(n_m)}；Validation（eICU）n={_fmt(n_e)}。",
                 "",
                 "## 分析上下文",
-                f"暴露 {ix}；结局 28 天死亡（ICU 入院锚定）；发现集 MIMIC-IV / 外验 eICU-CRD。",
-                "队列为双指标均 ≥3 个非空观测日的 intersect_ge3 分析集。"
-                "Exclude = D02 进入 JLCM 前轨迹不足（引擎旧标签 After imputation 为误标，MICE 未再删行）。",
+                f"暴露 {ix}；结局 入院锚定 28 天院内死亡；发现集 MIMIC-IV / 外验 eICU-CRD。",
+                "队列为双指标均不少于 3 个非空观测日的分析集。"
+                "排除为进入 JLCM 前轨迹资料不足；多重插补未再删行。",
                 "",
             ]
         ),

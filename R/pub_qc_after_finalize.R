@@ -13,6 +13,7 @@
   pub_cands <- c(
     file.path(project_root, "summary_result", "Figures"),
     file.path(project_root, "summary_results", "Figures"),
+    file.path(project_root, "summary_all", "Figures"),
     file.path(project_root, "Figures")
   )
   # 指标级 summary_results（ML/TCF 常见）
@@ -30,7 +31,7 @@
   summary_hit <- pub_hit[grepl(
     paste0(
       "(^|/)",
-      "(summary_results|summary_result)",
+      "(summary_results|summary_result|summary_all)",
       "(/|$)"
     ),
     pub_hit

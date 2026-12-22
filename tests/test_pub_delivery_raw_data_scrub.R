@@ -56,4 +56,38 @@ stopifnot(!file.exists(file.path(deliv2, "Data", "mimic", "index_28d", "12_TyG.R
 stopifnot(!file.exists(file.path(deliv2, "Data", "mimic", "index_28d", "12_AC.RData")))
 stopifnot(length(moved_idx) == 2L)
 
+# 交付 Data 子目录若链回课题源目录，同步不得把源文件截成 0 字节
+proj2 <- tempfile("symlink_proj_")
+src_m <- file.path(proj2, "data", "mimic")
+dir.create(src_m, recursive = TRUE)
+src_file <- file.path(src_m, "MIMIC_ICU_survival.csv")
+writeLines(c("stay_id,x", "1,keep-source"), src_file)
+src_sz <- file.info(src_file)$size
+deliv3 <- tempfile("symlink_deliv_")
+dir.create(file.path(deliv3, "Data"), recursive = TRUE)
+# 模拟旧交付：Data/MIMIC -> 课题 data/mimic
+file.symlink(normalizePath(src_m, winslash = "/", mustWork = TRUE), file.path(deliv3, "Data", "MIMIC"))
+on.exit(unlink(c(proj2, deliv3), recursive = TRUE), add = TRUE)
+pub_delivery_ensure_project_assets(deliv3, project_root = proj2)
+stopifnot(file.info(src_file)$size == src_sz)
+stopifnot(identical(readLines(src_file), c("stay_id,x", "1,keep-source")))
+stopifnot(!nzchar(Sys.readlink(file.path(deliv3, "Data", "mimic"))))
+stopifnot(file.exists(file.path(deliv3, "Data", "mimic", "MIMIC_ICU_survival.csv")))
+stopifnot(file.info(file.path(deliv3, "Data", "mimic", "MIMIC_ICU_survival.csv"))$size == src_sz)
+
+# 即使仍残留指向源目录的链接，外源指标清理也不得删除课题源文件
+deliv4 <- tempfile("symlink_scrub_")
+dir.create(file.path(deliv4, "【success】eGFR", "Data"), recursive = TRUE)
+writeLines("egfr", file.path(src_m, "12_eGFR.RData"))
+writeLines("sodium", file.path(src_m, "12_Sodium.RData"))
+file.symlink(normalizePath(src_m, winslash = "/", mustWork = TRUE),
+             file.path(deliv4, "【success】eGFR", "Data", "mimic"))
+moved_link <- pub_delivery_scrub_foreign_batch_indices(
+  file.path(deliv4, "【success】eGFR"), archive = TRUE
+)
+stopifnot(file.exists(file.path(src_m, "12_Sodium.RData")))
+stopifnot(file.exists(file.path(src_m, "12_eGFR.RData")))
+stopifnot(length(moved_link) == 0L)
+unlink(deliv4, recursive = TRUE)
+
 cat("PASS test_pub_delivery_raw_data_scrub\n")

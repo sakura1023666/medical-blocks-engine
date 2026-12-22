@@ -198,7 +198,7 @@ def _axis_note(df: pd.DataFrame) -> str:
     if lo > 1:
         return (
             f"- X 轴 Days {lo}–{hi}（首个可估 landmark 起画；"
-            f"Day 1–{lo - 1} 在 ns(df=2) 下 dynpred 不可估，未做历史补点）；Y 轴 AUC。"
+            f"Day 1–{lo - 1} 上 JLCM dynpred 历史时点不足，未做历史补点）；Y 轴 AUC。"
         )
     return f"- X 轴 Days {lo}–{hi}；Y 轴 AUC。"
 
@@ -226,6 +226,7 @@ def main() -> None:
     plt.rcParams.update(
         {
             "font.family": "serif",
+            "font.serif": ["Times New Roman", "Liberation Serif", "Nimbus Roman", "DejaVu Serif"],
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
             "axes.unicode_minus": False,
@@ -239,7 +240,7 @@ def main() -> None:
         fig.tight_layout(h_pad=2.2)
         panel_b_line = f"- **面板 b（eICU-CRD validation）**：{_row_line(df_e)}"
         n_b = int(df_e.loc[df_e["auc_dyn"].notna(), "n_landmark"].iloc[0])
-        data_line = f"- 数据：a←{path_m.name}；b←{path_e.name}"
+        data_line = "- 数据：MIMIC 与 eICU 动态对比 AUC 表"
         db_line = "- 数据库：MIMIC-IV（derivation）+ eICU-CRD（external validation）"
     else:
         fig, ax = plt.subplots(1, 1, figsize=(7.2, 4.6), dpi=150)
@@ -248,7 +249,7 @@ def main() -> None:
         fig.tight_layout()
         panel_b_line = "- 单库交付：无 eICU 面板。"
         n_b = "NA"
-        data_line = f"- 数据：a←{path_m.name}"
+        data_line = "- 数据：MIMIC 动态对比 AUC 表"
         db_line = "- 数据库：MIMIC-IV（single-database）"
     fig.savefig(OUT_PDF, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -271,10 +272,20 @@ def main() -> None:
             "",
             "## 分析上下文",
             "",
-            f"- 暴露：{_args.index} 轨迹（JLCM；外验固定发现集参数）",
-            "- 结局：28-day mortality",
-            f"- 样本量：面板 a 首个可估 landmark n={int(df_m.loc[df_m['auc_dyn'].notna(), 'n_landmark'].iloc[0])}；"
-            f"面板 b n={n_b}",
+            (
+                f"- 暴露：{_args.index} 轨迹（JLCM；单库 MIMIC-IV 分析集）"
+                if not has_e
+                else f"- 暴露：{_args.index} 轨迹（JLCM；外验固定发现集参数）"
+            ),
+            "- 结局：入院锚定 28 天院内死亡",
+            (
+                f"- 样本量：分析集见 Table 1；首个可估 landmark（Day 3）评估 n={int(df_m.loc[df_m['auc_dyn'].notna(), 'n_landmark'].iloc[0])}"
+                if not has_e
+                else (
+                    f"- 样本量：面板 a 首个可估 landmark n={int(df_m.loc[df_m['auc_dyn'].notna(), 'n_landmark'].iloc[0]):,}；"
+                    f"面板 b n={n_b if isinstance(n_b, str) else format(int(n_b), ',')}"
+                )
+            ),
             data_line,
             db_line,
             "- 是否拼图：否（上下双面板或仅 derivation）",

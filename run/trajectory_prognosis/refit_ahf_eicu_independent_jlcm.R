@@ -278,7 +278,7 @@ utils::write.csv(.out, file.path(internal, "Table_S32_independent_jlcm_raw.csv")
   file.path(tab_dir, "Table S32. Independent Jointlcmm fit metrics on the validation cohort.xlsx"),
   "Table S32. Independent Jointlcmm fit metrics on the validation cohort",
   footnotes = c(
-    "Independent Jointlcmm refit on eICU (ng = 1..max) with the same specification as derivation: Weibull hazard (Specific), ns(time_day, df = 2), survival covariates APSIII + CHARLSON + Weight + HR, gridsearch rep = 50 / maxiter = 10.",
+    "Independent Jointlcmm refit on eICU (ng = 1 to max) with the same specification as derivation: Weibull hazard (Specific), ns(time day, df = 2), survival covariates APSIII + CHARLSON + Weight + HR, gridsearch rep = 50 / maxiter = 10.",
     "Class columns = proportion of people (%). Conv = lcmm convergence code (1 = successful).",
     "Primary external-validation class assignment for all main analyses remains transferred from MIMIC Jointlcmm (Tables S5/S9); this table is a selection-sensitivity contrast only.",
     "MIMIC reference rows reprint the primary ng = 2 solution for side-by-side comparison (full grids in Tables S3/S7).",

@@ -225,7 +225,7 @@ config <- list(
   trajectory_weibull_compare = list(
     index_vars = .ap_index_vars, landmarks = 1:14, jlcm_ng = NULL,
     min_unique_time_for_dynpred = 1L,
-    pad_early_landmark_history = TRUE,
+    pad_early_landmark_history = FALSE, # 用户 2026-12-21：不补虚拟早期病史
     min_unique_time_pad_to = 3L
   ),
   trajectory_subgroup_class = list(
@@ -256,7 +256,7 @@ config <- list(
     lock_thresholds_from_discovery = TRUE,
     validation_apply_locked = FALSE,
     export_figures = TRUE,
-    plot_landmarks = c(2, 5, 12)
+    plot_landmarks = c(3, 5, 12) # 不补虚拟早期病史；Day 2 不可估
   ),
 
   trajectory_pub = list(

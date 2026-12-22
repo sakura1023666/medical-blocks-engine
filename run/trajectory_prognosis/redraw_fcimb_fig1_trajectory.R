@@ -26,6 +26,15 @@ suppressPackageStartupMessages({
 }
 setwd(.root)
 source(file.path(.root, "R/utils.R"))
+source(file.path(.root, "R/trajectory_value_transform.R"))
+.cfg_tf <- tryCatch({
+  if (grepl("67_AHF|AHF", .get("--proj", ""), ignore.case = TRUE)) {
+    source(file.path(.root, "configs/config_trajectory_prognosis_ahf_jlcm_batch.R"), local = TRUE)
+    config
+  } else {
+    list()
+  }
+}, error = function(e) list())
 
 proj <- .get("--proj", "/mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
 if (!dir.exists(proj)) proj <- .get("--proj", "G:/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177")
@@ -114,7 +123,10 @@ curve_m <- lapply(seq_len(ng), function(k) {
 }) %>% bind_rows()
 curve_m <- curve_m %>%
   left_join(n_m %>% select(class_num, lab, n), by = "class_num") %>%
-  mutate(class_lab = lab)
+  mutate(
+    class_lab = lab,
+    value = trajectory_backtransform_for_display(value, .cfg_tf, ix)
+  )
 
 # 单库（仅 MIMIC）课题：无 eICU 外验宽表时只交 Fig1a
 .has_eicu <- {
@@ -145,8 +157,10 @@ if (!isTRUE(.has_eicu)) {
       legend.position = "right",
       legend.justification = "center",
       legend.background = element_rect(fill = "white", color = NA),
-      legend.key.height = grid::unit(0.42, "cm"),
-      legend.text = element_text(size = 9),
+      # PDF 文本框会膨胀：加大 key/行距，避免 Class 1 / Class 2 碰撞 FAIL
+      legend.key.height = grid::unit(1.35, "cm"),
+      legend.spacing.y = grid::unit(0.85, "cm"),
+      legend.text = element_text(size = 9, margin = margin(t = 4, b = 4)),
       axis.title = element_text(size = 11),
       axis.text = element_text(size = 10, color = "black"),
       plot.margin = margin(8, 8, 6, 8)
@@ -221,7 +235,7 @@ newdata <- data.frame(
   time_day = as.numeric(long_e$time_day),
   stringsAsFactors = FALSE
 )
-newdata[[y_col]] <- as.numeric(long_e$Value)
+newdata[[y_col]] <- trajectory_apply_index_transform(as.numeric(long_e$Value), .cfg_tf, ix)
 newdata[[subj_col]] <- as.integer(match(id_chr, id_levels))
 newdata[[id_col]] <- id_chr
 
@@ -454,8 +468,10 @@ for (.step in c(
       legend.position = "right",
       legend.justification = "center",
       legend.background = element_rect(fill = "white", color = NA),
-      legend.key.height = grid::unit(0.42, "cm"),
-      legend.text = element_text(size = 9),
+      # PDF 文本框会膨胀：加大 key/行距，避免 Class 1 / Class 2 碰撞 FAIL
+      legend.key.height = grid::unit(1.35, "cm"),
+      legend.spacing.y = grid::unit(0.85, "cm"),
+      legend.text = element_text(size = 9, margin = margin(t = 4, b = 4)),
       axis.title = element_text(size = 11),
       axis.text = element_text(size = 10, color = "black"),
       plot.margin = margin(8, 8, 6, 8),

@@ -239,8 +239,10 @@ stopifnot(dir.exists(out_root), dir.exists(disc_model_dir))
 }
 
 # ── main ──────────────────────────────────────────────────────────────────────
+.args_main <- commandArgs(trailingOnly = TRUE)
+.eicu_only <- "--eicu-only" %in% .args_main
 .write_optimal_ng()
-.run_downstream("mimic")
+if (!isTRUE(.eicu_only)) .run_downstream("mimic")
 .run_downstream("eicu")
 
 rbin <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
@@ -263,8 +265,14 @@ for (s in scripts) {
   if (length(st)) cat(paste(utils::tail(st, 20), collapse = "\n"), "\n")
 }
 
-# WPR 式三线表 + Rubin S7–S11
-for (s in c("rebuild_wpr_fcimb_tables.R", "rebuild_wpr_s7s11_rubin.R")) {
+# AHF summary_all 锁定口径与 Sodium 一致：分段 Cox 为未调整 complete#1，不在此用 Rubin 覆盖 S7–S11
+.ahf_locked <- grepl("67_AHF|AHF", proj, ignore.case = TRUE)
+.table_scripts <- if (.ahf_locked) {
+  "rebuild_wpr_fcimb_tables.R"
+} else {
+  c("rebuild_wpr_fcimb_tables.R", "rebuild_wpr_s7s11_rubin.R")
+}
+for (s in .table_scripts) {
   sp <- file.path(.root, "run/trajectory_prognosis", s)
   cli::cli_h2("tables: {s}")
   st <- system2(

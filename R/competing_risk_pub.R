@@ -713,7 +713,15 @@ competing_write_pub_image_information <- function(sum_root,
   pdf_dir <- file.path(fig_root, "pdf")
   if (!dir.exists(pdf_dir)) pdf_dir <- fig_root
   dir.create(ii, recursive = TRUE, showWarnings = FALSE)
-  n_txt <- if (is.finite(n_analytic)) as.character(as.integer(n_analytic)) else "见 Table 1 / Figure 1"
+  n_txt <- if (is.finite(n_analytic)) {
+    if (exists("pub_format_int", mode = "function")) {
+      pub_format_int(as.integer(n_analytic))
+    } else {
+      format(as.integer(n_analytic), big.mark = ",", scientific = FALSE, trim = TRUE)
+    }
+  } else {
+    "见 Table 1 / Figure 1"
+  }
   ctx_lines <- function(grp) {
     c(
       "## 分析上下文",

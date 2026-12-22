@@ -263,8 +263,25 @@ block_trajectory_lcmm_external_validate <- function(ctx, ...) {
   t_surv <- as.character(nm$Tnames %||% c("surv_time", "surv_event"))
   mdata <- e$model_data_final
 
-  # JLCM 块将 Value 直接 rename 为 scr_std（未再 scale）；外验同口径
-  y_vec <- as.numeric(d$Value)
+  # 与发现集 JLCM 同一 value_transform（如 eGFR 的 log1p）；禁止把原单位直接送进模型尺度
+  if (!exists("trajectory_apply_index_transform", mode = "function")) {
+    .tvt <- file.path(getwd(), "R", "trajectory_value_transform.R")
+    if (file.exists(.tvt)) source(.tvt, local = FALSE)
+  }
+  y_raw <- as.numeric(d$Value)
+  y_vec <- if (exists("trajectory_apply_index_transform", mode = "function")) {
+    trajectory_apply_index_transform(y_raw, ctx$config, Index)
+  } else {
+    y_raw
+  }
+  .tf_lab_txt <- if (exists("trajectory_resolve_value_transform", mode = "function")) {
+    trajectory_resolve_value_transform(ctx$config, Index)
+  } else {
+    "none"
+  }
+  cli::cli_alert_info(
+    "外验 Y 变换 [{Index}]: {(.tf_lab_txt)}; raw median={round(stats::median(y_raw, na.rm = TRUE), 3)}; model median={round(stats::median(y_vec, na.rm = TRUE), 3)}"
+  )
 
   # subject_id_num：外验 ID 映射到整数
   id_chr <- as.character(d[[id_col]])

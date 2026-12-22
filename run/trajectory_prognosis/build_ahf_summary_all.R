@@ -84,16 +84,25 @@ for (d in c(fig_pdf, fig_md, tab_dir, internal))
 
 .copy_tab <- function(src_root, old_bn, new_bn) {
   sp <- file.path(src_root, "Tables", old_bn)
+  if (!file.exists(sp) && grepl("28-day mortality", old_bn, fixed = TRUE)) {
+    alt <- gsub("28-day mortality", "28-day in-hospital mortality", old_bn, fixed = TRUE)
+    alt_sp <- file.path(src_root, "Tables", alt)
+    if (file.exists(alt_sp)) sp <- alt_sp
+  }
   if (!file.exists(sp)) {
     cli::cli_alert_warning("缺表: {old_bn}")
     return(invisible(FALSE))
   }
+  if (grepl("28-day mortality", new_bn, fixed = TRUE) &&
+      !grepl("in-hospital", new_bn, fixed = TRUE)) {
+    new_bn <- gsub("28-day mortality", "28-day in-hospital mortality", new_bn, fixed = TRUE)
+  }
   dp <- file.path(tab_dir, new_bn)
   file.copy(sp, dp, overwrite = TRUE)
-  # A1 题名对齐文件名
+  # A1 题名对齐文件名（函数签名只有 tab_dir；files= 会报错并被吞掉）
   tryCatch({
     if (exists("pub_sync_xlsx_a1_titles_to_filenames", mode = "function"))
-      pub_sync_xlsx_a1_titles_to_filenames(tab_dir, files = basename(dp))
+      pub_sync_xlsx_a1_titles_to_filenames(tab_dir)
   }, error = function(e) NULL)
   invisible(TRUE)
 }
@@ -487,7 +496,7 @@ if (exists("sci_xlsx_single_header_booktabs", mode = "function")) {
     df_body = .tab2,
     footnotes = c(
       "MIMIC-IV derivation cohort with both JLCM class assignments (ng=2 each).",
-      "Mortality = death_within_hosp_28days.",
+      "Mortality = admission-anchored 28-day in-hospital mortality.",
       sprintf("Overall N = %s; deaths = %s.", format(nrow(.j), big.mark = ","), format(sum(.j$surv_event), big.mark = ","))
     )
   )
@@ -585,11 +594,11 @@ writeLines(c(
 
 .tab3 <- .res_exp[, c("Model", "Term_lab", "HR_CI", "P_fmt")]
 names(.tab3) <- c("Model", "Term", "HR (95% CI)", "P")
-.t3_path <- file.path(tab_dir, "Table 3. Mutually adjusted associations of Sodium and eGFR with 28-day mortality.xlsx")
+.t3_path <- file.path(tab_dir, "Table 3. Mutually adjusted associations of Sodium and eGFR with 28-day in-hospital mortality.xlsx")
 if (exists("sci_xlsx_single_header_booktabs", mode = "function")) {
   sci_xlsx_single_header_booktabs(
     filepath = .t3_path,
-    title = "Table 3. Mutually adjusted associations of Sodium and eGFR with 28-day mortality",
+    title = "Table 3. Mutually adjusted associations of Sodium and eGFR with 28-day in-hospital mortality",
     df_body = .tab3,
     footnotes = c(
       "MIMIC-IV derivation; Cox models for admission-anchored 28-day in-hospital mortality.",
@@ -651,8 +660,8 @@ cli::cli_h1("4) Methods + 收口")
   "",
   "## Outcome",
   paste0(
-    "Primary: `death_within_hosp_28days`. Sensitivity (Figures S5–S10): complete-follow-up 28-day ",
-    "all-cause mortality from dead_time − icu_intime ≤ 28."
+    "Primary: admission-anchored 28-day in-hospital mortality. Sensitivity: complete-follow-up 28-day ",
+    "all-cause mortality."
   ),
   "",
   "## Cross-combination (Figures 12–13; Tables 2–3)",
@@ -704,6 +713,10 @@ if (file.exists(.fin)) {
     stderr = TRUE
   )
   cat(paste(utils::tail(st, 40), collapse = "\n"), "\n")
+  .fin_status <- attr(st, "status")
+  if (!is.null(.fin_status) && .fin_status != 0) {
+    stop("finalize_ahf_summary_all_delivery failed with status ", .fin_status)
+  }
 } else {
   cli::cli_alert_warning("缺 finalize 脚本: {.file {.fin}}；回退本地 midterm/prune")
   if (!.has("--skip-midterm") && exists("trajectory_fcimb_write_midterm_report", mode = "function")) {

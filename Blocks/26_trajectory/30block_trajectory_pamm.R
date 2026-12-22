@@ -23,7 +23,7 @@
 #    validation_apply_locked = TRUE,
 #    export_figures = TRUE,
 #    plot_landmarks = c(2, 5, 12),
-#    hr_ylab = "HR for 28-day mortality"  # 禁止 in-hospital；与全文终点一致
+#    hr_ylab = "HR for 28-day mortality"  # AHF 主文传 "HR for 28-day in-hospital mortality"
 #  )
 #
 #  仅重导 Fig5/6 面板（不重拟合）:
@@ -40,6 +40,10 @@
 }
 
 .tpamm_resolve_index <- function(ctx, bl) {
+  # 单指标重绘时 trajectory_pamm$index_vars 已钉当前指标；勿被残留 survival$index_var 盖掉
+  cand_bl <- as.character(bl$index_vars %||% character(0))
+  cand_bl <- cand_bl[nzchar(cand_bl)]
+  if (length(cand_bl) == 1L) return(cand_bl[[1L]])
   # 优先 survival$index_var（batch worker 已钉当前指标）；勿对全名单 index_vars 取 [1]
   ix <- ctx$config$survival$index_var %||% character(0)
   if (!length(ix) || !nzchar(as.character(ix)[1L])) {
@@ -275,14 +279,12 @@
                                      out_pdf, width = 10, height = 8,
                                      hr_ylab = "HR for 28-day mortality") {
   # 对齐 fcimb Fig5/6：(a) HR~expo (b) 分层 landmark (c) HR~day (d) 分层 expo
-  # 轴标与全文终点一致：admission-anchored 28-day mortality（禁止残留 in-hospital）
+  # 轴标跟调用方传入的终点走：主文若为院内 28 天死亡则保留 in-hospital
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("trajectory_pamm 作图需要 ggplot2", call. = FALSE)
   }
   hr_ylab <- as.character(hr_ylab %||% "HR for 28-day mortality")[1L]
-  if (grepl("in-hospital", hr_ylab, ignore.case = TRUE)) {
-    hr_ylab <- "HR for 28-day mortality"
-  }
+  if (!nzchar(hr_ylab)) hr_ylab <- "HR for 28-day mortality"
   covs <- intersect(covs, names(ped))
   ref_expo <- as.numeric(stats::median(ped$expo, na.rm = TRUE))
   ref_day <- as.numeric(stats::median(ped$tend, na.rm = TRUE))
@@ -404,9 +406,7 @@
 
 .tpamm_normalize_hr_ylab <- function(hr_ylab = NULL) {
   hy <- as.character(hr_ylab %||% "HR for 28-day mortality")[1L]
-  if (!nzchar(hy) || grepl("in-hospital", hy, ignore.case = TRUE)) {
-    return("HR for 28-day mortality")
-  }
+  if (!nzchar(hy)) return("HR for 28-day mortality")
   hy
 }
 
@@ -432,11 +432,23 @@ trajectory_pamm_redraw_fcimb_panels <- function(
   stopifnot(dir.exists(ix_root), nzchar(index))
   hr_ylab <- .tpamm_normalize_hr_ylab(hr_ylab)
   landmarks <- as.numeric(landmarks)
+  .has_eicu_pack <- file.exists(file.path(
+    ix_root, "eicu/step25_trajectory_pamm/Tables/PAMM",
+    paste0("PAMM_gam_", index, ".rds")
+  ))
+  if (!isTRUE(.has_eicu_pack)) {
+    databases <- intersect(as.character(databases), "mimic")
+    if (!length(databases)) databases <- "mimic"
+  }
   if (is.null(fig_bn_by_db) || !length(fig_bn_by_db)) {
-    fig_bn_by_db <- c(
-      mimic = "Figure 5. PAMM time-varying association.pdf",
-      eicu = "Figure 6. PAMM time-varying association.pdf"
-    )
+    fig_bn_by_db <- if (isTRUE(.has_eicu_pack)) {
+      c(
+        mimic = "Figure 5. PAMM time-varying association.pdf",
+        eicu = "Figure 6. PAMM time-varying association.pdf"
+      )
+    } else {
+      c(mimic = "Figure 4. PAMM time-varying association.pdf")
+    }
   }
   role_by_db <- c(mimic = "Derivation MIMIC", eicu = "Validation eICU")
   sr_pdf <- file.path(ix_root, "summary_results/Figures/pdf")
@@ -452,6 +464,10 @@ trajectory_pamm_redraw_fcimb_panels <- function(
       paste0("PAMM_gam_", index, ".rds")
     )
     if (!file.exists(gam_path)) {
+      if (!identical(tolower(db), "mimic")) {
+        cli::cli_alert_warning("跳过 {db}：缺 PAMM gam pack")
+        next
+      }
       stop("缺 PAMM gam pack: ", gam_path, call. = FALSE)
     }
     pack <- readRDS(gam_path)
@@ -498,15 +514,19 @@ trajectory_pamm_redraw_fcimb_panels <- function(
         "",
         "## 图面说明",
         sprintf(
-          "%s PAMM 四面板时变关联。全部面板 y 轴 = **%s**（入院锚定 28 天死亡；与全文终点一致，禁止 in-hospital）。",
+          "%s PAMM 四面板时变关联。(a) 时变暴露与死亡 HR；(b) 按 landmark 分层；(c) 暴露时间效应；(d) 按暴露水平分层。全部面板 y 轴 = %s（入院锚定 28 天死亡）。",
           role, hr_ylab
         ),
-        "调整协变量与 Tables S9–S11 同一锁集（见 Methods / PAMM gam pack$covs）。",
+        sprintf("Landmark 切片日：%s。", paste(landmarks, collapse = " / ")),
+        "",
+        "### 图上标注",
+        sprintf("- y 轴：%s。", hr_ylab),
+        sprintf("- 面板 b landmark：Days = %s。", paste(landmarks, collapse = "、")),
         "",
         "## 分析上下文",
         sprintf(
-          "暴露 %s；结局 28-day mortality (admission-anchored)；PAMM cov = pack；y 轴 = %s。",
-          index, hr_ylab
+          "暴露 %s；结局入院锚定 28 天死亡；PAMM 调整集与 Methods Model 2 一致；y 轴 = %s。",
+          gsub("_", " ", index, fixed = TRUE), hr_ylab
         )
       ), md)
     }

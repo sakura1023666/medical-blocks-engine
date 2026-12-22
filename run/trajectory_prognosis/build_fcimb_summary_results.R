@@ -533,8 +533,8 @@ fig_notes[["Figure 2. Kaplan Meier survival by trajectory class"]] <- c(
 )
 fig_notes[[sprintf("Figure 3. Dynamic prediction of %s trajectory", ix)]] <- c(
   "## 图面说明",
-  "对齐案例 Figure 3：多 landmark 动态预测（历史轨迹 + 预测死亡风险副轴）。",
-  "面板 Landmark 3/5/7/12 d（ICU 日索引从 day1 起时 day2 对 ns(df=2) 不可估，故最早为 day3）。",
+  "对齐案例 Figure 3：多 landmark 动态预测（历史轨迹 + 预测死亡风险副轴）。动态模型为拟合后的 JLCM（lcmm::dynpred）。",
+  "面板 Landmark 3/5/7/12 d（ICU 日索引从 day1 起时 day2 历史时点不足，故最早为 day3）。",
   "",
   "## 分析上下文",
   sprintf(
@@ -581,7 +581,7 @@ if (isTRUE(.has_eicu_fig)) {
     "(a) 时变暴露–死亡 HR；(b) 按 landmark 分层；(c) 暴露时间效应；(d) 按暴露水平分层。",
     "",
     "## 分析上下文",
-    sprintf("MIMIC-IV 分析集；暴露 %s；结局 28 天院内死亡；PAMM（pammtools + mgcv）。", ix)
+    sprintf("MIMIC-IV 分析集；暴露 %s；结局入院锚定 28 天死亡；PAMM（pammtools + mgcv）。", ix)
   )
   fig_notes[["Figure S1. Flowchart of patient selection"]] <- c(
     "## 图面说明",
@@ -609,7 +609,7 @@ if (isTRUE(.has_eicu_fig)) {
     "对齐案例 Figure S4：敏感性（完整随访 28 天全因死亡）轨迹类。",
     "",
     "## 分析上下文",
-    sprintf("暴露 %s；敏感性结局 = icu_intime→dead_time≤28。", ix)
+    sprintf("暴露 %s；敏感性结局 = ICU 入科至死亡时间不超过 28 天。", ix)
   )
   fig_notes[["Figure S5. Sensitivity dynamic prediction by landmark"]] <- c(
     "## 图面说明",
@@ -687,7 +687,7 @@ if (!isTRUE(protect_tables)) {
     c(
       sprintf("# Statistical analysis (%s trajectory — MIMIC-IV only)", ix),
       "",
-      sprintf("Joint latent class mixed models (JLCM) identified longitudinal %s trajectories in the MIMIC-IV study cohort. Associations with 28-day in-hospital mortality used piecewise Cox models and dynamic prediction. Piece-wise exponential additive mixed models (PAMM) summarized continuous %s–mortality associations.", ix, ix),
+      sprintf("Joint latent class mixed models (JLCM) identified longitudinal %s trajectories in the MIMIC-IV study cohort. Associations with admission-anchored 28-day mortality used piecewise Cox models and dynamic prediction. Piece-wise exponential additive mixed models (PAMM) summarized continuous %s–mortality associations.", ix, ix),
       "",
       "Single-database delivery uses continuous figure/table numbers (no dual-db role gaps):",
       "",
@@ -718,13 +718,15 @@ if (!file.exists(file.path(.sum, "Methods_software_versions.txt"))) {
 if (file.exists(.source_fcimb_finalize)) {
   try(source(.source_fcimb_finalize, local = FALSE), silent = TRUE)
 }
-.fcimb_client <- Sys.getenv("MEDICAL_BLOCKS_MIDTERM_CLIENT", unset = "天涯")
+.fcimb_client <- Sys.getenv("MEDICAL_BLOCKS_MIDTERM_CLIENT", unset = "")
 .fcimb_no_date <- !identical(Sys.getenv("MEDICAL_BLOCKS_MIDTERM_WRITE_DATE", unset = "0"), "1")
 .fcimb_ng <- {
   v <- Sys.getenv("MEDICAL_BLOCKS_FCIMB_NG", unset = "")
-  if (nzchar(v)) as.integer(v) else 4L
+  if (nzchar(v)) as.integer(v) else NA_integer_
 }
-.fcimb_skip_mid <- identical(Sys.getenv("MEDICAL_BLOCKS_SKIP_MIDTERM", unset = "0"), "1") ||
+# 中期须在 Nature P0 清零且 34 wx04 复审 P0=0 之后；summary 组装默认不出中期
+.fcimb_skip_mid <- !identical(Sys.getenv("MEDICAL_BLOCKS_WRITE_MIDTERM", unset = "0"), "1") ||
+  identical(Sys.getenv("MEDICAL_BLOCKS_SKIP_MIDTERM", unset = "0"), "1") ||
   "--skip-midterm" %in% args
 if (exists("trajectory_fcimb_finalize_summary_delivery", mode = "function")) {
   tryCatch(

@@ -100,6 +100,7 @@ pub_qc_scan_fonts <- function(project_root, pdf_dirs = NULL) {
     cands <- c(
       file.path(project_root, "summary_results", "Figures", "pdf"),
       file.path(project_root, "summary_result", "Figures", "pdf"),
+      file.path(project_root, "summary_all", "Figures", "pdf"),
       file.path(project_root, "Figures", "pdf")
     )
     by_index <- file.path(project_root, "by_index")
@@ -118,7 +119,7 @@ pub_qc_scan_fonts <- function(project_root, pdf_dirs = NULL) {
     pdf_dirs <- unique(cands[dir.exists(cands)])
   }
   # 有 summary_* 时只扫定稿
-  sum_dirs <- pdf_dirs[grepl("summary_results?/Figures/pdf", pdf_dirs)]
+  sum_dirs <- pdf_dirs[grepl("summary_[^/]+/Figures/pdf", pdf_dirs)]
   if (length(sum_dirs)) pdf_dirs <- sum_dirs
 
   pdffonts <- Sys.which("pdffonts")

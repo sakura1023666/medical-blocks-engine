@@ -465,7 +465,7 @@ s11 <- do.call(rbind, lapply(lev, function(cl) {
   h1 = c("Item", "Cause-specific hazard models"),
   h2 = c("", "HR (95% CI)"),
   footnotes = c(
-    "HR indicates cause-specific hazard ratio. Fine-Gray competing-risk models were not reported: the primary event is admission-anchored 28-day mortality (includes post-discharge deaths within 28 days).",
+    "HR indicates cause-specific hazard ratio. The primary event is admission-anchored 28-day in-hospital mortality. Deaths after hospital discharge within 28 days are not counted in the primary event. Live discharge before day 28 is treated as censoring. A Fine-Gray sensitivity that treats live discharge as a competing event is reported separately.",
     sprintf("Reference = Class %s. Cause-specific Cox only.", .s11_ref),
     .cov_note,
     sprintf(

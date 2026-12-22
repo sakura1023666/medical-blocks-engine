@@ -96,6 +96,19 @@ if (isTRUE(prune_only)) {
         error = function(e) warning("Times font force: ", conditionMessage(e), call. = FALSE)
       )
     }
+    # 轨迹 fcimb 文献小数位会被全局 scrub 收成默认 3 位/去尾零；prune-only 后按 Methods 口径补回
+    .meth <- file.path(dir, "Methods_statistical_analysis.md")
+    .fcimb_src <- file.path(engine, "R/trajectory_fcimb_delivery_finalize.R")
+    if (file.exists(.meth) && file.exists(.fcimb_src) &&
+        grepl("fcimb-16-1871653", paste(readLines(.meth, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), fixed = TRUE)) {
+      tryCatch(source(.fcimb_src, local = FALSE), error = function(e) NULL)
+      if (exists("trajectory_fcimb_restore_literature_digits", mode = "function")) {
+        tryCatch(
+          trajectory_fcimb_restore_literature_digits(dir),
+          error = function(e) warning("fcimb digit restore: ", conditionMessage(e), call. = FALSE)
+        )
+      }
+    }
     res <- pub_prune_delivery_root(dir, dry_run = has_flag("--dry-run"))
     cat("PRUNE_OK dir=", normalizePath(dir), " moved=", length(res$moved %||% character(0)), "\n", sep = "")
   } else if (nzchar(proj)) {

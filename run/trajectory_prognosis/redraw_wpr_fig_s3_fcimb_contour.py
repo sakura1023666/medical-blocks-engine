@@ -168,6 +168,9 @@ def _panel(ax, pack: dict, *, letter: str) -> None:
     # 文献 S3：黑等值线、无线上数字（色条读数）
     ax.contour(X, Y, Z, levels=levels[::2], colors="k", linewidths=0.55, alpha=0.85)
     cbar = plt.colorbar(cf, ax=ax, fraction=0.046, pad=0.02)
+    tick_vals = np.linspace(0.0, vmax, 9)
+    cbar.set_ticks(tick_vals)
+    cbar.set_ticklabels([f"{x:.3f}" for x in tick_vals])
     cbar.set_label("Log(HR)", fontsize=10, fontfamily="serif")
     cbar.ax.tick_params(labelsize=8)
     for t in cbar.ax.get_yticklabels():
@@ -241,6 +244,7 @@ def main() -> None:
     plt.rcParams.update(
         {
             "font.family": "serif",
+            "font.serif": ["Times New Roman", "Liberation Serif", "Nimbus Roman", "DejaVu Serif"],
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
             "axes.unicode_minus": False,
@@ -256,7 +260,7 @@ def main() -> None:
             f"- **面板 a（MIMIC-IV derivation）**：{_summ(pack_m, ix_lab)}",
             f"- **面板 b（eICU-CRD validation）**：{_summ(pack_e, ix_lab)}",
         ]
-        data_line = f"- 数据：a←{pack_m['path'].name}；b←{pack_e['path'].name}"
+        data_line = "- 数据：a←MIMIC PAMM GAM；b←eICU PAMM GAM"
         db_line = "- 数据库：MIMIC-IV（derivation）+ eICU-CRD（external validation）"
         stack_line = "- 是否拼图：否（上下双面板）"
     else:
@@ -268,7 +272,7 @@ def main() -> None:
             f"- **面板 a（MIMIC-IV study cohort）**：{_summ(pack_m, ix_lab)}",
             "- 单库交付：无 eICU 面板。",
         ]
-        data_line = f"- 数据：a←{pack_m['path'].name}"
+        data_line = "- 数据：MIMIC PAMM GAM"
         db_line = "- 数据库：MIMIC-IV（single-database）"
         stack_line = "- 是否拼图：否（单面板）"
     fig.savefig(OUT_PDF, bbox_inches="tight", facecolor="white")
@@ -282,7 +286,7 @@ def main() -> None:
             "",
             "等高/填色面（对齐 fcimb Supplementary Figure 3）：",
             f"横轴 Days（0–28），纵轴 {ix_lab}，颜色=Log(HR)；黑线=等值线；右侧色条。",
-            "PAMM：`s(tend)+s(expo)+ti(tend,expo)`；色标相对预测网格最小风险抬到 ≥0。",
+            "PAMM：终点时间平滑项 + 暴露平滑项 + 时间×暴露交互；色标相对预测网格最小风险抬到 ≥0。",
             "",
             "### 图上标注",
             "",
@@ -291,7 +295,7 @@ def main() -> None:
             "## 分析上下文",
             "",
             f"- 暴露：{ix_lab} 连续时变（PAMM）",
-            "- 结局：28 天院内死亡",
+            "- 结局：入院锚定 28 天死亡",
             data_line,
             db_line,
             stack_line,
@@ -306,10 +310,13 @@ def main() -> None:
 
 
 def _summ(p: dict, ix_lab: str) -> str:
-    z = np.clip(p["Z"], 0, None)
+    z = np.nan_to_num(np.clip(p["Z"], 0, None), nan=0.0)
+    vmax = float(np.nanpercentile(z, 99.5))
+    if not np.isfinite(vmax) or vmax <= 0:
+        vmax = float(np.nanmax(z)) if np.nanmax(z) > 0 else 1.0
     return (
-        f"n_ped≈{p['n']}; {ix_lab} 窗 {p['expos'].min():.3g}–{p['expos'].max():.3g}; "
-        f"Log(HR) 0–{np.nanmax(z):.2f}（相对网格最小风险）"
+        f"PED 行数≈{p['n']}; {ix_lab} 窗 {p['expos'].min():.3g}–{p['expos'].max():.3g}; "
+        f"色条 Log(HR) 0.000–{vmax:.3f}（相对网格最小风险，上限为 99.5 分位）"
     )
 
 

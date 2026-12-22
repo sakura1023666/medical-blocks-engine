@@ -266,10 +266,18 @@ m = s29[s29["Cohort"].astype(str).str.fullmatch("MIMIC", na=False)].copy()
 rows_s8: list[dict] = []
 
 
+
+def _as_int(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)) or (isinstance(x, str) and not str(x).strip()):
+        return None
+    if pd.isna(x):
+        return None
+    return int(float(str(x).replace(",", "").strip()))
+
 def add_est_row(label, n, events, hr_cell, p_cell, color=C_BLUE):
     hr = parse_hr(hr_cell)
-    n_i = int(float(n)) if pd.notna(n) else None
-    e_i = int(float(events)) if pd.notna(events) else None
+    n_i = _as_int(n)
+    e_i = _as_int(events)
     n_txt = f"{n_i:,} ({e_i:,})" if n_i is not None and e_i is not None else ""
     if hr is None:
         rows_s8.append(
@@ -343,7 +351,7 @@ if not inter.empty:
             {
                 "is_header": False,
                 "label": f"    {lab}",
-                "n_txt": f"{int(float(r['N'])):,} ({int(float(r['Events'])):,})",
+                "n_txt": f"{_as_int(r['N']):,} ({_as_int(r['Events']):,})",
                 "hr_txt": "—",
                 "p_txt": parse_p(r["P"]),
                 "HR": None,
@@ -399,7 +407,7 @@ rows_s9: list[dict] = []
 
 def add_s9(label, n, events, hr_cell, p_cell, color=C_BLUE):
     hr = parse_hr(hr_cell)
-    n_txt = f"{int(float(n)):,} ({int(float(events)):,})"
+    n_txt = f"{_as_int(n):,} ({_as_int(events):,})"
     rows_s9.append(
         {
             "is_header": False,
@@ -427,7 +435,7 @@ r28 = m30[
     m30["Endpoint"].astype(str).str.contains("28-day", na=False)
     & m30["Contrast"].astype(str).str.contains("eGFR class 1 vs 2", na=False)
 ].iloc[0]
-add_s9("    28-day in-hospital death (Cox)", r28["N"], r28["Events"], r28["HR (95% CI)"], r28["P"])
+add_s9("    28-day in-hospital mortality (Cox)", r28["N"], r28["Events"], r28["HR (95% CI)"], r28["P"])
 
 rows_s9.append({"is_header": True, "label": "Competing-risk sensitivity"})
 eff_col = [c for c in s31.columns if "Effect" in c or "HR" in c][0]
@@ -462,8 +470,9 @@ draw_nejm_forest(
 write_md(
     "Figure S9. Secondary endpoint and competing-risk sensitivity",
     "NEJM 表格式森林图（与主文 Figure 8 同版式）：同一 eGFR class 对比下，并列 7 天院内死亡 Cox、"
-    "28 天院内死亡 Cox 与 Fine-Gray（出院竞争）亚分布 HR。蓝点为 Cox，橙点为 Fine-Gray。",
+    "主终点 28 天院内死亡 Cox 与 Fine-Gray（院内死亡，出院竞争）亚分布 HR。蓝点为 Cox，橙点为 Fine-Gray。",
     "- 暴露：eGFR 轨迹类（限 Sodium class 2）\n"
+    "- 结局：主终点为入院锚定 28 天院内死亡；副终点为 7 天院内死亡\n"
     "- 数据库：MIMIC；与 Table S30–S31 同源\n"
     "- 调整：APSIII、CHARLSON、Weight、HR",
 )
@@ -664,7 +673,7 @@ for lab, line in labels:
     hr, lo, hi, p = unpack(line)
     s33_rows.append(
         {
-            "Section": "Cox associations (28-day in-hospital death)",
+            "Section": "Cox associations (28-day in-hospital mortality)",
             "Model": lab,
             "N": f"{n_all:,}",
             "Events": str(ev_all),
@@ -690,7 +699,7 @@ r_s33 = textwrap.dedent(
       footnotes = c(
         "Sensitivity only; not part of the primary adjustment set.",
         "Correction rate (48h): maximum of (Sodium day2−day1)/1 and (Sodium day3−day1)/2 when available; requires day-1 Sodium.",
-        "Covariates: APSIII, CHARLSON, Weight, HR. Endpoint: admission-anchored 28-day in-hospital death.",
+        "Covariates: APSIII, CHARLSON, Weight, HR. Endpoint: admission-anchored 28-day in-hospital mortality.",
         "Quartile rows are exposure quartiles only (not covariate coefficients).",
         "eICU not analysed in this table pending the same day-window / missingness rule lock used here."
       )
@@ -698,6 +707,10 @@ r_s33 = textwrap.dedent(
     """
 )
 subprocess.check_call(["Rscript", "-e", r_s33])
+subprocess.check_call([
+    "Rscript", "-e",
+    f'source("{ENGINE}/R/pub_xlsx_force_times.R"); pub_xlsx_force_times_fonts("{out_s33}")'
+])
 
 print("OK: redrawn Figure S8, S9, S10 + cleaned Table S33")
 print("meta:", meta)

@@ -80,7 +80,7 @@ internal <- file.path(sr, "_internal")
   Definition = .defs,
   `N (%)` = sprintf("%s (%.1f)", format(.g$N, big.mark = ","), 100 * .g$N / sum(.g$N)),
   Deaths = format(.g$Deaths, big.mark = ","),
-  `28-day mortality, % (95% CI)` = vapply(
+  `28-day in-hospital mortality, % (95% CI)` = vapply(
     seq_len(nrow(.g)), function(i) .fmt_pct_ci(.g$Deaths[i], .g$N[i]), character(1)
   ),
   check.names = FALSE,
@@ -113,7 +113,7 @@ internal <- file.path(sr, "_internal")
       format(nrow(.pat), big.mark = ","),
       format(sum(.pat$surv_event == 1L), big.mark = ",")
     ),
-    "Raw 2×2 cells are reported in Table S21 / Figure S11."
+    "Raw 2×2 cells are reported in Table S21 / Figure S6."
   )
 )
 
@@ -191,7 +191,7 @@ internal <- file.path(sr, "_internal")
     "Adjusted Cox models include APSIII, CHARLSON, Weight, and HR.",
     "Firth rows use one-dimensional penalized partial likelihood without covariates.",
     "Primary narrative emphasises eGFR-focused and continuous mutual estimates; large unpenalized Sodium class HRs from the sparse 2×2 layout are confined to Tables S21–S22.",
-    "Corresponding forest: Figure 13."
+    "Corresponding forest: Figure 8."
   )
 )
 
@@ -227,7 +227,7 @@ internal <- file.path(sr, "_internal")
     "Exploratory cross-tabulation before rare-cell collapse.",
     "Sodium class 1 cells (n = 31 and 39) are sparse and nearly uniformly fatal; primary Table 2 merges these cells.",
     sprintf("Overall N = %s; deaths = %s.", format(nrow(.pat), big.mark = ","), format(sum(.pat$surv_event), big.mark = ",")),
-    "Figure S11 provides the corresponding annotated heatmap."
+    "Figure S6 provides the corresponding annotated heatmap."
   )
 )
 
@@ -277,9 +277,9 @@ internal <- file.path(sr, "_internal")
   "Table S22. Exploratory sparse class Cox and Firth estimates",
   c(
     "Exploratory estimates. Unpenalized Sodium class 1 HRs are large because the class is rare and almost uniformly fatal.",
-    "These contrasts are not used for primary inference; see Tables 2–3 and Figure 13.",
+    "These contrasts are not used for primary inference; see Tables 2–3 and Figure 8.",
     "Adjusted Cox rows include APSIII, CHARLSON, Weight, and HR. Firth rows are one-dimensional.",
-    "Figure S12 shows the corresponding exploratory forest."
+    "Figure S7 shows the corresponding exploratory forest."
   )
 )
 

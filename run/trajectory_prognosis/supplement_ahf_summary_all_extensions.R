@@ -62,6 +62,14 @@ dir.create(fig_md, recursive = TRUE, showWarnings = FALSE)
   if (!is.finite(x)) return("—")
   sprintf(paste0("%.", digits, "f"), x)
 }
+.fmt_est_p <- function(est, p) {
+  ps <- .fmt_p(p)
+  if (startsWith(ps, "<") || startsWith(ps, ">")) {
+    paste0(.fmt_est(est), " (P", ps, ")")
+  } else {
+    paste0(.fmt_est(est), " (P = ", ps, ")")
+  }
+}
 
 .write_tab <- function(df, path, title, footnotes = character()) {
   if (exists("sci_xlsx_single_header_booktabs", mode = "function")) {
@@ -160,7 +168,7 @@ cli::cli_h1("组装补充分析集")
 .mimic$class_eGFR <- factor(.mimic$class_eGFR)
 .mimic$joint3 <- factor(.mimic$joint3, levels = .joint_levels)
 
-# eICU：Sodium 外验赋值较全；eGFR 外验可赋值仅约 149（动态预测 landmark 限制，与 Methods 一致）
+# eICU：Sodium 外验赋值较全；eGFR 外验赋值在 log1p 变换后为 n = 1,440
 .asg_s <- utils::read.csv(
   file.path(proj, "by_index/\u3010success\u3011Sodium/eicu/step16_trajectory_lcmm_external_validate/Tables/LCMM/Table_LCMM_Assignment_External_Sodium.csv"),
   stringsAsFactors = FALSE
@@ -222,6 +230,10 @@ names(.eicu)[names(.eicu) == "trajectory_class_eGFR"] <- "class_eGFR"
 }
 .eicu_na <- .prep_eicu(.eicu_na)
 .eicu <- .prep_eicu(.eicu)
+# 28 天 Sodium class Cox 与 7 天共用同一指示变量；漏建 clsNa1 会把可估模型误写成 NE
+.eicu_na$clsNa1 <- as.integer(as.character(.eicu_na$class_Sodium) == "1")
+.eicu$clsNa1 <- as.integer(as.character(.eicu$class_Sodium) == "1")
+.mimic$clsNa1 <- as.integer(as.character(.mimic$class_Sodium) == "1")
 
 cli::cli_alert_info(
   "MIMIC n={nrow(.mimic)}; eICU Sodium-assigned n={nrow(.eicu_na)}; eICU Sodium∩eGFR-assigned n={nrow(.eicu)}"
@@ -240,18 +252,18 @@ cli::cli_h1("晋升按类基线表 → Table S23–S26")
     src = file.path(proj, "by_index/\u3010success\u3011Sodium/Tables/Table S7-eICU. Baseline characteristics by trajectory class (Sodium).xlsx"),
     dst = file.path(tab_dir, "Table S24. Baseline characteristics by Sodium trajectory class in the validation cohort.xlsx"),
     title = "Table S24. Baseline characteristics by Sodium trajectory class in the validation cohort"
-  ),
-  list(
-    src = file.path(proj, "by_index/\u3010success\u3011eGFR/Tables/Table S10-MIMIC. Baseline characteristics by trajectory class (eGFR).xlsx"),
-    dst = file.path(tab_dir, "Table S25. Baseline characteristics by eGFR trajectory class in the derivation cohort.xlsx"),
-    title = "Table S25. Baseline characteristics by eGFR trajectory class in the derivation cohort"
-  ),
-  list(
-    src = file.path(proj, "by_index/\u3010success\u3011eGFR/Tables/Table S10-eICU. Baseline characteristics by trajectory class (eGFR).xlsx"),
-    dst = file.path(tab_dir, "Table S26. Baseline characteristics by eGFR trajectory class in the validation cohort.xlsx"),
-    title = "Table S26. Baseline characteristics by eGFR trajectory class in the validation cohort"
   )
 )
+# S25/S26 must be rebuilt from the locked primary ng = 2 eGFR assignment.
+# Copying index Table S10 previously restored a stale 3-class solution.
+.s2526 <- system2(
+  "Rscript",
+  "run/trajectory_prognosis/rebuild_ahf_s25_s26_ng2_baseline.R",
+  stdout = TRUE, stderr = TRUE
+)
+if (!is.null(attr(.s2526, "status")) && attr(.s2526, "status") != 0) {
+  stop(paste("S25/S26 ng=2 rebuild:", paste(utils::tail(.s2526, 16), collapse = " | ")))
+}
 for (.p in .promote) {
   if (!file.exists(.p$src)) {
     cli::cli_alert_warning("缺源表: {.p$src}")
@@ -276,6 +288,41 @@ for (.p in .promote) {
   })
   cli::cli_alert_success(basename(.p$dst))
 }
+
+# 晋升源表可能没有 ng=2 分母脚注；交付表必须写清类别人数与事件数。
+.ahf_append_class_footnotes <- function(path, lines) {
+  if (!file.exists(path) || !length(lines)) return(invisible(FALSE))
+  wb <- openxlsx::loadWorkbook(path)
+  sh <- names(wb)[1]
+  # skipEmptyRows=FALSE：S23/S24 第 2 行为空，默认读表会少一行并把脚注写到暴露行上。
+  dat <- openxlsx::read.xlsx(path, sheet = sh, colNames = FALSE, skipEmptyRows = FALSE)
+  labeled <- which(!is.na(dat[[1]]) & nzchar(trimws(as.character(dat[[1]]))))
+  last <- if (length(labeled)) max(labeled) else nrow(dat)
+  existing <- paste(as.character(dat[[1]]), collapse = "\n")
+  add <- lines[!vapply(lines, function(x) grepl(x, existing, fixed = TRUE), logical(1))]
+  if (!length(add)) return(invisible(FALSE))
+  for (i in seq_along(add)) {
+    openxlsx::writeData(wb, sh, add[i], startRow = last + i, startCol = 1, colNames = FALSE)
+  }
+  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+  invisible(TRUE)
+}
+.ahf_append_class_footnotes(
+  file.path(tab_dir, "Table S23. Baseline characteristics by Sodium trajectory class in the derivation cohort.xlsx"),
+  c(
+    "Baseline by primary JLCM assignment (ng = 2).",
+    "Derivation N = 4,763; Class 1 n = 70; Class 2 n = 4,693; primary events = 671.",
+    "Continuous variables: median [IQR]; categorical variables: n (%). P from Wilcoxon rank-sum or chi-square / Fisher exact test."
+  )
+)
+.ahf_append_class_footnotes(
+  file.path(tab_dir, "Table S24. Baseline characteristics by Sodium trajectory class in the validation cohort.xlsx"),
+  c(
+    "Baseline by primary JLCM assignment (ng = 2) transferred from the MIMIC discovery model.",
+    "Validation N = 1,441; Class 1 n = 20; Class 2 n = 1,421; primary events = 206.",
+    "Continuous variables: median [IQR]; categorical variables: n (%). P from Wilcoxon rank-sum or chi-square / Fisher exact test."
+  )
+)
 
 # ── 3. Sodium × eGFR 交互 ───────────────────────────────────────────────────
 cli::cli_h1("Table S27 交互检验")
@@ -420,8 +467,8 @@ cli::cli_h1("Table S28 增量判别")
       Cohort = label, N = nrow(df), Model = lab1,
       `C-index` = .fmt_est(c1),
       `ΔC vs labs` = .fmt_est(c1 - c0),
-      `NRI (t=28d)` = paste0(.fmt_est(nri_idi$nri), " (P=", .fmt_p(nri_idi$nri_p), ")"),
-      `IDI (t=28d)` = paste0(.fmt_est(nri_idi$idi), " (P=", .fmt_p(nri_idi$idi_p), ")"),
+      `NRI (t=28d)` = .fmt_est_p(nri_idi$nri, nri_idi$nri_p),
+      `IDI (t=28d)` = .fmt_est_p(nri_idi$idi, nri_idi$idi_p),
       check.names = FALSE, stringsAsFactors = FALSE
     )
   )
@@ -449,7 +496,7 @@ cli::cli_h1("Table S28 增量判别")
   footnotes = c(
     "C-index from Cox models; covariates APSIII, CHARLSON, Weight, HR.",
     "NRI/IDI at t = 28 days from survIDINRI::IDI.INF (200 perturbations).",
-    "eICU eGFR class assignment is limited (landmark/dynamic observability); joint eICU row uses Sodium∩eGFR assigned subset.",
+    "eICU Sodium-class rows are complete cases for Sodium and covariates APSIII, CHARLSON, Weight, and HR (n = 1,269 of 1,441 assigned stays). eICU joint rows require both class assignments and the same complete covariates (n = 1,267 of 1,439 jointly assigned stays).",
     "Collapsed joint model reported for C-index only when both class assignments exist."
   )
 )
@@ -466,10 +513,17 @@ cli::cli_h1("Table S29 / Figure S8 亚组")
 .mimic$Na_tert <- .na_tert(.mimic$Sodium)
 .eicu$Na_tert <- .na_tert(.eicu$Sodium)
 
+.cox_complete <- function(df, extra = character()) {
+  need <- unique(c("surv_time", "surv_event", .cov, extra))
+  need <- intersect(need, names(df))
+  df[stats::complete.cases(df[, need, drop = FALSE]), , drop = FALSE]
+}
+
 .subgroup_rows <- function(df, cohort) {
   out <- list()
-  # Overall eGFR class 1 among Sodium class 2
+  # Overall eGFR class 1 among Sodium class 2; N/Events = Cox complete cases
   d0 <- df[as.character(df$class_Sodium) == "2", , drop = FALSE]
+  d0 <- .cox_complete(d0)
   d0$clsEg1 <- as.integer(as.character(d0$class_eGFR) == "1")
   f0 <- .fit_cox(d0, paste0("clsEg1 + ", .rhs_cov))
   out[[length(out) + 1]] <- cbind(
@@ -490,6 +544,8 @@ cli::cli_h1("Table S29 / Figure S8 亚组")
       lv <- st$levels[i]
       lab <- st$labs[i]
       sub <- d0[!is.na(d0[[st$var]]) & d0[[st$var]] == lv, , drop = FALSE]
+      extra <- if (identical(st$name, "CRRT")) "CRRT_bin" else character(0)
+      sub <- .cox_complete(sub, extra)
       if (nrow(sub) < 30 || sum(sub$surv_event) < 5) {
         out[[length(out) + 1]] <- data.frame(
           Cohort = cohort, Subgroup = st$name, Level = lab,
@@ -514,10 +570,11 @@ cli::cli_h1("Table S29 / Figure S8 亚组")
 
   # CRRT-adjusted (not stratified): eGFR class + CRRT + cov
   d0$CRRT_bin <- as.integer(d0$CRRT_bin)
-  f_adj <- .fit_cox(d0, paste0("clsEg1 + CRRT_bin + ", .rhs_cov))
+  d_adj <- .cox_complete(d0, "CRRT_bin")
+  f_adj <- .fit_cox(d_adj, paste0("clsEg1 + CRRT_bin + ", .rhs_cov))
   out[[length(out) + 1]] <- cbind(
     Cohort = cohort, Subgroup = "CRRT-adjusted model", Level = "All Sodium class 2",
-    .cox_hr_row(f_adj, "clsEg1", "eGFR class 1 vs 2 (adj. CRRT)", nrow(d0), sum(d0$surv_event)),
+    .cox_hr_row(f_adj, "clsEg1", "eGFR class 1 vs 2 (adj. CRRT)", nrow(d_adj), sum(d_adj$surv_event)),
     stringsAsFactors = FALSE
   )
   # interaction CKD × eGFR class
@@ -554,7 +611,7 @@ cli::cli_h1("Table S29 / Figure S8 亚组")
     "Covariates: APSIII, CHARLSON, Weight, HR (CRRT-adjusted row also includes CRRT).",
     "NE = not estimable (sparse events). Interaction P from nested likelihood-ratio tests.",
     "Admission Sodium tertiles cut at cohort-specific 33rd/67th percentiles.",
-    "eICU eGFR class assignment is limited; eICU rows use the Sodium∩eGFR assigned subset only."
+    "eICU rows use stays with both Sodium and eGFR class assignments. Among Sodium class 2, 1,419 stays were jointly assigned; Cox rows use complete cases for APSIII, CHARLSON, Weight, and HR (n = 1,249; events = 163)."
   )
 )
 
@@ -606,7 +663,7 @@ tryCatch(
     ),
     context = list(
       exposure = "eGFR trajectory class (among Sodium class 2)",
-      outcome = "28-day in-hospital mortality",
+      outcome = "28-day mortality",
       n = sprintf("MIMIC Sodium class 2 subset; see Table S29"),
       grouping = "Subgroup strata",
       database = "MIMIC derivation",
@@ -658,6 +715,7 @@ cli::cli_h1("Table S30 / 7 天死亡")
   d$surv_event <- d$surv_event_7
   d$clsNa1 <- as.integer(as.character(d$class_Sodium) == "1")
   d$clsEg1 <- as.integer(as.character(d$class_eGFR) == "1")
+  d <- .cox_complete(d)
   d2 <- d[as.character(d$class_Sodium) == "2", , drop = FALSE]
   rows <- list(
     cbind(Cohort = cohort, Endpoint = "7-day in-hospital death",
@@ -674,12 +732,12 @@ cli::cli_h1("Table S30 / 7 天死亡")
                       "Joint: Sodium class 1 (any eGFR)", nrow(d), sum(d$surv_event)))
   )
   # also 28d mirror for side-by-side
-  d28 <- df
+  d28 <- .cox_complete(df)
   d28$clsNa1 <- as.integer(as.character(d28$class_Sodium) == "1")
   d28$clsEg1 <- as.integer(as.character(d28$class_eGFR) == "1")
   d28b <- d28[as.character(d28$class_Sodium) == "2", , drop = FALSE]
   rows <- c(rows, list(
-    cbind(Cohort = cohort, Endpoint = "28-day in-hospital death (primary)",
+    cbind(Cohort = cohort, Endpoint = "28-day in-hospital mortality (primary)",
           .cox_hr_row(.fit_cox(d28b, paste0("clsEg1 + ", .rhs_cov)), "clsEg1",
                       "eGFR class 1 vs 2 (Sodium class 2)", nrow(d28b), sum(d28b$surv_event)))
   ))
@@ -694,13 +752,16 @@ cli::cli_h1("Table S30 / 7 天死亡")
     d$surv_time <- d$surv_time_7
     d$surv_event <- d$surv_event_7
     d$clsNa1 <- as.integer(as.character(d$class_Sodium) == "1")
+    d <- .cox_complete(d)
+    d28_na <- .cox_complete(.eicu_na)
+    d28_na$clsNa1 <- as.integer(as.character(d28_na$class_Sodium) == "1")
     rbind(
       cbind(Cohort = "eICU (Sodium assigned)", Endpoint = "7-day in-hospital death",
             .cox_hr_row(.fit_cox(d, paste0("clsNa1 + ", .rhs_cov)), "clsNa1",
                         "Sodium class 1 vs 2", nrow(d), sum(d$surv_event))),
-      cbind(Cohort = "eICU (Sodium assigned)", Endpoint = "28-day in-hospital death (primary)",
-            .cox_hr_row(.fit_cox(.eicu_na, paste0("clsNa1 + ", .rhs_cov)), "clsNa1",
-                        "Sodium class 1 vs 2", nrow(.eicu_na), sum(.eicu_na$surv_event)))
+      cbind(Cohort = "eICU (Sodium assigned)", Endpoint = "28-day in-hospital mortality (primary)",
+            .cox_hr_row(.fit_cox(d28_na, paste0("clsNa1 + ", .rhs_cov)), "clsNa1",
+                        "Sodium class 1 vs 2", nrow(d28_na), sum(d28_na$surv_event)))
     )
   },
   .assoc_7(.eicu7, "eICU (Sodium∩eGFR assigned)")
@@ -713,7 +774,7 @@ cli::cli_h1("Table S30 / 7 天死亡")
     "Secondary endpoint: in-hospital death on or before day 7 after admission; follow-up truncated at 7 days.",
     "Covariates: APSIII, CHARLSON, Weight, HR.",
     "Primary 28-day rows repeated for comparison.",
-    "eICU joint/eGFR contrasts use the smaller Sodium∩eGFR assigned subset; Sodium-only rows use the larger Sodium-assigned set."
+    "eICU joint/eGFR contrasts use the smaller Sodium∩eGFR assigned subset; Sodium-only rows use the larger Sodium-assigned set. Cox N and events are complete cases for APSIII, CHARLSON, Weight, and HR."
   )
 )
 
@@ -840,9 +901,10 @@ cli::cli_h1("Table S31 Fine-Gray")
   "Table S31. Fine-Gray sensitivity for in-hospital death with discharge competing",
   footnotes = c(
     "Event of interest: in-hospital death within 28 days; competing event: live discharge before day 28; administrative censoring otherwise.",
-    "Coding gate: if hospital length of stay > 28 days, follow-up is administratively censored at day 28 (inconsistent day_of_death ≤ 28 does not override).",
+    "Coding gate: if hospital length of stay > 28 days, follow-up is administratively censored at day 28 (inconsistent day of death ≤ 28 does not override).",
     "Subdistribution HR from cmprsk::crr among Sodium class 2; covariates APSIII, CHARLSON, Weight, HR.",
-    "Cox row uses the primary 28-day in-hospital death endpoint on the same subset."
+    "Cox row uses the primary 28-day in-hospital mortality endpoint on the same complete-case subset. eICU Fine-Gray and Cox rows require APSIII, CHARLSON, Weight, and HR and therefore use n = 1,249 of 1,419 jointly assigned Sodium class 2 stays. Table S29 and Table S30 eICU Cox rows use the same complete-case sample, so the rounded HR 2.290 (1.642, 3.194) matches.",
+    "Fine-Gray death counts can be lower than primary 28-day in-hospital events because Fine-Gray coding uses the hospital-death field: MIMIC 209 primary events were not coded as hospital death (208 treated as live discharge, 1 censored); eICU difference = 3."
   )
 )
 
@@ -1005,6 +1067,7 @@ if (is.null(.s32) || !nrow(.s32)) {
     "Sensitivity: longitudinal latent-class mixed models (lcmm::hlme) refit independently on eICU days 1–14.",
     "Not Jointlcmm; primary eICU class assignment for all main analyses remains transferred from MIMIC Jointlcmm (Tables S5/S9).",
     "Compare BIC/entropy/class % with derivation Jointlcmm Tables S3/S7 (ng = 2 selected).",
+    "On this independent eICU hlme refit, Sodium ng = 2 has the same log-likelihood as the 1-class model and entropy 0.000648; the row is degenerate and is not used for primary class assignment.",
     "Class columns = proportion of people (%)."
   )
 )
@@ -1014,6 +1077,16 @@ utils::write.csv(.s29, file.path(internal, "supp_subgroup_s29.csv"), row.names =
 utils::write.csv(.s30, file.path(internal, "supp_7day_s30.csv"), row.names = FALSE)
 utils::write.csv(.s31, file.path(internal, "supp_finegray_s31.csv"), row.names = FALSE)
 utils::write.csv(.s28, file.path(internal, "supp_discrimination_s28.csv"), row.names = FALSE)
+
+# 补充脚本里的 ggplot 森林不含 HR/N/P 列；交付面必须回到与 Figure 8 同版式的表格式森林。
+.s810 <- system2(
+  "python3",
+  "run/trajectory_prognosis/redraw_ahf_supp_forests_pub.py",
+  stdout = TRUE, stderr = TRUE
+)
+if (!is.null(attr(.s810, "status")) && attr(.s810, "status") != 0) {
+  stop(paste("S8-S10 redraw:", paste(utils::tail(.s810, 16), collapse = " | ")))
+}
 
 cli::cli_alert_success("补充分析表图已写入 summary_all Tables/Figures")
 invisible(TRUE)

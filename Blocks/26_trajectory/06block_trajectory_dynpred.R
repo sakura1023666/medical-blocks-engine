@@ -344,6 +344,19 @@ block_trajectory_dynpred <- function(ctx, ...) {
     class_levels  <- paste("Class", all_classes)
     palette_use   <- unname(class_colors[class_levels])
 
+    # 发表纵轴回到原单位（eGFR 等 log1p 拟合不得把 3.2–4.0 标成 eGFR）
+    if (!exists("trajectory_backtransform_for_display", mode = "function")) {
+      .tvt <- file.path(getwd(), "R", "trajectory_value_transform.R")
+      if (file.exists(.tvt)) source(.tvt, local = FALSE)
+    }
+    if (exists("trajectory_backtransform_for_display", mode = "function")) {
+      class_traj_list <- lapply(class_traj_list, function(tr) {
+        if (is.null(tr) || !nrow(tr) || !"mean_outcome" %in% names(tr)) return(tr)
+        tr$mean_outcome <- trajectory_backtransform_for_display(tr$mean_outcome, cfg, Index)
+        tr
+      })
+    }
+
     # 主坐标轴范围（基于历史轨迹）
     all_traj_vals <- unlist(lapply(class_traj_list, `[[`, "mean_outcome"))
     y_min <- min(all_traj_vals, na.rm = TRUE)

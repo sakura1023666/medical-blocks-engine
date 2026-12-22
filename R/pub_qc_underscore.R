@@ -64,7 +64,8 @@ pub_qc_underscore_tokens <- function(text, allow = NULL) {
   project_root <- as.character(project_root)[1L]
   cands <- c(
     file.path(project_root, "summary_results"),
-    file.path(project_root, "summary_result")
+    file.path(project_root, "summary_result"),
+    file.path(project_root, "summary_all")
   )
   by_index <- file.path(project_root, "by_index")
   if (dir.exists(by_index)) {

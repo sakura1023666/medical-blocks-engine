@@ -24,6 +24,7 @@ suppressPackageStartupMessages({
 setwd(.root)
 source("R/utils.R")
 source("R/firth_cox.R")
+.no_methods <- "--no-methods" %in% commandArgs(trailingOnly = TRUE)
 
 proj <- "/mnt/g/02block_result/67_AHF/Prognosis_Trajectory_v2_42558177_intersect_ge3"
 sr <- file.path(proj, "summary_all")
@@ -496,7 +497,7 @@ if (length(.ix)) {
   .md <- c(.md, "", .cross_block)
 }
 # 去重旧 cross 段：若文件里仍有两段 Cross，保留最后插入的——简化重写尾部
-.write_methods <- TRUE
+.write_methods <- !isTRUE(.no_methods)
 if (.write_methods) {
   # 更稳：整份重写短 Methods（保留设计要点）
   writeLines(c(
