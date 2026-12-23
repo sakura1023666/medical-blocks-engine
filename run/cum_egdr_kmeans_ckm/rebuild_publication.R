@@ -14,7 +14,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 if ("--help" %in% args || "-h" %in% args) {
   cat(
-    "rebuild_publication.R — single publication rebuild for Blocks/76 CKM cum-eGDR\n",
+    "rebuild_publication.R — single publication rebuild for CKM cum-eGDR method blocks\n",
     "\n",
     "Options:\n",
     "  --help / -h     Show this help\n",

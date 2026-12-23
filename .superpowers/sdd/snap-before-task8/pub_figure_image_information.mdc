@@ -23,8 +23,8 @@ alwaysApply: true
 
 - 写出：`R/pub_figure_export.R`
 - Dual-batch finalize：`incidence_batch_finalize_index_outputs` → `export_pub_figures`
-- 交叉滞后：`Blocks/54_cross_lagged_full/phases/export_summary_figures.R`
-- 竞争风险：`Blocks/55_competing_risk_full/18block_competing_pub_export.R`
+- 交叉滞后：`Blocks/54_cross_lagged/phases/export_summary_figures.R`
+- 竞争风险：`Blocks/55_competing_risk/18block_competing_pub_export.R`
 - 单流水线：`R/pipeline_runner.R` 收口
 - 批量补刷旧结果：`run/pub/refresh_image_information.R`
 

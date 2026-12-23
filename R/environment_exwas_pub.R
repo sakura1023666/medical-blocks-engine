@@ -1,5 +1,5 @@
 # 环境暴露 ExWAS 发表图/亚组公共函数（引擎级）
-# 供 Blocks/35_environment/{glm,mediation,pub} 与薄 run/ 入口调用。
+# 供 Blocks/39_environment/{glm,mediation,pub} 与薄 run/ 入口调用。
 # 禁止课题在 run/ 再堆 hotfix；可复用逻辑只改本文件或对应 Block。
 
 # ---- 教育二分（铁律：禁止 grepl("Higher") 误匹配 Non-higher）----

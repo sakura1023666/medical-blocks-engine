@@ -68,7 +68,7 @@ Stage2 预后（同一 index，AKI 亚队列）
   → segmented_cox_* → subgroup_prognosis → (+ sensitivity)
 ```
 
-**实现风格**：`Blocks/72_incidence_prognosis_two_stage/` 编排胶水；runner 参考 incidence/survival dual-batch 的 shared + worker，但单库、两阶段顺序在同一 worker 内完成（避免两套无关 checkpoint）。
+**实现风格**：`Blocks/66_two_stage_cohort/` 编排胶水；runner 参考 incidence/survival dual-batch 的 shared + worker，但单库、两阶段顺序在同一 worker 内完成（避免两套无关 checkpoint）。
 
 **禁止**：改旧项目目录；在未设 `pub_figure$profile` 时改变任何现有绘图默认路径。
 
@@ -202,7 +202,7 @@ config$pub_figure <- list(
 | Config | `configs/config_sle_aki_inc_prog_batch.R` |
 | Template | `configs/templates/config_sle_aki_inc_prog_batch.template.R` |
 | Run | `run/sle_aki_inc_prog/run_sle_aki_inc_prog_batch.R` + worker |
-| Blocks | `Blocks/72_incidence_prognosis_two_stage/` |
+| Blocks | `Blocks/66_two_stage_cohort/` |
 | 飞书 | `run/feishu/*`；多维表 [RBjfb2iwmamW14s4WhKcS7kwnie](https://lcn1in9jd6ie.feishu.cn/base/RBjfb2iwmamW14s4WhKcS7kwnie?from=from_copylink)；工作计划新编号 Bxx（实现时取下一空号）；结果扫描 `29_SLE` |
 
 ---

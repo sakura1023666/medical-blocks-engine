@@ -12,12 +12,12 @@ alwaysApply: true
 | 能力 | 入口 |
 |------|------|
 | 文献六模型默认 + 关 survivalsvm/mboost | `configs/ml_dual_shared_overrides.R` |
-| LASSO 横排 A\|B\|C | `Blocks/19_feature_selection/10block_feature_selection_lasso_cox.R` |
-| SHAP：RSF/GBM 等保留 factor（防分类列假 0.000） | `Blocks/17_shap/00shap_router.R` → `.shap_build_surv_kernel` |
-| Shiny：`shiny_staging` 对象名；RSF 用 `newdata`+`1-S(t)`；特征跟模型 `xvar.names` | `Blocks/25_shiny/02block_shiny_ml_app.R` |
-| Shiny RSF 预后 UI（navbar / 多时点 / 生存曲线，对齐 webcalcula 风格） | `ui_style="rsf_prognostic"` → `Blocks/25_shiny/templates/app_rsf_prognostic.R` |
-| KM 合并：4 张自动 2×2（可用 `combined_force_grid=TRUE` 强制旧网格） | `Blocks/27_KM/02block_km_strata.R` |
-| 超参补充表：读 `Hpbest_survival.RData`；文献三列 Model/Package/Hyperparameter | `Blocks/24_ml_supplementary/01block_supplementary_ml.R` |
+| LASSO 横排 A\|B\|C | `Blocks/22_feature_selection/10block_feature_selection_lasso_cox.R` |
+| SHAP：RSF/GBM 等保留 factor（防分类列假 0.000） | `Blocks/20_shap/00shap_router.R` → `.shap_build_surv_kernel` |
+| Shiny：`shiny_staging` 对象名；RSF 用 `newdata`+`1-S(t)`；特征跟模型 `xvar.names` | `Blocks/29_shiny/02block_shiny_ml_app.R` |
+| Shiny RSF 预后 UI（navbar / 多时点 / 生存曲线，对齐 webcalcula 风格） | `ui_style="rsf_prognostic"` → `Blocks/29_shiny/templates/app_rsf_prognostic.R` |
+| KM 合并：4 张自动 2×2（可用 `combined_force_grid=TRUE` 强制旧网格） | `Blocks/31_KM/02block_km_strata.R` |
+| 超参补充表：读 `Hpbest_survival.RData`；文献三列 Model/Package/Hyperparameter | `Blocks/28_ml_supplementary/01block_supplementary_ml.R` |
 | 表现 bootstrap CI 表（默认关） | `performance_ml$bootstrap_ci_table` → `R/ml_bootstrap_pub_tables.R` |
 | 校准 intercept/slope bootstrap（默认勿列入 methods） | `supplementary_ml` methods=`calibration_boot` |
 | 文献 wide 版式表（Table1/2 + S2–S11 + Fig S1；双库 Panel / SOFA 层 / DeLong / GVIF / 分层五模型） | `R/pub_reference_lit_tables.R` → `run/pub/rebuild_lit_publication_tables.R`（见 `run/pub/README_lit_tables.md`）|

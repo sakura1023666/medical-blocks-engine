@@ -403,7 +403,7 @@ tst_stroke_run_task_parallel <- function(root, config, pipeline_shared, units, w
   sb <- config$study_batch
 
   # A2 铁律：tst_split → imputation(fit_on=train)；禁止划分前全量 MICE
-  common_r <- file.path(root, "Blocks/71_two_stage_transformer_stroke/00tst_common.R")
+  common_r <- file.path(root, "Blocks/65_two_stage_transformer_stroke/00tst_common.R")
   if (file.exists(common_r)) {
     sys.source(common_r, envir = environment())
   }

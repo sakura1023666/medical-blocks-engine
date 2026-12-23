@@ -54,22 +54,22 @@ flowchart TD
 
 | Step | 阶段 | Block | 路径 | 主要产出 |
 |------|------|-------|------|----------|
-| 01 | 预后前缀 | `data_clean` | `Blocks/02_data_clean/` | 清洗数据 |
-| 02 | 预后前缀 | `column_mapping` | `Blocks/01_column_mappings/` | 双库列名对齐 |
-| 03 | 预后前缀 | `imputation` | `Blocks/03_imputation/` | 插补数据 + Table S1 |
-| 04 | 预后前缀 | `baseline_binary` | `Blocks/04_baseline/` | Table 1 基线特征 |
-| 05 | 预后前缀 | `univariate_prognosis` | `Blocks/06_univariate/` | Table S2a 单因素 HR |
-| 06 | 预后前缀 | `multicollinearity_screen` | `Blocks/08_vif/` | VIF 筛查表 |
-| 07 | 预后前缀 | `multivariate_prognosis` | `Blocks/07_multivariate/` | Table S2 多因素 HR |
-| 08 | 预后前缀 | `multicollinearity_final` | `Blocks/08_vif/` | Model1/2Factors |
-| 09 | 轨迹段 | `trajectory_jlcm_discovery_validate` | `53_trajectory_prognosis_full/03block_*.R` | `Table_Discovery_Validation_Split.csv` |
-| 10 | 轨迹段 | `trajectory_prepare_wide_rdata` | `52_trajectory_incidence/04block_*.R` | 宽表 RData |
-| 11 | 轨迹段 | `trajectory_jlcm` | `26_trajectory/02block_*.R` | `Table_Trajectory_IC_JLCM.xlsx` |
-| 12 | 轨迹段 | `trajectory_plot_jlcm` | `26_trajectory/04block_*.R` | 轨迹类别曲线 PDF |
-| 13 | 轨迹段 | `trajectory_chisq` | `26_trajectory/05block_*.R` | 轨迹类 × 结局卡方 |
-| 14 | 轨迹段 | `trajectory_piecewise_cox` | `53_trajectory_prognosis_full/01block_*.R` | `Table_Piecewise_Cox_By_Class.csv` |
-| 15 | 轨迹段 | `trajectory_dynpred` | `26_trajectory/06block_*.R` | `Figure_Dynpred_Platelet_D*.pdf` |
-| 16 | 轨迹段 | `trajectory_weibull_compare` | `53_trajectory_prognosis_full/02block_*.R` | 动态 vs 静态 C-index |
+| 01 | 预后前缀 | `data_clean` | `Blocks/05_data_clean/` | 清洗数据 |
+| 02 | 预后前缀 | `column_mapping` | `Blocks/04_column_mappings/` | 双库列名对齐 |
+| 03 | 预后前缀 | `imputation` | `Blocks/06_imputation/` | 插补数据 + Table S1 |
+| 04 | 预后前缀 | `baseline_binary` | `Blocks/07_baseline/` | Table 1 基线特征 |
+| 05 | 预后前缀 | `univariate_prognosis` | `Blocks/09_univariate/` | Table S2a 单因素 HR |
+| 06 | 预后前缀 | `multicollinearity_screen` | `Blocks/11_vif/` | VIF 筛查表 |
+| 07 | 预后前缀 | `multivariate_prognosis` | `Blocks/10_multivariate/` | Table S2 多因素 HR |
+| 08 | 预后前缀 | `multicollinearity_final` | `Blocks/11_vif/` | Model1/2Factors |
+| 09 | 轨迹段 | `trajectory_jlcm_discovery_validate` | `30_trajectory/03block_*.R` | `Table_Discovery_Validation_Split.csv` |
+| 10 | 轨迹段 | `trajectory_prepare_wide_rdata` | `30_trajectory/04block_*.R` | 宽表 RData |
+| 11 | 轨迹段 | `trajectory_jlcm` | `30_trajectory/02block_*.R` | `Table_Trajectory_IC_JLCM.xlsx` |
+| 12 | 轨迹段 | `trajectory_plot_jlcm` | `30_trajectory/04block_*.R` | 轨迹类别曲线 PDF |
+| 13 | 轨迹段 | `trajectory_chisq` | `30_trajectory/05block_*.R` | 轨迹类 × 结局卡方 |
+| 14 | 轨迹段 | `trajectory_piecewise_cox` | `30_trajectory/01block_*.R` | `Table_Piecewise_Cox_By_Class.csv` |
+| 15 | 轨迹段 | `trajectory_dynpred` | `30_trajectory/06block_*.R` | `Figure_Dynpred_Platelet_D*.pdf` |
+| 16 | 轨迹段 | `trajectory_weibull_compare` | `30_trajectory/02block_*.R` | 动态 vs 静态 C-index |
 
 ## `pipeline$blocks`（单次运行）
 

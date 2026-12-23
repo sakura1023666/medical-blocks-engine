@@ -75,7 +75,7 @@ for PORT in 5001 5003 5006; do
 
   # ── 方案 B：唯一可写入口 → 引擎 index ─────────────────────────────────────
   PORT_ENGINE="$(.resolve_engine_for_dest "$DEST")"
-  INDEX_SRC="${PORT_ENGINE}/Blocks/00_index/01block_index.R"
+  INDEX_SRC="${PORT_ENGINE}/Blocks/03_index/01block_index.R"
   mkdir -p "${DEST}/editable"
   if [[ -f "$EDITABLE_README_SRC" ]]; then
     cp "$EDITABLE_README_SRC" "${DEST}/editable/README.md"

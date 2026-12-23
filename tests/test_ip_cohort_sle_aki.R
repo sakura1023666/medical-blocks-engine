@@ -4,7 +4,7 @@ root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
 if (!nzchar(root)) root <- normalizePath(".", winslash = "/")
 source(file.path(root, "R/utils.R"), local = FALSE)
 
-block_src <- file.path(root, "Blocks/72_incidence_prognosis_two_stage/01block_ip_cohort_sle_aki.R")
+block_src <- file.path(root, "Blocks/66_two_stage_cohort/01block_ip_cohort_sle_aki.R")
 if (file.exists(block_src)) source(block_src, local = FALSE)
 stopifnot(exists("block_ip_cohort_sle_aki"))
 

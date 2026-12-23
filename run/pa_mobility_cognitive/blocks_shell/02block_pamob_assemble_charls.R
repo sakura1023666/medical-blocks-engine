@@ -4,7 +4,7 @@
 
 block_pamob_assemble_charls <- function(ctx, ...) {
   source(file.path(ctx$config$project$root %||% getwd(),
-                   "Blocks/74_pa_lmm/00pamob_common.R"), local = FALSE)
+                   "Blocks/69_pa_lmm/00pamob_common.R"), local = FALSE)
   .pamob_source_utils(ctx)
   bl <- pamob_cfg(ctx)
   charls_dir <- file.path(pamob_data_root(ctx), "CHARLS")

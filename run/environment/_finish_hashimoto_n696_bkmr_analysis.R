@@ -5,7 +5,7 @@ ck <- Sys.getenv("HASHIMOTO_SIDE_CKPT", unset = "")
 if (!nzchar(ck)) stop("HASHIMOTO_SIDE_CKPT required")
 root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "E:/01block/01Block-new-Final")
 source(file.path(root, "R/utils.R"))
-source(file.path(root, "Blocks/35_environment/bkmr/02block_bkmr_analysis.R"))
+source(file.path(root, "Blocks/39_environment/bkmr/02block_bkmr_analysis.R"))
 obj <- readRDS(file.path(ck, "bkmr_fit.rds"))
 ctx <- obj$ctx
 side_out <- file.path(dirname(ck), "bkmr_work")

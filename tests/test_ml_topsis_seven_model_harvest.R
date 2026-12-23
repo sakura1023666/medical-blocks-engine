@@ -10,8 +10,8 @@ if (!exists("register_block", mode = "function")) {
 if (!exists("cli", mode = "any")) {
   ## topsis 块成功路径会用 cli；本单测只测 helper
 }
-source(file.path(root, "Blocks/22_ml_models/00block_ml_eval_common.R"), local = FALSE)
-source(file.path(root, "Blocks/22_ml_models/24block_ml_topsis_fusion.R"), local = FALSE)
+source(file.path(root, "Blocks/25_ml_models/00block_ml_eval_common.R"), local = FALSE)
+source(file.path(root, "Blocks/25_ml_models/24block_ml_topsis_fusion.R"), local = FALSE)
 
 stopifnot(identical(.ml_tcf_canonical_name("xgboost"), "XGB"))
 stopifnot(identical(.ml_tcf_canonical_name("rsvm"), "SVM"))

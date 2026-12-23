@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# 薄入口 → Blocks/35_environment/mediation/01block_exwas_mediation_sensitivity.R
+# 薄入口 → Blocks/39_environment/mediation/01block_exwas_mediation_sensitivity.R
 #   Rscript run/environment_exwas/redraw_exwas_mediation_sensitivity.R --help
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) && args[[1]] %in% c("-h", "--help")) {
@@ -8,5 +8,5 @@ if (length(args) && args[[1]] %in% c("-h", "--help")) {
   quit(save = "no", status = 0)
 }
 ROOT <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "/mnt/e/01block/01Block-new-Final")
-source(file.path(ROOT, "Blocks/35_environment/mediation/01block_exwas_mediation_sensitivity.R"), local = FALSE)
+source(file.path(ROOT, "Blocks/39_environment/mediation/01block_exwas_mediation_sensitivity.R"), local = FALSE)
 message("请在 pipeline 中挂 exwas_mediation_sensitivity，或自行组装 ctx 后调用 block_exwas_mediation_sensitivity(ctx)。")

@@ -38,7 +38,7 @@ Rscript run/pub/surgical_xlsx_repair.R --xlsx "Tables/Table 1….xlsx" --delete-
 **要求**：
 
 1. 不得只填 `NE` 就交稿。引擎 `R/firth_cox.R` 提供一维 Firth 罚似然 Cox（Efron 偏似然 + 0.5·log|I| 惩罚，profile 罚似然 CI，penalized-LR P 值）。
-2. `Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R` 的 `.tpc01_fit_piece_hr_table()`：NE 行自动回退 `firth_cox_piecewise()`，可估则输出 `"HR (lo, hi)‡"`，失败才保留 `NE†`。
+2. `Blocks/30_trajectory/15block_trajectory_piecewise_cox.R` 的 `.tpc01_fit_piece_hr_table()`：NE 行自动回退 `firth_cox_piecewise()`，可估则输出 `"HR (lo, hi)‡"`，失败才保留 `NE†`。
 3. `R/trajectory_paper_tables.R` 表 3 导出识别 `‡` 并加脚注；**大 HR / 宽 CI 的 `‡` 单元格禁止被脏值兜底改回 NE**。
 4. 脚注须写：该段分离原因（各类事件数）+ 全期 HR 兜底。
 
@@ -48,7 +48,7 @@ Rscript run/pub/surgical_xlsx_repair.R --xlsx "Tables/Table 1….xlsx" --delete-
 
 **审稿必抓**：类别数↑ 时 Log-likelihood 反而↓、Entropy 崩、出现 0% 空类 → 模型陷局部极值、未真正收敛。
 
-**引擎已落地** `Blocks/26_trajectory/02block_trajectory_jlcm.R`：
+**引擎已落地** `Blocks/30_trajectory/02block_trajectory_jlcm.R`：
 
 1. 拟合 ng=1..max 后自动跑 `.tfj02_jlcm_health_guard()`：检测 LL 非单调（`ll[g] < ll[g-1]`）或最小类占比 <0.5%（空/退化类）。
 2. 命中即用 m1 播种 `lcmm::gridsearch` 加大随机起始重跑（`rep` 翻倍、`maxiter` 提高），**只在新 loglik ≥ 旧值时替换**，绝不丢更好解。
@@ -78,9 +78,9 @@ Rscript run/pub/surgical_xlsx_repair.R --xlsx "Tables/Table 1….xlsx" --delete-
 - `R/pub_xlsx_surgical.R`（edit/delete/strip/verify）+ `R/pub_xlsx_tools/{xlsx_strip.py,xlsx_delete_rows.py}`
 - `run/pub/surgical_xlsx_repair.R`（CLI）
 - `R/firth_cox.R`（`firth_cox1d` / `firth_cox_piecewise`）
-- `Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R`（NE→Firth ‡）
+- `Blocks/30_trajectory/15block_trajectory_piecewise_cox.R`（NE→Firth ‡）
 - `R/trajectory_paper_tables.R`（表 3 ‡ 脚注）
-- `Blocks/26_trajectory/02block_trajectory_jlcm.R`（`.tfj02_jlcm_health_guard`）
+- `Blocks/30_trajectory/02block_trajectory_jlcm.R`（`.tfj02_jlcm_health_guard`）
 - 别名去重（旧）：`R/trajectory_survival_utils.R` → `trajectory_index_column_aliases()`
 - 文献 wide 版式表（Table1/2 + S2–S11 + Fig S1）：`R/pub_reference_lit_tables.R` +
   `run/pub/rebuild_lit_publication_tables.R`（用法 `run/pub/README_lit_tables.md`；

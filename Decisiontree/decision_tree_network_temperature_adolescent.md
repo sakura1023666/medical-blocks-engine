@@ -41,8 +41,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 |
 |------|-------|------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 三队列宽表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后症状宽表 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 三队列宽表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后症状宽表 |
 | 03 | `network_temp_prepare_long` | `61/01block_network_temp_prepare_long.R` | `_network_temp_wide.csv`、long 格式 |
 | 04 | `network_temp_compute` | `61/02block_network_temp_compute.R` | `Table_Network_Temperature_Ising_by_Wave.csv`（T、β、Bootstrap CI） |
 | 05 | `network_temp_ggm_fit` | `61/05block_network_temp_ggm_fit.R` | `Table_Network_Edges.csv`、`Table_Network_EI.csv` |

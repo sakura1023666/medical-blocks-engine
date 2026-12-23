@@ -56,10 +56,10 @@ SKIP_DIR_NAMES = {
     "_archive",
 }
 
-# Legacy split layout — canonical is Blocks/35_environment/{prep,wqs,...}/
+# Legacy split layout — canonical is Blocks/39_environment/{prep,wqs,...}/
 # Do not re-materialize these top-level dirs during weekly sync.
 ENV_SPLIT_ALIAS_DIRS = {
-    "35_environment_function",
+    "39_environment_function",
     "36_environment_glm",
     "37_environment_wqs",
     "38_environment_bkmr",
@@ -278,9 +278,9 @@ def repair_map_symlinks(root: Path, dry_run: bool) -> tuple[int, int]:
 
 
 def ensure_glide_pack(root: Path, dry_run: bool) -> int:
-    """Ensure Blocks/74_glide_sol → run/environment/blocks_shell glide files."""
+    """Ensure Blocks/68_glide_sol → run/environment/blocks_shell glide files."""
     shell = root / "run" / "environment" / "blocks_shell"
-    dest_dir = root / "Blocks" / "74_glide_sol"
+    dest_dir = root / "Blocks" / "68_glide_sol"
     if not shell.exists():
         return 0
     files = sorted(shell.glob("0*block_glide_*.R"))

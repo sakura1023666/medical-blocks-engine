@@ -2,7 +2,7 @@
 #  config_clhls_symptom_network.R — CLHLS 抑郁×焦虑症状网络（Chang 2025）
 #  决策树: Decisiontree/decision_tree_clhls_symptom_network.md
 #  入口: run/clhls_symptom_network/run_clhls_symptom_network.R
-#  Block: Blocks/81_clhls_symptom_network_full/
+#  Block: Blocks/44_complex_network/
 ###############################################################################
 
 # Windows R-4.5.1 必须用盘符路径；勿写 /mnt/g（会被当成 E:/mnt/g/...）

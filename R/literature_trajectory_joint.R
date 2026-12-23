@@ -160,18 +160,18 @@ tj_model_covariates <- function(bl) {
   )
 }
 
-#' 指标列名解析：把 config 指定的原始成分列按波展开，调用 00_index 公式重算指标
+#' 指标列名解析：把 config 指定的原始成分列按波展开，调用 03_index 公式重算指标
 #' @param df 宽表
 #' @param index_name 复合指标名（在 .idx_definitions 内）
 #' @param waves 波次号向量
 #' @param wave_suffix 默认 "_w"
-#' @param root 引擎根（source 00_index 用）
+#' @param root 引擎根（source 03_index 用）
 #' @return 新增各波指标列 <index_name>_w<k> 的 data.frame；缺成分则返回 NULL
 tj_calc_index_waves <- function(df, index_name, waves, wave_suffix = "_w", root = getwd()) {
-  idx_path <- file.path(root, "Blocks/00_index/01block_index.R")
+  idx_path <- file.path(root, "Blocks/03_index/01block_index.R")
   if (file.exists(idx_path)) source(idx_path, local = FALSE)
   if (!exists("pipeline_index_definition_map", mode = "function")) {
-    cli::cli_alert_warning("tj_calc_index_waves: 00_index 公式表不可用，按现有列名回退")
+    cli::cli_alert_warning("tj_calc_index_waves: 03_index 公式表不可用，按现有列名回退")
     return(df)
   }
   dmap <- pipeline_index_definition_map()

@@ -4,10 +4,10 @@
 # ELSA MASLD · 两波累计暴露 k-means · 多指标发表重导（薄编排 CLI）
 #
 # 方法归属（禁止在本文件堆新逻辑）：
-#   Blocks/76_cum_egdr_kmeans_ckm_full/   ← register_block 方法块
+#   方法 block 在对应方法目录（纳排/清洗/累积/k-means/logistic/RCS/亚组/敏感性/发表）
 #   R/literature_ckm_cum_egdr.R           ← OR/HR / drop_constant_covars
 #   R/cum_egdr_kmeans_pub.R               ← 表图 / forest / Methods / finalize
-#   入口统一：00common_ckm_helpers.R → .ckm76_source_helpers()
+#   入口统一：R/ckm_block_helpers.R → .ckm76_source_helpers()
 #
 # 对齐交付：
 #   by_index/【success】<INDEX>/summary_results/
@@ -47,7 +47,7 @@ setwd(root)
 
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/pub_figure_export.R"))
-source(file.path(root, "Blocks/00_index/01block_index.R"))  # pipeline_index_raw_components
+source(file.path(root, "Blocks/03_index/01block_index.R"))  # pipeline_index_raw_components
 source(file.path(root, "R/literature_ckm_cum_egdr.R"))
 source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
 
@@ -1192,7 +1192,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     script_paths = c(
       file.path(root, "run/cum_egdr_kmeans_ckm/prepare_elsa_masld_cum_kmeans_wide.R"),
       file.path(root, "run/cum_egdr_kmeans_ckm/rebuild_publication_elsa_masld.R"),
-      file.path(root, "Blocks/76_cum_egdr_kmeans_ckm_full/00block_ckm_attrition_flowchart.R"),
+      file.path(root, "Blocks/00_attrition/02block_ckm_attrition_flowchart.R"),
       file.path(root, "R/cum_egdr_kmeans_pub.R"),
       file.path(root, "R/literature_ckm_cum_egdr.R")
     ),
@@ -1200,7 +1200,7 @@ source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
     readme_lines = c(
       "# ELSA MASLD cum\u00d7k-means analysis scripts",
       "",
-      "Delivery copies. Source of truth: `Blocks/76` + `R/` + thin `run/`.",
+      "Delivery copies. Source of truth: method Blocks + `R/` + thin `run/`.",
       "",
       "| File | Role |",
       "|---|---|",

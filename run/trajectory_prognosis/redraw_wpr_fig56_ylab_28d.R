@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 兼容别名（已废弃独立实现）→ 薄转调通用 CLI
-# 方法：Blocks/26_trajectory/30block_trajectory_pamm.R
+# 方法：Blocks/30_trajectory/30block_trajectory_pamm.R
 message(
   "[deprecated] redraw_wpr_fig56_ylab_28d.R → ",
   "run/trajectory_prognosis/redraw_trajectory_pamm_fcimb_panels.R"

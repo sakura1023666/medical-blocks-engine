@@ -29,9 +29,9 @@
 | Create: `tests/test_attrition_log.R` | 合并优先级、去重、空 steps、无证据跳过 |
 | Modify: `R/pipeline_runner.R` | 注册映射；source attrition_log；nrow 自动记账 |
 | Modify: `configs/study_interface/baseline_pipelines.json` | 各 pipeline 末尾加 `attrition_flowchart` |
-| Modify: `Blocks/02_data_clean/01block_data_clean.R` | 结束时 `attrition_record` |
-| Modify: `Blocks/03_imputation/01block_imputation.R` | 结束时 `attrition_record` |
-| Modify: `Blocks/03_imputation/02block_trim_index_extreme.R` | 修剪后 `attrition_record` |
+| Modify: `Blocks/05_data_clean/01block_data_clean.R` | 结束时 `attrition_record` |
+| Modify: `Blocks/06_imputation/01block_imputation.R` | 结束时 `attrition_record` |
+| Modify: `Blocks/06_imputation/02block_trim_index_extreme.R` | 修剪后 `attrition_record` |
 | Modify: `R/incidence_dual_batch_runner.R` | 指标 NA/极端值过滤后记账 |
 | Modify: `Blocks/55_.../17block_competing_flowchart.R` 等 | skip_if_generic |
 | Modify: 主要 `configs/templates/config_*_batch.template.R` | 默认 `config$attrition` |
@@ -378,9 +378,9 @@ Expected: `OK baseline+attrition guard`
 ### Task 5: 上游显式记账（data_clean / imputation / trim）
 
 **Files:**
-- Modify: `Blocks/02_data_clean/01block_data_clean.R`（在 `ctx$data$cleaned <- data` 之后、`return` 前）
-- Modify: `Blocks/03_imputation/01block_imputation.R`（写完 imputed 后、register 前的成功路径末尾）
-- Modify: `Blocks/03_imputation/02block_trim_index_extreme.R`（删行后）
+- Modify: `Blocks/05_data_clean/01block_data_clean.R`（在 `ctx$data$cleaned <- data` 之后、`return` 前）
+- Modify: `Blocks/06_imputation/01block_imputation.R`（写完 imputed 后、register 前的成功路径末尾）
+- Modify: `Blocks/06_imputation/02block_trim_index_extreme.R`（删行后）
 
 - [ ] **Step 1: data_clean**
 
@@ -419,7 +419,7 @@ if (exists("attrition_record", mode = "function")) {
 - [ ] **Step 4: 语法检查**
 
 ```bash
-Rscript -e 'parse("Blocks/02_data_clean/01block_data_clean.R"); parse("Blocks/03_imputation/01block_imputation.R"); parse("Blocks/03_imputation/02block_trim_index_extreme.R"); cat("OK parse\n")'
+Rscript -e 'parse("Blocks/05_data_clean/01block_data_clean.R"); parse("Blocks/06_imputation/01block_imputation.R"); parse("Blocks/06_imputation/02block_trim_index_extreme.R"); cat("OK parse\n")'
 ```
 
 ---
@@ -454,9 +454,9 @@ if (exists("attrition_record", mode = "function") && exists("ctx", inherits = FA
 ### Task 7: 专用 flowchart `skip_if_generic`
 
 **Files:**
-- Modify: `Blocks/55_competing_risk_full/17block_competing_flowchart.R`
-- Modify: `Blocks/69_ipw_diabetes_stroke_full/02block_ipw_flowchart.R`
-- Modify: `Blocks/70_crm_nhanes_pub/02block_crm_nhanes_flowchart.R`
+- Modify: `Blocks/47_competing_risk/17block_competing_flowchart.R`
+- Modify: `Blocks/62_ipw_diabetes_stroke/02block_ipw_flowchart.R`
+- Modify: `Blocks/64_crm_nhanes_pub/02block_crm_nhanes_flowchart.R`
 
 - [ ] **Step 1: 每个专用 block 开头加入**
 

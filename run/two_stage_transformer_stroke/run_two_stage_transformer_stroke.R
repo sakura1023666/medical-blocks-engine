@@ -5,7 +5,7 @@
 #   Rscript run/two_stage_transformer_stroke/run_two_stage_transformer_stroke.R
 #   Rscript run/two_stage_transformer_stroke/run_two_stage_transformer_stroke.R --config <path>
 #
-# 注意: Blocks/71_two_stage_transformer_stroke/*（tst_cohort…tst_pub_export）由
+# 注意: Blocks/65_two_stage_transformer_stroke/*（tst_cohort…tst_pub_export）由
 # Task4-6 交付；在其落地前，全链路执行会在遇到未注册 block 时报错，这是预期行为。
 
 .init_script_dir <- function() {

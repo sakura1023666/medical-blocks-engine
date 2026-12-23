@@ -4,7 +4,7 @@
 #  挂点：run/ssd_lpa_network_mediation/finalize_ssd_summary_delivery.R
 #  表/图 rebuild 脚本：R/ssd_lpa_network_mediation/
 #  xlsx Excel 可打开清洗：R/pub_xlsx_tools/xlsx_sanitize_excel_openable.py
-#  真平行 SEM 拟合：Blocks/20_mediation/20block_parallel_path_sem.R
+#  真平行 SEM 拟合：Blocks/23_mediation/20block_parallel_path_sem.R
 #
 #  每次跑完本课题 summary_results 必须：
 #    1) 展示层禁下划线 + Times New Roman（pub_delivery_scrub_display）

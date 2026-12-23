@@ -2,7 +2,7 @@
 
 > 对标文献：Liu et al. *Joint longitudinal trajectories of … and incident CVD*. Cardiovasc Diabetol 2026;25:207（PMID 索引课题 `56_CVD/incidence_trajectory_13393250`）
 > 地基判定：**发病 incidence** + 方法后缀 **trajectory_incidence_joint**（GBMTM 定类 → 序贯 Cox → 亚组/敏感性 → 发表收口）
-> 引擎方法块（按方法归位，2026-12）：`26_trajectory`（ingest/GBMTM）+ `10_cox` + `18_subgroup` + `36_sensitivity` + `55_competing_risk` + `85_pub_export`；`Blocks/82_*` 仅 redirect。内核：`R/literature_trajectory_joint.R` + `R/gbmtm_core.R`
+> 引擎方法块（按方法归位，2026-12）：`30_trajectory`（ingest/GBMTM）+ `13_cox` + `21_subgroup` + `40_sensitivity` + `47_competing_risk` + `77_pub_export`；`Blocks/82_*` 仅 redirect。内核：`R/literature_trajectory_joint.R` + `R/gbmtm_core.R`
 > 单跑：`run/trajectory_incidence/run_trajectory_incidence_joint.R --config <cfg>`
 > 指标池门控：`.cursor/rules/trajectory_joint_index_screening.mdc`（Gate 0/1/2 → 用户确认 → 写 config）
 > 冒烟：`tests/smoke_trajectory_joint.R`（合成波次数据，Rubin m=2，全链 OK）
@@ -28,7 +28,7 @@
 
 ```
 原始多波宽表 master（成分列 <comp>_w<k>；结局 event/time 预生成）
-  │  tj_data_ingest   年龄门控 → 逐波重算复合指标(00_index 公式)
+  │  tj_data_ingest   年龄门控 → 逐波重算复合指标(03_index 公式)
   │                    → 基线成分缺失诚实剔除 → 基线现患剔除 → 结局挂接
   ▼
 分析队列（attrition 诚实分项落 Fig1）
@@ -69,9 +69,9 @@ master + grp_* 固定类别列
 
 | 能力 | 来源 | 动作 |
 |------|------|------|
-| GBMTM 拟合块 | `Blocks/26_trajectory/33block_trajectory_gbmtm_fit.R` + `R/gbmtm_core.R` | 复用；勿用 lcmm GMM 冒充 joint；勿在 `82_*` 改源 |
-| MICE + Rubin | `Blocks/03_imputation` + `R/mi_rubin_pool.R` | 复用；`mi_complete_aligned` extra 带类别列 |
-| 复合指标公式 | `Blocks/00_index/01block_index.R` | 复用 `tj_calc_index_waves` 逐波重算 |
+| GBMTM 拟合块 | `Blocks/30_trajectory/33block_trajectory_gbmtm_fit.R` + `R/gbmtm_core.R` | 复用；勿用 lcmm GMM 冒充 joint；勿在 `82_*` 改源 |
+| MICE + Rubin | `Blocks/06_imputation` + `R/mi_rubin_pool.R` | 复用；`mi_complete_aligned` extra 带类别列 |
+| 复合指标公式 | `Blocks/03_index/01block_index.R` | 复用 `tj_calc_index_waves` 逐波重算 |
 | 疾病/成分硬排除 | `analysis_exclusion` 规则 | 复用 config；Gate 0 预检 |
 | Fig1 CONSORT | `R/attrition_log.R` | 复用；年龄+成分缺失诚实出框 |
 | 三线表/字体/位数 | `export_sci_table` + `pub_digits` + Times | 复用引擎收口 |

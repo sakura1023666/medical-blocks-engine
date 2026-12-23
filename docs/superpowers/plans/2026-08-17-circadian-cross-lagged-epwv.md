@@ -4,9 +4,9 @@
 
 **Goal:** 在昼夜节律课题中，以 **ePWV → DN** 跑 CHARLS/ELSA/NHANES 横断面（VIF 后三库 Pooled），并对 CHARLS/ELSA 做 **condition1–7** 纵向网络与 **ePWV→FI→DN** 中介。
 
-**Architecture:** 复用 `run/cross_lagged/run_cross_lagged_frailty.R` 与 `54_cross_lagged_full` phases。Prep 产出三份 `dabiao`（含 `DN→Disease_Group`、昼夜条目、可选 FI）。网络块增加 `node_stems` 强制节点；long 阶段自动剔除 NHANES。
+**Architecture:** 复用 `run/cross_lagged/run_cross_lagged_frailty.R` 与 `46_cross_lagged` phases。Prep 产出三份 `dabiao`（含 `DN→Disease_Group`、昼夜条目、可选 FI）。网络块增加 `node_stems` 强制节点；long 阶段自动剔除 NHANES。
 
-**Tech Stack:** R, `run/cross_lagged/run_cross_lagged_frailty.R`, `Blocks/00_index` (ePWV), `Blocks/54_cross_lagged_full/*`, `Blocks/20_mediation/*`, `glmnet`, `mediation`
+**Tech Stack:** R, `run/cross_lagged/run_cross_lagged_frailty.R`, `Blocks/03_index` (ePWV), `Blocks/46_cross_lagged/*`, `Blocks/23_mediation/*`, `glmnet`, `mediation`
 
 **Spec:** `docs/superpowers/specs/2026-08-17-circadian-cross-lagged-epwv-design.md`
 
@@ -32,8 +32,8 @@
 | `.../data/harmonized/D04_*_circadian_baseline.RData` | 分析入口 `dabiao` |
 | `.../data/_column_review.md` | 列审阅 → disease_vars |
 | `.../config_circadian_epwv.R` | 研究区主 config |
-| `Blocks/54_cross_lagged_full/17block_cross_lagged_network.R` | 支持 `node_stems` |
-| `Blocks/54_cross_lagged_full/14block_cross_lagged_long_prepare.R` | 携带 condition 列进宽表（若缺则改） |
+| `Blocks/46_cross_lagged/17block_cross_lagged_network.R` | 支持 `node_stems` |
+| `Blocks/46_cross_lagged/14block_cross_lagged_long_prepare.R` | 携带 condition 列进宽表（若缺则改） |
 | `run/cross_lagged/run_cross_lagged_frailty.R` | 最小改动：long units 剔除 NHANES |
 
 ---
@@ -280,7 +280,7 @@ Rscript -e '
 **Files:**
 - Create: `/mnt/g/02block_result/23_circadian rhythm/cross-laged_40595747/config_circadian_epwv.R`  
   （自 `configs/templates/config_cross_lagged_frailty_batch.template.R`）
-- Modify if needed: `Blocks/54_cross_lagged_full/phases/phase_vif_pooled.R`（Country map 含 NHANES）
+- Modify if needed: `Blocks/46_cross_lagged/phases/phase_vif_pooled.R`（Country map 含 NHANES）
 
 **Interfaces:**
 - `study_batch$units = c("CHARLS","ELSA","NHANES")`
@@ -337,9 +337,9 @@ Expected: 四路（含 Pooled）logistic/RCS；Pooled Model 含 `Country`；检�
 ### Task 5: 网络块支持 `node_stems` + long_prepare 携带 condition
 
 **Files:**
-- Modify: `Blocks/54_cross_lagged_full/17block_cross_lagged_network.R`
-- Modify: `Blocks/54_cross_lagged_full/14block_cross_lagged_long_prepare.R`（若宽表未带 condition）
-- Modify: `Blocks/54_cross_lagged_full/phases/phase_long_figs.R`（传入 node_stems；units 跳过 NHANES）
+- Modify: `Blocks/46_cross_lagged/17block_cross_lagged_network.R`
+- Modify: `Blocks/46_cross_lagged/14block_cross_lagged_long_prepare.R`（若宽表未带 condition）
+- Modify: `Blocks/46_cross_lagged/phases/phase_long_figs.R`（传入 node_stems；units 跳过 NHANES）
 - Test: `tests/test_cross_lagged_network_node_stems.R`（可选轻量）
 
 **Interfaces:**
@@ -400,7 +400,7 @@ Expected: 7 节点邻接矩阵；无 FI 条目名。
 
 **Files:**
 - Modify: 研究区 `config_circadian_epwv.R` 的 `mediation_longitudinal` / `cross_lagged_long_prepare$waves`
-- Reuse: `Blocks/20_mediation/06block_mediation_longitudinal.R`（或现用纵向中介块）
+- Reuse: `Blocks/23_mediation/06block_mediation_longitudinal.R`（或现用纵向中介块）
 - Optional: 复制改名 `pilots/pilot_blood4_mediators.R` → circadian 版（仅 FI 失败后）
 
 **Interfaces:**

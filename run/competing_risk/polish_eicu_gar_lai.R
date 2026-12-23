@@ -29,9 +29,9 @@ ctx$config$project$root <- root
 ctx$config$project$database <- "eICU"
 
 for (f in c(
-  "Blocks/55_competing_risk/14block_competing_baseline_quartile.R",
-  "Blocks/55_competing_risk/15block_competing_baseline_trajectory.R",
-  "Blocks/55_competing_risk/18block_competing_pub_export.R",
+  "Blocks/47_competing_risk/14block_competing_baseline_quartile.R",
+  "Blocks/47_competing_risk/15block_competing_baseline_trajectory.R",
+  "Blocks/47_competing_risk/18block_competing_pub_export.R",
   "R/competing_risk_pub.R", "R/pub_figure_export.R", "R/pub_xlsx_surgical.R"
 )) if (file.exists(f)) try(source(f, local = FALSE), silent = TRUE)
 

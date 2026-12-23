@@ -108,7 +108,7 @@ if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
 source(file.path(engine_root, "R/utils.R"), local = FALSE)
-source(file.path(engine_root, "Blocks/04_baseline/01block_baseline_binary.R"), local = FALSE)
+source(file.path(engine_root, "Blocks/07_baseline/01block_baseline_binary.R"), local = FALSE)
 
 ctx <- list(
   config = config,

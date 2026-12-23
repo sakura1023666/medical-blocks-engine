@@ -11,9 +11,9 @@
 .cl_resolve_engine_root <- function(script_path) {
   if (basename(script_path) == "cross_lagged" && basename(dirname(script_path)) == "run")
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
-  if (basename(script_path) == "phases" && grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
+  if (basename(script_path) == "phases" && grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
     return(normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/"))
-  if (grepl("54_cross_lagged", basename(script_path), fixed = TRUE))
+  if (grepl("46_cross_lagged", basename(script_path), fixed = TRUE))
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
   env <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
   if (nzchar(env) && dir.exists(env)) return(normalizePath(env, winslash = "/"))
@@ -57,8 +57,8 @@ if (is.null(study_root) || !nzchar(as.character(study_root)[1L])) {
 study_root <- normalizePath(study_root, winslash = "/", mustWork = TRUE)
 
 source(file.path(root, "R/utils.R"))
-source(file.path(root, "Blocks/54_cross_lagged/14block_cross_lagged_long_prepare.R"))
-source(file.path(root, "Blocks/20_mediation/06block_mediation_longitudinal.R"))
+source(file.path(root, "Blocks/46_cross_lagged/14block_cross_lagged_long_prepare.R"))
+source(file.path(root, "Blocks/23_mediation/06block_mediation_longitudinal.R"))
 
 waves <- list(
   CHARLS = list(
@@ -82,7 +82,7 @@ load_imputed_ck <- function(db) {
     file.path(cdir, "step09_multicollinearity_final.rds"),
     file.path(cdir, "multicollinearity_final.rds"),
     file.path(cdir, "step05_baseline_binary.rds"),
-    file.path(cdir, "step03_imputation.rds"),
+    file.path(cdir, "step06_imputation.rds"),
     file.path(cdir, "imputation.rds")
   )
   hit <- cands[file.exists(cands)][1]

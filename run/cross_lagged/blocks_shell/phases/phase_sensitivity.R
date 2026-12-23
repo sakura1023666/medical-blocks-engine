@@ -15,7 +15,7 @@
 script_path <- .init_script_dir()
 root <- {
   if (basename(script_path) == "phases" &&
-      grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
+      grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
     normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/")
   else if (basename(script_path) == "cross_lagged" && basename(dirname(script_path)) == "run")
     normalizePath(file.path(script_path, "..", ".."), winslash = "/")
@@ -81,15 +81,15 @@ if (file.exists(file.path(root, "R/logistic_gate.R")))
   source(file.path(root, "R/logistic_gate.R"), local = FALSE)
 # blocks（register 可空）
 register_block <- function(...) invisible(NULL)
-source(file.path(root, "Blocks/04_baseline/01block_baseline_binary.R"), local = FALSE)
+source(file.path(root, "Blocks/07_baseline/01block_baseline_binary.R"), local = FALSE)
 # logistic 依赖 common
-if (file.exists(file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R")))
-  source(file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
-if (file.exists(file.path(root, "Blocks/11_logistic/00logistic_glm_common.R")))
-  source(file.path(root, "Blocks/11_logistic/00logistic_glm_common.R"), local = FALSE)
-source(file.path(root, "Blocks/11_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
-source(file.path(root, "Blocks/11_logistic/01block_logistic_quartile_glm.R"), local = FALSE)
-source(file.path(root, "Blocks/54_cross_lagged/20block_cross_lagged_change_logistic.R"), local = FALSE)
+if (file.exists(file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R")))
+  source(file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
+if (file.exists(file.path(root, "Blocks/14_logistic/00logistic_glm_common.R")))
+  source(file.path(root, "Blocks/14_logistic/00logistic_glm_common.R"), local = FALSE)
+source(file.path(root, "Blocks/14_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
+source(file.path(root, "Blocks/14_logistic/01block_logistic_quartile_glm.R"), local = FALSE)
+source(file.path(root, "Blocks/46_cross_lagged/20block_cross_lagged_change_logistic.R"), local = FALSE)
 
 .meta <- cross_lagged_study_meta(study_root)
 .is_dementia <- identical(.meta$kind, "dementia")

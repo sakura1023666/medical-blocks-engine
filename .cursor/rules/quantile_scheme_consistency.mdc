@@ -25,11 +25,11 @@ alwaysApply: true
 
 ## 实现入口（挂载点）
 
-- change 块：`Blocks/54_cross_lagged_full/20block_cross_lagged_change_logistic.R`
+- change 块：`Blocks/46_cross_lagged/20block_cross_lagged_change_logistic.R`
   - `.cross_lagged_change_resolve_scheme()`：`n_quantile` > `scheme` > `logistic_grouping_scheme` 链条，phase 必须传入课题 grouping
-- 主 phase：`Blocks/54_cross_lagged_full/phases/phase_long_figs.R`
+- 主 phase：`Blocks/46_cross_lagged/phases/phase_long_figs.R`
   - `.lock_scheme <- cross_lagged_study_meta(study_root)$grouping`（relock acceptance 可覆盖）
-- 敏感性 phase：`Blocks/54_cross_lagged_full/phases/phase_sensitivity.R`
+- 敏感性 phase：`Blocks/46_cross_lagged/phases/phase_sensitivity.R`
   - `scheme = .meta$grouping`（痴呆例外显式标注）
 - 课题 meta：`R/cross_lagged_study_meta.R`（新课题在此登记 kind/grouping/labels）
 

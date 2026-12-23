@@ -4,9 +4,9 @@
 
 **Goal:** Build a MIMIC ischemic-stroke IPW batch pipeline (Jin 2026 method mapped to diabetes via HbA1c≥6.5 → 28-day all-cause death), with composite-index parallel workers, full Fig1–5 / Table1 / sensitivity / supp outputs, Feishu sync, without modifying existing `55`/`58` projects.
 
-**Architecture:** Shared layer (`data_clean → column_mapping → index`) computes composite indices and drops disease-formula units; each worker runs diabetes IPW + covariate chain with the current index in adjustment. New blocks live only under `Blocks/69_ipw_diabetes_stroke_full/`; existing IPTW/KM/Cox/subgroup/STEPP blocks are reused after registering missing names in `pipeline_runner.R`.
+**Architecture:** Shared layer (`data_clean → column_mapping → index`) computes composite indices and drops disease-formula units; each worker runs diabetes IPW + covariate chain with the current index in adjustment. New blocks live only under `Blocks/62_ipw_diabetes_stroke/`; existing IPTW/KM/Cox/subgroup/STEPP blocks are reused after registering missing names in `pipeline_runner.R`.
 
-**Tech Stack:** R 4.5.1 (`Rscript.exe`), survival, WeightIt/ipw (as used by `34_IPTW`), mice, glmnet, caret, randomForest, jsonlite, processx, Feishu bitable API.
+**Tech Stack:** R 4.5.1 (`Rscript.exe`), survival, WeightIt/ipw (as used by `38_IPTW`), mice, glmnet, caret, randomForest, jsonlite, processx, Feishu bitable API.
 
 ## Global Constraints
 
@@ -17,7 +17,7 @@
 - Outcome: 28-day all-cause hospital death from merged prognosis (`death_within_hosp_28days`, time = `pmin(hosp_survival_day, 28)`)
 - Pipeline order: `ipw_diabetes_exposure` **before** `analysis_exclusion`
 - Do not edit `Blocks/55_*`, `Blocks/58_*`, or other finished project outputs
-- New module prefix: `69_ipw_diabetes_stroke_full`
+- New module prefix: `62_ipw_diabetes_stroke`
 - Feishu app_token: `RBjfb2iwmamW14s4WhKcS7kwnie` (project config override; do not rewrite global `.env.feishu` unless asked)
 - `mirror_pub_outputs_to_root = TRUE`
 - Do not create a git commit unless the user explicitly requests one
@@ -27,7 +27,7 @@
 | Path | Role |
 |------|------|
 | `Decisiontree/decision_tree_ipw_diabetes_stroke.md` | Human decision tree |
-| `Blocks/69_ipw_diabetes_stroke_full/01–07block_*.R` | New literature-depth blocks |
+| `Blocks/62_ipw_diabetes_stroke/01–07block_*.R` | New literature-depth blocks |
 | `R/pipeline_runner.R` | Append register paths only |
 | `configs/templates/config_ipw_diabetes_stroke_batch.template.R` | Batch template |
 | `G:/.../Medication_regimen_model_42118193/config_ipw_diabetes_stroke_batch.R` | Live project config |
@@ -73,10 +73,10 @@ Fig1–5 / Table1 / Sens(Cox+重叠权重) / S1–S2 / Table S1 / Indicator_avai
 In `pipeline_block_sources()`, after existing `km_*` / `subgroup_*` entries, append (do not reorder unrelated keys):
 
 ```r
-    iptw_balance                  = b("34_IPTW/01block_iptw_balance.R"),
-    iptw_association              = b("34_IPTW/02block_iptw_association.R"),
-    subgroup_iptw_weighted        = b("18_subgroup/08block_subgroup_iptw_weighted.R"),
-    subgroup_treatment_forest     = b("18_subgroup/07block_subgroup_treatment_forest.R"),
+    iptw_balance                  = b("38_IPTW/01block_iptw_balance.R"),
+    iptw_association              = b("38_IPTW/02block_iptw_association.R"),
+    subgroup_iptw_weighted        = b("21_subgroup/08block_subgroup_iptw_weighted.R"),
+    subgroup_treatment_forest     = b("21_subgroup/07block_subgroup_treatment_forest.R"),
 ```
 
 - [ ] **Step 3: Verify keys resolve**
@@ -103,7 +103,7 @@ Expected: `OK`
 ### Task 2: `ipw_diabetes_exposure` block + unit test
 
 **Files:**
-- Create: `Blocks/69_ipw_diabetes_stroke_full/01block_ipw_diabetes_exposure.R`
+- Create: `Blocks/62_ipw_diabetes_stroke/01block_ipw_diabetes_exposure.R`
 - Create: `scripts/test_ipw_diabetes_exposure.R`
 - Modify: `R/pipeline_runner.R` (append `ipw_diabetes_exposure`)
 
@@ -126,7 +126,7 @@ stopifnot(identical(
   as.integer(!is.na(hba1c) & hba1c >= thr),
   c(0L, 1L, 1L, NA_integer_)
 ))
-src <- "Blocks/69_ipw_diabetes_stroke_full/01block_ipw_diabetes_exposure.R"
+src <- "Blocks/62_ipw_diabetes_stroke/01block_ipw_diabetes_exposure.R"
 if (!file.exists(src)) stop("MISSING_BLOCK")
 source(src)
 cat("source_ok\n")
@@ -140,7 +140,7 @@ cat("source_ok\n")
 
 - [ ] **Step 3: Implement block**
 
-Create `Blocks/69_ipw_diabetes_stroke_full/01block_ipw_diabetes_exposure.R`:
+Create `Blocks/62_ipw_diabetes_stroke/01block_ipw_diabetes_exposure.R`:
 
 ```r
 ###############################################################################
@@ -212,7 +212,7 @@ register_block("ipw_diabetes_exposure", block_ipw_diabetes_exposure,
 Append runner map:
 
 ```r
-    ipw_diabetes_exposure = b("69_ipw_diabetes_stroke_full/01block_ipw_diabetes_exposure.R"),
+    ipw_diabetes_exposure = b("62_ipw_diabetes_stroke/01block_ipw_diabetes_exposure.R"),
 ```
 
 - [ ] **Step 4: Re-run test — expect `source_ok`**
@@ -233,7 +233,7 @@ Append runner map:
 **Interfaces:**
 - Consumes: `ctx$data$iptw_weighted` / `ctx$results$iptw_design` from `iptw_balance`; survival cols from Task 2
 - Produces published files under unit `Tables/` / `Figures/` with keys in spec §2
-- Pattern: copy structure from `55_competing_risk_full/17block_competing_flowchart.R` and `58_medication_regimen_full/07block_medication_literature_targets.R` (read then adapt; do not edit those files)
+- Pattern: copy structure from `47_competing_risk/17block_competing_flowchart.R` and `51_medication_regimen/07block_medication_literature_targets.R` (read then adapt; do not edit those files)
 
 - [ ] **Step 1: Implement flowchart**
 
@@ -270,7 +270,7 @@ Append runner map:
 
 ```bash
 "/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e '
-files <- list.files("E:/01block/01Block-new-Final/Blocks/69_ipw_diabetes_stroke_full", full.names=TRUE, pattern="\\\\.R$")
+files <- list.files("E:/01block/01Block-new-Final/Blocks/62_ipw_diabetes_stroke", full.names=TRUE, pattern="\\\\.R$")
 for (f in files) parse(f)
 cat("parse_ok", length(files), "\n")
 '
@@ -307,7 +307,7 @@ Skeleton (fill paths like competing-risk stroke template):
   if (nzchar(env) && dir.exists(env)) env else "E:/01block/01Block-new-Final"
 }
 source(file.path(.block_repo_root, "configs/indices/composite_index_vars.R"))
-source(file.path(.block_repo_root, "Blocks/00_index/01block_index.R"))
+source(file.path(.block_repo_root, "Blocks/03_index/01block_index.R"))
 
 .block_result_root <- {
   env <- Sys.getenv("BLOCK_RESULT_ROOT", "")
@@ -383,7 +383,7 @@ config <- list(
   subgroup_treatment_forest = list(enable = TRUE, pause_enable = FALSE),
   stepp_prognosis = list(
     enable = TRUE,
-    # horizon in days for 28d survival STEPP — set keys to match 32_stepp config schema after reading block header
+    # horizon in days for 28d survival STEPP — set keys to match 36_stepp config schema after reading block header
     pause_enable = FALSE
   ),
   cox_binary = list(pause_enable = FALSE),

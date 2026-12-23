@@ -103,7 +103,7 @@ Expected: primary-event assertions pass.
 ### Task 2: Route generic LASSO from univariate candidates
 
 **Files:**
-- Modify: `Blocks/19_feature_selection/01block_feature_selection_lasso.R`
+- Modify: `Blocks/22_feature_selection/01block_feature_selection_lasso.R`
 - Extend test: `scripts/test_competing_sequential_feature_selection.R`
 
 **Interfaces:**
@@ -153,7 +153,7 @@ Run the test script. Expected: exact univariate candidate set is used.
 ### Task 3: Route generic random forest from LASSO candidates
 
 **Files:**
-- Modify: `Blocks/19_feature_selection/04block_feature_selection_random_forest.R`
+- Modify: `Blocks/22_feature_selection/04block_feature_selection_random_forest.R`
 - Extend test: `scripts/test_competing_sequential_feature_selection.R`
 
 **Interfaces:**
@@ -206,7 +206,7 @@ Run the test script. Expected: RF candidate set exactly equals LASSO output and 
 ### Task 4: Build deterministic nested Model 2/5 and Model 3/6 covariates
 
 **Files:**
-- Modify: `Blocks/55_competing_risk_full/09block_competing_models_123.R`
+- Modify: `Blocks/47_competing_risk/09block_competing_models_123.R`
 - Extend test: `scripts/test_competing_sequential_feature_selection.R`
 
 **Interfaces:**
@@ -275,8 +275,8 @@ Expected: all scenarios pass and footnotes list the exact covariates.
 - Modify: `/mnt/g/02block_result/11_ischemic stroke/Competing_risk_model_40119388/config_competing_risk_stroke_batch.R`
 - Modify: `Decisiontree/decision_tree_competing_risk_stroke_diabetes.md`
 - Modify: `docs/superpowers/specs/2026-07-20-competing-risk-stroke-diabetes-design.md`
-- Delete: `Blocks/55_competing_risk_full/04block_competing_lasso_screen.R`
-- Delete: `Blocks/55_competing_risk_full/08block_competing_rf_screen.R`
+- Delete: `Blocks/47_competing_risk/04block_competing_lasso_screen.R`
+- Delete: `Blocks/47_competing_risk/08block_competing_rf_screen.R`
 
 **Interfaces:**
 - Pipeline order becomes:

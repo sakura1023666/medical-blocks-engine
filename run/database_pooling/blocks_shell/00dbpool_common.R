@@ -85,7 +85,7 @@
 
 .dbpool_block78_dir <- function(ctx) {
   root <- ctx$config$project$root %||% getwd()
-  normalizePath(file.path(root, "Blocks/78_database_pooling_full"), winslash = "/", mustWork = FALSE)
+  normalizePath(file.path(root, "Blocks/72_database_pooling"), winslash = "/", mustWork = FALSE)
 }
 
 .dbpool_upstream_dir <- function(ctx) {

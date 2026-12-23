@@ -1,7 +1,7 @@
 # 课题薄封装：血脂异常队列不用血脂做中介。
 # 主库筛查：舒张压（DBP）在无协变量时两库 path a/b/c 均显著；加入 Age 后共同显著消失。
 # 定稿路径模型：无协变量（Unadj）。
-# 引擎在 Blocks/20_mediation/13block_mediation_multi_db_cox.R。
+# 引擎在 Blocks/23_mediation/13block_mediation_multi_db_cox.R。
 
 .pv2_mediation_engine <- function() {
   if (dir.exists("E:/01block/01Block-new-Final")) "E:/01block/01Block-new-Final" else "/mnt/e/01block/01Block-new-Final"
@@ -58,7 +58,7 @@ pv2_attach_dbp <- function(dbs, data_root = NULL) {
 pv2_run_mediation <- function(dbs, tab_dir, fig_dir, bootstrap_iter = 100L, seed = 41904528L,
                               databases = NULL) {
   eng <- .pv2_mediation_engine()
-  source(file.path(eng, "Blocks/20_mediation/13block_mediation_multi_db_cox.R"), local = FALSE)
+  source(file.path(eng, "Blocks/23_mediation/13block_mediation_multi_db_cox.R"), local = FALSE)
   dbs <- pv2_attach_dbp(dbs)
   if (!is.null(databases)) dbs <- dbs[intersect(databases, names(dbs))]
   for (nm in names(dbs)) {

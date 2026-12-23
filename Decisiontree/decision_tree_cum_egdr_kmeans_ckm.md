@@ -4,7 +4,7 @@
 > 地基判定（用户确认 **A**）：**发病 incidence** + 方法后缀 **cum_egdr_kmeans**（3B）  
 > 数据：`\\192.168.68.133\02block_result\46_CKM\累计暴露聚类_41654871\data`（主件 `4d_纵向分析宽表_4983.csv`）  
 > 文献：Wang et al., Cardiovasc Diabetol 2026;25:78  
-> 拟定工程：`Decisiontree` 本文件 → template/config → `run/cum_egdr_kmeans_ckm/` → `Blocks/76_cum_egdr_kmeans_ckm_full/`  
+> 拟定工程：`Decisiontree` 本文件 → template/config → `run/cum_egdr_kmeans_ckm/` → 各方法目录 block  
 > **状态：已试跑成功（仅 eGDR；串行；文献固定协变量；无 UV/VIF）**  
 > 产出：`G:/02block_result/46_CKM/累计暴露聚类_41654871/by_unit/【success】eGDR/`  
 > 质控：`reports/pub_qc_2026-09-30_ckm_cum_egdr.md`（WARN）
@@ -55,11 +55,11 @@ flowchart TD
 |------|------|------|
 | 纳排/流程图 | `00_attrition` + 交付标志列 | 复用；人数以本数据口径脚注 |
 | 列映射/清洗/插补 | incidence 前缀 | 复用 |
-| Table1 / logistic / RCS / 亚组 | `04_baseline` `11_logistic` `15_rcs` `18_subgroup` | 复用 |
-| Cox 敏感性 | `10_cox` | 复用为 sensitivity，不改地基 |
-| MICE | `03_imputation` | 复用敏感性路径 |
-| k-means + elbow + 轨迹面板 Fig2 | **无整包**（`52` 为 LCMM；`48` 为 Kml3D） | **新建** `76_cum_egdr_kmeans_ckm_full` |
-| 累积 eGDR 公式/三分位 | 可小函数进 76 或 index 扩展 | 新建/挂接 |
+| Table1 / logistic / RCS / 亚组 | `07_baseline` `14_logistic` `18_rcs` `21_subgroup` | 复用 |
+| Cox 敏感性 | `13_cox` | 复用为 sensitivity，不改地基 |
+| MICE | `06_imputation` | 复用敏感性路径 |
+| k-means + elbow + 轨迹面板 Fig2 | **无整包**（`52` 为 LCMM；`48` 为 Kml3D） | **新建** `78_kmeans` |
+| 累积 eGDR 公式/三分位 | `01_cumulative_exposure` 或 index 扩展 | 新建/挂接 |
 
 ---
 
@@ -136,7 +136,7 @@ CLI：`--shared-only` → `--workers N`；Rscript
 | 模板 | `configs/templates/config_cum_egdr_kmeans_ckm_batch.template.R` |
 | 项目 config | `/mnt/g/02block_result/46_CKM/累计暴露聚类_41654871/configs/config_cum_egdr_kmeans_ckm_batch.R` |
 | run | `run/cum_egdr_kmeans_ckm/run_cum_egdr_kmeans_ckm_batch.R` |
-| Blocks | `Blocks/76_cum_egdr_kmeans_ckm_full/`（01–07） |
+| Blocks | 方法目录：`00_attrition`、`05_data_clean`、`01_cumulative_exposure`、`78_kmeans`、`14_logistic`、`07_baseline`、`18_rcs`、`40_sensitivity`、`21_subgroup`、`77_pub_export` |
 | 助手 | `R/literature_ckm_cum_egdr.R` |
 | 飞书 | `run/feishu/run_feishu_mark_cum_egdr_kmeans_ckm.R` |
 

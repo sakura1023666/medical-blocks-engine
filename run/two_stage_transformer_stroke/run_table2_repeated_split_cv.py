@@ -318,7 +318,7 @@ def main() -> None:
     # invoke table rebuild
     rebuild = (
         Path(__file__).resolve().parents[2]
-        / "Blocks/71_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py"
+        / "Blocks/65_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py"
     )
     subprocess.check_call([sys.executable, str(rebuild), "--from-cv", str(work_root)])
 

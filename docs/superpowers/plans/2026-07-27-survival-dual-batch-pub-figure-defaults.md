@@ -6,7 +6,7 @@
 
 **Architecture:** Extend existing per-block `figure_kind` / `figure_number` + `pub_figure_filepath_at` so fixed numbers work for both `main_figure` and `supp_figure`. Update survival template defaults; fix shared bugs (age `≥`, boxplot double page, subgroup `export_table`).
 
-**Tech Stack:** R, existing `R/utils.R` pub helpers, Blocks under `05_boxplot` / `18_subgroup` / `20_mediation` / `27_KM` / `28_plot` / `13_roc`, survival dual-batch templates.
+**Tech Stack:** R, existing `R/utils.R` pub helpers, Blocks under `08_boxplot` / `21_subgroup` / `23_mediation` / `31_KM` / `32_plot` / `16_roc`, survival dual-batch templates.
 
 ## Global Constraints
 
@@ -113,13 +113,13 @@ Run: `rg "figure_number|figure_kind|export_table" configs/templates/config_survi
 ### Task 3: Wire blocks to `kind=` and subgroup export gate
 
 **Files:**
-- Modify: `Blocks/28_plot/01block_plot_cutoff.R` — pass `kind = fig_kind` into `pub_figure_filepath_at`
-- Modify: `Blocks/13_roc/02block_simple_ROC.R` — same when using fixed number
-- Modify: `Blocks/05_boxplot/01block_boxplot.R` — use filepath_at for both main and supp when `figure_number` set
-- Modify: `Blocks/20_mediation/01block_mediation_prognosis.R` — honor `figure_kind` + `kind=`
-- Modify: `Blocks/18_subgroup/01block_subgroup_prognosis.R` — fixed figure number for forest; wrap table export in `export_table`
-- Modify: `Blocks/18_subgroup/04block_subgroup_prognosis_continuous.R` — same `export_table` gate if it always exports
-- Modify: `Blocks/27_KM/02block_km_strata.R` — ensure number 3 works (already main-only OK)
+- Modify: `Blocks/32_plot/01block_plot_cutoff.R` — pass `kind = fig_kind` into `pub_figure_filepath_at`
+- Modify: `Blocks/16_roc/02block_simple_ROC.R` — same when using fixed number
+- Modify: `Blocks/08_boxplot/01block_boxplot.R` — use filepath_at for both main and supp when `figure_number` set
+- Modify: `Blocks/23_mediation/01block_mediation_prognosis.R` — honor `figure_kind` + `kind=`
+- Modify: `Blocks/21_subgroup/01block_subgroup_prognosis.R` — fixed figure number for forest; wrap table export in `export_table`
+- Modify: `Blocks/21_subgroup/04block_subgroup_prognosis_continuous.R` — same `export_table` gate if it always exports
+- Modify: `Blocks/31_KM/02block_km_strata.R` — ensure number 3 works (already main-only OK)
 
 - [ ] **Step 1: plot_cutoff / ROC / boxplot / mediation pass `kind`**
 
@@ -157,7 +157,7 @@ Pass `figure_number` / `figure_kind` into `subgroup_render_forest_figure` or set
 
 **Files:**
 - Modify: `R/subgroup_forest_plot.R` and/or forest PDF device path
-- Possibly: `Blocks/18_subgroup/01block_subgroup_prognosis.R` label creation (already `\u2265`)
+- Possibly: `Blocks/21_subgroup/01block_subgroup_prognosis.R` label creation (already `\u2265`)
 
 - [ ] **Step 1: Reproduce** — confirm Levels entering plot still contain `\u2265`
 
@@ -179,7 +179,7 @@ If Times pdf() drops ≥ to =, force `cairo_pdf` for subgroup forest or substitu
 ### Task 5: Fix boxplot double-page PDF
 
 **Files:**
-- Modify: `Blocks/05_boxplot/01block_boxplot.R`
+- Modify: `Blocks/08_boxplot/01block_boxplot.R`
 - Possibly: `R/utils.R` `save_figure` / render path if double `print`
 
 - [ ] **Step 1: Reproduce with minimal ggplot queue → confirm Pages=2 cause**

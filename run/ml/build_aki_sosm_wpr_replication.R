@@ -560,7 +560,7 @@ r <- run_stage("figure1_flowchart", 300, {
   ## 成分级排除文案：D02 起点队列上逐成分计缺失（LAR=LD+Albumin；CV=自身列）
   if (!exists("index_get_formula_components", mode = "function")) {
     register_block <- function(...) invisible(NULL)
-    source(file.path(engine_root, "Blocks/00_index/01block_index.R"), local = FALSE)
+    source(file.path(engine_root, "Blocks/03_index/01block_index.R"), local = FALSE)
   }
   .exposure_side_label <- function(d02, n_miss) {
     bits <- character(0)

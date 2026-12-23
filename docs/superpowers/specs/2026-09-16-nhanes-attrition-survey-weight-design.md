@@ -6,7 +6,7 @@
 
 ## 设计
 
-1. `Blocks/12_obj/01block_obj.R` 成功构建基础 `svydesign` 后，将有效调查权重分析集写入纳排日志：
+1. `Blocks/15_obj/01block_obj.R` 成功构建基础 `svydesign` 后，将有效调查权重分析集写入纳排日志：
    - `step_id = after_survey_weight`
    - `n = nrow(design_base$variables)`
    - 排除原因明确为调查权重缺失或非正。

@@ -3,7 +3,7 @@
 > 状态：待用户确认
 > 文献：Han et al. 2025 *JAHA* e038723（`adversarial_lit_reading/papers/双库发病孟德尔.pdf`）
 > 范围：**仅 NHANES（Sample 2）+ 两样本 MR**；CHARLS（Sample 1）明确跳过
-> 方案：薄编排 + 复用 `Blocks/57_*` + 缺口新建 `Blocks/70_crm_nhanes_pub`
+> 方案：薄编排 + 复用 `Blocks/57_*` + 缺口新建 `Blocks/64_crm_nhanes_pub`
 
 ## 0. 已确认决策
 
@@ -79,8 +79,8 @@ nhanes-死亡.Rdata (combined_data: seqn, eligstat, mortstat, permth_int, …)
 | Run      | `run/crm_nhanes_mr/run_crm_nhanes_mr.R`、`*_batch.R`、`*_batch_worker.R`                   |
 | Runner   | `R/crm_nhanes_mr_batch_runner.R`                                                               |
 | 决策树   | `Decisiontree/decision_tree_crm_nhanes_mr.md`                                                  |
-| 复用块   | `Blocks/57_dual_incidence_mr_full/*`（只读 `source`）                                        |
-| 缺口块   | `Blocks/70_crm_nhanes_pub/`（01 合并派生、02 flowchart、03 baseline、04 KM、05 pub 对齐）      |
+| 复用块   | `Blocks/49_crm/*`（只读 `source`）                                        |
+| 缺口块   | `Blocks/64_crm_nhanes_pub/`（01 合并派生、02 flowchart、03 baseline、04 KM、05 pub 对齐）      |
 | 飞书建表 | `run/feishu/run_feishu_setup_crm_nhanes_mr_tables.R`                                           |
 | 输出     | `Output/CRM_NHANES_MR/`（含 step 子目录 + 根 `Tables`/`Figures`）                          |
 
@@ -172,7 +172,7 @@ mr_snp_screen → mr_twosample → mr_egger_presso → mr_pleiotropy → mr_sens
 ## 8. 实现顺序（进入 writing-plans 后细化）
 
 1. 数据探查（列名、CRM/SUA/权重/死亡合并键）
-2. `70_crm_nhanes_pub` 派生 + flowchart + baseline + KM
+2. `64_crm_nhanes_pub` 派生 + flowchart + baseline + KM
 3. Config/run/runner + 注册 57+70 到 `pipeline_runner`
 4. 加深 57 调用侧的发表格式（通过 config/包装，不改 57 文件；若必须改行为则在 70 包一层）
 5. Batch 并行 + 飞书建表/推送

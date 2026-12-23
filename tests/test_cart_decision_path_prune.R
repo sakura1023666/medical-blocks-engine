@@ -1,6 +1,6 @@
 # CART 交叉验证剪枝：1-SE / min 选 CP，xval=0 保持旧行为
 source(file.path("R", "utils.R"), local = FALSE)
-source(file.path("Blocks", "22_ml_models", "21block_cart_decision_path.R"), local = FALSE)
+source(file.path("Blocks", "25_ml_models", "21block_cart_decision_path.R"), local = FALSE)
 
 # 构造一张假 cptable：min xerror 在 nsplit=2，1-SE 应退回更简单的 nsplit=0
 cp_tab <- data.frame(

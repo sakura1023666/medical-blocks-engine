@@ -6,7 +6,7 @@
 > 并行总入口：`run/two_stage_transformer_stroke/run_two_stage_transformer_stroke_task_parallel.R`  
 > Worker：`run/two_stage_transformer_stroke/run_two_stage_transformer_stroke_worker.R`  
 > CV / 表图重建入口：`run/…/run_table2_repeated_split_cv.py`、`run/…/run_cv_baselines_rebuild_pub.py`  
-> 出图出表工具：`Blocks/71_two_stage_transformer_stroke/scripts/`（非 run 目录）  
+> 出图出表工具：`Blocks/65_two_stage_transformer_stroke/scripts/`（非 run 目录）  
 > 规格：`docs/superpowers/specs/2026-07-27-two-stage-transformer-stroke-design.md`  
 > 文献：Yang et al. 2025 *Precision Clinical Medicine* pbaf003（`adversarial_lit_reading/papers/两阶段transfomer.pdf`）  
 > 方法迁移：`缺血性脑卒中两阶段Transformer双轨复现方案.pdf`  
@@ -70,12 +70,12 @@ flowchart TD
 
 | 步骤 | Block | 来源 | 职责 |
 |------|-------|------|------|
-| — | `data_clean` | `Blocks/02_data_clean/` | 加载基线宽表 |
-| — | `column_mapping` | `Blocks/01_column_mappings/` | 列映射 |
+| — | `data_clean` | `Blocks/05_data_clean/` | 加载基线宽表 |
+| — | `column_mapping` | `Blocks/04_column_mappings/` | 列映射 |
 | 01 | `tst_cohort` | `71/01` | **dabiao 卒中名单内连接** + merge 预后 + 年龄/结局纳排 |
 | 02 | `tst_timeseries` | `71/02` | day1≤**30%** 留特征（≈17）；患者缺失≤**30%**（前5天、填前）≈2272；前向填；≤30天导出 |
-| — | `imputation` | `Blocks/03_imputation/` | **仅入选队列**；列缺失>**30%** 剔除后 **随机森林（mice rf）** 插补静态特征 |
-| — | `baseline_binary` | `Blocks/04_baseline/` | Table1（存活 vs 院内死亡） |
+| — | `imputation` | `Blocks/06_imputation/` | **仅入选队列**；列缺失>**30%** 剔除后 **随机森林（mice rf）** 插补静态特征 |
+| — | `baseline_binary` | `Blocks/07_baseline/` | Table1（存活 vs 院内死亡） |
 
 共享层 checkpoint：`_shared`（clean→map→**cohort→timeseries→impute**→baseline→landmark→split）。
 
@@ -83,17 +83,17 @@ flowchart TD
 
 | Step | register_block | 文件 | 语言 | 职责 / 主要产出 |
 |------|----------------|------|------|-----------------|
-| 01 | `tst_cohort` | `Blocks/71_two_stage_transformer_stroke/01block_tst_cohort.R` | R | **dabiao 内连接**、院内死亡、时间零点；流程图计数 |
-| 02 | `tst_timeseries` | `Blocks/71_two_stage_transformer_stroke/02block_tst_timeseries.R` | R→导出 | 日级长表；前向填充；day1 缺失>30% 剔特征 → `_tst_hourly_long.csv` |
-| 03 | `tst_landmark` | `Blocks/71_two_stage_transformer_stroke/03block_tst_landmark.R` | R | 24/48/72/96/120h 可预测队列 ID |
-| 04 | `tst_split` | `Blocks/71_two_stage_transformer_stroke/04block_tst_split.R` | R | 7:2:1 + 可选时间外；`train/val/test_ids.csv` |
-| 05 | `tst_repo_a1` | `Blocks/71_two_stage_transformer_stroke/05block_tst_repo_a1.R` | R 调 Py | A1 公开仓库格式适配 + 训练 |
-| 06 | `tst_train_eval` | `Blocks/71_two_stage_transformer_stroke/06block_tst_train_eval.R` | R 调 Py | A2/B/基线/消融 → `Table_TST_Metrics.csv` |
-| 07 | `tst_calibration_dca` | `Blocks/71_two_stage_transformer_stroke/07block_tst_calibration_dca.R` | R/Py | 校准曲线 + DCA |
-| 08 | `tst_shap` | `Blocks/71_two_stage_transformer_stroke/08block_tst_shap.R` | R 调 Py | 全局/分日/小时 SHAP 热图 |
-| 09 | `tst_external` | `Blocks/71_two_stage_transformer_stroke/09block_tst_external.R` | R 调 Py | 地理外推；**默认合成随机数据** |
-| 10 | `tst_literature_validate` | `Blocks/71_two_stage_transformer_stroke/10block_tst_literature_validate.R` | R | `Table_Literature_Validation.csv` |
-| 11 | `tst_pub_export` | `Blocks/71_two_stage_transformer_stroke/11block_tst_pub_export.R` | R | 发表级导出（**不 mirror 根目录**） |
+| 01 | `tst_cohort` | `Blocks/65_two_stage_transformer_stroke/01block_tst_cohort.R` | R | **dabiao 内连接**、院内死亡、时间零点；流程图计数 |
+| 02 | `tst_timeseries` | `Blocks/65_two_stage_transformer_stroke/02block_tst_timeseries.R` | R→导出 | 日级长表；前向填充；day1 缺失>30% 剔特征 → `_tst_hourly_long.csv` |
+| 03 | `tst_landmark` | `Blocks/65_two_stage_transformer_stroke/03block_tst_landmark.R` | R | 24/48/72/96/120h 可预测队列 ID |
+| 04 | `tst_split` | `Blocks/65_two_stage_transformer_stroke/04block_tst_split.R` | R | 7:2:1 + 可选时间外；`train/val/test_ids.csv` |
+| 05 | `tst_repo_a1` | `Blocks/65_two_stage_transformer_stroke/05block_tst_repo_a1.R` | R 调 Py | A1 公开仓库格式适配 + 训练 |
+| 06 | `tst_train_eval` | `Blocks/65_two_stage_transformer_stroke/06block_tst_train_eval.R` | R 调 Py | A2/B/基线/消融 → `Table_TST_Metrics.csv` |
+| 07 | `tst_calibration_dca` | `Blocks/65_two_stage_transformer_stroke/07block_tst_calibration_dca.R` | R/Py | 校准曲线 + DCA |
+| 08 | `tst_shap` | `Blocks/65_two_stage_transformer_stroke/08block_tst_shap.R` | R 调 Py | 全局/分日/小时 SHAP 热图 |
+| 09 | `tst_external` | `Blocks/65_two_stage_transformer_stroke/09block_tst_external.R` | R 调 Py | 地理外推；**默认合成随机数据** |
+| 10 | `tst_literature_validate` | `Blocks/65_two_stage_transformer_stroke/10block_tst_literature_validate.R` | R | `Table_Literature_Validation.csv` |
+| 11 | `tst_pub_export` | `Blocks/65_two_stage_transformer_stroke/11block_tst_pub_export.R` | R | 发表级导出（**不 mirror 根目录**） |
 | 12 | `tst_summary_results` | `Blocks/71_…/12block_tst_summary_results.R` → `scripts/build_summary_results.py` | R→Py | 项目级 Tables/Figures 汇总 |
 
 ## 任务 Worker 单元（Task8 全矩阵 E1–E12）
@@ -177,7 +177,7 @@ R="/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"
 | **不做指标 batch** | 不以 `mimic/12_*.RData` 复合指标为并行 batch 单位；任务并行按 landmark × 模型族派发 |
 | **`mirror=FALSE`** | `config$project$mirror_pub_outputs_to_root <- FALSE`；表/图留在 step 子目录，**不**镜像到 Output 根 Tables/Figures |
 | **时间外** | 若入院年份不可用 → `temporal_holdout` 跳过并在 validation 表标注 `skip` |
-| **不动旧模块** | 禁止修改 `Blocks/01–70`、`67_transformer_shortseq_full`、既有 `run/transformer_shortseq/*` |
+| **不动旧模块** | 禁止修改 `Blocks/01–70`、`60_transformer`、既有 `run/transformer_shortseq/*` |
 | **飞书 token** | `app_token=RBjfb2iwmamW14s4WhKcS7kwnie`；进程内 `Sys.setenv` 可临时覆盖；**不改写** `.env.feishu` 密钥正文 |
 | **场景迁移标注** | 原文 eICU 脓毒症 → 本套路 MIMIC 卒中；【场景迁移 / 证据不足】；禁止把合成外推 AUC 写成真实外推 |
 

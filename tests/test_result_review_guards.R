@@ -45,14 +45,14 @@ stopifnot(!grepl("Case", pub_glm_group_n_header(), ignore.case = TRUE))
 stopifnot(identical(pub_svy_group_events_n_header(), "Events / N (%)"))
 # NHANES 加权主表不得再用组占全样本 % 冒充事件率
 lqq_src <- paste(readLines(
-  file.path(root, "Blocks/11_logistic/13block_logistic_quartile_nhanes_weighted.R"),
+  file.path(root, "Blocks/14_logistic/13block_logistic_quartile_nhanes_weighted.R"),
   warn = FALSE
 ), collapse = "\n")
 stopifnot(grepl("Events / N \\(%\\)", lqq_src, perl = TRUE))
 stopifnot(grepl("pub_svy_group_events_n_cell", lqq_src, fixed = TRUE))
 # 随机搜协变量默认关，避免 Table2 与锁定 S7 分叉
 lnw_src <- paste(readLines(
-  file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R"),
+  file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R"),
   warn = FALSE
 ), collapse = "\n")
 stopifnot(grepl("rs_cfg\\$enable %\\|\\|% FALSE", lnw_src, perl = TRUE))
@@ -252,7 +252,7 @@ stopifnot("Disease_Group" %in% imp_prot)
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-source(file.path(root, "Blocks/13_roc/02block_simple_ROC.R"), local = FALSE)
+source(file.path(root, "Blocks/16_roc/02block_simple_ROC.R"), local = FALSE)
 stopifnot(identical(.sroc_resolve_mode(list()), "multivariable"))
 stopifnot(identical(.sroc_resolve_mode(list(mode = "univariate")), "univariate"))
 stopifnot(identical(
@@ -321,7 +321,7 @@ cov_empty <- .sroc_resolve_covariates(
 stopifnot(identical(cov_empty, character(0)))
 # 块源码：multivariable 且锁定为空必须 stop（非 warning+return）
 sroc_src <- paste(readLines(
-  file.path(root, "Blocks/13_roc/02block_simple_ROC.R"),
+  file.path(root, "Blocks/16_roc/02block_simple_ROC.R"),
   warn = FALSE
 ), collapse = "\n")
 stopifnot(grepl(
@@ -363,7 +363,7 @@ stopifnot(grepl("mode = \"univariate\"", ml_roc_pin, fixed = TRUE))
 
 # cutoff 默认不导出发表 ROC（发表 Figure S* 由 simple_ROC 产出）
 cutoff_src <- paste(readLines(
-  file.path(root, "Blocks/14_cutoff/01block_cutoff.R"),
+  file.path(root, "Blocks/17_cutoff/01block_cutoff.R"),
   warn = FALSE
 ), collapse = "\n")
 stopifnot(grepl(
@@ -384,7 +384,7 @@ stopifnot(any(grepl("suppression|masking|遮掩", fn, ignore.case = TRUE)))
 
 # 实验室关联表列名改为 β per 1-SD 后，不得再写 β value（否则 0-row 赋值炸）
 med_inc <- paste(readLines(
-  file.path(root, "Blocks/20_mediation/02block_mediation_incidence.R"),
+  file.path(root, "Blocks/23_mediation/02block_mediation_incidence.R"),
   warn = FALSE
 ), collapse = "\n")
 stopifnot(grepl("β per 1-SD", med_inc, fixed = TRUE))
@@ -393,7 +393,7 @@ stopifnot(!grepl('rt\\[\\["β value"\\]\\]', med_inc))
 # 1-SD 标准化：z 必须写进 model_data（na.omit 之后），不能只写在全表再丢列
 stopifnot(grepl("model_data\\$\\.M_z\\s*<-\\s*as\\.numeric\\(scale\\(model_data", med_inc))
 med_prog <- paste(readLines(
-  file.path(root, "Blocks/20_mediation/01block_mediation_prognosis.R"),
+  file.path(root, "Blocks/23_mediation/01block_mediation_prognosis.R"),
   warn = FALSE
 ), collapse = "\n")
 stopifnot(grepl("model_data\\$\\.M_z\\s*<-\\s*as\\.numeric\\(scale\\(model_data", med_prog))
@@ -566,7 +566,7 @@ stopifnot(isTRUE(pipeline_figures_is_dual_slot("/proj/Figures", cfg_worker)))
 # competing_pub_export：combine 先于 export；export 先于 cli_alert_success
 comp_txt <- paste(
   readLines(
-    file.path(root, "Blocks/55_competing_risk_full/18block_competing_pub_export.R"),
+    file.path(root, "Blocks/47_competing_risk/18block_competing_pub_export.R"),
     warn = FALSE
   ),
   collapse = "\n"

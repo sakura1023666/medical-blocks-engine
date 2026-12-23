@@ -537,7 +537,7 @@ write_table1_xlsx_guan_style(
       length(cat_vars), length(con_vars)
     ),
     "Section headers follow rows present in this table (Demographics, Vital Signs, Laboratory Tests, Comorbidities, Outcomes, Exposure).",
-    "Continuous labels append units from the baseline dictionary (e.g. Age,years; Hemoglobin,g/dL).",
+    "Continuous labels append units from the baseline dictionary (e.g. Age, years; Hematocrit, %).",
     "Dichotomous covariates show both No and Yes levels as n (%).",
     sprintf("Last section = Exposure (%s).", .lab(.wpr_col))
   ),
@@ -1586,7 +1586,7 @@ cli::cli_h1("Table S9/S10")
         if (.cont_scale == 100) "per 0.01" else "per 1 unit",
         "); threshold = ever beyond cut; proportion = per 5% of observed days; cumulative = sum of absolute deviations beyond cut."
       ),
-      paste0("NE = not estimable (quasi-complete separation or unstable scale for sparse low-", ix, " burden)."),
+      if (any(grepl("^NE", as.character(out[["HR (95% CI)"]])))) paste0("NE = not estimable (quasi-complete separation or unstable scale for sparse low-", ix, " burden).") else NULL,
       if (isTRUE(.firth_used)) {
         sprintf(
           paste0(

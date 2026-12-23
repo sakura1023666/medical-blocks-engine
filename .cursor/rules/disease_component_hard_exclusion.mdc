@@ -20,7 +20,7 @@ alwaysApply: true
 
 ## 实现入口（已有机制，必须挂上）
 
-- Block：`analysis_exclusion`（`Blocks/03_imputation/03block_analysis_exclusion.R`）
+- Block：`analysis_exclusion`（`Blocks/06_imputation/03block_analysis_exclusion.R`）
 - Config：`config$analysis_exclusion$disease_vars` + `exclude_exposure_if_uses_disease_var = TRUE`
 - 跳过疾病衍生指标：`pipeline_indices_using_vars(disease_vars, .composite_index_vars)`
 - 发病流水线位置：`index` → **`analysis_exclusion`** → `imputation` → …

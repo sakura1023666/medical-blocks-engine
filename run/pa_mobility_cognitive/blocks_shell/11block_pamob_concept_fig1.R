@@ -4,7 +4,7 @@
 
 block_pamob_concept_fig1 <- function(ctx, ...) {
   source(file.path(ctx$config$project$root %||% getwd(),
-                   "Blocks/74_pa_lmm/00pamob_common.R"), local = FALSE)
+                   "Blocks/69_pa_lmm/00pamob_common.R"), local = FALSE)
   .pamob_source_utils(ctx)
   fig <- pamob_figures_dir(ctx)
   pdf_path <- file.path(fig, "Figure 1. PA-mobility phenotype framework.pdf")

@@ -71,22 +71,22 @@ flowchart TD
 | 步骤 | register_block | 路径 |
 |---|---|---|
 | 纳排记账/流程图骨架 | `attrition` / flowchart | `Blocks/00_attrition/01block_attrition_flowchart.R` |
-| 清洗 | `data_clean` | `Blocks/02_data_clean/` |
-| 列映射 | `column_mapping` | `Blocks/01_column_mappings/` |
-| 疾病列排除门控 | `analysis_exclusion` | `Blocks/03_imputation/03block_analysis_exclusion.R` |
-| 插补（本数据无缺失：可 enable 记日志） | `imputation` | `Blocks/03_imputation/` |
-| Table1 按结局 | `baseline_binary` | `Blocks/04_baseline/01block_baseline_binary.R` |
-| 单因素 | `univariate_incidence_binary` | `Blocks/06_univariate/02block_…` |
-| VIF | `multicollinearity` / screen/final | `Blocks/08_vif/` |
-| 二分类 logistic（分变量当「指标」循环） | `logistic_binary_glm` | `Blocks/11_logistic/04block_…` |
-| RCS | `rcs`（incidence） | `Blocks/15_rcs/02block_rcs_incidence.R` |
-| 亚组森林 | `subgroup_incidence` | `Blocks/18_subgroup/02block_…` |
-| 7:3 划分 + Table2 风格基线 | `train_validation` | `Blocks/21_train_validation/` |
-| LASSO 特征选择 | `feature_selection_lasso` | `Blocks/19_feature_selection/01block_…` |
-| 多因素发病 | `multivariate_incidence_binary` | `Blocks/07_multivariate/02block_…` |
-| ROC（单模型） | `simple_ROC` | `Blocks/13_roc/02block_…` |
-| ROC/校准/DCA 面板 | `performance_ml`（需挂在预测模型结果后） | `Blocks/23_ml_performance/` |
-| 动态列线图（可选网页） | `shiny_dynnom` | `Blocks/25_shiny/01block_shiny_dynnom.R` |
+| 清洗 | `data_clean` | `Blocks/05_data_clean/` |
+| 列映射 | `column_mapping` | `Blocks/04_column_mappings/` |
+| 疾病列排除门控 | `analysis_exclusion` | `Blocks/06_imputation/03block_analysis_exclusion.R` |
+| 插补（本数据无缺失：可 enable 记日志） | `imputation` | `Blocks/06_imputation/` |
+| Table1 按结局 | `baseline_binary` | `Blocks/07_baseline/01block_baseline_binary.R` |
+| 单因素 | `univariate_incidence_binary` | `Blocks/09_univariate/02block_…` |
+| VIF | `multicollinearity` / screen/final | `Blocks/11_vif/` |
+| 二分类 logistic（分变量当「指标」循环） | `logistic_binary_glm` | `Blocks/14_logistic/04block_…` |
+| RCS | `rcs`（incidence） | `Blocks/18_rcs/02block_rcs_incidence.R` |
+| 亚组森林 | `subgroup_incidence` | `Blocks/21_subgroup/02block_…` |
+| 7:3 划分 + Table2 风格基线 | `train_validation` | `Blocks/24_train_validation/` |
+| LASSO 特征选择 | `feature_selection_lasso` | `Blocks/22_feature_selection/01block_…` |
+| 多因素发病 | `multivariate_incidence_binary` | `Blocks/10_multivariate/02block_…` |
+| ROC（单模型） | `simple_ROC` | `Blocks/16_roc/02block_…` |
+| ROC/校准/DCA 面板 | `performance_ml`（需挂在预测模型结果后） | `Blocks/26_ml_performance/` |
+| 动态列线图（可选网页） | `shiny_dynnom` | `Blocks/29_shiny/01block_shiny_dynnom.R` |
 | 发表图四目录 | `export_pub_figures` | `R/pub_figure_export.R` |
 
 **关联段并行思路**：把每个连续特征当成一个 batch「指标」job（复用发病 dual-batch 的 index loop 机制），共享层只跑一次清洗/插补。
@@ -100,7 +100,7 @@ flowchart TD
 | `performance_ml` | 面向多 ML 模型；列线图单模型可用，但 Fig7 六宫格布局可能要 77 重排 |
 | `73` 内 `rms::nomogram` | **逻辑可抄**，不可挂 NAFLD 课题 block 名；抽到 77 通用 |
 
-### ❌ 库内缺口 → 拟新建 `Blocks/77_gallstone_nomogram_full/`（接着 76）
+### ❌ 库内缺口 → 拟新建 `Blocks/71_gallstone_nomogram/`（接着 76）
 
 | 新 block（建议名） | 对应文献 | 为何不能只抄旧块 |
 |---|---|---|

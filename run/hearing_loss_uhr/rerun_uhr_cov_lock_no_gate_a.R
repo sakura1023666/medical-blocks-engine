@@ -42,7 +42,7 @@ incidence_batch_gate_a_from_clean <<- function(config) {
   bc <- config$incidence_batch %||% list()
   gate_a_thresh <- bc$gate_a_missing_threshold %||% 1.0
   if (!exists("auto_map_column_names", mode = "function")) {
-    block_path <- file.path(getwd(), "Blocks/01_column_mappings/01block_column_mapping.R")
+    block_path <- file.path(getwd(), "Blocks/04_column_mappings/01block_column_mapping.R")
     if (file.exists(block_path)) source(block_path, local = FALSE)
   }
   .get_clean_cols <- function(db) {

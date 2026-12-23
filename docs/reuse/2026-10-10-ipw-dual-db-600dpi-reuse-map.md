@@ -40,10 +40,10 @@
 | 路径 | 作用 |
 |------|------|
 | `R/ipw_dual_db_pub.R` | `ipw_jin_role_spec` / `ipw_dual_panel_remirror` / `ipw_finalize_summary_result` |
-| `Blocks/69_ipw_diabetes_stroke_full/03block_ipw_weighted_km_pub.R` | IPW log-rank：取 svylogrank **p** 非 Chisq |
+| `Blocks/62_ipw_diabetes_stroke/03block_ipw_weighted_km_pub.R` | IPW log-rank：取 svylogrank **p** 非 Chisq |
 | `Blocks/69_…/02block_ipw_flowchart.R` | 流程图标签跟暴露走（勿残留 Diabetes） |
 | `Blocks/69_…/10block_ipw_alteplase_exposure.R` | 阿替普酶暴露派生 |
-| `Blocks/18_subgroup/08block_subgroup_iptw_weighted.R` | 预后默认 HR；退化层 NE；caption 可配 |
+| `Blocks/21_subgroup/08block_subgroup_iptw_weighted.R` | 预后默认 HR；退化层 NE；caption 可配 |
 | `configs/templates/config_ipw_pe_alteplase_dual_batch.template.R` | 双库 IPW 模板 |
 
 ### A4 新 IPW 双库课题怎么用

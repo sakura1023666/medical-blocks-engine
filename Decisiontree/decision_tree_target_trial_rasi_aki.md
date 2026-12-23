@@ -48,8 +48,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 / 方法 |
 |------|-------|------|-----------------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后患者表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后分析集 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后患者表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后分析集 |
 | 03 | `tte_data_prep` | `66/01block_tte_data_prep.R` | `tte_nie_harmonize_columns` + `tte_nie_sequential_clone` → `TTE_person_trials_ready.csv` |
 | 04 | `tte_descriptive` | `66/02block_tte_descriptive.R` | Table 1 风格描述 |
 | 05 | `tte_weighting` | `66/03block_tte_weighting.R` | `Table_TTE_MSM_Weights.csv`（ps, sw, ipcw） |

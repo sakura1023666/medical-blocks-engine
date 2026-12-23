@@ -1,0 +1,10 @@
+library(openxlsx)
+f <- "G:/02block_result/71_CMM/cum_egdr_kmeans_v2/summary_results/Tables/Table 1. Baseline characteristics by incident CMM.xlsx"
+d <- read.xlsx(f, colNames = FALSE)
+print(d, right = FALSE)
+cat("\n--- Table 4 head ---\n")
+d4 <- read.xlsx("G:/02block_result/71_CMM/cum_egdr_kmeans_v2/summary_results/Tables/Table 4. Stratified associations of METS-IR-FI.xlsx", colNames = FALSE)
+print(d4[1:12, ], right = FALSE)
+cat("\n--- Table 3 ---\n")
+d3 <- read.xlsx("G:/02block_result/71_CMM/cum_egdr_kmeans_v2/summary_results/Tables/Table 3. Cox associations of two-wave profiles.xlsx", colNames = FALSE)
+print(d3, right = FALSE)

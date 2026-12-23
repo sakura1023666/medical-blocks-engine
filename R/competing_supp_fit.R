@@ -110,7 +110,7 @@
   # 确保 .competing_fit_one_cox 可用
   if (!exists(".competing_fit_one_cox", mode = "function") && !is.null(ctx)) {
     root <- ctx$config$project$root %||% getwd()
-    source(file.path(root, "Blocks/55_competing_risk_full/09block_competing_models_123.R"), local = FALSE)
+    source(file.path(root, "Blocks/47_competing_risk/09block_competing_models_123.R"), local = FALSE)
   }
   if (is.null(cov_pools)) cov_pools <- .competing_supp_cov_pools(data, bl, ctx)
 

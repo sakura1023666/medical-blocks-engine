@@ -45,7 +45,7 @@ source(file.path(script_path, "R/environment_mixture_utils.R"))
 source(file.path(script_path, "R/environment_voc_recovery_utils.R"))
 source(file.path(script_path, "R/environment_voc_batch_runner.R"))
 source(file.path(script_path, "R/environment_voc_pub_tables.R"))
-source(file.path(script_path, "Blocks/12_obj/01block_obj.R"))
+source(file.path(script_path, "Blocks/15_obj/01block_obj.R"))
 source(config_path)
 
 environment_batch_export_voc_pub_tables(config, script_path)

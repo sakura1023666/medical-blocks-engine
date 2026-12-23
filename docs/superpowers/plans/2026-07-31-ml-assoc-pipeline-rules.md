@@ -27,14 +27,14 @@
 | File | Responsibility |
 |------|----------------|
 | `R/ml_assoc_data_slots.R` (create) | Resolve slots; run a block fn with swapped `imputed` + label suffix |
-| `Blocks/24_ml_dual/05block_ml_assoc_bundle.R` (create) | Loop logistic/RCS/(cox/km) over resolved slots |
+| `Blocks/27_ml_dual/05block_ml_assoc_bundle.R` (create) | Loop logistic/RCS/(cox/km) over resolved slots |
 | `configs/ml_dual_shared_overrides.R` | Full upstream blocks, AdaBoost defaults, assoc_blocks |
 | `configs/study_interface/ml_dual_batch_pipelines.R` | Tail: subgroup OR + optional HR |
 | `R/pipeline_runner.R` | Register `ml_assoc_bundle` |
-| `Blocks/06_univariate/*` or dual override | Force train-only + logistic on dual-ML |
-| `Blocks/08_vif/01block_multicollinearity.R` | Optional multi-slot VIF **or** call via helper twice from bundle |
-| `Blocks/22_ml_models/11block_ml_adaboost.R` | Ensure skip path soft; harden hang |
-| `Blocks/23_ml_performance/01block_performance_ml.R` | Remove inner `print()` in `save_figure` |
+| `Blocks/09_univariate/*` or dual override | Force train-only + logistic on dual-ML |
+| `Blocks/11_vif/01block_multicollinearity.R` | Optional multi-slot VIF **or** call via helper twice from bundle |
+| `Blocks/25_ml_models/11block_ml_adaboost.R` | Ensure skip path soft; harden hang |
+| `Blocks/26_ml_performance/01block_performance_ml.R` | Remove inner `print()` in `save_figure` |
 | `R/utils.R` / worker label | Cross-db `database_name` without DB names |
 | Study `config.R` | methods + adaboost + assoc_blocks=full |
 
@@ -43,8 +43,8 @@
 ### Task 1: Fix PDF double-page (`print` inside `save_figure`)
 
 **Files:**
-- Modify: `Blocks/23_ml_performance/01block_performance_ml.R` (all `function() print(...)` → `function() ...`)
-- Optional scan: other Blocks under `22_ml_models` / `17_shap` for same antipattern
+- Modify: `Blocks/26_ml_performance/01block_performance_ml.R` (all `function() print(...)` → `function() ...`)
+- Optional scan: other Blocks under `25_ml_models` / `20_shap` for same antipattern
 
 **Interfaces:**
 - Consumes: `save_figure(ctx, filename, plot_fn, ...)` where `render_queued_figures` auto-prints return value
@@ -69,7 +69,7 @@ Including `function() print(comb)` → `function() comb`.
 - [ ] **Step 2: Grep guard**
 
 ```bash
-rg -n 'save_figure\([^)]*function\(\)\s*print\(' Blocks/23_ml_performance/01block_performance_ml.R
+rg -n 'save_figure\([^)]*function\(\)\s*print\(' Blocks/26_ml_performance/01block_performance_ml.R
 ```
 
 Expected: no matches.
@@ -171,8 +171,8 @@ Expected: two rows Train/Validation.
 ### Task 3: `ml_assoc_bundle` + pipeline registration
 
 **Files:**
-- Create: `Blocks/24_ml_dual/05block_ml_assoc_bundle.R`
-- Modify: `R/pipeline_runner.R` — add `ml_assoc_bundle = b("24_ml_dual/05block_ml_assoc_bundle.R")`
+- Create: `Blocks/27_ml_dual/05block_ml_assoc_bundle.R`
+- Modify: `R/pipeline_runner.R` — add `ml_assoc_bundle = b("27_ml_dual/05block_ml_assoc_bundle.R")`
 - Modify: `configs/ml_dual_shared_overrides.R` — `ml_dual_primary_ml_stat_upstream_blocks` / new `ml_dual_primary_ml_assoc_blocks`
 
 **Interfaces:**
@@ -315,7 +315,7 @@ config$ml_adaboost <- modifyList(config$ml_adaboost %||% list(), list(
 ```
 
 - Modify: study `.../ml_40395549/config.R` — append `"adaboost"` to methods; remove “剔除 adaboost” comment; set same limits
-- Modify: `Blocks/22_ml_models/11block_ml_adaboost.R` — ensure limit skip returns ctx without stop; if historically hangs, cap `mfinal` / CV folds / add `tryCatch` soft skip
+- Modify: `Blocks/25_ml_models/11block_ml_adaboost.R` — ensure limit skip returns ctx without stop; if historically hangs, cap `mfinal` / CV folds / add `tryCatch` soft skip
 
 **Interfaces:**
 - Consumes: existing `.mlada11_check_limits`

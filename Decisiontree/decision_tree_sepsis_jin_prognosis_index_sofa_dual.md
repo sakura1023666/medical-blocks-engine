@@ -116,14 +116,14 @@ flowchart TD
 
 | 能力 | 动作 | 入口 |
 |---|---|---|
-| 清洗/指标/插补/Table1/UV/VIF/分位 Cox/RCS/KM/亚组/中介 | **复用已有** | `02_data_clean`…`15_rcs` / `18_subgroup` / `20_mediation` / `27_KM` |
-| 三分位 Cox / 连续×SOFA 交互 | **复用已有** | `10_cox/cox_tertile`、`cox_interaction` |
-| 四组 KM | **复用已有** | `27_KM/km_strata` |
-| ML 树模型 SHAP / Shiny 动态列线图 | **复用已有**（本课题 D6 默认不开五模型） | `17_shap/shap`、`25_shiny` |
-| 暴露×SOFA → Q1–Q4 | **方法目录补块** | `02_data_clean/derived_grouping` |
-| 院内/30d/365d 多时点 Cox | **方法目录补块** | `10_cox/cox_multi_horizon` |
-| 静态 rms nomogram + 校准 | **方法目录补块** | `11_logistic/logistic_nomogram` |
-| 解释 glm/lrm 的 SHAP | **方法目录补块** | `17_shap/shap_glm` |
+| 清洗/指标/插补/Table1/UV/VIF/分位 Cox/RCS/KM/亚组/中介 | **复用已有** | `05_data_clean`…`18_rcs` / `21_subgroup` / `23_mediation` / `31_KM` |
+| 三分位 Cox / 连续×SOFA 交互 | **复用已有** | `13_cox/cox_tertile`、`cox_interaction` |
+| 四组 KM | **复用已有** | `31_KM/km_strata` |
+| ML 树模型 SHAP / Shiny 动态列线图 | **复用已有**（本课题 D6 默认不开五模型） | `20_shap/shap`、`29_shiny` |
+| 暴露×SOFA → Q1–Q4 | **方法目录补块** | `05_data_clean/derived_grouping` |
+| 院内/30d/365d 多时点 Cox | **方法目录补块** | `13_cox/cox_multi_horizon` |
+| 静态 rms nomogram + 校准 | **方法目录补块** | `14_logistic/logistic_nomogram` |
+| 解释 glm/lrm 的 SHAP | **方法目录补块** | `20_shap/shap_glm` |
 | 双库 batch / workers / code 包 / 发表收口 | **复用** | `run/survival` dual-batch + `run/sepsis_jin_prognosis` 薄封装 |
 
 **禁止**：`Blocks/82_jin_index_sofa_prognosis_full` 一类套路整包；改历史 【success】；在 `02block_result/.../scripts/` 堆长期 hotfix。
@@ -155,7 +155,7 @@ flowchart TD
 1. `configs/templates/config_sepsis_jin_prognosis_index_sofa_dual_batch.template.R`
 2. 项目 config：`02block_result/36_spesis/prediction_41194138/config_*.R`（或仓库 `configs/study_...` 惯例路径）
 3. `run/sepsis_jin_prognosis/`（或挂现有 `run/ml`/`run/survival` 薄封装）batch + worker；`--shared-only` → `--workers`
-4. Blocks：复用优先；缺口只进对应方法目录（`02_data_clean` / `10_cox` / `11_logistic` / `17_shap`）
+4. Blocks：复用优先；缺口只进对应方法目录（`05_data_clean` / `13_cox` / `14_logistic` / `20_shap`）
 5. 飞书：`run/feishu/` + base `RBjfb2iwmamW14s4WhKcS7kwnie`
 6. Rscript：`"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"`
 7. 跑完：pub-qc → Nature P0 → 中期 PDF

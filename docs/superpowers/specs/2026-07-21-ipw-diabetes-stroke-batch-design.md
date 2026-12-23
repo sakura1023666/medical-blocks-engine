@@ -4,7 +4,7 @@
 > 方法学来源：Jin et al. 2026 Breast Cancer Res Treat（用药模型三分.pdf；PMRT × IPW）  
 > 研究问题：糖尿病（HbA1c≥6.5%）与重症缺血性卒中患者 28 天全因死亡风险的关联（MIMIC，逆概率加权）  
 > 数据/产出根：`BLOCK_RESULT_ROOT/11_ischemic stroke/Medication_regimen_model_42118193/`  
-> 已确认方案：方案 1（发病同构 batch + `Blocks/69_ipw_diabetes_stroke_full`）
+> 已确认方案：方案 1（发病同构 batch + `Blocks/62_ipw_diabetes_stroke`）
 
 ## 0. 已锁定决策
 
@@ -15,7 +15,7 @@
 | 糖尿病定义 | `HbA1c ≥ 6.5`（%） |
 | 项目目录 | 沿用 `Medication_regimen_model_42118193` |
 | 硬排除 | 与竞争风险同构（`T1DM/T2DM/Diabetes/HbA1c` + 含病变量指标不入队 + 组成变量删除） |
-| 新模块 | `Blocks/69_ipw_diabetes_stroke_full/` |
+| 新模块 | `Blocks/62_ipw_diabetes_stroke/` |
 | 飞书 | `app_token = RBjfb2iwmamW14s4WhKcS7kwnie` |
 | 发表镜像 | `mirror_pub_outputs_to_root = TRUE` |
 | R | `"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"` |
@@ -102,7 +102,7 @@ P 值发表格式：`<0.001` / 三位小数 / `>0.999`；CSV 保留原始值。
 | 项目 config | `{结果根}/config_ipw_diabetes_stroke_batch.R`（部署时从模板复制） |
 | Run | `run/ipw_diabetes_stroke/run_ipw_diabetes_stroke_batch.R` + `_worker.R` |
 | 决策树 | `Decisiontree/decision_tree_ipw_diabetes_stroke.md` |
-| 新 Block | `Blocks/69_ipw_diabetes_stroke_full/` |
+| 新 Block | `Blocks/62_ipw_diabetes_stroke/` |
 | 编排 | 复用 `R/study_batch_runner.R` |
 
 `BLOCK_RESULT_ROOT` 优先环境变量，否则 `/mnt/g/02block_result`（与现有 `.env.feishu` 一致）。
@@ -127,7 +127,7 @@ analysis_exclusion = list(
 
 **复用（不改源码）：** `data_clean`、`column_mapping`、`index`、`imputation`、`analysis_exclusion`、`univariate_prognosis`、`feature_selection_lasso`、`feature_selection_random_forest`、`iptw_balance`、`iptw_association`、`km_*`、`cox_binary`、`subgroup_iptw_weighted`、`subgroup_treatment_forest`、`stepp_prognosis`、`trim_index_extreme`。
 
-**新建 `69_ipw_diabetes_stroke_full/`：**
+**新建 `62_ipw_diabetes_stroke/`：**
 
 | 文件 | register_block |
 |------|----------------|
@@ -206,7 +206,7 @@ R="/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"
 
 ## 7. 不在范围
 
-- 不修改既有 `58_medication_regimen_*`、`55_competing_risk_*` 及其他已完成项目源码  
+- 不修改既有 `51_medication_regimen_*`、`47_competing_risk_*` 及其他已完成项目源码  
 - 不强制覆盖全局 `.env.feishu`（本项目 config 覆盖新 base）  
 - 数据路径未挂载时只 scaffold，不伪造分析结果  
 - 不追求与 Jin 原文数值一致（队列与暴露均不同）  

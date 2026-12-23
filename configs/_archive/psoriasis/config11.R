@@ -1127,7 +1127,7 @@ config <- list(
     # 若流水线中已运行 block_imputation，ctx$data$imputed 会自动传入；
     # 若单独运行 chisq block，需配置 outcome_data_path 作为兜底路径
     outcome_vars      = c("AKD", "AKD2", "AKD3"),
-    outcome_data_path = "Output_xxx/step03_imputation/D02_AfterMI_Data_ID.RData",  # 兜底路径，如 "Output_xxx/step03_imputation/D01_AfterMI_Data.RData"
+    outcome_data_path = "Output_xxx/step06_imputation/D02_AfterMI_Data_ID.RData",  # 兜底路径，如 "Output_xxx/step06_imputation/D01_AfterMI_Data.RData"
     outcome_data_obj  = "imputed_data_with_id",  # RData 中的对象名（block_imputation 保存时用的名称）
 
     # ── 图形参数（block_trajectory_plot）──────────────────────────────────

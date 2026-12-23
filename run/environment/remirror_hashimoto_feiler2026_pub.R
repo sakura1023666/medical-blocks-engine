@@ -10,8 +10,8 @@ suppressPackageStartupMessages({
 root <- "/mnt/e/01block/01Block-new-Final"
 source(file.path(root, "R/utils.R"), local = FALSE)
 source(file.path(root, "R/pub_figure_export.R"), local = FALSE)
-source(file.path(root, "Blocks/35_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
-source(file.path(root, "Blocks/35_environment/bkmr/02block_bkmr_analysis.R"), local = FALSE)
+source(file.path(root, "Blocks/39_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
+source(file.path(root, "Blocks/39_environment/bkmr/02block_bkmr_analysis.R"), local = FALSE)
 
 ff <- resolve_plot_font_family("Times New Roman")
 unit <- "/mnt/g/02block_result/68_Hashimoto's Thyroiditis/environment_v2_42248383/by_unit/Hashimoto_Env_Feiler2026"

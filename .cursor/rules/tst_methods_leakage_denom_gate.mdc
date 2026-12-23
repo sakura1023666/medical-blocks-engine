@@ -76,7 +76,7 @@ alwaysApply: true
 
 入口：
 
-- Table2：`Blocks/71_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py`（`lock_day5_transformer_to_s6` / `table2_denom_footnotes`）
+- Table2：`Blocks/65_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py`（`lock_day5_transformer_to_s6` / `table2_denom_footnotes`）
 - S6→Table3：`redraw_fig_s6_comparison.py` → `_build_table3_from_s6`
 - Fig2 双口径：`redraw_fig3_sapsii.py` 脚注 `test n` + `score-available n`
 

@@ -19,7 +19,7 @@
 | 横断面基线波 | CHARLS=2011，ELSA=wave2(2004)，HRS=2012 |
 | 纵向中介时序 | **A**：X=基线 FI，M=中间波抑郁，Y=更晚波骨折 |
 | Table 1 | **只放连续 `FI`**（二分不进表）；以 FI 组间显著为目标；不显著告警、不默认 stop |
-| 架构 | 发病套路前半 + 自有纵向脚本 block 化挂尾；中介进 `Blocks/20_mediation/`；不新建模块目录 |
+| 架构 | 发病套路前半 + 自有纵向脚本 block 化挂尾；中介进 `Blocks/23_mediation/`；不新建模块目录 |
 | 引擎 | 改决策树 / config / run（cross_lagged）；新增/替换相关 block；审查并去重用户 C0* 脚本逻辑 |
 
 ## 1. 研究问题
@@ -61,7 +61,7 @@ logistic_* → RCS → 亚组 …
 - 分析对象名统一 `dabiao`；结局列 `Disease_Group`；暴露连续列 `FI`；二分列 `Frailty`（可下游用，Table 1 不展示）。
 - Pooled **禁止**进入：`data_clean` … `multicollinearity_*_final`。
 - 中介必须纵向：禁止用横断面 `mediation_incidence` 作为本套路主中介；新块读纵向 X/M/Y。
-- 不新建 `Blocks/NN_*` 目录：纵向描述/网络等进现有 `54_cross_lagged_full/`；中介进 `20_mediation/`。
+- 不新建 `Blocks/NN_*` 目录：纵向描述/网络等进现有 `46_cross_lagged/`；中介进 `23_mediation/`。
 - Block 格式遵循 `skills/split-medical-block` + 现有 `NNblock_*.R` 文件头 / `register_block` / ctx 契约（仓库内无独立 `BLOCKS_USAGE_GUIDE.md` 时以 split-medical-block + 现有 block 头为规范）。
 
 ## 3. 组件
@@ -93,8 +93,8 @@ logistic_* → RCS → 亚组 …
 
 | Block（拟定名） | 目录 | 来源 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `mediation_longitudinal`（+ 可选图块） | `Blocks/20_mediation/` | `C01相关性分析-table3.R`、`C04发病-中介.R`、`C05_中介图.R` | 纵向 X/M/Y；`mediation` 包；出表+路径图；审查去重 |
-| `cross_lagged_long_prepare` | `54_cross_lagged_full/` | `c00_charls_long2013.R`、`C01.1_Changedata.R` | 长/宽表；基线无病→随访；抑郁合并自 `medition/` |
+| `mediation_longitudinal`（+ 可选图块） | `Blocks/23_mediation/` | `C01相关性分析-table3.R`、`C04发病-中介.R`、`C05_中介图.R` | 纵向 X/M/Y；`mediation` 包；出表+路径图；审查去重 |
+| `cross_lagged_long_prepare` | `46_cross_lagged/` | `c00_charls_long2013.R`、`C01.1_Changedata.R` | 长/宽表；基线无病→随访；抑郁合并自 `medition/` |
 | `cross_lagged_corr_table` 等 | `54_*` | 森林 / 网络 / bar / Fig1 / Change_Logistic | 一脚本一块或按用途合并；删除与发病块重复的横断面逻辑 |
 | 现有 `cross_lagged_mediation*` | `54_*` | — | 本套路 pipeline **不再调用**（保留文件以免影响旧研究） |
 

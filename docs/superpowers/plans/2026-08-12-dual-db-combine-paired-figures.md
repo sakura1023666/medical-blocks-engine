@@ -38,7 +38,7 @@
 - Modify: `R/incidence_dual_batch_runner.R` (`incidence_batch_finalize_index_outputs`)
 - Modify: `configs/templates/config_survival_dual_batch.template.R`
 - Modify: `configs/templates/config_incidence_dual_batch.template.R`
-- Modify: `Blocks/27_KM/02block_km_strata.R` (default size/margins)
+- Modify: `Blocks/31_KM/02block_km_strata.R` (default size/margins)
 - Modify: `R/subgroup_forest_plot.R` (margins / base_size defaults)
 - Modify: live `prognosis_38902748/config_survival.R` if needed for BAR re-finalize
 

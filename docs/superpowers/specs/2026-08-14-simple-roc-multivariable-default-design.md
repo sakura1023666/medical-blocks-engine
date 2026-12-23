@@ -48,7 +48,7 @@
 
 ## 4. Code / config touch list
 
-1. `Blocks/13_roc/02block_simple_ROC.R`  
+1. `Blocks/16_roc/02block_simple_ROC.R`  
    - 默认 `mode` → multivariable  
    - 锁定为空：warning+return → **stop**  
    - 预后 `event_var` 解析  

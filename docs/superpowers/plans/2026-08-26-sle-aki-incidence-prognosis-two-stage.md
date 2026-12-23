@@ -4,7 +4,7 @@
 
 **Goal:** 在单库 MIMIC 上为 SLE 背景人群搭建「AKI 发病 → AKI 后 28 天死亡预后」一套两阶段可并行 batch 套路，表图对齐文献深度且覆盖流程图 15 步全绿。
 
-**Architecture:** `Blocks/72_incidence_prognosis_two_stage/` 仅含队列/Stage2/阈值三块胶水；Stage1/2 统计主链全部复用现有 incidence/survival Blocks。单 worker 内顺序跑 Stage1→胶水→Stage2；按指标并行。现有绘图 Block 增加 `pub_figure$profile == "mimic_inc_prog_sle_aki"` 门控分支，默认路径不变。
+**Architecture:** `Blocks/66_two_stage_cohort/` 仅含队列/Stage2/阈值三块胶水；Stage1/2 统计主链全部复用现有 incidence/survival Blocks。单 worker 内顺序跑 Stage1→胶水→Stage2；按指标并行。现有绘图 Block 增加 `pub_figure$profile == "mimic_inc_prog_sle_aki"` 门控分支，默认路径不变。
 
 **Tech Stack:** R 4.5.1 (`Rscript.exe`)、Medical Blocks (`pipeline_runner` / batch worker 模式)、MICE、rms/segmented、飞书 bitable API
 
@@ -25,12 +25,12 @@
 | 路径 | 职责 |
 |------|------|
 | `.../29_SLE/.../data/_column_review.md` + `_column_review_raw.txt` | 逐列审阅 |
-| `Blocks/72_incidence_prognosis_two_stage/01block_ip_cohort_sle_aki.R` | SLE 纳排分析集 |
-| `Blocks/72_incidence_prognosis_two_stage/02block_ip_stage2_cohort_28d.R` | Stage2 + 28 天截尾 |
-| `Blocks/72_incidence_prognosis_two_stage/03block_threshold_logistic.R` | 发病 threshold 表图 |
+| `Blocks/66_two_stage_cohort/01block_ip_cohort_sle_aki.R` | SLE 纳排分析集 |
+| `Blocks/66_two_stage_cohort/02block_ip_stage2_cohort_28d.R` | Stage2 + 28 天截尾 |
+| `Blocks/66_two_stage_cohort/03block_threshold_logistic.R` | 发病 threshold 表图 |
 | `R/pipeline_runner.R` | 注册 3 个新 block 源路径 |
-| `Blocks/00_index/01block_index.R` | 仅追加缺失指标公式 |
-| `Blocks/00_attrition/...`、`13_roc/...`、`15_rcs/...`、`18_subgroup/...`、`27_KM/...`、`28_plot/...` | 图 profile 门控分支 |
+| `Blocks/03_index/01block_index.R` | 仅追加缺失指标公式 |
+| `Blocks/00_attrition/...`、`16_roc/...`、`18_rcs/...`、`21_subgroup/...`、`31_KM/...`、`32_plot/...` | 图 profile 门控分支 |
 | `R/ip_two_stage_batch_runner.R` | shared + by_index worker 编排 |
 | `run/sle_aki_inc_prog/run_sle_aki_inc_prog_batch.R` | 入口 |
 | `run/sle_aki_inc_prog/run_sle_aki_inc_prog_batch_worker.R` | 指标 worker |
@@ -95,7 +95,7 @@ Expected: 生成两个审计文件；打印 `wrote audits`
 ### Task 2: 指标库审计与补缺
 
 **Files:**
-- Modify: `Blocks/00_index/01block_index.R`（仅追加缺失 `list(name=...)`）
+- Modify: `Blocks/03_index/01block_index.R`（仅追加缺失 `list(name=...)`）
 - Create: `G:/02block_result/29_SLE/.../data/_index_coverage.md`
 
 **Interfaces:**
@@ -106,7 +106,7 @@ Expected: 生成两个审计文件；打印 `wrote audits`
 
 ```bash
 "/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e '
-f <- "/mnt/e/01block/01Block-new-Final/Blocks/00_index/01block_index.R"
+f <- "/mnt/e/01block/01Block-new-Final/Blocks/03_index/01block_index.R"
 tx <- readLines(f)
 nms <- unique(sub(".*name\\s*=\\s*\"([^\"]+)\".*", "\\1", grep("name\\s*=\\s*\"", tx, value=TRUE)))
 # crude; prefer parsing list(name=
@@ -142,7 +142,7 @@ list(name = "LMR",
 ### Task 3: `ip_cohort_sle_aki` 胶水块 + 注册
 
 **Files:**
-- Create: `Blocks/72_incidence_prognosis_two_stage/01block_ip_cohort_sle_aki.R`
+- Create: `Blocks/66_two_stage_cohort/01block_ip_cohort_sle_aki.R`
 - Modify: `R/pipeline_runner.R`（`pipeline_block_sources` 增加一行）
 
 **Interfaces:**
@@ -200,7 +200,7 @@ register_block("ip_cohort_sle_aki", block_ip_cohort_sle_aki, "SLE背景∩baseli
 - [ ] **Step 3: `pipeline_block_sources` 注册**
 
 ```r
-ip_cohort_sle_aki = b("72_incidence_prognosis_two_stage/01block_ip_cohort_sle_aki.R"),
+ip_cohort_sle_aki = b("66_two_stage_cohort/01block_ip_cohort_sle_aki.R"),
 ```
 
 - [ ] **Step 4: 重跑测试 PASS**
@@ -210,7 +210,7 @@ ip_cohort_sle_aki = b("72_incidence_prognosis_two_stage/01block_ip_cohort_sle_ak
 ### Task 4: `ip_stage2_cohort_28d` + 单测
 
 **Files:**
-- Create: `Blocks/72_incidence_prognosis_two_stage/02block_ip_stage2_cohort_28d.R`
+- Create: `Blocks/66_two_stage_cohort/02block_ip_stage2_cohort_28d.R`
 - Create: `tests/test_ip_stage2_28d.R`
 - Modify: `R/pipeline_runner.R`
 
@@ -266,7 +266,7 @@ Expected: `OK censor logic`（纯函数可先内嵌测试文件；block 实现�
 ### Task 5: `threshold_logistic` 块
 
 **Files:**
-- Create: `Blocks/72_incidence_prognosis_two_stage/03block_threshold_logistic.R`
+- Create: `Blocks/66_two_stage_cohort/03block_threshold_logistic.R`
 - Modify: `R/pipeline_runner.R`
 
 **Interfaces:**
@@ -293,10 +293,10 @@ register_block("threshold_logistic", block_threshold_logistic,
 **Files:**
 - Modify（各加只读门控，禁止改默认）:
   - `Blocks/00_attrition/01block_attrition_flowchart.R`
-  - `Blocks/13_roc/02block_simple_ROC.R`（及必要时 `01block_ROC.R`）
-  - `Blocks/15_rcs/02block_rcs_incidence.R`、`01block_rcs_prognosis.R`
-  - `Blocks/18_subgroup/` 发病/预后 subgroup
-  - `Blocks/27_KM/*`、`Blocks/28_plot/01block_plot_cutoff.R`
+  - `Blocks/16_roc/02block_simple_ROC.R`（及必要时 `01block_ROC.R`）
+  - `Blocks/18_rcs/02block_rcs_incidence.R`、`01block_rcs_prognosis.R`
+  - `Blocks/21_subgroup/` 发病/预后 subgroup
+  - `Blocks/31_KM/*`、`Blocks/32_plot/01block_plot_cutoff.R`
 - Create: `tests/test_pub_figure_profile_gate.R`
 - Create: `R/pub_figure_profile.R`（`pub_figure_profile(ctx)` → 字符串或 NULL）
 

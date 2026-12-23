@@ -25,10 +25,10 @@ source("R/study_batch_runner.R")
 source("configs/indices/composite_index_vars.R")
 if (file.exists("R/trajectory_survival_utils.R")) source("R/trajectory_survival_utils.R")
 if (file.exists("R/trajectory_paper_tables.R")) source("R/trajectory_paper_tables.R")
-source("Blocks/26_trajectory/02block_trajectory_jlcm.R")
-source("Blocks/26_trajectory/13block_trajectory_lcmm_external_validate.R")
-source("Blocks/26_trajectory/06block_trajectory_dynpred.R")
-source("Blocks/26_trajectory/30block_trajectory_pamm.R")
+source("Blocks/30_trajectory/02block_trajectory_jlcm.R")
+source("Blocks/30_trajectory/13block_trajectory_lcmm_external_validate.R")
+source("Blocks/30_trajectory/06block_trajectory_dynpred.R")
+source("Blocks/30_trajectory/30block_trajectory_pamm.R")
 
 Sys.setenv(
   SMOKE_NO_FEISHU = "1",

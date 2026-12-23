@@ -1,7 +1,7 @@
 ### Task 4: 新建 Block `dxa_qct_agreement`
 
 **Files:**
-- Create: `Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R`
+- Create: `Blocks/75_dxa_qct/01block_dxa_qct_agreement.R`
 - Modify: `tests/test_osteo_dxa_qct_blocks.R`
 
 **Interfaces:**

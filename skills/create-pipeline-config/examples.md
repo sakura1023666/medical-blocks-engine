@@ -111,39 +111,39 @@ Rscript run_survival.R
 
 | register_block | config 键 | 源文件 |
 |----------------|-----------|--------|
-| data_clean | data_clean | Blocks/02_data_clean/01block_data_clean.R |
-| column_mapping | column_mapping | Blocks/01_column_mappings/01block_column_mapping.R |
-| imputation | imputation | Blocks/03_imputation/01block_imputation.R |
-| baseline_binary | baseline_binary | Blocks/04_baseline/01block_baseline_binary.R |
-| baseline_multiclass | baseline_multiclass | Blocks/04_baseline/02block_baseline_multiclass.R |
-| baseline_nhanes | baseline_nhanes | Blocks/04_baseline/03block_baseline_nhanes.R |
-| boxplot | boxplot | Blocks/05_boxplot/01block_boxplot.R |
-| univariate_prognosis | univariate_prognosis | Blocks/06_univariate/01block_univariate_prognosis.R |
-| univariate_incidence_binary | univariate_incidence_binary | Blocks/06_univariate/02block_univariate_incidence_binary.R |
-| multivariate_prognosis | multivariate_prognosis | Blocks/07_multivariate/01block_multivariate_prognosis.R |
-| multivariate_incidence_binary | multivariate_incidence_binary | Blocks/07_multivariate/02block_multivariate_incidence_binary.R |
-| multicollinearity | multicollinearity | Blocks/08_vif/01block_multicollinearity.R |
-| correlation | correlation | Blocks/09_correlation/01block_correlation.R |
-| cox_binary | cox_binary | Blocks/10_cox/01block_cox_binary.R |
-| cox_quartile | cox_quartile | Blocks/10_cox/03block_cox_quartile.R |
-| logistic_quartile_glm | logistic_quartile_glm | Blocks/11_logistic/01block_logistic_quartile_glm.R |
-| logistic_binary_glm | logistic_binary_glm | Blocks/11_logistic/04block_logistic_binary_glm.R |
-| obj | nhanes（主 config）+ obj 块读 ctx | Blocks/12_obj/01block_obj.R |
-| cutoff | cutoff | Blocks/14_cutoff/01block_cutoff.R |
-| rcs_prognosis | rcs_prognosis | Blocks/15_rcs/01block_rcs_prognosis.R |
-| rcs_incidence | rcs_incidence | Blocks/15_rcs/02block_rcs_incidence.R |
-| segmented_cox_binary | segmented_cox_binary | Blocks/16_weightcox/01block_segmented_cox_binary.R |
-| train_validation | splitting（主 config） | Blocks/21_train_validation/01block_train_validation.R |
-| ml_dt | ml_dt | Blocks/22_ml_models/01block_ml_dt.R |
-| ml_rf | ml_rf | Blocks/22_ml_models/02block_ml_rf.R |
-| ml_lightgbm | ml_lightgbm | Blocks/22_ml_models/09block_ml_lightgbm.R |
-| ml_aggregate | ml_aggregate | Blocks/22_ml_models/17block_ml_aggregate.R |
-| ROC | roc | Blocks/13_roc/01block_ROC.R |
-| shap | shap | Blocks/17_shap/01block_shap.R |
-| subgroup_prognosis | subgroup_prognosis | Blocks/18_subgroup/01block_subgroup_prognosis.R |
-| subgroup_incidence | subgroup_incidence | Blocks/18_subgroup/02block_subgroup_incidence.R |
-| mediation_prognosis | mediation_prognosis | Blocks/20_mediation/01block_mediation_prognosis.R |
-| mediation_incidence | mediation_incidence | Blocks/20_mediation/02block_mediation_incidence.R |
+| data_clean | data_clean | Blocks/05_data_clean/01block_data_clean.R |
+| column_mapping | column_mapping | Blocks/04_column_mappings/01block_column_mapping.R |
+| imputation | imputation | Blocks/06_imputation/01block_imputation.R |
+| baseline_binary | baseline_binary | Blocks/07_baseline/01block_baseline_binary.R |
+| baseline_multiclass | baseline_multiclass | Blocks/07_baseline/02block_baseline_multiclass.R |
+| baseline_nhanes | baseline_nhanes | Blocks/07_baseline/03block_baseline_nhanes.R |
+| boxplot | boxplot | Blocks/08_boxplot/01block_boxplot.R |
+| univariate_prognosis | univariate_prognosis | Blocks/09_univariate/01block_univariate_prognosis.R |
+| univariate_incidence_binary | univariate_incidence_binary | Blocks/09_univariate/02block_univariate_incidence_binary.R |
+| multivariate_prognosis | multivariate_prognosis | Blocks/10_multivariate/01block_multivariate_prognosis.R |
+| multivariate_incidence_binary | multivariate_incidence_binary | Blocks/10_multivariate/02block_multivariate_incidence_binary.R |
+| multicollinearity | multicollinearity | Blocks/11_vif/01block_multicollinearity.R |
+| correlation | correlation | Blocks/12_correlation/01block_correlation.R |
+| cox_binary | cox_binary | Blocks/13_cox/01block_cox_binary.R |
+| cox_quartile | cox_quartile | Blocks/13_cox/03block_cox_quartile.R |
+| logistic_quartile_glm | logistic_quartile_glm | Blocks/14_logistic/01block_logistic_quartile_glm.R |
+| logistic_binary_glm | logistic_binary_glm | Blocks/14_logistic/04block_logistic_binary_glm.R |
+| obj | nhanes（主 config）+ obj 块读 ctx | Blocks/15_obj/01block_obj.R |
+| cutoff | cutoff | Blocks/17_cutoff/01block_cutoff.R |
+| rcs_prognosis | rcs_prognosis | Blocks/18_rcs/01block_rcs_prognosis.R |
+| rcs_incidence | rcs_incidence | Blocks/18_rcs/02block_rcs_incidence.R |
+| segmented_cox_binary | segmented_cox_binary | Blocks/19_segmented_cox/01block_segmented_cox_binary.R |
+| train_validation | splitting（主 config） | Blocks/24_train_validation/01block_train_validation.R |
+| ml_dt | ml_dt | Blocks/25_ml_models/01block_ml_dt.R |
+| ml_rf | ml_rf | Blocks/25_ml_models/02block_ml_rf.R |
+| ml_lightgbm | ml_lightgbm | Blocks/25_ml_models/09block_ml_lightgbm.R |
+| ml_aggregate | ml_aggregate | Blocks/25_ml_models/17block_ml_aggregate.R |
+| ROC | roc | Blocks/16_roc/01block_ROC.R |
+| shap | shap | Blocks/20_shap/01block_shap.R |
+| subgroup_prognosis | subgroup_prognosis | Blocks/21_subgroup/01block_subgroup_prognosis.R |
+| subgroup_incidence | subgroup_incidence | Blocks/21_subgroup/02block_subgroup_incidence.R |
+| mediation_prognosis | mediation_prognosis | Blocks/23_mediation/01block_mediation_prognosis.R |
+| mediation_incidence | mediation_incidence | Blocks/23_mediation/02block_mediation_incidence.R |
 
 新增 block 时：`grep register_block Blocks/` 确认名，config 键与之一致。
 

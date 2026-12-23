@@ -27,7 +27,7 @@
 | force_cut | `Blocks/.../01block_trajectory_piecewise_cox.R` → `force_cut` |
 | 分库 curate | `R/trajectory_pub_curate.R` |
 | 表去重/对齐/根镜像 | `trajectory_fix_and_sync_pub_tables()` |
-| 列别名防双行 | `Blocks/01_column_mappings` + `trajectory_index_column_aliases` |
+| 列别名防双行 | `Blocks/04_column_mappings` + `trajectory_index_column_aliases` |
 | 模板 | `configs/templates/config_trajectory_prognosis_batch.template.R` → `trajectory_pub` |
 
 ## 新课题检查清单

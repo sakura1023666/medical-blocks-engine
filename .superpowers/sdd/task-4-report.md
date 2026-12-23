@@ -7,7 +7,7 @@
 
 | Item | Path |
 |------|------|
-| Block | `Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R` |
+| Block | `Blocks/75_dxa_qct/01block_dxa_qct_agreement.R` |
 | Tests | `tests/test_osteo_dxa_qct_blocks.R`（保留 `helper OK` + 新增 `agreement OK`） |
 
 ## Config（`config$dxa_qct_agreement`）

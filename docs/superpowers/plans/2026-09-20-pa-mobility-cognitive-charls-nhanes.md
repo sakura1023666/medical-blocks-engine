@@ -4,7 +4,7 @@
 
 **Goal:** Deliver a complete Medical-Blocks study for PA–mobility four phenotypes → CHARLS LMM cognitive trajectories + NHANES survey-weighted DSST/NfL, without modifying existing projects.
 
-**Architecture:** New `Blocks/74_pa_mobility_cognitive_full/` registered in `R/pipeline_runner.R`; dual-unit `study_batch` (CHARLS / NHANES); reuse prepared D01–D05 under `/mnt/g/02block_result/02_Cognitive_impairment/trajectory_Personalized_yuhan/data` (UNC `\\192.168.68.133\02block_result\...`).
+**Architecture:** New `Blocks/69_pa_lmm/` registered in `R/pipeline_runner.R`; dual-unit `study_batch` (CHARLS / NHANES); reuse prepared D01–D05 under `/mnt/g/02block_result/02_Cognitive_impairment/trajectory_Personalized_yuhan/data` (UNC `\\192.168.68.133\02block_result\...`).
 
 **Tech Stack:** R 4.5.1 (`Rscript.exe` path below), `lme4`, `survey`, `ggplot2`; engine `run_pipeline` / `run_study_batch`; `export_pub_figures`.
 
@@ -31,7 +31,7 @@
 | `configs/config_pa_mobility_cognitive_batch.R` | Batch CHARLS/NHANES |
 | `configs/templates/config_pa_mobility_cognitive*.template.R` | Templates |
 | `run/pa_mobility_cognitive/run_*.R` | Entrypoints |
-| `Blocks/74_pa_mobility_cognitive_full/*.R` | New blocks |
+| `Blocks/69_pa_lmm/*.R` | New blocks |
 | `R/pipeline_runner.R` | Register `pamob_*` block paths |
 | `R/pamob_utils.R` | Shared helpers (MET labels, phenotype key, LMM table fmt) |
 | `Data/smoke/D01_pamob_charls.RData` / `D01_pamob_nhanes.RData` | Smoke subsets |
@@ -58,7 +58,7 @@
 ### Task 2: CHARLS assemble + feasibility + cognition long
 
 **Files:**
-- Create: `Blocks/74_pa_mobility_cognitive_full/00pamob_common.R`
+- Create: `Blocks/69_pa_lmm/00pamob_common.R`
 - Create: `01block_pamob_feasibility.R`
 - Create: `02block_pamob_assemble_charls.R` (load D05 + D01 + D02; baseline wave phenotype; merge cognition long)
 - Create: `03block_pamob_cognition_long.R` (global = em+mi; Time_years)

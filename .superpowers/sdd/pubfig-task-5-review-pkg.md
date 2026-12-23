@@ -18,13 +18,13 @@ tests/test_result_review_guards.R:515:pipe_export_pos <- regexpr("export_pub_fig
 tests/test_result_review_guards.R:526:stopifnot(grepl("export_pub_figures\\(", comp_txt))
 tests/test_result_review_guards.R:527:stopifnot(grepl("dual_db_combine_paired_figures", comp_txt))
 tests/test_result_review_guards.R:528:comp_export_pos <- regexpr("export_pub_figures\\(", comp_txt)[1L]
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:309:    if (!exists("dual_db_combine_paired_figures", mode = "function")) {
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:310:      comb_src <- file.path(root, "R/dual_db_combine_figures.R")
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:313:    if (exists("dual_db_combine_paired_figures", mode = "function")) {
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:315:        dual_db_combine_paired_figures(out_root, cfg, figures_dir = fig_dir),
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:321:  if (!exists("export_pub_figures", mode = "function")) {
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:325:  if (exists("export_pub_figures", mode = "function")) {
-Blocks/55_competing_risk_full/18block_competing_pub_export.R:327:      export_pub_figures(
+Blocks/55_competing_risk/18block_competing_pub_export.R:309:    if (!exists("dual_db_combine_paired_figures", mode = "function")) {
+Blocks/55_competing_risk/18block_competing_pub_export.R:310:      comb_src <- file.path(root, "R/dual_db_combine_figures.R")
+Blocks/55_competing_risk/18block_competing_pub_export.R:313:    if (exists("dual_db_combine_paired_figures", mode = "function")) {
+Blocks/55_competing_risk/18block_competing_pub_export.R:315:        dual_db_combine_paired_figures(out_root, cfg, figures_dir = fig_dir),
+Blocks/55_competing_risk/18block_competing_pub_export.R:321:  if (!exists("export_pub_figures", mode = "function")) {
+Blocks/55_competing_risk/18block_competing_pub_export.R:325:  if (exists("export_pub_figures", mode = "function")) {
+Blocks/55_competing_risk/18block_competing_pub_export.R:327:      export_pub_figures(
 --- pipeline_runner tail ---
       run_block(ctx, block_name),
       error = function(e) {

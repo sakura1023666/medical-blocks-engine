@@ -203,7 +203,7 @@ prefix_blocks <- c(
 )
 
 # ── 仅重导 Table S1（不重跑 MICE）：调用 .imp01_build_table_s1 ───────────────
-imp_block <- file.path(root, "Blocks/03_imputation/01block_imputation.R")
+imp_block <- file.path(root, "Blocks/06_imputation/01block_imputation.R")
 if (file.exists(imp_block)) source(imp_block, local = FALSE)
 .rebuild_s1 <- function(db, keep) {
   db_lab <- if (identical(db, "eicu")) "eICU" else "MIMIC"

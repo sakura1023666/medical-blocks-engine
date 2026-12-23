@@ -11,7 +11,7 @@
 |----|------|
 | 地基 | **发病**（暴露 → 是否发生桥本 `DN`） |
 | 路径 | **3A**：发病地基 + 环境算法后缀；**Block 按方法进夹**（02 组装/加和、06 UV、08 VIF、84 DAG、18 亚组森林；35/38/39 仅 qgcomp/BKMR/单毒物等） |
-| 后缀 | 单毒物 logistic、加和、分层、qgcomp、BKMR；缺块在**对应方法夹**接着序号，**禁止**一律塞进 `35_environment`，**不新开地基** |
+| 后缀 | 单毒物 logistic、加和、分层、qgcomp、BKMR；缺块在**对应方法夹**接着序号，**禁止**一律塞进 `39_environment`，**不新开地基** |
 | 停 | 无 |
 
 ## 用户锁定
@@ -104,36 +104,36 @@ flowchart TD
 
 ## Block 组织铁律（用户纠正，全项目按此执行）
 
-**按「方法」进对应 `Blocks/<序号>_<方法>/`，禁止把组装/加和/UV/VIF/DAG/森林一律塞进 `35_environment`。**  
+**按「方法」进对应 `Blocks/<序号>_<方法>/`，禁止把组装/加和/UV/VIF/DAG/森林一律塞进 `39_environment`。**  
 `35–42` 只放**环境暴露专用算法**（qgcomp/BKMR/单毒物 glm/LOD 等）；通用清洗、单因素、VIF、亚组、DAG 走地基方法夹。
 
 ### 直接复用
 
 | 方法步骤 | 文件夹 | register_block（优先） |
 |----------|--------|------------------------|
-| 列对齐 | `01_column_mappings` | 既有 mapping 块（若需） |
-| 硬排除疾病/暴露 | `03_imputation` | `analysis_exclusion` |
-| 插补 | `03_imputation` | `imputation` |
-| Table1 | `04_baseline` | `baseline_binary` / `baseline_nhanes` |
-| **单因素 UV** | `06_univariate` | `univariate_incidence_binary` / `univariate_nhanes` |
-| **VIF** | `08_vif` | `multicollinearity_screen` / `multicollinearity_final` |
-| 相关热图 | `09_correlation` 或环境 descriptive | `correlation` / `voc_correlation` |
-| **分层 OR / 森林** | `18_subgroup` | **优先复用** `subgroup_environment_or`；不够再在 `18_subgroup/` 接着序号补森林图块 |
-| LOD / 暴露变换 / 离群 | `35_environment/prep|single` | `environment_lod_screen`、`environment_single_exposure_transform`、`remove_outliers` |
-| 单毒物主回归 | `35_environment/glm` 或 `36_environment_glm` | `glm_environment_quartile` / `exwas_unweighted` |
-| qgcomp | `35_environment/qgcomp` / `39_*` | `qgcomp_environment` |
-| BKMR | `35_environment/bkmr` / `38_*` | `bkmr_fit`、`bkmr_analysis` |
+| 列对齐 | `04_column_mappings` | 既有 mapping 块（若需） |
+| 硬排除疾病/暴露 | `06_imputation` | `analysis_exclusion` |
+| 插补 | `06_imputation` | `imputation` |
+| Table1 | `07_baseline` | `baseline_binary` / `baseline_nhanes` |
+| **单因素 UV** | `09_univariate` | `univariate_incidence_binary` / `univariate_nhanes` |
+| **VIF** | `11_vif` | `multicollinearity_screen` / `multicollinearity_final` |
+| 相关热图 | `12_correlation` 或环境 descriptive | `correlation` / `voc_correlation` |
+| **分层 OR / 森林** | `21_subgroup` | **优先复用** `subgroup_environment_or`；不够再在 `21_subgroup/` 接着序号补森林图块 |
+| LOD / 暴露变换 / 离群 | `39_environment/prep|single` | `environment_lod_screen`、`environment_single_exposure_transform`、`remove_outliers` |
+| 单毒物主回归 | `39_environment/glm` 或 `36_environment_glm` | `glm_environment_quartile` / `exwas_unweighted` |
+| qgcomp | `39_environment/qgcomp` / `39_*` | `qgcomp_environment` |
+| BKMR | `39_environment/bkmr` / `38_*` | `bkmr_fit`、`bkmr_analysis` |
 
 ### 需要新建（按方法夹接着序号；不堆进 environment prep）
 
 | 新能力 | 正确落点 | 拟文件名 |
 |--------|----------|----------|
-| 桥本数据组装（baseline+结局+暴露） | **`02_data_clean/`** | `04block_hashimoto_env_assemble.R`（现有到 03） |
-| 化学族/功能加和衍生 | **`02_data_clean/`** | `05block_environment_parent_sum.R` |
-| UV 后写出协变量初筛集（若现有 UV 块不够写盘） | **`06_univariate/`** | `05block_…` 薄扩展或 config 驱动复用，**不新建 environment 收口大杂烩** |
-| VIF 后衔接 | **`08_vif/`** | 复用为主；缺导出再 `03block_…` |
-| **DAG 收口 + Fig.S3 绘图** | **新开方法夹 `84_dag/`**（当前最大套路号 83） | `01block_dag_minimal_adjust.R`（强制 Age+Gender；在 VIF-pass 上裁最小充分集）+ 必要时 `02block_dag_draw.R` |
-| Fig.1 分层森林（若 `subgroup_environment_or` 只有表无图） | **`18_subgroup/`** | `16block_subgroup_environment_or_forest.R`（接着 15） |
+| 桥本数据组装（baseline+结局+暴露） | **`05_data_clean/`** | `04block_hashimoto_env_assemble.R`（现有到 03） |
+| 化学族/功能加和衍生 | **`05_data_clean/`** | `05block_environment_parent_sum.R` |
+| UV 后写出协变量初筛集（若现有 UV 块不够写盘） | **`09_univariate/`** | `05block_…` 薄扩展或 config 驱动复用，**不新建 environment 收口大杂烩** |
+| VIF 后衔接 | **`11_vif/`** | 复用为主；缺导出再 `03block_…` |
+| **DAG 收口 + Fig.S3 绘图** | **新开方法夹 `76_dag/`**（当前最大套路号 83） | `01block_dag_minimal_adjust.R`（强制 Age+Gender；在 VIF-pass 上裁最小充分集）+ 必要时 `02block_dag_draw.R` |
+| Fig.1 分层森林（若 `subgroup_environment_or` 只有表无图） | **`21_subgroup/`** | `16block_subgroup_environment_or_forest.R`（接着 15） |
 
 ### 协变量链在 pipeline 中的位置（方法夹顺序）
 
@@ -171,7 +171,7 @@ flowchart TD
 - [x] 尿肌酐：尿暴露相除校正；血清不做；**纳排排除无/非正尿肌酐**  
 - [x] 权重：主 `WTSVOC2Y/C`（池偏金属则 `WTSC2YR/C`）；敏 `WTMEC2YR/C`；**纳排排除无/非正权重**  
 - [x] 图/表键对照可执行  
-- [x] Block：`02_data_clean/04|05` + `84_dag/01`；基线 `baseline_pipelines.json` environment 已对齐  
+- [x] Block：`05_data_clean/04|05` + `76_dag/01`；基线 `baseline_pipelines.json` environment 已对齐  
 - [x] config：`…/environment_v2_42248383/config_environment_hashimoto_feiler2026.R`  
 - [x] run：`run/environment/run_environment_hashimoto_feiler2026_batch.R`  
 - [x] 飞书：`run/feishu/run_feishu_mark_hashimoto_env_feiler2026.R`（base `RBjfb2iwmamW14s4WhKcS7kwnie`）  

@@ -90,8 +90,8 @@
 ## 5. 清理范围
 
 - 删除：
-  - `Blocks/55_competing_risk_full/04block_competing_lasso_screen.R`
-  - `Blocks/55_competing_risk_full/08block_competing_rf_screen.R`
+  - `Blocks/47_competing_risk/04block_competing_lasso_screen.R`
+  - `Blocks/47_competing_risk/08block_competing_rf_screen.R`
 - 删除 `pipeline_runner.R` 中对应映射。
 - 将竞争风险配置、模板和决策树中的旧 block 名替换为通用 block。
 - 不使用特征选择 consensus；最终结果直接取 RF 层。
@@ -115,7 +115,7 @@ analysis_exclusion = list(
 
 ### 6.2 当前指标组成变量解析
 
-从 `Blocks/00_index/01block_index.R` 的 `.idx_definitions()` 读取当前指标公式，
+从 `Blocks/03_index/01block_index.R` 的 `.idx_definitions()` 读取当前指标公式，
 使用 R 表达式解析变量名；如果公式依赖另一复合指标，则递归展开，直至得到原始列。
 例如：
 

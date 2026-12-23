@@ -8,8 +8,8 @@ suppressPackageStartupMessages({
 
 root <- "/mnt/e/01block/01Block-new-Final"
 source(file.path(root, "R/utils.R"), local = FALSE)
-source(file.path(root, "Blocks/35_environment/bkmr/02block_bkmr_analysis.R"), local = FALSE)
-source(file.path(root, "Blocks/35_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
+source(file.path(root, "Blocks/39_environment/bkmr/02block_bkmr_analysis.R"), local = FALSE)
+source(file.path(root, "Blocks/39_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
 
 ff <- resolve_plot_font_family("Times New Roman")
 message("plot font family = ", ff)

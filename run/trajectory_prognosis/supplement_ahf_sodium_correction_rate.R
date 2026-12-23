@@ -187,7 +187,7 @@ sm4 <- summary(f4)$coefficients
     "Sensitivity only; not part of the primary adjustment set.",
     "Correction rate (48h): maximum of (Sodium_day2−Sodium_day1)/1 and (Sodium_day3−Sodium_day1)/2 when available; requires day-1 Sodium.",
     "Covariates: APSIII, CHARLSON, Weight, HR. Endpoint: admission-anchored 28-day mortality.",
-    "eICU not analysed in this table pending the same day-window / missingness rule lock used here."
+    "This sensitivity is limited to the MIMIC derivation cohort."
   )
 )
 utils::write.csv(.d[, c("subject_id", "Sodium_day1", "Sodium_day2", "Sodium_day3", "corr_rate_48h", "rate_q")],

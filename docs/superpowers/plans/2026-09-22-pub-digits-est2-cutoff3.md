@@ -26,8 +26,8 @@
 | `configs/templates/config_incidence_dual_batch.template.R` | 模板默认 |
 | `configs/templates/config_survival_dual_batch.template.R` | 模板默认 |
 | `configs/templates/config_pa_mobility_cognitive.template.R` | 模板默认 |
-| `Blocks/20_mediation/00mediation_common.R` | `d_est` 默认读全局 est |
-| `Blocks/20_mediation/01block_mediation_prognosis.R` | 同上 |
+| `Blocks/23_mediation/00mediation_common.R` | `d_est` 默认读全局 est |
+| `Blocks/23_mediation/01block_mediation_prognosis.R` | 同上 |
 
 ---
 
@@ -252,8 +252,8 @@ Expected: templates 为 `est = 2L`；`config_pa_mobility_cognitive.R` 仍为 `es
 ### Task 4: 中介路径图读全局 est
 
 **Files:**
-- Modify: `Blocks/20_mediation/00mediation_common.R`（约 L79–91）
-- Modify: `Blocks/20_mediation/01block_mediation_prognosis.R`（约 L97 及调用处）
+- Modify: `Blocks/23_mediation/00mediation_common.R`（约 L79–91）
+- Modify: `Blocks/23_mediation/01block_mediation_prognosis.R`（约 L97 及调用处）
 
 **Interfaces:**
 - Consumes: `.pipeline_pub_digits()$est`
@@ -298,7 +298,7 @@ lbl_d <- .path_lbl_p_below_ci(effect_total, p_total, ci_tot_lo, ci_tot_hi, .d_es
 - [ ] **Step 3: grep 残留**
 
 ```bash
-rg -n "d_est\s*=\s*3L|\.path_lbl_p_below_ci\([^)]+3L\)" Blocks/20_mediation
+rg -n "d_est\s*=\s*3L|\.path_lbl_p_below_ci\([^)]+3L\)" Blocks/23_mediation
 ```
 
 Expected: 无生产代码仍写死 `3L` 作为路径效应量默认（注释除外）。

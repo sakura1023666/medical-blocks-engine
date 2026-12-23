@@ -1,1 +1,1 @@
-/mnt/e/01block/01Block-new-Final/Blocks/76_cum_egdr_kmeans_ckm_full/02block_cum_exposure_build.R
+/mnt/e/01block/01Block-new-Final/Blocks/01_cumulative_exposure/01block_cum_exposure_build.R

@@ -178,7 +178,7 @@ lab6 <- c(
 )
 code6 <- c("G0", "G1", "G2", "G3", "G4", "G5")
 
-load(file.path(out_shared, "step03_imputation", "D01_AfterMI_Data.RData"))
+load(file.path(out_shared, "step06_imputation", "D01_AfterMI_Data.RData"))
 dat <- object
 dat$Disease_detail <- factor(as.character(dat$Disease_detail), levels = levels6)
 

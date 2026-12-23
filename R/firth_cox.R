@@ -11,7 +11,7 @@
 #    firth_cox_piecewise(t, e, class, ref)       多类：每类 vs ref 两两一维
 #  依赖：仅 stats/utils/survival（不依赖 logistf）。
 #
-#  调用方：Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R
+#  调用方：Blocks/30_trajectory/15block_trajectory_piecewise_cox.R
 #    （NE 行自动回退 Firth，输出 "HR (lo, hi)‡" + 脚注 ‡）。
 ###############################################################################
 

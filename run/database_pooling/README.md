@@ -2,8 +2,8 @@
 
 - 决策树：`Decisiontree/decision_tree_database_pooling.md`
 - 模板：`configs/templates/config_database_pooling_batch.template.R`
-- 公开代码归档（进 Block 库）：`Blocks/78_database_pooling_full/upstream/BlendedLoS/`
-- 适配/实验封装：`Blocks/78_database_pooling_full/scripts/`
+- 公开代码归档（进 Block 库）：`Blocks/72_database_pooling/upstream/BlendedLoS/`
+- 适配/实验封装：`Blocks/72_database_pooling/scripts/`
 - （兼容 shim）`python/database_pooling/*.py` → 自动转到上述 scripts
 
 ## 保留流程：先 BlendedICU，再下游
@@ -15,7 +15,7 @@
 | 官方原库 | 29：`/mnt/sda/HIRID`、`/mnt/sda/AMUMCDB`；133：`G:\FTP\database` 的 MIMIC-IV 3.1 与 eICU 2.0 |
 | 已协调长表 | 29：`/mnt/sda/BlendedICU/data/blended_data`（BlendedICU，2026-10-09） |
 | 每人小时宽表 | 29：`/mnt/sda/BlendedICU/data/blendedlos_ready` |
-| 展开脚本 | `Blocks/78_database_pooling_full/scripts/build_blendedlos_hourly.py` |
+| 展开脚本 | `Blocks/72_database_pooling/scripts/build_blendedlos_hourly.py` |
 
 在 29 上展开（协调长表还在、只缺每人一张表时）：
 
@@ -40,10 +40,10 @@ bash run/database_pooling/run_blendedicu_hourly.sh \
 - 测试集比例默认 100（`percentage_test`）。缺列按 NaN 补上，再前向填充并记观测掩码，不从 37 列里删
 - 仅调试：`fast_train=TRUE` 或 `DBPOOL_FAST_TRAIN=1`（40/64，**非交稿**）
 - 缩小样本（机器内存或磁盘不够时）：在 config 里设 `stays_per_db`、`max_n_batch`，并把 `n_epochs` 改小。留 `NULL` 就是全文。不要另写一套训练脚本
-- 表和图：`Blocks/78_database_pooling_full/scripts/build_publication.py`，由 `dbpool_pub_tables` 调用。只写 xlsx
+- 表和图：`Blocks/72_database_pooling/scripts/build_publication.py`，由 `dbpool_pub_tables` 调用。只写 xlsx
 - Methods：`Output.../_shared/.../Methods_literature_mode.txt`
 
-正式代码只在本仓库的 `Blocks/78_database_pooling_full/`。29 上的协调数据可以留；不要把 `logs/run_deadline.sh` 或 `meta/block78` 当成另一份源码。
+正式代码只在本仓库的 `Blocks/72_database_pooling/`。29 上的协调数据可以留；不要把 `logs/run_deadline.sh` 或 `meta/block78` 当成另一份源码。
 
 ## 环境
 

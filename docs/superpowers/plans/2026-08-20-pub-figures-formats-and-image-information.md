@@ -32,9 +32,9 @@
 | `R/dual_db_compose_n_panel.py` | N 面板矢量/栅格拼图（新建；2 面板可仍走现有 pair 脚本） |
 | `R/incidence_dual_batch_runner.R` | finalize 末尾调用 export |
 | `R/pipeline_runner.R` | 单流水线结束时对根 `Figures/` export |
-| `Blocks/55_competing_risk_full/18block_competing_pub_export.R` | 发表导出末尾 export |
-| `Blocks/54_cross_lagged_full/phases/export_summary_figures.R` | collect 后：多库拼图 + export |
-| `Blocks/54_cross_lagged_full/phases/collect_summary_result_generic.sh` 等 | 末尾调用上述 R |
+| `Blocks/47_competing_risk/18block_competing_pub_export.R` | 发表导出末尾 export |
+| `Blocks/46_cross_lagged/phases/export_summary_figures.R` | collect 后：多库拼图 + export |
+| `Blocks/46_cross_lagged/phases/collect_summary_result_generic.sh` 等 | 末尾调用上述 R |
 | `configs/templates/*.template.R` | `pub_figures` 默认块 |
 | `tests/test_pub_figure_export.R` | 导出 + LZW + 顶层清空 |
 | `tests/test_dual_db_combine_n_panel.R` | ≥3 库拼图 |
@@ -664,11 +664,11 @@ EOF
 ### Task 4: 交叉滞后 summary_result/figure
 
 **Files:**
-- Create: `Blocks/54_cross_lagged_full/phases/export_summary_figures.R`
-- Modify: `Blocks/54_cross_lagged_full/phases/collect_summary_result_generic.sh`
-- Modify: `Blocks/54_cross_lagged_full/phases/collect_summary_result_hip.sh`（若仍被调用）
-- Modify: `Blocks/54_cross_lagged_full/phases/collect_summary_result_circadian.sh`
-- Modify: `Blocks/54_cross_lagged_full/phases/collect_summary_result.sh`
+- Create: `Blocks/46_cross_lagged/phases/export_summary_figures.R`
+- Modify: `Blocks/46_cross_lagged/phases/collect_summary_result_generic.sh`
+- Modify: `Blocks/46_cross_lagged/phases/collect_summary_result_hip.sh`（若仍被调用）
+- Modify: `Blocks/46_cross_lagged/phases/collect_summary_result_circadian.sh`
+- Modify: `Blocks/46_cross_lagged/phases/collect_summary_result.sh`
 
 **Interfaces:**
 - Consumes: `dual_db_combine_paired_figures`, `export_pub_figures`, `cross_lagged_study_meta(study_root)$grouping`
@@ -763,7 +763,7 @@ ENG_ROOT="${MEDICAL_BLOCKS_ROOT:-}"
 if [[ -z "$ENG_ROOT" ]]; then
   ENG_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 fi
-Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" "$STUDY"
+Rscript "$ENG_ROOT/Blocks/46_cross_lagged/phases/export_summary_figures.R" "$STUDY"
 ```
 
 - [ ] **Step 3: 手工烟雾**（若无完整 study，用临时目录模拟三份 `-CHARLS/-ELSA/-HRS` PDF 再跑 Rscript）
@@ -771,8 +771,8 @@ Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Blocks/54_cross_lagged_full/phases/export_summary_figures.R \
-  Blocks/54_cross_lagged_full/phases/collect_summary_result*.sh \
+git add Blocks/46_cross_lagged/phases/export_summary_figures.R \
+  Blocks/46_cross_lagged/phases/collect_summary_result*.sh \
   R/dual_db_combine_figures.R
 git commit -m "$(cat <<'EOF'
 feat: mosaic and export cross-lagged summary figures
@@ -788,7 +788,7 @@ EOF
 ### Task 5: 竞争风险 + 通用单流水线收口
 
 **Files:**
-- Modify: `Blocks/55_competing_risk_full/18block_competing_pub_export.R`（在 `cli_alert_success` 之前）
+- Modify: `Blocks/47_competing_risk/18block_competing_pub_export.R`（在 `cli_alert_success` 之前）
 - Modify: `R/pipeline_runner.R`（`run_pipeline` 在 `pub_renumber_pub_dir` **之后**对根 `Figures/` 调用 export）
 
 **Interfaces:**
@@ -863,7 +863,7 @@ if (!isTRUE(is_dual_slot) && dir.exists(figs) && !dir.exists(file.path(figs, "pd
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Blocks/55_competing_risk_full/18block_competing_pub_export.R R/pipeline_runner.R
+git add Blocks/47_competing_risk/18block_competing_pub_export.R R/pipeline_runner.R
 git commit -m "$(cat <<'EOF'
 feat: export publication figure formats from competing and single pipelines
 

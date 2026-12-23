@@ -245,7 +245,7 @@ for (dest in c(audit_deliv, audit_ws, file.path(unit, "code", "audit_H_20261204"
     "",
     "## Code entry points",
     "- True parallel SEM: this script + extend_delivery_supplementary_doable.R (S6 section)",
-    "- Engine block (historical separate paths): Blocks/20_mediation/14block_parallel_competing_mediation.R",
+    "- Engine block (historical separate paths): Blocks/23_mediation/14block_parallel_competing_mediation.R",
     "  (name says parallel but fits mediators separately — do not use for Panel A)",
     "",
     "## Files",

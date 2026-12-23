@@ -48,8 +48,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 / 方法 |
 |------|-------|------|-----------------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后纵向表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后分析集 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后纵向表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后分析集 |
 | 03 | `dcs_data_prep` | `68/01block_dcs_data_prep.R` | `log1p(CESD)`、`Time_years`、`Time_sq`、`Age_c` |
 | 04 | `dcs_descriptive` | `68/02block_dcs_descriptive.R` | 基线描述与交叉滞后 β |
 | 05 | `dcs_bivariate_dcsm` | `68/03block_dcs_bivariate_dcsm.R` | `lavaan::growth` 双变量 DCSM → `Table_DCS_Bivariate.csv` |

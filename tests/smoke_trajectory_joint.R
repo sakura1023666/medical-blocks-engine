@@ -18,9 +18,9 @@ source(file.path(root, "R/literature_trajectory_joint.R"))
 source(file.path(root, "R/gbmtm_core.R"))
 # 正式源按方法夹归位；82/ 仅 redirect。冒烟直接 source 方法夹。
 .source_tj <- c(
-  "Blocks/26_trajectory/34block_trajectory_joint_ingest.R",
-  "Blocks/26_trajectory/33block_trajectory_gbmtm_fit.R",
-  "Blocks/10_cox/19block_cox_trajectory_class_rubin.R"
+  "Blocks/30_trajectory/34block_trajectory_joint_ingest.R",
+  "Blocks/30_trajectory/33block_trajectory_gbmtm_fit.R",
+  "Blocks/13_cox/19block_cox_trajectory_class_rubin.R"
 )
 for (f in .source_tj) source(file.path(root, f))
 
@@ -121,7 +121,7 @@ stopifnot(nrow(cox) > 0)
 ctx$results$tj_outcome_primary <- ctx$results$tj_outcome_cvd
 
 cat("\n== subgroup (Rubin m=2) ==\n")
-source(file.path(root, "Blocks/18_subgroup/16block_subgroup_trajectory_class.R"))
+source(file.path(root, "Blocks/21_subgroup/16block_subgroup_trajectory_class.R"))
 ctx <- block_tj_subgroup(ctx)
 sg <- ctx$results$tj_subgroup
 cat("subgroup rows:", nrow(sg), " status:", paste(names(table(sg$status)), collapse="/"), "\n")
@@ -130,7 +130,7 @@ cat("P-int:\n"); print(ctx$results$tj_p_interaction, row.names = FALSE)
 stopifnot(nrow(sg) > 0)
 
 cat("\n== sensitivity (Rubin m=2) ==\n")
-source(file.path(root, "Blocks/36_sensitivity/05block_sensitivity_trajectory_class.R"))
+source(file.path(root, "Blocks/40_sensitivity/05block_sensitivity_trajectory_class.R"))
 ctx <- block_tj_sensitivity(ctx)
 sens <- ctx$results$tj_sensitivity
 cat("sens rows:", nrow(sens), " analyses:", paste(unique(sens$analysis), collapse=", "), "\n")
@@ -142,7 +142,7 @@ cfg$joint_trajectory$competing_risk <- list(
   enable = TRUE, cause = 1L, cencode = 0L, death_cause = 2L,
   death_event_col = "death_event", death_time_col = "death_time_m")
 ctx$config <- cfg
-source(file.path(root, "Blocks/55_competing_risk/21block_competing_trajectory_class_fg.R"))
+source(file.path(root, "Blocks/47_competing_risk/21block_competing_trajectory_class_fg.R"))
 ctx <- block_tj_finegray_rubin(ctx)
 fg <- ctx$results$tj_fg
 cat("fg rows:", nrow(fg), "\n")
@@ -154,7 +154,7 @@ cat("finegray OK\n")
 
 cat("\n== pub export ==\n")
 ctx$results$tj_outcome_primary <- ctx$results$tj_outcome_cvd
-source(file.path(root, "Blocks/85_pub_export/01block_tj_pub_export.R"))
+source(file.path(root, "Blocks/77_pub_export/01block_tj_pub_export.R"))
 ctx <- block_tj_pub_export(ctx)
 DR <- file.path(out, "summary_results")
 cat("delivery tables:", length(list.files(file.path(DR,"Tables"))),
@@ -166,9 +166,9 @@ stopifnot(file.exists(file.path(DR, "Methods_statistical_analysis.md")),
 cat("Tables:\n"); print(list.files(file.path(DR, "Tables")))
 cat("Figures:\n"); print(list.files(file.path(DR, "Figures", "pdf")))
 
-# ── recompute 回归：00_index 公式逐波重算 + attrition 记账（2026-11-18 eval 修复）──
+# ── recompute 回归：03_index 公式逐波重算 + attrition 记账（2026-11-18 eval 修复）──
 cat("\n== recompute ingest regression ==\n")
-source(file.path(root, "Blocks/26_trajectory/34block_trajectory_joint_ingest.R"))
+source(file.path(root, "Blocks/30_trajectory/34block_trajectory_joint_ingest.R"))
 nr <- 400L; waves_r <- c(2, 4, 6)
 mkc <- function(mn, sd, sp = 0.03) { v <- stats::rnorm(nr, mn, sd); v[sample.int(nr, floor(nr * sp))] <- NA; v }
 h0 <- stats::rnorm(nr, 168, 7); h0[sample.int(nr, 8L)] <- NA

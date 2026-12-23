@@ -15,8 +15,8 @@ source("R/study_batch_runner.R")
 source("R/trajectory_survival_utils.R")
 source("R/trajectory_prognosis_batch_runner.R")
 source("R/trajectory_pub_curate.R")
-source("Blocks/03_imputation/01block_imputation.R")
-source("Blocks/53_trajectory_prognosis_full/07block_trajectory_baseline_by_class.R")
+source("Blocks/06_imputation/01block_imputation.R")
+source("Blocks/30_trajectory/21block_trajectory_baseline_by_class.R")
 source("configs/indices/composite_index_vars.R")
 
 cfg_path <- "/mnt/g/02block_result/11_ischemic stroke/Prognosis_Trajectory_38882552/config_trajectory_prognosis_stroke_batch.R"

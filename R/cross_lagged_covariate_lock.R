@@ -479,7 +479,7 @@ cross_lagged_read_cohort_model2_lists <- function(study_root,
     )
     if (!length(screen_list[[db]])) {
       uv <- file.path(cross_lagged_phase1_dir(study_root, db),
-                      "step06_univariate_incidence_binary",
+                      "step09_univariate_incidence_binary",
                       "D06b_Univariable_Screen_Features.RData")
       screen_list[[db]] <- load_chars(uv)
     }

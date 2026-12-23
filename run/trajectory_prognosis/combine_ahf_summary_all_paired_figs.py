@@ -112,6 +112,58 @@ def combine_pair(
     return dest
 
 
+def compose_figure2_grid(sod_pdf: Path, egfr_pdf: Path, dest: Path) -> Path:
+    """Figure 2: top row Sodium a|b, bottom row eGFR a|b. Vector embed, then scale to 11 in."""
+    try:
+        import fitz
+    except ImportError:
+        import pymupdf as fitz  # type: ignore
+
+    font_reg = "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf"
+    font_bold = "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf"
+    split_y = 296.0
+    gap = 10.0
+    band = 22.0
+    row_gap = 16.0
+    panel_w = 576.0
+    panel_h = 294.0
+    pad = 6.0
+
+    sod = fitz.open(sod_pdf)
+    egfr = fitz.open(egfr_pdf)
+    page_w = panel_w * 2 + gap
+    page_h = band + panel_h + pad + row_gap + band + panel_h + pad
+    out = fitz.open()
+    page = out.new_page(width=page_w, height=page_h)
+    page.insert_font(fontname="tnr", fontfile=font_reg)
+    page.insert_font(fontname="tnrb", fontfile=font_bold)
+
+    def place(src, clip, x, y):
+        dest_rect = fitz.Rect(x, y, x + panel_w, y + panel_h)
+        page.show_pdf_page(dest_rect, src, 0, clip=clip)
+
+    page.insert_text((36, 14), "A  Sodium", fontname="tnrb", fontsize=12, color=(0.07, 0.09, 0.15))
+    y1 = band
+    place(sod, fitz.Rect(0, 0, panel_w, split_y), 0, y1)
+    place(sod, fitz.Rect(0, split_y, panel_w, 590), panel_w + gap, y1)
+
+    y_lab2 = band + panel_h + pad + row_gap
+    page.insert_text((36, y_lab2 + 14), "B  eGFR", fontname="tnrb", fontsize=12, color=(0.07, 0.09, 0.15))
+    y2 = y_lab2 + band
+    place(egfr, fitz.Rect(0, 0, panel_w, split_y), 0, y2)
+    place(egfr, fitz.Rect(0, split_y, panel_w, 590), panel_w + gap, y2)
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".grid.pdf")
+    out.save(tmp)
+    out.close()
+    sod.close()
+    egfr.close()
+    tmp.replace(dest)
+    scale_pdf_to_max_edge(dest, 11.0)
+    return dest
+
+
 def _pdf_text(path: Path) -> str:
     try:
         out = subprocess.check_output(
@@ -136,9 +188,15 @@ def _outcome_ctx(dest_name: str) -> str:
     )
     if "Kaplan Meier" in dest_name:
         ctx += (
-            "\n- 图面红字为 piecewise 分段日（Sodium 与 eGFR 各自最优 cut）；"
-            "左段为入科后至分段日，右段为分段日仍在险者的条件生存。"
+            "\n- 红色数字为 piecewise 分段日：Sodium 第 10 天，eGFR 第 4 天。"
+            "\n- 左侧 P 为入科后 0 至分段日、全分析集的 log-rank；"
+            "右侧 P 为分段日仍在险者的条件生存 log-rank，曲线从 100% 重启至第 28 天。"
             "\n- 面板 a 为 MIMIC-IV 发现集，面板 b 为 eICU-CRD 外验。"
+        )
+    if dest_name.startswith("Figure 2."):
+        ctx += (
+            "\n- Sodium 发现集 Class 1 预测均值在第 28 天升至 200.7 mmol/L；"
+            "这是稀有类（n = 70）的模型预测均值，不是单例观测钠值。"
         )
     return ctx
 
@@ -355,13 +413,17 @@ def main() -> int:
         print(f"combine → {dest_name}")
         # 源图已接近 11 in 宽：左右拼再缩到 11 in 会把轴标压到 5 pt 以下
         stack_tall = dest_name.startswith((
-            "Figure 2.", "Figure 4.", "Figure 5.", "Figure 6.",
+            "Figure 4.", "Figure 5.", "Figure 6.",
             "Figure S1.", "Figure S4.", "Figure S5.",
         ))
-        out = combine_pair(a, b, dest_name, la, lb, side=not stack_tall)
+        if dest_name.startswith("Figure 2."):
+            out = compose_figure2_grid(_p(a), _p(b), TMP / dest_name)
+            layout = "两行两列（上行 Sodium 发现集与外验，下行 eGFR 发现集与外验）"
+        else:
+            out = combine_pair(a, b, dest_name, la, lb, side=not stack_tall)
+            layout = "上下拼图（A Sodium 在上，B eGFR 在下）" if stack_tall else "左右拼图（A Sodium | B eGFR）"
         produced.append(out)
         stem = dest_name.replace(".pdf", "")
-        layout = "上下拼图（A Sodium 在上，B eGFR 在下）" if stack_tall else "左右拼图（A Sodium | B eGFR）"
         write_md(
             stem,
             f"{layout}。{face}",
@@ -403,10 +465,13 @@ def main() -> int:
     for dest_name, a, b, la, lb, face in pairs:
         stem = dest_name.replace(".pdf", "")
         stack_tall = dest_name.startswith((
-            "Figure 2.", "Figure 4.", "Figure 5.", "Figure 6.",
+            "Figure 4.", "Figure 5.", "Figure 6.",
             "Figure S1.", "Figure S4.", "Figure S5.",
         ))
-        layout = "上下拼图（A Sodium 在上，B eGFR 在下）" if stack_tall else "左右拼图（A Sodium | B eGFR）"
+        if dest_name.startswith("Figure 2."):
+            layout = "两行两列（上行 Sodium 发现集与外验，下行 eGFR 发现集与外验）"
+        else:
+            layout = "上下拼图（A Sodium 在上，B eGFR 在下）" if stack_tall else "左右拼图（A Sodium | B eGFR）"
         write_md(
             stem,
             f"{layout}。{face}",

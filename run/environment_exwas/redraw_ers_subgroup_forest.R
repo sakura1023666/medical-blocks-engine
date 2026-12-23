@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 薄入口：组装 analytic+ERS 后调用 block ers_subgroup_forest
-# 业务逻辑只在 Blocks/35_environment/glm/03block_ers_subgroup_forest.R
+# 业务逻辑只在 Blocks/39_environment/glm/03block_ers_subgroup_forest.R
 #
 #   Rscript run/environment_exwas/redraw_ers_subgroup_forest.R \
 #     --data-dir /path/to/data --out /path/to/summary_or_Output \
@@ -40,7 +40,7 @@ source(file.path(ROOT, "R/environment_exwas_core.R"), local = FALSE)
 source(file.path(ROOT, "R/environment_exwas_aligned.R"), local = FALSE)
 source(file.path(ROOT, "R/environment_exwas_toxicant.R"), local = FALSE)
 source(file.path(ROOT, "R/environment_exwas_toxicant_downstream.R"), local = FALSE)
-source(file.path(ROOT, "Blocks/35_environment/glm/03block_ers_subgroup_forest.R"), local = FALSE)
+source(file.path(ROOT, "Blocks/39_environment/glm/03block_ers_subgroup_forest.R"), local = FALSE)
 
 built <- exwas_tox_build_cancer_table(opt$disease, opt$data_dir, opt$min_age)
 d0 <- built$data

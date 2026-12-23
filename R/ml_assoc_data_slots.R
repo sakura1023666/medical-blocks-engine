@@ -192,7 +192,7 @@ ml_vif_ensure_mcol_helpers <- function(ctx = NULL) {
     er <- paste0("/mnt/", tolower(substr(er, 1L, 1L)), substring(er, 3L))
   }
   root <- normalizePath(er, winslash = "/", mustWork = FALSE)
-  vif_f <- file.path(root, "Blocks/08_vif/01block_multicollinearity.R")
+  vif_f <- file.path(root, "Blocks/11_vif/01block_multicollinearity.R")
   if (!file.exists(vif_f)) return(invisible(FALSE))
   if (!exists("register_block", mode = "function")) {
     register_block <- function(...) invisible(NULL)

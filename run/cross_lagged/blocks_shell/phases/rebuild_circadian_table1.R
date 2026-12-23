@@ -8,7 +8,7 @@ setwd(root)
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/cross_lagged_covariate_lock.R"))
 source(file.path(root, "R/cross_lagged_study_meta.R"))
-source(file.path(root, "Blocks/04_baseline/01block_baseline_binary.R"))
+source(file.path(root, "Blocks/07_baseline/01block_baseline_binary.R"))
 sys.source(file.path(study, "config_phase1_common.R"), envir = environment())
 
 inc <- .CIRCADIAN_TABLE1_INCLUDE

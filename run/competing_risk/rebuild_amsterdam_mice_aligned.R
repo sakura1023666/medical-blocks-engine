@@ -14,7 +14,7 @@ source("R/competing_risk_pub.R")
 source("R/pub_figure_export.R")
 source("R/dual_db_combine_figures.R")
 source("R/pub_delivery_prune.R")
-source("Blocks/55_competing_risk_full/17block_competing_flowchart.R")
+source("Blocks/47_competing_risk/17block_competing_flowchart.R")
 if (file.exists("R/pub_xlsx_surgical.R")) source("R/pub_xlsx_surgical.R")
 
 proj <- "/mnt/g/02block_result/33_AKI/Competing_risk_CRRT_28d"

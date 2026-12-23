@@ -4,7 +4,7 @@ root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
 if (!nzchar(root)) root <- normalizePath(".", winslash = "/")
 source(file.path(root, "R/utils.R"), local = FALSE)
 
-block_src <- file.path(root, "Blocks/72_incidence_prognosis_two_stage/03block_threshold_logistic.R")
+block_src <- file.path(root, "Blocks/66_two_stage_cohort/03block_threshold_logistic.R")
 if (file.exists(block_src)) source(block_src, local = FALSE)
 stopifnot(exists("block_threshold_logistic", mode = "function"))
 
@@ -129,7 +129,7 @@ for (p in mim_cands) {
   }
 }
 if (!is.null(mim)) {
-  cohort_src <- file.path(root, "Blocks/72_incidence_prognosis_two_stage/01block_ip_cohort_sle_aki.R")
+  cohort_src <- file.path(root, "Blocks/66_two_stage_cohort/01block_ip_cohort_sle_aki.R")
   bl_real <- file.path(mim, "D01_baseline_MIMIC_ICU_frist_0626 (1).RData")
   sle_real <- file.path(mim, "SLE.csv")
   arf_real <- file.path(mim, "ARF.csv")

@@ -3,7 +3,7 @@
 
 suppressPackageStartupMessages(library(yardstick))
 
-source("Blocks/22_ml_models/00block_ml_eval_common.R")
+source("Blocks/25_ml_models/00block_ml_eval_common.R")
 
 set.seed(1)
 n <- 200

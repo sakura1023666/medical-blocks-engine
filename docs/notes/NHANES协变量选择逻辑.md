@@ -1,6 +1,6 @@
 # NHANES 发病/关联分析 — 协变量选择逻辑
 
-> 适用引擎：`Blocks/11_logistic/00logistic_nhanes_weighted_common.R`  
+> 适用引擎：`Blocks/14_logistic/00logistic_nhanes_weighted_common.R`  
 > 触发阶段：`multicollinearity_nhanes_final`（VIF final）之后，logistic / RCS / 亚组 / 中介等下游 block  
 > 配置入口：`config$logistic_nhanes_weighted`
 
@@ -261,11 +261,11 @@ grep -E 'Model1|三级回退|Table S6|Table S4|随机搜索|实验室' logs/<IND
 
 | 文件 | 职责 |
 |------|------|
-| `Blocks/11_logistic/00logistic_nhanes_weighted_common.R` | Model 1/2 拆分、随机搜索、三模型调优 |
-| `Blocks/08_vif/02block_multicollinearity_nhanes_weighted.R` | VIF screen/final、Table S4/S6、初始 Model 因子写入 ctx |
-| `Blocks/07_multivariate/04block_multivariate_nhanes.R` | 多因素筛选 → `tb2` |
+| `Blocks/14_logistic/00logistic_nhanes_weighted_common.R` | Model 1/2 拆分、随机搜索、三模型调优 |
+| `Blocks/11_vif/02block_multicollinearity_nhanes_weighted.R` | VIF screen/final、Table S4/S6、初始 Model 因子写入 ctx |
+| `Blocks/10_multivariate/04block_multivariate_nhanes.R` | 多因素筛选 → `tb2` |
 | `R/utils.R` | 实验室指标默认列表、指标组分排除 |
-| `Blocks/00_index/01block_index.R` | 复合指标公式与组分变量 |
+| `Blocks/03_index/01block_index.R` | 复合指标公式与组分变量 |
 
 ---
 

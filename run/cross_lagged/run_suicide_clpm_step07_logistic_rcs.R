@@ -34,9 +34,9 @@ if (!exists("pipeline_sci_with_model3_header", mode = "function")) {
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-source(file.path(engine_root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
-source(file.path(engine_root, "Blocks/11_logistic/01block_logistic_quartile_glm.R"), local = FALSE)
-source(file.path(engine_root, "Blocks/15_rcs/02block_rcs_incidence.R"), local = FALSE)
+source(file.path(engine_root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
+source(file.path(engine_root, "Blocks/14_logistic/01block_logistic_quartile_glm.R"), local = FALSE)
+source(file.path(engine_root, "Blocks/18_rcs/02block_rcs_incidence.R"), local = FALSE)
 
 .cfg_env <- new.env(parent = globalenv())
 sys.source(file.path(study_root, "config_suicide_clpm.R"), envir = .cfg_env)

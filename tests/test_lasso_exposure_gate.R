@@ -2,7 +2,7 @@
 ## LASSO 暴露门控：未选中暴露 → LASSO_EXPOSURE_NOT_SELECTED
 root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "/mnt/e/01block/01Block-new-Final")
 source(file.path(root, "R/utils.R"))
-source(file.path(root, "Blocks/24_ml_dual/02block_ml_feature_selection_bundle.R"))
+source(file.path(root, "Blocks/27_ml_dual/02block_ml_feature_selection_bundle.R"))
 
 ctx <- list(
   config = list(

@@ -1,7 +1,7 @@
 # 骨关节炎环境暴露：中介 + 调节复现（Yan 2026 方法）
 
 日期：2026-08-12  
-状态：已批准；实现中（block 挂 `20_mediation/07–12`）  
+状态：已批准；实现中（block 挂 `23_mediation/07–12`）  
 文献：`adversarial_lit_reading/papers/中介调节.pdf`  
 （Yan et al., J Expo Sci Environ Epidemiol — heat → inflammatory cells → ALT/AST；age moderated mediation）  
 数据：`/mnt/g/02block_result/04_Osteoarthritis/medition/data/`  
@@ -44,7 +44,7 @@
 
 ## 4. 工程方案（方案 1，已确认）
 
-独立课题流水线 + 在 **`Blocks/20_mediation/`** 下续号新增 block（**不**新建 `72_*` 目录包）。
+独立课题流水线 + 在 **`Blocks/23_mediation/`** 下续号新增 block（**不**新建 `72_*` 目录包）。
 
 ### 4.1 目录
 
@@ -52,19 +52,19 @@
 |------|------|
 | 数据（只读） | `…/medition/data/结局_8环境毒物_基线全指标.RData`、`D01_WQS_Result.RData` |
 | 结果（新建） | `…/medition/yan2026_modmed_reproduce/{Tables,Figures,checkpoints,logs}/` |
-| Blocks | `Blocks/20_mediation/07`–`12`（见下） |
+| Blocks | `Blocks/23_mediation/07`–`12`（见下） |
 | Config | `configs/config_osteo_yan2026_modmed.R`（新建） |
 | 入口 | `run/run_osteo_yan2026_modmed.R`（新建） |
 | 可选共用 | `R/moderated_mediation_process.R`（PROCESS 式 bootstrap / 简单斜率；仅被新 block 调用） |
 
-### 4.2 新 block（挂在 `20_mediation`）
+### 4.2 新 block（挂在 `23_mediation`）
 
 现有：`00` common … `06` longitudinal。新增：
 
 | 文件 | register_block | 对应步 |
 |------|----------------|--------|
 | `07block_modmed_data_prep.R` | `modmed_data_prep` | 读 merged + 合并 WQS、列名对齐、Group 编码 |
-| `08block_modmed_spearman.R` | `modmed_spearman` | 步1；可复用 `09_correlation` / Spearman 逻辑 |
+| `08block_modmed_spearman.R` | `modmed_spearman` | 步1；可复用 `12_correlation` / Spearman 逻辑 |
 | `09block_modmed_mediation_batch.R` | `modmed_mediation_batch` | 步2–4；复用 `00mediation_common` 出图习惯 |
 | `10block_modmed_moderation.R` | `modmed_moderation` | 步5–6 |
 | `11block_modmed_moderated_mediation.R` | `modmed_moderated_mediation` | 步7 |
@@ -114,7 +114,7 @@
 
 ## 9. 自检清单（实现前）
 
-- [ ] 新文件仅新增于 `Blocks/20_mediation/07+`、新 config、新 run；无改旧项目  
+- [ ] 新文件仅新增于 `Blocks/23_mediation/07+`、新 config、新 run；无改旧项目  
 - [ ] 列名与数据一致（`BUN_mol` 非 LBUN；`Total_Protein_gdL` 等）  
 - [ ] 硬排除写入 config  
 - [ ] catalog 同步脚本在 register_block 后执行  

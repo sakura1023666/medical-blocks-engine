@@ -212,7 +212,7 @@ trajectory_apply_shared_piecewise_cut <- function(index_root, config,
     "R/trajectory_survival_utils.R",
     "R/trajectory_paper_tables.R",
     "R/study_batch_runner.R",
-    "Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R"
+    "Blocks/30_trajectory/15block_trajectory_piecewise_cox.R"
   )) {
     fp <- file.path(root, rel)
     if (file.exists(fp)) source(fp, local = FALSE)

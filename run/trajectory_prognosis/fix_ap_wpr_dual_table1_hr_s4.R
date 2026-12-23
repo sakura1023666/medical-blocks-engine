@@ -24,7 +24,7 @@ setwd(.engine)
 
 source(file.path(.engine, "R/utils.R"), local = FALSE)
 source(file.path(.engine, "R/pub_xlsx_surgical.R"), local = FALSE)
-source(file.path(.engine, "Blocks/08_vif/01block_multicollinearity.R"), local = FALSE)
+source(file.path(.engine, "Blocks/11_vif/01block_multicollinearity.R"), local = FALSE)
 source(file.path(.engine, "configs/config_trajectory_prognosis_ap_wpr_dual.R"))
 
 block_root <- {

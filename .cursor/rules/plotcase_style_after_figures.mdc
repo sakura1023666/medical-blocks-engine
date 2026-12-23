@@ -1,0 +1,20 @@
+---
+description: 项目出图后从 PlotCase MCP 随机锁定全文统一的配色与版式，避免每个项目同一套图
+alwaysApply: true
+---
+
+# 出图后 PlotCase 随机样式
+
+项目跑完并生成图之后，必须走 PlotCase MCP `http://127.0.0.1:17890/mcp` 随机抽模板，禁止每个项目沿用同一套默认配色和版式。
+
+执行：
+
+`Rscript run/pub/run_plotcase_style_after_figures.R --project "<课题根>"`
+
+细则：`.cursor/skills/plotcase-style-after-figures/SKILL.md`
+
+- 只换同类图模板的配色与版式细节；图型、数字、CONSORT、双库拼图不变
+- 同一课题锁定 `reports/plotcase_style_lock.json` 的 `master.colors` + `master.layout`，全文统一
+- 不同课题重新随机
+- PlotCase 未开或 MCP 失败：保留默认配色并继续，不卡死全流程
+- 关闭：`MEDICAL_BLOCKS_PLOTCASE_STYLE=0`

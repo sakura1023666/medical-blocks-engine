@@ -7,8 +7,8 @@ Modified (key):
 - R/dual_db_combine_figures.R
 - R/incidence_dual_batch_runner.R
 - R/pipeline_runner.R
-- Blocks/55_competing_risk_full/18block_competing_pub_export.R
-- Blocks/54_cross_lagged_full/phases/collect_summary_result*.sh
+- Blocks/55_competing_risk/18block_competing_pub_export.R
+- Blocks/54_cross_lagged/phases/collect_summary_result*.sh
 - configs/templates/config_*_dual_batch.template.R
 - tests/test_result_review_guards.R
 - docs/Blocks_catalog.md
@@ -752,7 +752,7 @@ writeLines(
 )
 
 phase_script <- file.path(
-  root, "Blocks/54_cross_lagged_full/phases/export_summary_figures.R"
+  root, "Blocks/54_cross_lagged/phases/export_summary_figures.R"
 )
 stopifnot(file.exists(phase_script))
 
@@ -798,7 +798,7 @@ cat("test_cross_lagged_export_summary_figures: OK\n")
 ======= END tests/test_cross_lagged_export_summary_figures.R =======
 
 
-======= BEGIN Blocks/54_cross_lagged_full/phases/export_summary_figures.R (95 lines) =======
+======= BEGIN Blocks/54_cross_lagged/phases/export_summary_figures.R (95 lines) =======
 
 #!/usr/bin/env Rscript
 # 交叉滞后 summary_result/figure：多库拼图 + 四目录发表导出
@@ -897,7 +897,7 @@ tryCatch(
 message("export_summary_figures: ", fig)
 
 
-======= END Blocks/54_cross_lagged_full/phases/export_summary_figures.R =======
+======= END Blocks/54_cross_lagged/phases/export_summary_figures.R =======
 
 
 ======= BEGIN docs/superpowers/specs/2026-08-20-pub-figures-formats-and-image-information-design.md (197 lines) =======
@@ -1140,9 +1140,9 @@ change / 敏感性图若进入汇总四目录，md 中 Grouping 必须来自课�
 | `R/dual_db_compose_n_panel.py` | N 面板矢量/栅格拼图（新建；2 面板可仍走现有 pair 脚本） |
 | `R/incidence_dual_batch_runner.R` | finalize 末尾调用 export |
 | `R/pipeline_runner.R` | 单流水线结束时对根 `Figures/` export |
-| `Blocks/55_competing_risk_full/18block_competing_pub_export.R` | 发表导出末尾 export |
-| `Blocks/54_cross_lagged_full/phases/export_summary_figures.R` | collect 后：多库拼图 + export |
-| `Blocks/54_cross_lagged_full/phases/collect_summary_result_generic.sh` 等 | 末尾调用上述 R |
+| `Blocks/55_competing_risk/18block_competing_pub_export.R` | 发表导出末尾 export |
+| `Blocks/54_cross_lagged/phases/export_summary_figures.R` | collect 后：多库拼图 + export |
+| `Blocks/54_cross_lagged/phases/collect_summary_result_generic.sh` 等 | 末尾调用上述 R |
 | `configs/templates/*.template.R` | `pub_figures` 默认块 |
 | `tests/test_pub_figure_export.R` | 导出 + LZW + 顶层清空 |
 | `tests/test_dual_db_combine_n_panel.R` | ≥3 库拼图 |
@@ -1514,7 +1514,7 @@ stopifnot(file.exists(file.path(fd, "image_information"
 
 
 
-## Snippets: Blocks/55_competing_risk_full/18block_competing_pub_export.R
+## Snippets: Blocks/55_competing_risk/18block_competing_pub_export.R
 
 --- L309 ---
 

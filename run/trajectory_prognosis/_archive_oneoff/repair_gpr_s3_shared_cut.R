@@ -28,7 +28,7 @@ source(file.path(.root, "R/trajectory_prognosis_batch_runner.R"))
 source(file.path(.root, "R/trajectory_survival_utils.R"))
 source(file.path(.root, "R/trajectory_paper_tables.R"))
 source(file.path(.root, "R/pub_figure_export.R"))
-source(file.path(.root, "Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R"))
+source(file.path(.root, "Blocks/30_trajectory/15block_trajectory_piecewise_cox.R"))
 source(file.path(study_root, "config.R"))
 config$feishu$enable <- FALSE
 config_ix <- trajectory_batch_patch_config_for_index(config, ix)

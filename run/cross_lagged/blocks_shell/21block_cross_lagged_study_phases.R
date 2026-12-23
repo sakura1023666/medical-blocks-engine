@@ -8,9 +8,9 @@ cross_lagged_phases_dir <- function(root) {
   # 方法族重组后 phase 壳在 run/；兼容旧 Blocks/.../phases（若仍存在）
   cand <- file.path(root, "run/cross_lagged/blocks_shell/phases")
   if (dir.exists(cand)) return(cand)
-  legacy <- file.path(root, "Blocks/54_cross_lagged/phases")
+  legacy <- file.path(root, "Blocks/46_cross_lagged/phases")
   if (dir.exists(legacy)) return(legacy)
-  legacy2 <- file.path(root, "Blocks/54_cross_lagged_full/phases")
+  legacy2 <- file.path(root, "Blocks/46_cross_lagged/phases")
   if (dir.exists(legacy2)) return(legacy2)
   cand
 }
@@ -174,18 +174,18 @@ cross_lagged_resolve_engine_root <- function(script_path = NULL) {
       basename(dirname(script_path)) == "run") {
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
   }
-  # Blocks/54_cross_lagged/phases
+  # Blocks/46_cross_lagged/phases
   if (basename(script_path) == "phases" &&
-      grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE)) {
+      grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE)) {
     return(normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/"))
   }
-  # Blocks/54_cross_lagged/pilots
+  # Blocks/46_cross_lagged/pilots
   if (basename(script_path) == "pilots" &&
-      grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE)) {
+      grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE)) {
     return(normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/"))
   }
-  # Blocks/54_cross_lagged_full
-  if (grepl("54_cross_lagged", basename(script_path), fixed = TRUE)) {
+  # Blocks/46_cross_lagged
+  if (grepl("46_cross_lagged", basename(script_path), fixed = TRUE)) {
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
   }
   # 模板 configs/templates

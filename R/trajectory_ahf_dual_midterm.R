@@ -56,7 +56,28 @@ trajectory_ahf_dual_content_ok <- function(content, summary_root) {
       if (grepl("^Table 3\\.", tb)) has_t3 <- TRUE
     }
   }
-  isTRUE(has_t2 && has_t3)
+  blob <- paste(unlist(content, use.names = FALSE), collapse = "\n")
+  if (grepl("含出院后", blob, fixed = TRUE) &&
+        !grepl("敏感性", blob, fixed = TRUE)) {
+    return(FALSE)
+  }
+  if (grepl("含出院后 28 天内死亡", blob, fixed = TRUE) &&
+        grepl("入院锚定 28 天死亡（含出院后", blob, fixed = TRUE)) {
+    return(FALSE)
+  }
+  if (grepl("约 7\\.77", blob) || grepl("约 2\\.61", blob)) return(FALSE)
+  has_s19 <- FALSE
+  has_s21 <- FALSE
+  has_s32 <- FALSE
+  for (ch in content$chapters %||% list()) {
+    for (sec in ch$sections %||% list()) {
+      tb <- as.character(sec$table %||% "")[1L]
+      if (grepl("^Table S19\\.", tb)) has_s19 <- TRUE
+      if (grepl("^Table S21\\.", tb)) has_s21 <- TRUE
+      if (grepl("^Table S32\\.", tb)) has_s32 <- TRUE
+    }
+  }
+  isTRUE(has_t2 && has_t3 && has_s19 && has_s21 && has_s32)
 }
 
 .trajectory_ahf_pick <- function(pats, pool) {
@@ -158,8 +179,10 @@ trajectory_ahf_dual_build_midterm_content <- function(
       "纳排流程", figure = f1, caption = "研究对象纳排流程",
       intro = "双库 CONSORT 纳排。",
       annotation = paste0(
-        "发现集与外验最终分析集分别为 ", n_der, " 与 ", n_val,
-        "。顶框为 AHF ICU 提取池，Exclude 为轨迹不可分析等剔除，底部分叉为两库纳入人数。"
+        "起点为急性心衰基线分析池 n = 6,269（MIMIC-IV n = 4,776；eICU n = 1,493）。",
+        "Sodium 轨迹资料不足、未进入 JLCM：MIMIC-IV 排除 13 人，eICU 排除 52 人。",
+        "终点分析集分别为 ", n_der, " 与 ", n_val,
+        "。eGFR 外验因肌酐覆盖少 1 人，分析集 n = 1,440。图面左右两框为发现集与外验集。"
       )
     )
   }
@@ -184,7 +207,7 @@ trajectory_ahf_dual_build_midterm_content <- function(
   if (!is.na(f3)) {
     body[[length(body) + 1L]] <- sec(
       "生存曲线", figure = f3, caption = "按轨迹类别的 Kaplan–Meier 曲线",
-      annotation = "按潜类别分层的入院锚定 28 天死亡 KM（含出院后 28 天内死亡）。高风险轨迹类生存更低；时依 HR 见 Table S11–S14。"
+      annotation = "按潜类别分层的入院锚定 28 天院内死亡 KM。出院后 28 天内死亡不计入主终点。高风险轨迹类生存更低；时依 HR 见 Table S11–S14。"
     )
   }
   if (!is.na(f4)) {
@@ -268,7 +291,7 @@ trajectory_ahf_dual_build_midterm_content <- function(
   add_fig("^Figure S5\\.", "敏感性 PAMM 关联", "敏感性 PAMM 时变关联",
           "完整随访结局下的 PAMM 四面板。")
   add_fig("^Figure S6\\.", "探索性 2×2 交叉热图", "Sodium×eGFR 类别交叉热图",
-          "原始 2×2 交叉为探索性；主文以三组合并组报告。")
+          "原始 2×2 交叉为探索性。格填色表示死亡率，圈大小表示人数；主文以三组合并组报告。")
   add_fig("^Figure S7\\.", "探索性稀疏交叉森林", "含稀疏对比的探索性森林",
           "探索性；稀疏对比不作主结论。")
 
@@ -397,6 +420,18 @@ trajectory_ahf_dual_build_midterm_content <- function(
       annotation = .ann_cls(s20, "eGFR")
     )
   }
+  add_tab(
+    "^Table S21\\.",
+    "探索性 2×2 交叉表",
+    "Sodium 与 eGFR 类别交叉人数与病死率",
+    "发现集原始 2×2：Sodium class 1 两格 n = 31 与 39，病死率 93.5% 与 87.2%；Sodium class 2 两格 n = 839 与 3,854，病死率 32.2% 与 8.8%。总 N = 4,763，死亡 671。主文 Table 2 合并稀疏格。"
+  )
+  add_tab(
+    "^Table S22\\.",
+    "探索性稀疏格 Cox 与 Firth",
+    "含稀疏对比的探索性关联",
+    "探索性估计，不作主推断。未惩罚 Sodium class 1 vs 2 的 Cox HR 为 11.300 (8.667, 14.733)；合并组数字与 Table 3 一致。对应 Figure S7。"
+  )
 
   # 用户要求补充：交互 / 独立 JLCM / 按类基线 / C-index NRI IDI
   add_tab("Baseline characteristics by Sodium trajectory class in the derivation",
@@ -417,9 +452,9 @@ trajectory_ahf_dual_build_midterm_content <- function(
   add_tab("Incremental discrimination of trajectory classes",
           "轨迹类增量判别", "轨迹类相对入院实验室的 C-index / NRI / IDI",
           paste0("C-index 与 t = 28 天 NRI/IDI；协变量 ", cov_lab, "。外验联合行受 eGFR 可赋值人数限制。"))
-  add_tab("Independent Jointlcmm fit metrics on the validation",
-          "eICU 独立 Jointlcmm 选类对照", "外验独立 Jointlcmm 重拟合选类指标",
-          "eICU 上独立 Jointlcmm（gridsearch）的 BIC/熵/类占比，仅作选类对照；主外验赋类仍为发现集参数迁移。")
+  add_tab("Independent LCMM fit metrics on the validation",
+          "eICU 独立潜类选类对照", "外验独立 LCMM 重拟合选类指标",
+          "eICU 独立 hlme 重拟合，不是 Jointlcmm。Sodium ng = 2 与 1 类对数似然相同，熵 0.000648，该行退化。主外验赋类仍为发现集参数迁移。")
   add_tab("Subgroup associations of eGFR class among Sodium class 2",
           "eGFR 类亚组关联", "Sodium class 2 内 eGFR 类亚组关联",
           paste0("CKD/糖尿病/CRRT/入院钠三分位及 CRRT 校正；调整集 ", cov_lab, "。见图 S8。"))
@@ -438,15 +473,26 @@ trajectory_ahf_dual_build_midterm_content <- function(
           "与 Table S30–S31 同源。")
   add_tab("Sodium correction rate sensitivity",
           "纠钠速率敏感性", "48 小时纠钠速率敏感性（发现集）",
-          "敏感性 only；不进入主调整集。见图 S10。")
+          "仅作敏感性分析，不进入主调整集。见图 S10。")
   add_fig("^Figure S10\\.", "纠钠速率森林", "纠钠速率连续与四分位关联",
           "与 Table S33 同源。")
 
+  hr_na <- "见表"
+  hr_eg <- "见表"
+  if (!is.na(s19)) {
+    .df19 <- rd(s19)
+    if (!is.null(.df19)) hr_na <- cell(.df19, 4L, 2L)
+  }
+  if (!is.na(s20)) {
+    .df20 <- rd(s20)
+    if (!is.null(.df20)) hr_eg <- cell(.df20, 4L, 2L)
+  }
   concl <- list(
-    "在 MIMIC-IV 发现集与 eICU 外验中，Sodium 与 eGFR 纵向轨迹主分析各锁定 2 类；外验主赋类为发现集参数迁移，独立 Jointlcmm 仅作 Table S32 选类对照。",
+    "在 MIMIC-IV 发现集与 eICU 外验中，Sodium 与 eGFR 纵向轨迹主分析各锁定 2 类；外验主赋类为发现集参数迁移，独立 LCMM 仅作 Table S32 选类对照。",
     paste0(
-      "合并联合风险组与 Firth/调整 Cox 显示 eGFR 高危类与稀疏 Sodium 高危类相对 both-class-2 参照的死亡风险升高（数值见 Table 2–3）。",
-      "单指标轨迹类因特异 Cox：Sodium Class 1 HR 约 7.77，eGFR Class 1 HR 约 2.61（参照 Class 2；Table S19–S20）。"
+      "合并联合风险组与 Firth/调整 Cox 显示 eGFR 高危类与稀疏 Sodium 高危类相对两组均为 class 2 参照的死亡风险升高（数值见 Table 2–3）。",
+      "单指标轨迹类调整 Cox：Sodium Class 1 HR ", hr_na,
+      "，eGFR Class 1 HR ", hr_eg, "（参照 Class 2；Table S19–S20）。主终点为入院锚定 28 天院内死亡。"
     ),
     paste0(
       "时依分段 Cox（Table S11–S14）与暴露负担（Table S15–S18）与主调整集一致（", cov_lab,
@@ -482,7 +528,7 @@ trajectory_ahf_dual_build_midterm_content <- function(
       list(
         title = "研究背景与方法摘要",
         intro = list(
-          "本研究在急性心衰（AHF）ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 Sodium 与 eGFR 纵向轨迹类别与入院锚定 28 天死亡（含出院后）的关联。",
+          "本研究在急性心衰（AHF）ICU 人群中，用 MIMIC-IV 作发现集、eICU 作外验，评估 Sodium 与 eGFR 纵向轨迹类别与入院锚定 28 天院内死亡的关联。出院后 28 天内死亡只进入完整随访敏感性。",
           paste0(
             "轨迹用 JLCM，各指标主分析锁定 2 类；类别—死亡用分段 Cox、landmark 动态预测与 PAMM。",
             "双库共用调整集：", cov_lab, "。暴露成分不进调整模型。非人工智能预测模型。"

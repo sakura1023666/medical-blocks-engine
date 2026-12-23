@@ -57,7 +57,7 @@ if (exists(".lqg05_tertile_from_cfg", mode = "function")) {
   cat("cutoff_display=", paste(tert$cutoffs, collapse = " | "), "\n", sep = "")
 } else {
   register_block <- function(...) invisible(NULL)
-  source(file.path(root, "Blocks/11_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
+  source(file.path(root, "Blocks/14_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
   tert <- .lqg05_tertile_from_cfg(d$Leisure_activities, bl_tert)
   cat("tertile_labels=", paste(levels(tert$group), collapse = "/"), "\n", sep = "")
   cat("cutoff_display=", paste(tert$cutoffs, collapse = " | "), "\n", sep = "")
@@ -72,14 +72,14 @@ logistic_note <- character(0)
 tryCatch({
   if (!exists(".lqg05_tertile_from_cfg", mode = "function")) {
     register_block <- function(...) invisible(NULL)
-    source(file.path(root, "Blocks/11_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
+    source(file.path(root, "Blocks/14_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
   }
-  if (file.exists(file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R")))
-    source(file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
-  if (file.exists(file.path(root, "Blocks/11_logistic/00logistic_glm_common.R")))
-    source(file.path(root, "Blocks/11_logistic/00logistic_glm_common.R"), local = FALSE)
+  if (file.exists(file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R")))
+    source(file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
+  if (file.exists(file.path(root, "Blocks/14_logistic/00logistic_glm_common.R")))
+    source(file.path(root, "Blocks/14_logistic/00logistic_glm_common.R"), local = FALSE)
   if (!exists("block_logistic_tertile_glm", mode = "function"))
-    source(file.path(root, "Blocks/11_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
+    source(file.path(root, "Blocks/14_logistic/05block_logistic_tertile_glm.R"), local = FALSE)
 
   out_dir <- file.path(study, "sensitivity", "_smoke_anchor_elsa")
   tab_dir <- file.path(out_dir, "Tables")

@@ -87,7 +87,7 @@
 `render_queued_figures()`（`R/utils.R`）约定：`plot_fn` **只 return 图形对象**，由渲染器 `print` 一次。若 `plot_fn` 内已 `print(x)` 且返回值仍是 ggplot/grob/cowplot，会再 `print` 一次 → **同一 PDF 两页相同**。
 
 实测：`Figure 2. ML performance combined 2x4.pdf` 为 **Pages: 2**，两页预览一致。  
-触发代码形如：`save_figure(..., function() print(comb), ...)`（`Blocks/23_ml_performance/01block_performance_ml.R` 多处）。
+触发代码形如：`save_figure(..., function() print(comb), ...)`（`Blocks/26_ml_performance/01block_performance_ml.R` 多处）。
 
 ### 6.2 修复规则
 

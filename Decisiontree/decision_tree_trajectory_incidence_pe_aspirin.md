@@ -13,7 +13,7 @@
 
 | 节点 | 锁定 |
 |------|------|
-| 地基 | 发病；不新建 Block；串 `26_trajectory` / `10_cox` / `18_subgroup` / `36_sensitivity` / `55_competing_risk` / `85_pub_export` |
+| 地基 | 发病；不新建 Block；串 `30_trajectory` / `13_cox` / `21_subgroup` / `40_sensitivity` / `47_competing_risk` / `77_pub_export` |
 | 暴露体系 | **三对全跑**：`SII_NLR`、`SII_PLR`、`NLR_PLR`；batch **2 workers** 并行 |
 | 指标 | 库内复合指标 SII/NLR/PLR；三波齐全；**禁止** BMI 作纵向轴、禁止裸血细胞单列当指标 |
 | 结局 | `诊断`→PE；时间=孕周（事件 `诊断孕周`，删失 `分娩孕周`） |

@@ -25,7 +25,7 @@
 | IPW KM log-rank p（svylogrank 取 p 非 Chisq） | `Blocks/69_…/03block_ipw_weighted_km_pub.R` |
 | Flowchart 暴露自适应标签 | `Blocks/69_…/02block_ipw_flowchart.R` |
 | 阿替普酶暴露块 | `Blocks/69_…/10block_ipw_alteplase_exposure.R` |
-| 预后亚组 IPTW → HR；退化 NE | `Blocks/18_subgroup/08block_subgroup_iptw_weighted.R` |
+| 预后亚组 IPTW → HR；退化 NE | `Blocks/21_subgroup/08block_subgroup_iptw_weighted.R` |
 | 双库拼图 + summary_result | `R/ipw_dual_db_pub.R` |
 | png/tiff ≥600 dpi | `R/pub_figure_export.R` + `python/pub_figure_rasterize.py` |
 | 结构 QC CLI | `run/pub/run_pub_qc_after_project.R` |

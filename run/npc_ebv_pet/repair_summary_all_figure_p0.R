@@ -87,7 +87,7 @@ for (stem in wanted) {
 
 message("[2/4] Redraw Figure 12 PFS calibration axes…")
 source(file.path(root, "R/utils.R"), local = FALSE)
-source(file.path(root, "Blocks/23_ml_performance/01block_performance_ml.R"), local = FALSE)
+source(file.path(root, "Blocks/26_ml_performance/01block_performance_ml.R"), local = FALSE)
 ctx_pfs <- readRDS("/mnt/g/02block_result/53_NPC/ml_40395549_pfs/checkpoints/performance_ml.rds")$ctx
 # Prefer live predictions if present
 pred <- ctx_pfs$results$ml_predictions_all

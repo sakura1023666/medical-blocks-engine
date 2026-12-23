@@ -15,7 +15,7 @@
 
 | Check | Result | Evidence |
 |-------|--------|----------|
-| Block 新建 | ✅ | `Blocks/72_incidence_prognosis_two_stage/03block_threshold_logistic.R`（466 行） |
+| Block 新建 | ✅ | `Blocks/72_two_stage_cohort/03block_threshold_logistic.R`（466 行） |
 | `register_block` | ✅ | L464–465；catalog AUTO 卡片 `threshold_logistic` |
 | `pipeline_block_sources` | ✅ | `R/pipeline_runner.R:418` 仅追加一行 |
 | 消费：连续暴露 + 锁定协变量 | ✅ | `index_var` / `outcome_var`；`covariates` → Model2 → Model1 |

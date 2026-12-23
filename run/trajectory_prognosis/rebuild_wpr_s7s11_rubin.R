@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 兼容别名（已废弃独立实现）→ 薄转调
-# 方法：Blocks/26_trajectory/32block_trajectory_fcimb_rubin_tables.R
+# 方法：Blocks/30_trajectory/32block_trajectory_fcimb_rubin_tables.R
 message(
   "[deprecated] rebuild_wpr_s7s11_rubin.R → ",
   "run/trajectory_prognosis/rebuild_trajectory_fcimb_rubin_tables.R"

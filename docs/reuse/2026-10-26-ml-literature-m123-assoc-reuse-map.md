@@ -21,7 +21,7 @@
 | 能力 | 文件 |
 |------|------|
 | scheme + `model3_exclude` + resolve | `R/ml_assoc_covariate_rule.R` |
-| Block 挂点 | `Blocks/24_ml_dual/07block_ml_assoc_covariate_resolve.R` |
+| Block 挂点 | `Blocks/27_ml_dual/07block_ml_assoc_covariate_resolve.R` |
 | 关联 Cox 表核心 | `R/prognosis_reference_assoc.R` |
 | Fig2/3/4/6（Fig6 prefer M3） | `R/ml_reference_assoc_figures.R` |
 | 外验冻结 SHAP | `R/ml_external_frozen_shap.R` |

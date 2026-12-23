@@ -470,7 +470,7 @@ cross_lagged_sens_load_wide2 <- function(study_root, db) {
     if (length(hit)) hit[[1L]] else cands[[1L]]
   }
   hits <- c(
-    file.path(p1, "step03_imputation", "D01_AfterMI_Data.RData"),
+    file.path(p1, "step06_imputation", "D01_AfterMI_Data.RData"),
     file.path(p1, "step05_imputation", "D01_AfterMI_Data.RData"),
     Sys.glob(file.path(p1, "step*", "D01_AfterMI_Data.RData"))
   )

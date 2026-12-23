@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # 薄入口：向 ELSA 骨质疏松 cum×k-means 宽表追加 BRI / RFM / LAP 双波列
 # 方法本体：R/literature_ckm_cum_egdr.R → ckm_elsa_append_dualwave_bri_rfm_lap()
-# 公式对齐 Blocks/00_index/01block_index.R（LAP 女截距=58；禁止再抄 /tmp 版 WC−85）
+# 公式对齐 Blocks/03_index/01block_index.R（LAP 女截距=58；禁止再抄 /tmp 版 WC−85）
 # 用法:
 #   Rscript run/cum_egdr_kmeans_ckm/prepare_elsa_add_bri_rfm_lap.R
 

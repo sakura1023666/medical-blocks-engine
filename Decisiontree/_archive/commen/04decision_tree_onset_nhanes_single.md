@@ -125,7 +125,7 @@ flowchart TD
 
 1. `logistic_quartile_nhanes_weighted`（加权四分位 + 随机搜索出表）
 2. **跳过** `logistic_tertile_nhanes_weighted`、`logistic_binary_nhanes_weighted` 初筛
-3. `rcs_nhanes`（`Blocks/15_rcs/03block_rcs_nhanes.R`）
+3. `rcs_nhanes`（`Blocks/18_rcs/03block_rcs_nhanes.R`）
 4. 用 `ctx$results$nhanes_rcs_cutoffs_all` 将全部 cutoff 写入暴露分段（`BMI_RCS_Group` 等），更新 design / 插补数据
 5. `logistic_quartile_nhanes_weighted_rcs`（`group_var` = RCS 分组列，`include_continuous_row = FALSE`）— RCS 驱动加权四分位 Table 2
 6. `subgroup_nhanes_weighted` → `mediation_nhanes_weighted`

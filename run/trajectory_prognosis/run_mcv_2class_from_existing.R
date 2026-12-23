@@ -134,7 +134,7 @@ source(file.path(root, "configs/indices/composite_index_vars.R"))
 source(file.path(root, "R/trajectory_paper_tables.R"))
 source(file.path(root, "R/trajectory_pub_curate.R"))
 source(file.path(root, "R/trajectory_survival_utils.R"))
-source(file.path(root, "Blocks/03_imputation/01block_imputation.R"))
+source(file.path(root, "Blocks/06_imputation/01block_imputation.R"))
 
 config_path <- normalizePath(opt$config, winslash = "/", mustWork = TRUE)
 source(config_path)

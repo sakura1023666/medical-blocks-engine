@@ -46,7 +46,7 @@ setwd(repo)
 source("R/utils.R")
 env <- new.env(parent = globalenv())
 env$register_block <- function(...) invisible(NULL)
-sys.source("Blocks/03_imputation/01block_imputation.R", envir = env)
+sys.source("Blocks/06_imputation/01block_imputation.R", envir = env)
 suppressPackageStartupMessages(library(data.table))
 
 ck_dir <- file.path(project_root, "checkpoints/_shared/main")

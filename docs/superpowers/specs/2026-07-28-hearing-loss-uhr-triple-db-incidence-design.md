@@ -15,7 +15,7 @@
 | 统一方式 | **A**：三库各自建模；协变量取交集并锁定；NHANES 加权，CHARLS/李玲不加权 |
 | 李玲单位 | **A**：尿酸 `UricAcid/59.48` → mg/dL；HDL `*38.67` → mg/dL；若 `HDL>10` 视为已是 mg/dL 不换 |
 | 结局 | **A**：`1`/`Hearing Loss` → `Hearing_Loss`；`0`/`Normal` → `Normal`；`analysis_group=Hearing_Loss`，`reference_group=Normal` |
-| 指标 | **仅 UHR**（`Uric_Acid / HDL`，引擎 `Blocks/00_index`） |
+| 指标 | **仅 UHR**（`Uric_Acid / HDL`，引擎 `Blocks/03_index`） |
 | 引擎改动 | **不**扩展三库 dual 引擎；**不**改 Blocks 01–70 核心逻辑（仅研究侧 prep + config + 可选薄编排脚本） |
 
 ## 1. 研究问题（本套路）

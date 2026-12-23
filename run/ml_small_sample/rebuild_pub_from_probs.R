@@ -15,8 +15,8 @@ source(file.path(repo, "R/utils.R"))
 source(file.path(repo, "R/ml_small_sample_metrics.R"))
 source(file.path(repo, "R/ml_small_sample_modelset.R"))
 source(file.path(repo, "R/ml_small_sample_delong.R"))
-source(file.path(repo, "Blocks/23_ml_performance/03block_ml_small_sample_pub.R"))
-source(file.path(repo, "Blocks/24_ml_supplementary/02block_ml_small_sample_supp.R"))
+source(file.path(repo, "Blocks/26_ml_performance/03block_ml_small_sample_pub.R"))
+source(file.path(repo, "Blocks/28_ml_supplementary/02block_ml_small_sample_supp.R"))
 
 cfg <- source(cfg_path, local = TRUE)$value
 if (is.null(cfg)) cfg <- get("config", envir = .GlobalEnv)

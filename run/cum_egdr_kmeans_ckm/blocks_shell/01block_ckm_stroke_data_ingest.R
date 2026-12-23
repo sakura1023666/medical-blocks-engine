@@ -1,1 +1,1 @@
-/mnt/e/01block/01Block-new-Final/Blocks/76_cum_egdr_kmeans_ckm_full/01block_ckm_stroke_data_ingest.R
+/mnt/e/01block/01Block-new-Final/Blocks/05_data_clean/09block_ckm_stroke_data_ingest.R

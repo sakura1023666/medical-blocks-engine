@@ -11,8 +11,8 @@
 
 ## 实现入口
 
-- `Blocks/04_baseline/01block_baseline_binary.R`（全项目自动剔除）
-- `Blocks/04_baseline/03block_baseline_nhanes.R`（加权 Table1）
+- `Blocks/07_baseline/01block_baseline_binary.R`（全项目自动剔除）
+- `Blocks/07_baseline/03block_baseline_nhanes.R`（加权 Table1）
 - 模板：`configs/templates/config_incidence_*` 的 `baseline_binary$exclude_vars`
 
 ## 检查清单

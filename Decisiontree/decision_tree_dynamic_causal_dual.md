@@ -52,11 +52,11 @@ flowchart TD
 
 | Step | Block | 文件夹 | 状态 |
 |------|-------|--------|------|
-| 1 | `dynamic_causal_index_compute` | `Blocks/43_dynamic_causal/` | ✅ |
-| 2 | `dynamic_causal_cox_baseline` | `Blocks/47_dynamic_causal_full/` | ✅ |
-| 3 | `dynamic_causal_cox_total` | `Blocks/43_dynamic_causal/` | ✅ |
-| 4 | `dynamic_causal_rcs_change` | `Blocks/47_dynamic_causal_full/` | ✅ |
-| 5 | `dynamic_causal_meta_merge` | `Blocks/47_dynamic_causal_full/` | ✅ |
+| 1 | `dynamic_causal_index_compute` | `Blocks/41_dynamic_causal/` | ✅ |
+| 2 | `dynamic_causal_cox_baseline` | `Blocks/41_dynamic_causal/` | ✅ |
+| 3 | `dynamic_causal_cox_total` | `Blocks/41_dynamic_causal/` | ✅ |
+| 4 | `dynamic_causal_rcs_change` | `Blocks/41_dynamic_causal/` | ✅ |
+| 5 | `dynamic_causal_meta_merge` | `Blocks/41_dynamic_causal/` | ✅ |
 
 ## 配置要点
 

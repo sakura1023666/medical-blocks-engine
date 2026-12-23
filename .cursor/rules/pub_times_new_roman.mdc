@@ -20,8 +20,8 @@ alwaysApply: true
 
 - `R/utils.R`：`resolve_plot_font_family` / `pipeline_pdf_device` / `sci_xlsx_*` styles
 - `R/pub_figure_profile.R`：profile theme 显式 Times New Roman
-- LASSO-Cox：`Blocks/19_feature_selection/10block_feature_selection_lasso_cox.R` → `pipeline_pdf_device`（禁止裸 `pdf()`→Helvetica）
-- SHAP：`Blocks/17_shap/01block_shap.R` → `plot_font_from_config` / Times（禁止默认 `sans`）
+- LASSO-Cox：`Blocks/22_feature_selection/10block_feature_selection_lasso_cox.R` → `pipeline_pdf_device`（禁止裸 `pdf()`→Helvetica）
+- SHAP：`Blocks/20_shap/01block_shap.R` → `plot_font_from_config` / Times（禁止默认 `sans`）
 - 表 scrub（禁下划线 + **Times 强制**）：`python/pub_xlsx_scrub_display.py` ← `pub_delivery_scrub_display`
 - **结构 QC Layer A4**：`R/pub_qc_fonts.R` → `pub_qc_scan_fonts`（挂 `pub_qc_run_after_project`）；Helvetica/Arial/sans/**NotoCJK** = **P0 FAIL**；括号文件名须 shell-quote
 - 可打开性：`pub_pdf_openable_latin_serif.mdc`；`tests/test_pub_pdf_font_no_cjk.R`

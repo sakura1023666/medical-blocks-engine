@@ -7,7 +7,7 @@ source(file.path(root, "R/logistic_gate.R"), local = FALSE)
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-source(file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
+source(file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R"), local = FALSE)
 
 # ── Table 1: 0/1/2/3 暴露转成分类，Age 保持连续 ─────────────────────────────
 df <- data.frame(

@@ -19,7 +19,7 @@ suppressPackageStartupMessages({
 setwd(.engine)
 source(file.path(.engine, "R/utils.R"), local = FALSE)
 source(file.path(.engine, "R/pub_figure_export.R"), local = FALSE)
-source(file.path(.engine, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(.engine, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 
 .out <- {
   cands <- c(

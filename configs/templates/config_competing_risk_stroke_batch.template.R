@@ -21,7 +21,7 @@
   if (nzchar(env) && dir.exists(env)) env else "/mnt/e/01block/01Block-new-Final"
 }
 source(file.path(.block_repo_root, "configs/indices/composite_index_vars.R"))
-source(file.path(.block_repo_root, "Blocks/00_index/01block_index.R"))
+source(file.path(.block_repo_root, "Blocks/03_index/01block_index.R"))
 
 .block_result_root <- {
   env <- Sys.getenv("BLOCK_RESULT_ROOT", "")

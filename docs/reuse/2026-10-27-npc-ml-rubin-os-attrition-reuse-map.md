@@ -6,10 +6,10 @@
 
 | 能力 | 入口 | 说明 |
 |------|------|------|
-| 单因素 Cox → Rubin | `Blocks/06_univariate/01block_univariate_prognosis.R` | `mi_coxph`；Rubin 时**保留** `id_column` 供对齐；脚注 `mi_append_table_footnotes` |
-| ML 连续特征 Cox 表 → Rubin | `Blocks/10_cox/08block_cox_ml_continuous_batch.R` | 同上；分位切点锁操作层模板；`dt` 须带 ID |
-| 多因素 Cox → Rubin | `Blocks/07_multivariate/01block_multivariate_prognosis.R` | `mi_coxph` + 兼容 `mi_pooled` conf.int 列名 |
-| 分位 Cox（主文）→ Rubin | `Blocks/10_cox/03block_cox_quartile.R` | 早已挂 `mi_coxph` |
+| 单因素 Cox → Rubin | `Blocks/09_univariate/01block_univariate_prognosis.R` | `mi_coxph`；Rubin 时**保留** `id_column` 供对齐；脚注 `mi_append_table_footnotes` |
+| ML 连续特征 Cox 表 → Rubin | `Blocks/13_cox/08block_cox_ml_continuous_batch.R` | 同上；分位切点锁操作层模板；`dt` 须带 ID |
+| 多因素 Cox → Rubin | `Blocks/10_multivariate/01block_multivariate_prognosis.R` | `mi_coxph` + 兼容 `mi_pooled` conf.int 列名 |
+| 分位 Cox（主文）→ Rubin | `Blocks/13_cox/03block_cox_quartile.R` | 早已挂 `mi_coxph` |
 | Rubin API | `R/mi_rubin_pool.R` | `mi_coxph` / `mi_complete_aligned` / `mi_append_table_footnotes` |
 | 插补铁律 | `.cursor/rules/mi_m5_rubin_pool.mdc` | m=5 + `rubin_pool=TRUE`；complete#1 仅操作层 |
 | Fig1 无 Exclude 时主列居中 | `R/attrition_log.R` → `attrition_draw_pdf` | 相邻步 n 不降且无权重步 → `cx=0.50` |

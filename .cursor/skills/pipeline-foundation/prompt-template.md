@@ -99,7 +99,7 @@ PDF 切块 → 对抗阅读（本题：完整 Q1–Q8）→ 地基判定 → 门
 - 数据：\\192.168.68.133\02block_result\11_ischemic stroke\Medication_regimen_model_42118193\data
 - 研究问题：糖尿病与重症缺血性脑卒中患者 28 天全因死亡（MIMIC，IPW；HbA1c≥6.5% 定义糖尿病）
 - 映射：原文放疗 → Diabetes_HbA1c；原文 OS → 28 天全因死亡
-- 地基预期：预后 + IPW 后缀；优先复用 Blocks/69_ipw_diabetes_stroke_full/（缺图缺表再补，不改旧成功目录行为）
+- 地基预期：预后 + IPW 后缀；优先复用 Blocks/62_ipw_diabetes_stroke/（缺图缺表再补，不改旧成功目录行为）
 - 飞书：https://lcn1in9jd6ie.feishu.cn/base/RBjfb2iwmamW14s4WhKcS7kwnie
 
 【对抗阅读】

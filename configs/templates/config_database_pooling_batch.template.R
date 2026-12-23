@@ -43,7 +43,7 @@ config <- list(
     ),
     python_bin = file.path(.root, ".venv_dbpool", "bin", "python"),
     # 公开代码 canonical 路径（默认同 Blocks/78/.../upstream/BlendedLoS）
-    upstream_dir = file.path(.root, "Blocks/78_database_pooling_full/upstream/BlendedLoS"),
+    upstream_dir = file.path(.root, "Blocks/72_database_pooling/upstream/BlendedLoS"),
     split_seed = 974L,
     run_upstream_split = TRUE,
     run_generate_tables = TRUE,

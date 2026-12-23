@@ -6,7 +6,7 @@
 > 对抗阅读：`adversarial_lit_reading` paper_40295871（Q1/Q4 PASS；其余续跑）  
 > 门控：`.../multi-algorithm fusion_40295871/reports/foundation_gate_2026-10-27.md`  
 > 入口：`run/ml_tcf_sepsis_aki/run_ml_tcf_sa_aki_batch.R`  
-> 公开代码进库：`Blocks/22_ml_models/_extract_npj_tcf/` + `python/ml_tcf/`
+> 公开代码进库：`Blocks/25_ml_models/_extract_npj_tcf/` + `python/ml_tcf/`
 
 ---
 
@@ -43,13 +43,13 @@ flowchart TD
 | 能力 | 位置 | 状态 |
 |---|---|---|
 | 清洗/插补/Table1/UV/VIF | `02–08` + dual harmonize | 复用 |
-| DT/RF/XGB/LGBM/SVM | `22_ml_models/01–09` | 复用 |
-| **Naive Bayes** | `22_ml_models/22block_ml_naive_bayes.R` | **新建** |
-| **GBDT** | `22_ml_models/23block_ml_gbdt.R` | **新建** |
-| **TOPSIS 融合** | `22_ml_models/24block_ml_topsis_fusion.R` + `python/ml_tcf/` | **新建** |
-| **熵逐步特征** | `19_feature_selection/11block_feature_selection_entropy_stepwise.R` | **新建** |
-| 双库 batch / 外验 | `24_ml_dual` + `dev_internal_ext` | 复用 |
-| SHAP / 校准 / DCA | `17_shap` + `23_ml_performance` | 复用 |
+| DT/RF/XGB/LGBM/SVM | `25_ml_models/01–09` | 复用 |
+| **Naive Bayes** | `25_ml_models/22block_ml_naive_bayes.R` | **新建** |
+| **GBDT** | `25_ml_models/23block_ml_gbdt.R` | **新建** |
+| **TOPSIS 融合** | `25_ml_models/24block_ml_topsis_fusion.R` + `python/ml_tcf/` | **新建** |
+| **熵逐步特征** | `22_feature_selection/11block_feature_selection_entropy_stepwise.R` | **新建** |
+| 双库 batch / 外验 | `27_ml_dual` + `dev_internal_ext` | 复用 |
+| SHAP / 校准 / DCA | `20_shap` + `26_ml_performance` | 复用 |
 | 公开 notebook | `_extract_npj_tcf/` | 已入库 |
 
 ---

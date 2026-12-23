@@ -1,5 +1,5 @@
 # Review package Task 6
-453 Blocks/75_osteo_dxa_qct/03block_modality_discordance_profile.R
+453 Blocks/75_dxa_qct/03block_modality_discordance_profile.R
 2:#  modality_discordance_profile — DXA/QCT 不一致四组基线表（Table S5）
 4:#  register_block: "modality_discordance_profile"
 8:#  # ── 配置 config$modality_discordance_profile ───────────────────────────────
@@ -35,7 +35,7 @@
 #
 #  register_block: "modality_discordance_profile"
 #  典型流水线: diagnostic_vs_fracture 之后
-#  公共 helper: Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R
+#  公共 helper: Blocks/75_dxa_qct/00osteo_dxa_qct_common.R
 #
 #  # ── 配置 config$modality_discordance_profile ───────────────────────────────
 #  enable       = TRUE
@@ -65,7 +65,7 @@
   roots <- c(roots, getwd())
   roots <- unique(roots[nzchar(roots)])
   for (r in roots) {
-    p <- file.path(r, "Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R")
+    p <- file.path(r, "Blocks/75_dxa_qct/00osteo_dxa_qct_common.R")
     if (file.exists(p)) {
       source(p, local = FALSE)
       return(invisible(TRUE))

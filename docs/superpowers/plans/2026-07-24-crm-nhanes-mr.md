@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build an NHANES-only CRM × two-sample MR literature-depth pipeline (Han 2025 JAHA), with task-parallel batch, Feishu sync on base `RBjfb...`, reusing `Blocks/57_*` read-only and adding `Blocks/70_crm_nhanes_pub` for publication-quality gaps.
+**Goal:** Build an NHANES-only CRM × two-sample MR literature-depth pipeline (Han 2025 JAHA), with task-parallel batch, Feishu sync on base `RBjfb...`, reusing `Blocks/57_*` read-only and adding `Blocks/64_crm_nhanes_pub` for publication-quality gaps.
 
 **Architecture:** Shared layer merges NHANES + mortality and derives CRM/exposure/weights; workers run via `study_batch` `unit_mode="branch"` (`obs_main`, `obs_strata`, `mr_cvd`, `mr_ckd`, `mr_diabetes`). Thin 57 blocks stay untouched; 70 wrappers/pub blocks produce Table2/4/S4, Fig1/3/S2 and deepen MR figures using `E:/孟德尔`.
 
@@ -16,8 +16,8 @@
   `G:/02block_result/14_CRM/comorbid_Mendelia_randomization_40145269/data/nhanes/NHANES_文献_0722.RData` (obj `df`)  
   `G:/02block_result/14_CRM/comorbid_Mendelia_randomization_40145269/data/nhanes/nhanes-死亡.Rdata` (obj `combined_data`)
 - Output root: `G:/02block_result/14_CRM/comorbid_Mendelia_randomization_40145269/` (or `Output/CRM_NHANES_MR` under project if live config prefers; template must set one absolute root)
-- Do **not** modify `Blocks/01–69` (including `57_dual_incidence_mr_full`), existing `run/dual_incidence_mr/*`, or other finished projects
-- New module: `Blocks/70_crm_nhanes_pub/` only (open `71+` only if a gap is proven)
+- Do **not** modify `Blocks/01–69` (including `49_crm`), existing `run/dual_incidence_mr/*`, or other finished projects
+- New module: `Blocks/64_crm_nhanes_pub/` only (open `71+` only if a gap is proven)
 - Feishu: app_token `RBjfb2iwmamW14s4WhKcS7kwnie` via process-local `Sys.setenv`; never rewrite `.env.feishu` BITABLE token
 - `mirror_pub_outputs_to_root = TRUE`
 - CHARLS tables/figures: skip and document; never fake with NHANES
@@ -29,15 +29,15 @@
 | Path | Role |
 |------|------|
 | `Decisiontree/decision_tree_crm_nhanes_mr.md` | Decision tree + CHARLS skip list |
-| `Blocks/70_crm_nhanes_pub/01block_crm_nhanes_derive.R` | Merge death + derive CRM/SUA/weights/follow-up |
-| `Blocks/70_crm_nhanes_pub/02block_crm_nhanes_flowchart.R` | Figure S2 |
-| `Blocks/70_crm_nhanes_pub/03block_crm_nhanes_baseline_weighted.R` | Table S4 |
-| `Blocks/70_crm_nhanes_pub/04block_crm_nhanes_km_pub.R` | Figure 1 NHANES KM |
-| `Blocks/70_crm_nhanes_pub/05block_crm_nhanes_ordinal_pub.R` | Table 2 pub (wrap/replace thin 57 weighted) |
-| `Blocks/70_crm_nhanes_pub/06block_crm_nhanes_cox_pub.R` | Table 4 pub |
-| `Blocks/70_crm_nhanes_pub/07block_crm_nhanes_rcs_pub.R` | Figure 3 pub |
-| `Blocks/70_crm_nhanes_pub/08block_crm_nhanes_pub_align.R` | Mirror/check required outputs |
-| `Blocks/70_crm_nhanes_pub/09block_crm_mr_figures.R` | MR Figs S3–S15 panels from IV results |
+| `Blocks/64_crm_nhanes_pub/01block_crm_nhanes_derive.R` | Merge death + derive CRM/SUA/weights/follow-up |
+| `Blocks/64_crm_nhanes_pub/02block_crm_nhanes_flowchart.R` | Figure S2 |
+| `Blocks/64_crm_nhanes_pub/03block_crm_nhanes_baseline_weighted.R` | Table S4 |
+| `Blocks/64_crm_nhanes_pub/04block_crm_nhanes_km_pub.R` | Figure 1 NHANES KM |
+| `Blocks/64_crm_nhanes_pub/05block_crm_nhanes_ordinal_pub.R` | Table 2 pub (wrap/replace thin 57 weighted) |
+| `Blocks/64_crm_nhanes_pub/06block_crm_nhanes_cox_pub.R` | Table 4 pub |
+| `Blocks/64_crm_nhanes_pub/07block_crm_nhanes_rcs_pub.R` | Figure 3 pub |
+| `Blocks/64_crm_nhanes_pub/08block_crm_nhanes_pub_align.R` | Mirror/check required outputs |
+| `Blocks/64_crm_nhanes_pub/09block_crm_mr_figures.R` | MR Figs S3–S15 panels from IV results |
 | `R/pipeline_runner.R` | Append 70 register paths only |
 | `configs/templates/config_crm_nhanes_mr.template.R` | Single-run template |
 | `configs/templates/config_crm_nhanes_mr_batch.template.R` | Batch template (`study_batch` + `branch_map`) |
@@ -47,7 +47,7 @@
 | `run/feishu/run_feishu_setup_crm_nhanes_mr_tables.R` | Idempotent Feishu tables on `RBjfb...` |
 | `scripts/smoke_crm_nhanes_derive.R` | Derive/merge smoke |
 
-**Reuse (source only):** all `Blocks/57_dual_incidence_mr_full/*.R` already registered in `pipeline_runner.R` (`crm_*`, `mr_*`).
+**Reuse (source only):** all `Blocks/49_crm/*.R` already registered in `pipeline_runner.R` (`crm_*`, `mr_*`).
 
 ---
 
@@ -125,7 +125,7 @@ If overlap is 0, fix SEQN/seqn type coercion in notes for Task 2 (`as.numeric`) 
 ### Task 2: `crm_nhanes_derive` block
 
 **Files:**
-- Create: `Blocks/70_crm_nhanes_pub/01block_crm_nhanes_derive.R`
+- Create: `Blocks/64_crm_nhanes_pub/01block_crm_nhanes_derive.R`
 
 **Interfaces:**
 - Consumes: `ctx$data$cleaned %||% ctx$data$raw` after `data_clean`; config `$crm_nhanes_pub` + `$nhanes` + `$dual_incidence_mr`
@@ -133,7 +133,7 @@ If overlap is 0, fix SEQN/seqn type coercion in notes for Task 2 (`as.numeric`) 
 
 - [ ] **Step 1: Implement derive block**
 
-Create `Blocks/70_crm_nhanes_pub/01block_crm_nhanes_derive.R` with file-header contract and:
+Create `Blocks/64_crm_nhanes_pub/01block_crm_nhanes_derive.R` with file-header contract and:
 
 ```r
 block_crm_nhanes_derive <- function(ctx, ...) {
@@ -217,7 +217,7 @@ Fill CKD-EPI fully in the file (no “simplified later”). Keep helper prefix `
 Run:
 
 ```bash
-"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e "parse('Blocks/70_crm_nhanes_pub/01block_crm_nhanes_derive.R')"
+"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e "parse('Blocks/64_crm_nhanes_pub/01block_crm_nhanes_derive.R')"
 ```
 
 Expected: no error.
@@ -227,9 +227,9 @@ Expected: no error.
 ### Task 3: Flowchart + baseline + KM pub blocks
 
 **Files:**
-- Create: `Blocks/70_crm_nhanes_pub/02block_crm_nhanes_flowchart.R`
-- Create: `Blocks/70_crm_nhanes_pub/03block_crm_nhanes_baseline_weighted.R`
-- Create: `Blocks/70_crm_nhanes_pub/04block_crm_nhanes_km_pub.R`
+- Create: `Blocks/64_crm_nhanes_pub/02block_crm_nhanes_flowchart.R`
+- Create: `Blocks/64_crm_nhanes_pub/03block_crm_nhanes_baseline_weighted.R`
+- Create: `Blocks/64_crm_nhanes_pub/04block_crm_nhanes_km_pub.R`
 
 **Interfaces:**
 - Consumes: `ctx$data$cleaned` with derive columns
@@ -237,7 +237,7 @@ Expected: no error.
 
 - [ ] **Step 1: Flowchart block**
 
-Mirror structure of `Blocks/69_ipw_diabetes_stroke_full/02block_ipw_flowchart.R` but counts for NHANES: raw n → age filter → SUA non-missing → mortality eligible → analytic n. Export PNG/PDF + counts CSV. `register_block("crm_nhanes_flowchart", ...)`.
+Mirror structure of `Blocks/62_ipw_diabetes_stroke/02block_ipw_flowchart.R` but counts for NHANES: raw n → age filter → SUA non-missing → mortality eligible → analytic n. Export PNG/PDF + counts CSV. `register_block("crm_nhanes_flowchart", ...)`.
 
 - [ ] **Step 2: Weighted baseline Table S4**
 
@@ -245,12 +245,12 @@ Use `survey::svydesign` + `svymean`/`svytable` stratified by `CRM_count` or expo
 
 - [ ] **Step 3: KM Figure 1 NHANES**
 
-`survfit(Surv(futime, fustatus) ~ CRM_count)` (and/or gout strata if present). Save publication PNG. Pattern reference: `69_ipw_diabetes_stroke_full/03block_ipw_weighted_km_pub.R` (unweighted OK for KM display if paper shows unweighted KM; if paper KM is unweighted, do not force survey KM). `register_block("crm_nhanes_km_pub", ...)`.
+`survfit(Surv(futime, fustatus) ~ CRM_count)` (and/or gout strata if present). Save publication PNG. Pattern reference: `62_ipw_diabetes_stroke/03block_ipw_weighted_km_pub.R` (unweighted OK for KM display if paper shows unweighted KM; if paper KM is unweighted, do not force survey KM). `register_block("crm_nhanes_km_pub", ...)`.
 
 - [ ] **Step 4: Parse all three**
 
 ```bash
-"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e "for (f in dir('Blocks/70_crm_nhanes_pub', full.names=TRUE)) parse(f)"
+"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e "for (f in dir('Blocks/64_crm_nhanes_pub', full.names=TRUE)) parse(f)"
 ```
 
 Expected: silent success.
@@ -260,10 +260,10 @@ Expected: silent success.
 ### Task 4: Ordinal / Cox / RCS publication wrappers (70)
 
 **Files:**
-- Create: `Blocks/70_crm_nhanes_pub/05block_crm_nhanes_ordinal_pub.R`
-- Create: `Blocks/70_crm_nhanes_pub/06block_crm_nhanes_cox_pub.R`
-- Create: `Blocks/70_crm_nhanes_pub/07block_crm_nhanes_rcs_pub.R`
-- Create: `Blocks/70_crm_nhanes_pub/08block_crm_nhanes_pub_align.R`
+- Create: `Blocks/64_crm_nhanes_pub/05block_crm_nhanes_ordinal_pub.R`
+- Create: `Blocks/64_crm_nhanes_pub/06block_crm_nhanes_cox_pub.R`
+- Create: `Blocks/64_crm_nhanes_pub/07block_crm_nhanes_rcs_pub.R`
+- Create: `Blocks/64_crm_nhanes_pub/08block_crm_nhanes_pub_align.R`
 
 **Interfaces:**
 - Do **not** edit 57 files. These blocks implement literature-depth Table 2 / Table 4 / Figure 3.
@@ -294,7 +294,7 @@ Same parse loop as Task 3.
 ### Task 5: MR figures block + Mendelian path wiring
 
 **Files:**
-- Create: `Blocks/70_crm_nhanes_pub/09block_crm_mr_figures.R`
+- Create: `Blocks/64_crm_nhanes_pub/09block_crm_mr_figures.R`
 
 **Interfaces:**
 - Consumes: `ctx$results$mr_twosample` / MR CSV under `Tables/MR/` from 57 chain; GWAS paths from `config$dual_incidence_mr`
@@ -324,7 +324,7 @@ Table_5_MR_Estimates.csv  # copy/enrich from IVW+Egger+PRESSO
 - [ ] **Step 3: Parse-check**
 
 ```bash
-"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e "parse('Blocks/70_crm_nhanes_pub/09block_crm_mr_figures.R')"
+"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe" -e "parse('Blocks/64_crm_nhanes_pub/09block_crm_mr_figures.R')"
 ```
 
 ---
@@ -348,15 +348,15 @@ Table_5_MR_Estimates.csv  # copy/enrich from IVW+Egger+PRESSO
 In `pipeline_block_sources()`, append:
 
 ```r
-    crm_nhanes_derive             = b("70_crm_nhanes_pub/01block_crm_nhanes_derive.R"),
-    crm_nhanes_flowchart          = b("70_crm_nhanes_pub/02block_crm_nhanes_flowchart.R"),
-    crm_nhanes_baseline_weighted  = b("70_crm_nhanes_pub/03block_crm_nhanes_baseline_weighted.R"),
-    crm_nhanes_km_pub             = b("70_crm_nhanes_pub/04block_crm_nhanes_km_pub.R"),
-    crm_nhanes_ordinal_pub        = b("70_crm_nhanes_pub/05block_crm_nhanes_ordinal_pub.R"),
-    crm_nhanes_cox_pub            = b("70_crm_nhanes_pub/06block_crm_nhanes_cox_pub.R"),
-    crm_nhanes_rcs_pub            = b("70_crm_nhanes_pub/07block_crm_nhanes_rcs_pub.R"),
-    crm_nhanes_pub_align          = b("70_crm_nhanes_pub/08block_crm_nhanes_pub_align.R"),
-    crm_mr_figures                = b("70_crm_nhanes_pub/09block_crm_mr_figures.R"),
+    crm_nhanes_derive             = b("64_crm_nhanes_pub/01block_crm_nhanes_derive.R"),
+    crm_nhanes_flowchart          = b("64_crm_nhanes_pub/02block_crm_nhanes_flowchart.R"),
+    crm_nhanes_baseline_weighted  = b("64_crm_nhanes_pub/03block_crm_nhanes_baseline_weighted.R"),
+    crm_nhanes_km_pub             = b("64_crm_nhanes_pub/04block_crm_nhanes_km_pub.R"),
+    crm_nhanes_ordinal_pub        = b("64_crm_nhanes_pub/05block_crm_nhanes_ordinal_pub.R"),
+    crm_nhanes_cox_pub            = b("64_crm_nhanes_pub/06block_crm_nhanes_cox_pub.R"),
+    crm_nhanes_rcs_pub            = b("64_crm_nhanes_pub/07block_crm_nhanes_rcs_pub.R"),
+    crm_nhanes_pub_align          = b("64_crm_nhanes_pub/08block_crm_nhanes_pub_align.R"),
+    crm_mr_figures                = b("64_crm_nhanes_pub/09block_crm_mr_figures.R"),
 ```
 
 - [ ] **Step 2: Write batch template skeleton**
@@ -510,7 +510,7 @@ Re-run without `SMOKE_NO_FEISHU` for one unit; expect Sheet2 upsert log line.
 - [ ] **Step 5: Regression check**
 
 ```bash
-git status --short Blocks/57_dual_incidence_mr_full run/dual_incidence_mr
+git status --short Blocks/49_crm run/dual_incidence_mr
 ```
 
 Expected: clean (no modifications to those paths).

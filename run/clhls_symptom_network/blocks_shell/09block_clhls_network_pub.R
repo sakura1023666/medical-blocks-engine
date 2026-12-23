@@ -13,7 +13,7 @@ if (!exists("%||%", mode = "function")) {
 
 block_clhls_network_pub <- function(ctx, ...) {
   root <- ctx$config$project$root %||% getwd()
-  source(file.path(root, "Blocks/50_complex_network/00clhls_net_common.R"), local = FALSE)
+  source(file.path(root, "Blocks/44_complex_network/00clhls_net_common.R"), local = FALSE)
   cfg <- clhls_net_cfg(ctx)
   dirs <- clhls_net_out_dirs(ctx)
   df <- ctx$data$imputed %||% ctx$data$cleaned

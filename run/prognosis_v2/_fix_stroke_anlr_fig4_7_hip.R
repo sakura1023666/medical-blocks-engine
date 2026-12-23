@@ -20,7 +20,7 @@ source(file.path(.engine, "R/utils.R"), local = FALSE)
 source(file.path(.engine, "R/pub_figure_export.R"), local = FALSE)
 source(file.path(.engine, "R/subgroup_forest_plot.R"), local = FALSE)
 source(file.path(.engine, "R/pv2_index_roc.R"), local = FALSE)
-source(file.path(.engine, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(.engine, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 
 .proj <- stroke_anlr_proj()
 .out <- stroke_anlr_out(.proj)

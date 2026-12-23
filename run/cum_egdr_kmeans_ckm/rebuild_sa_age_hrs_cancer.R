@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # -----------------------------------------------------------------------------
 # HRS cancer：Age 校正敏感性 CLI（薄封装）
-# 方法本体：Blocks/76/10block_ckm_age_adjustment_sensitivity.R
+# 方法本体：Blocks/40_sensitivity/08block_ckm_age_adjustment_sensitivity.R
 # 引擎导出：R/cum_egdr_kmeans_pub.R → ckm_stroke_export_age_adjustment_sensitivity
 #
 # 用法：
@@ -41,7 +41,7 @@ source(file.path(.repo, "R/utils.R"), local = FALSE)
 source(file.path(.repo, "R/literature_ckm_cum_egdr.R"), local = FALSE)
 source(file.path(.repo, "R/cum_egdr_kmeans_pub.R"), local = FALSE)
 source(
-  file.path(.repo, "Blocks/76_cum_egdr_kmeans_ckm_full/10block_ckm_age_adjustment_sensitivity.R"),
+  file.path(.repo, "Blocks/40_sensitivity/08block_ckm_age_adjustment_sensitivity.R"),
   local = FALSE
 )
 
@@ -96,7 +96,7 @@ ctx <- list(
   results = list()
 )
 
-message("========== age_adjustment_sensitivity via Blocks/76/10 ==========")
+message("========== age_adjustment_sensitivity via Blocks/40_sensitivity/08 ==========")
 ctx2 <- block_age_adjustment_sensitivity(ctx)
 message("Done. See summary_results/Tables Table S5/S6.")
 invisible(ctx2)

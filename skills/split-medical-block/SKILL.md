@@ -12,7 +12,7 @@ description: >-
 
 将 `Blocks/block_<parent>.R` 拆成多个可独立 `run_block()` 的子块，便于按场景灵活编排。拆分前阅读 `BLOCKS_USAGE_GUIDE.md` 与现有父块实现。
 
-**参考实现**：`Blocks/04_baseline/`（由 `block_baseline.R` 拆出，父块可保留不删）
+**参考实现**：`Blocks/07_baseline/`（由 `block_baseline.R` 拆出，父块可保留不删）
 
 | 子块文件 | `register_block` 名 | `config` 键 |
 |----------|---------------------|-------------|
@@ -86,7 +86,7 @@ if (is.null(data) || !is.data.frame(data)) {
 **禁止自行猜测序号。** 动手建目录或 `mv` 之前，必须先向用户确认：
 
 > 请指定本模块的**两位目录前缀**（`NN`）：它在你的 `run_*.R` 流水线里，排在哪些步骤之后、哪些步骤之前？  
-> 例如本项目已有：`04_baseline`、`06_univariate`、`10_logistic`。你前面已占用的最大序号是多少？本模块拟用 `NN` = ？
+> 例如本项目已有：`07_baseline`、`09_univariate`、`10_logistic`。你前面已占用的最大序号是多少？本模块拟用 `NN` = ？
 
 执行拆分任务的 Agent 应：
 
@@ -115,16 +115,16 @@ mv <module> NN_<module>
 
 | 目录 | 模块 | 说明 |
 |------|------|------|
-| `04_baseline` | baseline | Table 1 子块 |
-| `06_univariate` | univariate | 单因素/多因素子块 |
+| `07_baseline` | baseline | Table 1 子块 |
+| `09_univariate` | univariate | 单因素/多因素子块 |
 | `10_logistic` | logistic | 分位数 Logistic / clogit 子块 |
-| `19_feature_selection` | feature_selection | LASSO/Boruta/RFE/LVQ + consensus + venn（6+1+1） |
-| `22_ml_models` | ml_models | 16 算法子块 + ml_aggregate（由 `block_ml_models.R` 包装器兼容调度） |
-| `23_ml_performance` | performance_ml | 单块 `01block_performance_ml.R`（ML 综合表现图/表，未再拆子路径） |
+| `22_feature_selection` | feature_selection | LASSO/Boruta/RFE/LVQ + consensus + venn（6+1+1） |
+| `25_ml_models` | ml_models | 16 算法子块 + ml_aggregate（由 `block_ml_models.R` 包装器兼容调度） |
+| `26_ml_performance` | performance_ml | 单块 `01block_performance_ml.R`（ML 综合表现图/表，未再拆子路径） |
 
 新增模块（如 `subgroup`、`cox`）由用户指定新 `NN`，避免与上表冲突。
 
-**feature_selection 拆分**（`Blocks/19_feature_selection/`）：
+**feature_selection 拆分**（`Blocks/22_feature_selection/`）：
 
 | 子块 | `register_block` |
 |------|------------------|
@@ -156,7 +156,7 @@ mv <module> NN_<module>
 
 ```
 Blocks/
-  NN_<module>/                # NN 由用户指定（§0）；如 04_baseline、06_univariate、10_logistic
+  NN_<module>/                # NN 由用户指定（§0）；如 07_baseline、09_univariate、10_logistic
     01block_<module>_<variant>.R
     02block_<module>_<variant>.R
   block_<parent>.R             # 可选保留，不强制删除
@@ -275,11 +275,11 @@ baseline_nhanes = list(...),
 - 示例：
 
 ```r
-source("Blocks/04_baseline/01block_baseline_binary.R")
+source("Blocks/07_baseline/01block_baseline_binary.R")
 ctx <- run_block(ctx, "baseline_binary")
 
 # NHANES 仅加权路径
-source("Blocks/04_baseline/03block_baseline_nhanes.R")
+source("Blocks/07_baseline/03block_baseline_nhanes.R")
 ctx <- run_block(ctx, "obj")
 ctx <- run_block(ctx, "baseline_nhanes")
 ```
@@ -343,7 +343,7 @@ Config
 | `data_source = "psm"` / `"imputed"` 在块内切换 | pipeline 顺序 + `ctx$data$imputed %||% cleaned` |
 | 块内 `if (use_psm) data <- ctx$data$psm_matched` | 上游写入约定槽位，本块只读该槽位 |
 | 未问用户就建 `Blocks/baseline/` | 先问 `NN`，再建 `Blocks/NN_baseline/` |
-| 目录前缀与子块文件 `01block_` 混为一谈 | 目录 `04_baseline`；文件 `01block_baseline_binary.R` |
+| 目录前缀与子块文件 `01block_` 混为一谈 | 目录 `07_baseline`；文件 `01block_baseline_binary.R` |
 | `candidate_source = "intersect"` 等在块内切换 | pipeline 顺序 + 固定读约定 `ctx$results$*` 键 |
 
 ---
@@ -352,4 +352,4 @@ Config
 
 - 项目规范：`BLOCKS_USAGE_GUIDE.md`
 - 父块参考：`Blocks/block_baseline.R`
-- 拆分结果：`Blocks/04_baseline/01block_*.R` … `03block_*.R`
+- 拆分结果：`Blocks/07_baseline/01block_*.R` … `03block_*.R`

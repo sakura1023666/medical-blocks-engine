@@ -12,7 +12,7 @@
 |---|---|
 | 研究问题 | ICU **预后预测**（院内 ICU 死亡 + 剩余住院日 RLoS） |
 | 地基 | **预后 `survival`** |
-| 方法后缀 | 多源池化 / 迁移 / TPC（`78_database_pooling_full`） |
+| 方法后缀 | 多源池化 / 迁移 / TPC（`72_database_pooling`） |
 | 路径 | **3A** 复制肝硬化/ACG 课题实例 |
 
 ## 四库角色
@@ -56,8 +56,8 @@ Fig.1 Study pipeline · Fig.2 Training size · Table 1–4 · Table S1–S2 · M
 
 ```bash
 # 29：建 SICdb/INSPIRE 小时层 + 组装树
-python Blocks/78_database_pooling_full/scripts/build_csaaki_sicdb_inspire_hourly.py
-python Blocks/78_database_pooling_full/scripts/prepare_csaaki_blendedlos.py
+python Blocks/72_database_pooling/scripts/build_csaaki_sicdb_inspire_hourly.py
+python Blocks/72_database_pooling/scripts/prepare_csaaki_blendedlos.py
 
 # 34：训练
 Rscript run/database_pooling/run_database_pooling_batch.R \

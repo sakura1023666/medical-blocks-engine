@@ -1310,11 +1310,11 @@ dual_db_make_bmi_group <- function(bmi, levels = c("< 25", "25-30", "\u2265 30")
 }
 
 dual_db_load_mapped_frame <- function(root, db_cfg, cfg) {
-  map_src <- file.path(root, "Blocks/01_column_mappings/01block_column_mapping.R")
+  map_src <- file.path(root, "Blocks/04_column_mappings/01block_column_mapping.R")
   if (!file.exists(map_src)) {
     eng <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
     if (nzchar(eng)) {
-      map_src <- file.path(eng, "Blocks/01_column_mappings/01block_column_mapping.R")
+      map_src <- file.path(eng, "Blocks/04_column_mappings/01block_column_mapping.R")
     }
   }
   if (file.exists(map_src)) source(map_src, local = FALSE)
@@ -2524,7 +2524,7 @@ dual_db_ensure_logistic_table2_helpers <- function(cfg, db_name, scheme) {
   eng <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
   if (!nzchar(eng)) eng <- normalizePath(getwd(), winslash = "/", mustWork = FALSE)
   scheme <- as.character(scheme)[1L]
-  common <- file.path(eng, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R")
+  common <- file.path(eng, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R")
   if (file.exists(common)) suppressWarnings(source(common, local = FALSE))
   if (dual_db_is_weighted(cfg, db_name)) {
     nhanes_blk <- switch(scheme,
@@ -2534,7 +2534,7 @@ dual_db_ensure_logistic_table2_helpers <- function(cfg, db_name, scheme) {
       NULL
     )
     if (!is.null(nhanes_blk)) {
-      p <- file.path(eng, "Blocks/11_logistic", nhanes_blk)
+      p <- file.path(eng, "Blocks/14_logistic", nhanes_blk)
       if (file.exists(p)) suppressWarnings(source(p, local = FALSE))
     }
     return(invisible(TRUE))
@@ -2546,13 +2546,13 @@ dual_db_ensure_logistic_table2_helpers <- function(cfg, db_name, scheme) {
     NULL
   )
   if (!is.null(glm_blk)) {
-    p <- file.path(eng, "Blocks/11_logistic", glm_blk)
+    p <- file.path(eng, "Blocks/14_logistic", glm_blk)
     if (file.exists(p)) suppressWarnings(source(p, local = FALSE))
   }
   # tertile block 用 .lqg05_*；rebuild 统一走 .lqg01_* 接口 → 补别名
   # 同时 source 四分位块以复用 .lqg01_Tb_ModelGroup3_OR（若尚未加载）
   if (identical(scheme, "tertile")) {
-    q_p <- file.path(eng, "Blocks/11_logistic/01block_logistic_quartile_glm.R")
+    q_p <- file.path(eng, "Blocks/14_logistic/01block_logistic_quartile_glm.R")
     if (file.exists(q_p) && !exists(".lqg01_Tb_ModelGroup3_OR", mode = "function")) {
       suppressWarnings(source(q_p, local = FALSE))
     }

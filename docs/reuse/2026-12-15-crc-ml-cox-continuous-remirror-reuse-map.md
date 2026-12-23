@@ -8,7 +8,7 @@
 
 | 能力 | 入口 |
 |---|---|
-| 导出后权威路径戳 + meta.rds + 分位块断言 | `Blocks/10_cox/08block_cox_ml_continuous_batch.R` |
+| 导出后权威路径戳 + meta.rds + 分位块断言 | `Blocks/13_cox/08block_cox_ml_continuous_batch.R` |
 | 多候选按终选特征选型（禁裸 mtime） | `R/ml_cox_continuous_pub.R` → `ml_find_cox_continuous_table` / `ml_remirror_cox_continuous_table` |
 | 脚注安全替换 / 分位块断言 / 脚注-only HTML scrub | `R/pub_xlsx_surgical.R` → `pub_xlsx_replace_footnotes` / `pub_xlsx_assert_cox_quartile_sections` / `pub_xlsx_scrub_footnote_html_entities` |
 | 防再犯规则 | `.cursor/rules/ml_cox_continuous_table_remirror_gate.mdc` |

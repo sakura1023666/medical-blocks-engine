@@ -14,7 +14,7 @@ source(file.path(root_eng, "configs/indices/composite_index_vars.R"))
 source(file.path(root_eng, "R/survival_dual_batch_runner.R"))
 source(file.path(root_eng, "R/incidence_dual_batch_runner.R"))
 source(file.path(root_eng, "R/pub_figure_export.R"))
-.med_common <- file.path(root_eng, "Blocks/20_mediation/00mediation_common.R")
+.med_common <- file.path(root_eng, "Blocks/23_mediation/00mediation_common.R")
 if (file.exists(.med_common)) source(.med_common, local = FALSE)
 
 source(file.path(proj, "config_survival.R"))

@@ -107,7 +107,7 @@ config <- list(
     # 中期封面客户名；分析日期填「无」→ 封面不写日期
     midterm_client = "故墙",
     midterm_no_date = TRUE,
-    # Age 校正敏感性 → Blocks/76/10block（Table S5/S6）；默认关
+    # Age 校正敏感性 → Blocks/40_sensitivity/08block_ckm_age_adjustment_sensitivity.R（Table S5/S6）；默认关
     age_adjustment_sensitivity = list(
       enable = FALSE,
       write_to_summary = TRUE,

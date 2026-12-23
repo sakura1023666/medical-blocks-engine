@@ -15,8 +15,8 @@
 - Python binary: `C:/ProgramData/anaconda3/python.exe` (via `literature_python_bin()`)
 - Data root (Windows in R): `G:/02block_result/11_ischemic stroke/two_stage_transformer_40041421/data`
 - Output: `Output/TwoStage_Transformer_Stroke/` with `mirror_pub_outputs_to_root = FALSE`
-- New module only: `Blocks/71_two_stage_transformer_stroke/`
-- Do **not** modify `Blocks/01–70`, `67_transformer_shortseq_full`, existing `run/transformer_shortseq/*`, or rewrite modes inside `python/block_literature_extensions.py`
+- New module only: `Blocks/65_two_stage_transformer_stroke/`
+- Do **not** modify `Blocks/01–70`, `60_transformer`, existing `run/transformer_shortseq/*`, or rewrite modes inside `python/block_literature_extensions.py`
 - Feishu app_token: `RBjfb2iwmamW14s4WhKcS7kwnie` (process-local `Sys.setenv`; do not rewrite `.env.feishu` token file)
 - Primary outcome: in-hospital death; split 7:2:1; geographic external uses synthetic data by default (`is_synthetic=TRUE`)
 - Do not create a git commit unless the user explicitly requests one
@@ -30,7 +30,7 @@
 | `python/two_stage_transformer/*.py` | Migrated model/data/train/eval/shap/synthetic |
 | `python/block_two_stage_transformer.py` | `--mode` CLI |
 | `python/requirements-two-stage-transformer.txt` | torch/sklearn/shap deps |
-| `Blocks/71_two_stage_transformer_stroke/01–11block_*.R` | Cohort through pub_export |
+| `Blocks/65_two_stage_transformer_stroke/01–11block_*.R` | Cohort through pub_export |
 | `R/pipeline_runner.R` | Append 71 block source mappings only |
 | `R/tst_stroke_task_runner.R` | Shared + task dispatch + summary |
 | `configs/templates/config_two_stage_transformer_stroke.template.R` | Single-run |
@@ -40,7 +40,7 @@
 | `scripts/smoke_tst_stroke_data_audit.R` | Column/outcome audit |
 | `scripts/smoke_tst_stroke_python_synthetic.py` | Synthetic external CLI smoke |
 
-**Reuse (source only):** `Blocks/02_data_clean`, `01_column_mappings`, `03_imputation`, `04_baseline/01block_baseline_binary.R`; call pattern from `67` + `R/python_literature.R`.
+**Reuse (source only):** `Blocks/05_data_clean`, `04_column_mappings`, `06_imputation`, `07_baseline/01block_baseline_binary.R`; call pattern from `67` + `R/python_literature.R`.
 
 ---
 
@@ -229,10 +229,10 @@ c(
 ### Task 4: Shared-layer R blocks 01–04 (`tst_cohort` … `tst_split`)
 
 **Files:**
-- Create: `Blocks/71_two_stage_transformer_stroke/01block_tst_cohort.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/02block_tst_timeseries.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/03block_tst_landmark.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/04block_tst_split.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/01block_tst_cohort.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/02block_tst_timeseries.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/03block_tst_landmark.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/04block_tst_split.R`
 - Modify: `R/pipeline_runner.R` (append `.block_sources` entries for 71 only)
 
 **Interfaces:**
@@ -261,11 +261,11 @@ Expected: checkpoint under `checkpoints/.../_shared` and baseline + cohort artif
 ### Task 5: Train/eval/calibrate/shap/external R blocks 05–09 + Python hooks
 
 **Files:**
-- Create: `Blocks/71_two_stage_transformer_stroke/05block_tst_repo_a1.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/06block_tst_train_eval.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/07block_tst_calibration_dca.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/08block_tst_shap.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/09block_tst_external.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/05block_tst_repo_a1.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/06block_tst_train_eval.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/07block_tst_calibration_dca.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/08block_tst_shap.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/09block_tst_external.R`
 
 **Interfaces:**
 - Each block calls `run_literature_python(root, mode=..., args=c("--out-dir", out, "--data-path", path, ...))` with `literature_python_script(..., name="block_two_stage_transformer.py")` — if helper only hardcodes literature script name, add optional `script=` argument **without breaking** existing callers (default remains `block_literature_extensions.py`).
@@ -290,8 +290,8 @@ Expected: metrics CSV for B at 72h; exit 0 or clear PAUSE reason.
 ### Task 6: Literature validate + pub export (10–11)
 
 **Files:**
-- Create: `Blocks/71_two_stage_transformer_stroke/10block_tst_literature_validate.R`
-- Create: `Blocks/71_two_stage_transformer_stroke/11block_tst_pub_export.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/10block_tst_literature_validate.R`
+- Create: `Blocks/65_two_stage_transformer_stroke/11block_tst_pub_export.R`
 
 **Interfaces:**
 - Writes `Table_Literature_Validation.csv` with rows for原文 Day5 AUC 0.92、外推 AUC 0.73/0.84；columns `target`, `observed`, `status` ∈ {match, migrate, skip, synthetic}

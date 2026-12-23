@@ -414,11 +414,11 @@ DEFAULT_MANUAL = """\
 | 双库发病（NHANES+临床库等） | `configs/templates/config_incidence_dual_batch.template.R` | `incidence` | 共享洗数 → 每库/每指标分析 |
 | 双库预后 / 生存 | `configs/templates/config_survival_dual_batch.template.R` | `prognosis` | Cox / KM / 亚组 |
 | 单库 NHANES 发病 | `configs/templates/config_incidence_nhanes_batch.template.R` | `incidence` + 权重 | survey design |
-| 竞争风险（卒中等） | `configs/templates/config_competing_risk_stroke_batch.template.R` | competing | `55_competing_risk_full` |
+| 竞争风险（卒中等） | `configs/templates/config_competing_risk_stroke_batch.template.R` | competing | `47_competing_risk` |
 | IPW 糖尿病-卒中 | `configs/templates/config_ipw_diabetes_stroke_batch.template.R` | IPW | `69_ipw_*` |
-| CRM NHANES + MR | `configs/templates/config_crm_nhanes_mr_batch.template.R` | NHANES pub | `70_crm_nhanes_pub` |
-| 两阶段 Transformer | `configs/templates/config_two_stage_transformer_stroke.template.R` | TST | `71_two_stage_transformer_stroke` |
-| ML 双库 | `configs/templates/config_ml_dual_batch.template.R` | ml | `22_ml_models` 等 |
+| CRM NHANES + MR | `configs/templates/config_crm_nhanes_mr_batch.template.R` | NHANES pub | `64_crm_nhanes_pub` |
+| 两阶段 Transformer | `configs/templates/config_two_stage_transformer_stroke.template.R` | TST | `65_two_stage_transformer_stroke` |
+| ML 双库 | `configs/templates/config_ml_dual_batch.template.R` | ml | `25_ml_models` 等 |
 | 环境暴露 / VOC | `configs/templates/config_environment_dkd_batch.template.R` | environment | `35–46` + environment full |
 | 轨迹预后 | `configs/templates/config_trajectory_prognosis_batch.template.R` | trajectory | `53_trajectory_*` |
 
@@ -435,11 +435,11 @@ DEFAULT_MANUAL = """\
 | `incidence` | `outcome_var`, `index_var`, `index_*` | 发病 logistic / 单多因素 |
 | `survival` | `time_var`, `event_var`, `index_var` | Cox / KM / 预后亚组 |
 | `nhanes` | `survey_weight`, `survey_cluster`, `survey_strata`, `exclude_cols` | `*_nhanes*` / weighted |
-| `dual_db` | `primary` / `secondary` 路径与映射 | `00_dual_db/*` |
-| `index` | `enable`, `only`, `skip`, `digits` | `00_index` |
-| `column_mapping` | `enable`, `database_type` | `01_column_mappings` |
-| `imputation` | `method`, `m`, thresholds | `03_imputation` |
-| `data_clean` | `missing_threshold`, `drop_columns` | `02_data_clean` |
+| `dual_db` | `primary` / `secondary` 路径与映射 | `02_dual_db/*` |
+| `index` | `enable`, `only`, `skip`, `digits` | `03_index` |
+| `column_mapping` | `enable`, `database_type` | `04_column_mappings` |
+| `imputation` | `method`, `m`, thresholds | `06_imputation` |
+| `data_clean` | `missing_threshold`, `drop_columns` | `05_data_clean` |
 | `plot` | `font_family` | 出图块 |
 
 单块专有键见 §8 卡片的 `config$<block_id>`。

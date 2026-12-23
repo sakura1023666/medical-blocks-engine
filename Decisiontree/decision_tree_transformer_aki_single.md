@@ -47,8 +47,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 / 方法 |
 |------|-------|------|-----------------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后时序表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后分析集 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后时序表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后分析集 |
 | 03 | `trf_data_prep` | `67/01block_trf_data_prep.R` | 患者×小时聚合，保留 `Center` → `_transformer_seq_input.csv` |
 | 04 | `trf_causal_discovery` | `67/09block_trf_causal_discovery.R` | `Table_REACT_Causal_Factors.csv`（6 因子） |
 | 05 | `trf_train_eval` | `67/03block_trf_train_eval.R` | `Table_Transformer_Metrics.csv`、多中心指标 |

@@ -9,7 +9,7 @@
 #  任务并行版本: configs/templates/config_two_stage_transformer_stroke_task_parallel.template.R
 #  入口: run/two_stage_transformer_stroke/run_two_stage_transformer_stroke.R
 #
-#  Blocks 71_two_stage_transformer_stroke/01-12（tst_cohort…tst_summary_results）
+#  Blocks 65_two_stage_transformer_stroke/01-12（tst_cohort…tst_summary_results）
 #  复制到研究产出目录后按【必改】修改；勿改 pipeline_* blocks。
 ###############################################################################
 

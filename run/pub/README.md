@@ -37,6 +37,10 @@ Rscript run/pub/run_pub_qc_after_project.R --project /mnt/g/02block_result/<课�
 Rscript run/pub/run_pubmed_novelty_auto.R --project /mnt/g/02block_result/<课题>
 # 只查不删：加 --search-only；关闭：MEDICAL_BLOCKS_PRUNE_NOVELTY=0
 
+# 出图后 PlotCase 随机样式（同类图换配色；需 PlotCase 监听 127.0.0.1:17890）
+Rscript run/pub/run_plotcase_style_after_figures.R --project /mnt/g/02block_result/<课题>
+# 重抽：加 --force；只锁定不重绘：加 --pick-only；关闭：MEDICAL_BLOCKS_PLOTCASE_STYLE=0
+
 # 四目录 / image_information 补刷
 Rscript run/pub/refresh_image_information.R --dir ".../Figures"
 Rscript run/pub/repair_zero_tiffs.R --dir ".../Figures"
@@ -89,8 +93,8 @@ Rscript run/pub/surgical_xlsx_repair.R --xlsx "..." --set ...
 | xlsx drawing 残片修复 | `R/competing_supp_xlsx.R` → `.competing_xlsx_fix_drawings`（写完自动调；勿 ElementTree 改 sheet） |
 | 图四目录 + **dpi≥600** | `R/pub_figure_export.R` → `export_pub_figures` / `pub_figure_ensure_formats` / `formats_status$bad_dpi` |
 | 预后纳排图版式 + 底账 | `R/attrition_log.R` → `attrition_draw_outcome_figure` / `attrition_write_outcome_ledger` |
-| 多库 Cox RCS 面板 | `Blocks/15_rcs/05block_rcs_cox_models_panel.R` → `rcs_cox_models_panel_fit` / `_plot` |
-| 多库相关 + Cox 中介 | `Blocks/20_mediation/13block_mediation_multi_db_cox.R` → `mediation_multi_db_cox_run` / `_write_xlsx` |
+| 多库 Cox RCS 面板 | `Blocks/18_rcs/05block_rcs_cox_models_panel.R` → `rcs_cox_models_panel_fit` / `_plot` |
+| 多库相关 + Cox 中介 | `Blocks/23_mediation/13block_mediation_multi_db_cox.R` → `mediation_multi_db_cox_run` / `_write_xlsx` |
 | 竞争风险事件过少脚注 | `R/pub_figure_export.R` → `pub_competing_sparse_footnote` |
 | 软件版本 | `R/pub_software_versions.R` → `pub_write_software_versions` / `pub_write_methods_software_section` |
 | TST Methods 防再审 gates | `R/pub_tst_methods.R` + `configs/templates/Methods_tst_reporting_gates.template.md`（Figure vs Table、外验首末数、负 NRI、Software 白名单） |

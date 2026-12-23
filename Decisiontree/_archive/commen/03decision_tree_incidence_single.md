@@ -87,7 +87,7 @@ flowchart TD
 
 1. `logistic_quartile_glm`（标准四分位 + 随机搜索出表）
 2. **跳过** `logistic_tertile_glm`、`logistic_binary_glm` 初筛
-3. `rcs_incidence`（`Blocks/15_rcs/02block_rcs_incidence.R`）
+3. `rcs_incidence`（`Blocks/18_rcs/02block_rcs_incidence.R`）
 4. 用 `ctx$results$rcs_cutoffs_all` 将全部 cutoff 写入暴露分段（`CLR_RCS_Group` 等），更新 `ctx$data$imputed`
 5. `logistic_quartile_glm`（`group_var` = RCS 分组列，`include_continuous_row = FALSE`）— RCS 驱动四分位 Table 2
 6. `subgroup_incidence` → `mediation_incidence`

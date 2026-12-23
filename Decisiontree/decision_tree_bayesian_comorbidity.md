@@ -21,7 +21,7 @@ flowchart TD
 
 | Step | Block | 文件夹 |
 |------|-------|--------|
-| 1-4 | `bayesian_*` | `Blocks/51_bayesian_comorbidity/` |
+| 1-4 | `bayesian_*` | `Blocks/45_bayesian_comorbidity/` |
 
 ## 飞书
 

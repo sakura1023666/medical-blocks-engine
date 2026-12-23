@@ -6,7 +6,7 @@
 #  层 / PSU 跨周期码值会复用，必须拼 cycle 全局唯一化。
 #
 #  由 block_obj 在 weight_builder="knhanes" 时调用；与 R/nhanes_survey_weight.R 并列。
-#  操作说明：Blocks/12_obj/knhanes/
+#  操作说明：Blocks/15_obj/knhanes/
 ###############################################################################
 
 #' Gate A / imputation 须保留的 KNHANES 设计列

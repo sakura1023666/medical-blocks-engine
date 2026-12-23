@@ -1,7 +1,19 @@
 ---
 description: CKM cum-eGDR / 两波 k-means 发表复用入口（勿复活归档 rebuild）
 globs:
-  - Blocks/76_cum_egdr_kmeans_ckm_full/**
+  - Blocks/00_attrition/02block_ckm_attrition_flowchart.R
+  - Blocks/05_data_clean/09block_ckm_stroke_data_ingest.R
+  - Blocks/01_cumulative_exposure/01block_cum_exposure_build.R
+  - Blocks/78_kmeans/**
+  - Blocks/14_logistic/22block_model1_scheme_cascade.R
+  - Blocks/14_logistic/23block_logistic_cum_index_bundle.R
+  - Blocks/07_baseline/11block_table1_by_class_ckm.R
+  - Blocks/18_rcs/09block_rcs_ckm_strata_panels.R
+  - Blocks/40_sensitivity/07block_sensitivity_cox_mice_bundle.R
+  - Blocks/40_sensitivity/08block_ckm_age_adjustment_sensitivity.R
+  - Blocks/21_subgroup/18block_table3_class_subgroup_forests.R
+  - Blocks/77_pub_export/03block_ckm_pub_finalize.R
+  - R/ckm_block_helpers.R
   - run/cum_egdr_kmeans_ckm/**
   - R/literature_ckm_cum_egdr.R
   - R/cum_egdr_kmeans_pub.R
@@ -14,7 +26,7 @@ alwaysApply: false
 
 | 层 | 路径 |
 |----|------|
-| Blocks | `Blocks/76_cum_egdr_kmeans_ckm_full/` |
+| Blocks | 按方法目录：`00_attrition` / `05_data_clean` / `01_cumulative_exposure` / `78_kmeans` / `14_logistic` / `07_baseline` / `18_rcs` / `40_sensitivity` / `21_subgroup` / `77_pub_export` |
 | 数据/索引 helpers | `R/literature_ckm_cum_egdr.R` |
 | 发表 helpers | `R/cum_egdr_kmeans_pub.R` |
 | 批跑 | `run/cum_egdr_kmeans_ckm/run_cum_egdr_kmeans_ckm_batch.R` |

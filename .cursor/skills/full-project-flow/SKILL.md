@@ -2,7 +2,7 @@
 name: full-project-flow
 description: >-
   从已就绪 config/数据一口气跑完 Medical Blocks 课题全流程：跑项目代码 →
-  summary_results + 删 failed + 自动联网 PubMed 查重并删未过检查点 → 133 本地 QC（字体/图格式/白名单）
+  summary_results + 删 failed + 自动联网 PubMed 查重并删未过检查点 → 出图后 PlotCase 随机样式 → 133 本地 QC（字体/图格式/白名单）
   → 同步 34 做 wx04+nature 审阅 → 分析 P0 回 133 修并复审至 P0=0 → 出中期 →
   34 写报告第 2B 与第 3–14 步，客户包只留 34。Use when 用户说 全流程、
   全流程skill、跑全流程、我要跑某某项目、自动跑完全部流程、跑到交付包、
@@ -83,6 +83,9 @@ description: >-
    联网失败：写 `reports/pubmed_novelty_auto_error.txt`，本轮不删 success，**继续步骤 3**，禁止停下来等人。  
    关闭仅当用户当次明确说不要查重，或 `MEDICAL_BLOCKS_PRUNE_NOVELTY=0`。
 4. 审计件：`Tables/Pruned_failed_outputs.csv`、`Tables/Pruned_novelty_failed_outputs.csv`。查重后只把**仍留盘的** `【success】` 送进后续 QC/报告。若查重后零 success → 停并报告（没有可交付指标）。
+5. **出图后 PlotCase 随机样式（默认开启）**：图已生成后立刻  
+   `Rscript run/pub/run_plotcase_style_after_figures.R --project "<133课题根>"`  
+   经 Windows PlotCase MCP `http://127.0.0.1:17890/mcp` 按图族随机锁定同类案例模板，全文共用一套主色板和版式后重绘。图型与数字不变。同一课题复用 `reports/plotcase_style_lock.json`。MCP 不通写 `reports/plotcase_style_error.json`，保留默认配色，**继续步骤 3**。关闭：`MEDICAL_BLOCKS_PLOTCASE_STYLE=0`。细则：`.cursor/skills/plotcase-style-after-figures/SKILL.md`。
 
 ## 步骤 3 — 133 本地 QC
 

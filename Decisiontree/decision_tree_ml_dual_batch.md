@@ -184,7 +184,7 @@ run_study.bat <研究名> --no-skip
 4. **手动装载** `ctx$data$train`=A 库全集、`ctx$data$test`=B 库全集、`ctx$data$imputed`=A 库全集（模型块用它校验结局列/特征）
 5. **预建 `Group` 结局因子列**（levels=`c(reference_group, analysis_group)`）—— 正常由 `train_validation` 生成，此处手动建
 6. 设 `ctx$results$feature_selection_final` = 固定特征清单
-7. `setwd(engine_root)` ← **必须**：SHAP 块在 *source 期* 用 `getwd()` 定位 `Blocks/17_shap/00shap_router.R`
+7. `setwd(engine_root)` ← **必须**：SHAP 块在 *source 期* 用 `getwd()` 定位 `Blocks/20_shap/00shap_router.R`
 8. 依次 `pipeline_source_block(root, tag)` + `run_block(ctx, tag)`：
    `ml_models_bundle` → `performance_ml` → `supplementary_ml` → `shap`
 

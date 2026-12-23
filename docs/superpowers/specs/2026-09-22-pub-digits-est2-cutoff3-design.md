@@ -44,8 +44,8 @@
    - `configs/templates/config_pa_mobility_cognitive.template.R`
    - 其它模板若含 `pub_digits = list(est = 3L, … cutoff = 4L)` 一并改
 4. **写死位数入口**（读 `.pipeline_pub_digits()$est`，禁止再默认 `d_est = 3L`）：
-   - `Blocks/20_mediation/00mediation_common.R`
-   - `Blocks/20_mediation/01block_mediation_prognosis.R`
+   - `Blocks/23_mediation/00mediation_common.R`
+   - `Blocks/23_mediation/01block_mediation_prognosis.R`
    - 其它同模式路径图标签函数（实现时 grep `d_est\s*=\s*3`）
 5. **测试**：更新期望 `est=3`/`cutoff=4` 的单元测试（如 `tests/test_ml_reference_assoc_figures.R`）
 

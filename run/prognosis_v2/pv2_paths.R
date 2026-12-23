@@ -76,14 +76,14 @@ pv2_artifact_save <- function(obj, name) {
   invisible(path)
 }
 
-# 睡眠五分组：实现在 Blocks/02_data_clean/06block_sleep_group5.R（勿在课题脚本重复算法）
+# 睡眠五分组：实现在 Blocks/05_data_clean/06block_sleep_group5.R（勿在课题脚本重复算法）
 .pv2_source_sleep_group5 <- function() {
   if (exists("sleep_group5", mode = "function")) return(invisible(TRUE))
   engine <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
   cands <- unique(c(
-    file.path(engine, "Blocks/02_data_clean/06block_sleep_group5.R"),
-    "/mnt/e/01block/01Block-new-Final/Blocks/02_data_clean/06block_sleep_group5.R",
-    "E:/01block/01Block-new-Final/Blocks/02_data_clean/06block_sleep_group5.R"
+    file.path(engine, "Blocks/05_data_clean/06block_sleep_group5.R"),
+    "/mnt/e/01block/01Block-new-Final/Blocks/05_data_clean/06block_sleep_group5.R",
+    "E:/01block/01Block-new-Final/Blocks/05_data_clean/06block_sleep_group5.R"
   ))
   cands <- cands[nzchar(as.character(cands))]
   hit <- cands[file.exists(cands)][1]

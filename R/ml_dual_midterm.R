@@ -25,17 +25,94 @@ ml_dual_midterm_enabled <- function(config = NULL) {
   NA_character_
 }
 
+.ml_dual_midterm_db_name <- function(x) {
+  x <- as.character(x %||% "")[1L]
+  if (!nzchar(x) || is.na(x)) return("")
+  x
+}
+
+#' 中期封面数据集名：优先 dual_db 主/次库展示名，禁止 CHARLS 课题落到默认 KNHANES。
+.ml_dual_midterm_datasets <- function(cfg = list()) {
+  cfg <- cfg %||% list()
+  dual <- cfg$dual_db %||% list()
+  dbs <- cfg$databases %||% list()
+  proj <- cfg$project %||% list()
+  db1 <- .ml_dual_midterm_db_name(
+    (dual$primary %||% list())$name %||%
+      dbs$primary %||%
+      cfg$primary_db %||%
+      proj$primary_name %||%
+      cfg$primary_name %||%
+      "NHANES"
+  )
+  db2 <- .ml_dual_midterm_db_name(
+    (dual$secondary %||% list())$name %||%
+      dbs$secondary %||%
+      cfg$secondary_db %||%
+      proj$secondary_name %||%
+      cfg$secondary_name %||%
+      ""
+  )
+  nms <- unique(c(db1, db2))
+  nms <- nms[nzchar(nms)]
+  if (!length(nms)) nms <- "NHANES"
+  paste(nms, collapse = "、")
+}
+
 .ml_dual_midterm_formula <- function(index_name) {
   ix <- as.character(index_name)[1L]
-  if (identical(ix, "PHR")) return("PHR = 血小板计数 / HDL 胆固醇")
-  if (identical(ix, "HbA1c_HDL_C")) return("HbA1c/HDL-C = HbA1c（%）/ HDL（mg/dL）")
-  # 尝试复合指标库
-  if (exists(".composite_index_vars", inherits = TRUE) ||
-      exists("composite_index_vars", mode = "function")) {
-    # 兜底展示名
-  }
+  known <- c(
+    PHR = "PHR = 血小板计数 / HDL 胆固醇",
+    HbA1c_HDL_C = "HbA1c/HDL-C = HbA1c（%）/ HDL（mg/dL）",
+    WWI = "WWI = 腰围(cm) / √体重(kg)",
+    RFM = "男性 RFM = 64 − 20×(身高/腰围)；女性 RFM = 76 − 20×(身高/腰围)（身高与腰围同单位）",
+    BRI = "BRI = 364.2 − 365.5 × √(1 − (腰围/(2π)/(0.5×身高))²)（腰围、身高同单位）",
+    Conicity = "Conicity = (腰围/100) / (0.109 × √(体重/(身高/100)))（腰围 cm、身高 cm、体重 kg；Valdez 1991）",
+    ePWV = "MBP = DBP + 0.4×(SBP−DBP)；ePWV = 9.587 − 0.402×Age + 0.00456×Age² − 0.00002621×Age²×MBP + 0.003176×Age×MBP − 0.01832×MBP（m/s）"
+  )
+  if (ix %in% names(known)) return(unname(known[[ix]]))
   sprintf("%s（见 Methods_statistical_analysis.md 与复合指标公式库）",
           gsub("_", "/", ix, fixed = TRUE))
+}
+
+#' 案例文献行：优先 config$case_literature_*，禁止把分析目录 PMID 冒充案例文献。
+.ml_dual_midterm_case_literature_lines <- function(cfg = list()) {
+  cfg <- cfg %||% list()
+  proj <- cfg$project %||% list()
+  study <- if (exists(".study", inherits = TRUE)) get(".study", inherits = TRUE) else list()
+  pmid <- as.character(
+    cfg$case_literature_pmid %||%
+      proj$case_literature_pmid %||%
+      study$case_literature_pmid %||%
+      ""
+  )[1L]
+  doi <- as.character(
+    cfg$case_literature_doi %||%
+      proj$case_literature_doi %||%
+      study$case_literature_doi %||%
+      ""
+  )[1L]
+  title <- as.character(
+    cfg$case_literature_title %||%
+      proj$case_literature_title %||%
+      study$case_literature_title %||%
+      ""
+  )[1L]
+  note <- as.character(
+    cfg$case_literature_note %||%
+      proj$case_literature_note %||%
+      study$case_literature_note %||%
+      ""
+  )[1L]
+  if (!nzchar(pmid) && !nzchar(doi) && !nzchar(title)) return(character(0))
+  out <- c("", "## 案例文献")
+  bits <- character(0)
+  if (nzchar(note)) bits <- c(bits, note)
+  if (nzchar(pmid)) bits <- c(bits, paste0("PMID ", pmid))
+  if (nzchar(doi)) bits <- c(bits, paste0("DOI ", doi))
+  if (length(bits)) out <- c(out, paste0("- ", paste(bits, collapse = " / ")))
+  if (nzchar(title)) out <- c(out, paste0("- ", title))
+  out
 }
 
 #' 写项目信息 + 最小 content.json + 调 NB004 build → summary_results 中期 PDF
@@ -81,11 +158,7 @@ ml_dual_write_midterm_report <- function(summary_root,
   outcome_lab <- as.character(outcome_lab)[1L]
 
   if (is.null(datasets) || !nzchar(as.character(datasets)[1L])) {
-    db1 <- as.character((cfg$databases %||% list())$primary %||%
-                          cfg$primary_db %||% "NHANES")[1L]
-    db2 <- as.character((cfg$databases %||% list())$secondary %||%
-                          cfg$secondary_db %||% "KNHANES")[1L]
-    datasets <- paste(unique(c(db1, db2)), collapse = "、")
+    datasets <- .ml_dual_midterm_datasets(cfg)
   }
   datasets <- as.character(datasets)[1L]
 
@@ -112,6 +185,7 @@ ml_dual_write_midterm_report <- function(summary_root,
     sprintf("指标计算公式: %s", formula_txt),
     if (isTRUE(no_date)) "分析日期: 无" else NULL,
     if (isTRUE(no_date)) "日期: 无" else NULL,
+    .ml_dual_midterm_case_literature_lines(cfg),
     ""
   )
   info_body <- paste(enc2utf8(as.character(info_lines)), collapse = "\n")
@@ -141,9 +215,16 @@ ml_dual_write_midterm_report <- function(summary_root,
   }
 
   t1a <- .tab("^Table 1-.*NHANES", "^Table 1\\.")
-  t1b <- .tab("^Table 1-.*(KNHANES|CHARLS|eICU|MIMIC)", "^Table 1-")
-  t2a <- .tab("^Table 2-.*NHANES", "^Table 2\\.")
-  t2b <- .tab("^Table 2-.*(KNHANES|CHARLS|eICU|MIMIC)", "^Table 2-")
+  ## 外验基线：旧稿 Table 1-CHARLS；唯一顺延后为 Table 2-CHARLS。禁止用裸 "^Table 2-" 兜底。
+  t1b <- .tab(
+    "^Table [0-9]+-.*(KNHANES|CHARLS|eICU|MIMIC).*[Bb]aseline",
+    "^Table 1-.*(KNHANES|CHARLS|eICU|MIMIC)"
+  )
+  t2a <- .tab("^Table [0-9]+-.*NHANES.*[Ll]ogistic", "^Table 2-.*NHANES", "^Table 2\\.")
+  ## 外验 logistic 只认带 Logistic 的次库表；无该表时整节省略，禁止把 Table 2 基线塞进「外验库关联」。
+  t2b <- .tab(
+    "^Table [0-9]+-.*(KNHANES|CHARLS|eICU|MIMIC).*[Ll]ogistic"
+  )
   ## ACAG / ml_dual_dev_ext：Fig2=LASSO，Fig3–6=三集 ML，Fig7=SHAP，Fig8=亚组（无 RCS）
   sch <- as.character(
     cfg$ml_batch$pub_figure_scheme %||% cfg$pub_figure_scheme %||% ""
@@ -243,7 +324,7 @@ ml_dual_write_midterm_report <- function(summary_root,
     )
     .add_fig(
       "性能指标", f5, "训练 / 内验 / 外验性能指标",
-      "三集指标条形图；与 Table 3–5 对照。"
+      "三集指标条形图；与训练/内验/外验表现表对照。"
     )
     .add_fig(
       "决策曲线", f6, "训练 / 内验 / 外验决策曲线",
@@ -303,7 +384,15 @@ ml_dual_write_midterm_report <- function(summary_root,
   chapters[[length(chapters) + 1L]] <- list(
     title = "主要结论",
     intro = list(
-      sprintf("关联推断以 Table 2 Model 2 为准；机器学习见图面 AUC/校准。暴露为 %s，结局为 %s。", ix_lab, outcome_lab),
+      {
+        logi_hit <- tabs[grepl("Logistic regression|Association Between|Joint association", tabs, ignore.case = TRUE)]
+        logi_no <- if (length(logi_hit)) {
+          sub("\\..*$", "", logi_hit[[1L]])
+        } else {
+          "the association table"
+        }
+        sprintf("关联推断以 %s Model 2 为准；机器学习见图面 AUC/校准。暴露为 %s，结局为 %s。", logi_no, ix_lab, outcome_lab)
+      },
       "本报告为中期分析结果，完整脚注与 Methods 见交付目录。"
     )
   )

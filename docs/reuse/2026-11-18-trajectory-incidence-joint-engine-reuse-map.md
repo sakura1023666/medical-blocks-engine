@@ -8,7 +8,7 @@ Liu et al. Cardiovasc Diabetol 2026）。**下一「双指标联合轨迹 → �
 
 | 能力 | 入口 |
 |---|---|
-| 方法块（2026-12 按方法归位） | `26_trajectory` ingest/GBMTM；`10_cox` tj_cox_rubin；`18_subgroup`；`36_sensitivity`；`55_competing_risk` FG；`85_pub_export`；旧 `82_*` 仅 redirect |
+| 方法块（2026-12 按方法归位） | `30_trajectory` ingest/GBMTM；`13_cox` tj_cox_rubin；`21_subgroup`；`40_sensitivity`；`47_competing_risk` FG；`77_pub_export`；旧 `82_*` 仅 redirect |
 | register_block 名 | `tj_data_ingest` → `tj_gbmtm_fit` → `imputation` → `tj_cox_rubin` → [`tj_finegray_rubin`] → `tj_subgroup` → `tj_sensitivity` → `tj_pub_export` |
 | GBMTM 内核 | `R/gbmtm_core.R`（`gbmtm_to_long/select/label`；AIC/BIC + AvePP/最小类软门控） |
 | 公共 helper | `R/literature_trajectory_joint.R`（波次指标重算 / Rubin 向量 / KM / 森林 / 轨迹面板 / Table1 按类） |
@@ -18,7 +18,7 @@ Liu et al. Cardiovasc Diabetol 2026）。**下一「双指标联合轨迹 → �
 | 筛选门控规则 | `.cursor/rules/trajectory_joint_index_screening.mdc`（Gate 0/1/2 + 用户确认） |
 | 证据链模板 | `configs/templates/reports_tj_index_screen.template.md` |
 | 决策树 | `Decisiontree/decision_tree_trajectory_incidence_joint.md` |
-| Blocks 目录 | `docs/Blocks_catalog.md` §方法夹 + §`85_pub_export`；`82_*` README 说明 redirect |
+| Blocks 目录 | `docs/Blocks_catalog.md` §方法夹 + §`77_pub_export`；`82_*` README 说明 redirect |
 | 冒烟 | `tests/smoke_trajectory_joint.R`（SMOKE_OK） |
 
 ## 本次进引擎的修复（勿课题私改绕过）
@@ -46,7 +46,7 @@ Liu et al. Cardiovasc Diabetol 2026）。**下一「双指标联合轨迹 → �
 
 | 能力 | 入口 |
 |---|---|
-| Fine-Gray sHR（Rubin m 套合并） | `Blocks/55_competing_risk/21block_competing_trajectory_class_fg.R`（`tj_finegray_rubin`）|
+| Fine-Gray sHR（Rubin m 套合并） | `Blocks/47_competing_risk/21block_competing_trajectory_class_fg.R`（`tj_finegray_rubin`）|
 | config 开关 | `joint_trajectory$competing_risk = list(enable, cause=1, death_cause=2, cencode=0, death_event_col, death_time_col)` |
 | cmprsk 缺失回退 | cause-specific Cox，`method` 列写明（禁止冒充 Fine-Gray） |
 | Table 4 | `tj_pub_export` 消费 `ctx$results$tj_fg` → `Table 4 - Fine-Gray competing risk by class.xlsx` |

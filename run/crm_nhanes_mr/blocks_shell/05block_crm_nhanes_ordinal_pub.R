@@ -15,7 +15,7 @@
 #  （eligstat/futime/fustatus）过滤，与 06/07（Cox/RCS，需死亡随访完整）刻意不同。
 #
 #  说明（OR 符号与 P 值口径，证据链）：
-#    - OR = exp(coef)，与本仓库既有 Blocks/57_dual_incidence_mr_full/09block_crm_nhanes_weighted.R
+#    - OR = exp(coef)，与本仓库既有 Blocks/49_crm/09block_crm_nhanes_weighted.R
 #      的 svyolr OR 输出口径一致（不做符号翻转）；svyolr 对 ordered factor 结局的系数方向遵循
 #      MASS::polr 累积 logit 约定，本块不重新推导/翻转符号，以与既有代码保持一致为准。
 #    - survey::svyolr 的 summary() 仅给出 Value/Std.Error/t value，未提供精确 p（复杂抽样设计
@@ -32,7 +32,7 @@
 #
 #  说明（Crude 与 Model2 同一分析集，证据链）：为使同一暴露的 Crude/Model2 OR 可比（同一 N），
 #  本块对每个暴露变量，先按 Model2 所需列（暴露 + adjust_vars + CRM_count，非缺失）确定分析集，
-#  Crude 与 Model2 均在此相同分析集上拟合——与本仓库 Blocks/70_crm_nhanes_pub/03block（基线表）
+#  Crude 与 Model2 均在此相同分析集上拟合——与本仓库 Blocks/64_crm_nhanes_pub/03block（基线表）
 #  "先定分析集再各口径共用"的既有实践一致；这不是文献逐字复现的确证做法（原文各模型 N 是否
 #  完全一致未在可读文本证据中确认），仅为方法学选择，已在此处明确记录。
 #

@@ -12,7 +12,7 @@
 ## In scope
 
 - `rcs_cutoff_factor`（`R/utils.R`）及 RCS incidence 本地副本 `.rci01_cutoff_factor`
-- `14_cutoff` binary 分组
+- `17_cutoff` binary 分组
 - `iptw_balance`、logistic IPTW `group_mode=cutoff`
 - NHANES subgroup 重建 `Index_Group` 的同类二分
 

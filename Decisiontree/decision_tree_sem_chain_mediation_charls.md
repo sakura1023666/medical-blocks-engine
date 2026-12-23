@@ -38,8 +38,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 |
 |------|-------|------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后宽表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后分析集 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后宽表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后分析集 |
 | 03 | `sem_data_prep` | `62/01block_sem_data_prep.R` | 肌少症/抑郁/认知/衰弱变量 |
 | 04 | `sem_descriptive` | `62/02block_sem_descriptive.R` | `Table_SEM_Baseline_by_Sarcopenia.csv` |
 | 05 | `sem_cox_baseline` | `62/03block_sem_cox_baseline.R` | `Table_SEM_Cox_Baseline_Paths.csv` |

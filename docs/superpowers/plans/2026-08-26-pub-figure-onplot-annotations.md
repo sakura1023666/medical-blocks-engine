@@ -26,12 +26,12 @@
 | 文件 | 职责 |
 |------|------|
 | `R/pub_figure_export.R` | P 值格式化 helper；harvest 增 `rcs`/`km`/`forest`；detailed_body 写「图上标注」 |
-| `Blocks/15_rcs/01block_rcs_prognosis.R` | 写 `rcs_prognosis_panel_stats` |
-| `Blocks/15_rcs/02block_rcs_incidence.R` | 写 `rcs_incidence_panel_stats` |
-| `Blocks/15_rcs/03block_rcs_nhanes.R` | 对齐 panel_stats（或等价键供 harvest） |
-| `Blocks/15_rcs/04block_rcs_iptw_weighted.R` | 同上 |
-| `Blocks/27_KM/01block_km_binary.R` | `km_binary` 增 `logrank_p` |
-| `Blocks/27_KM/02block_km_strata.R` | `km_strata` 增每图 / 汇总 `logrank_p` |
+| `Blocks/18_rcs/01block_rcs_prognosis.R` | 写 `rcs_prognosis_panel_stats` |
+| `Blocks/18_rcs/02block_rcs_incidence.R` | 写 `rcs_incidence_panel_stats` |
+| `Blocks/18_rcs/03block_rcs_nhanes.R` | 对齐 panel_stats（或等价键供 harvest） |
+| `Blocks/18_rcs/04block_rcs_iptw_weighted.R` | 同上 |
+| `Blocks/31_KM/01block_km_binary.R` | `km_binary` 增 `logrank_p` |
+| `Blocks/31_KM/02block_km_strata.R` | `km_strata` 增每图 / 汇总 `logrank_p` |
 | `.cursor/rules/pub_figure_image_information.mdc` | 图面标注必录铁律 |
 | `tests/test_pub_figure_export.R` | 扩展：图上标注段、未收获、RCS/KM/Forest fixture |
 | `tests/test_pub_figure_onplot_annotations.R` | 新建：panel_stats 抽取与 annotation 行格式（纯函数级） |
@@ -429,7 +429,7 @@ unlink(ix_root, recursive = TRUE)
 ### Task 4: `rcs_prognosis` 写 `rcs_prognosis_panel_stats`
 
 **Files:**
-- Modify: `Blocks/15_rcs/01block_rcs_prognosis.R`
+- Modify: `Blocks/18_rcs/01block_rcs_prognosis.R`
 - Modify: `R/pub_figure_export.R`（`.pub_figure_extract_cox_rcs_p`）
 - Modify: `tests/test_pub_figure_onplot_annotations.R`
 
@@ -496,7 +496,7 @@ if (exists("resD") && !is.null(resD) && n_panel >= 4L) {
 ### Task 5: `rcs_incidence` 写 `rcs_incidence_panel_stats`
 
 **Files:**
-- Modify: `Blocks/15_rcs/02block_rcs_incidence.R`
+- Modify: `Blocks/18_rcs/02block_rcs_incidence.R`
 - Modify: `R/pub_figure_export.R`（`.pub_figure_extract_lrm_anova_p`）
 - Modify: `tests/test_pub_figure_onplot_annotations.R`
 
@@ -551,8 +551,8 @@ ctx$results$rcs_incidence_panel_stats <- list(
 ### Task 6: NHANES / IPTW RCS 对齐（轻量）
 
 **Files:**
-- Modify: `Blocks/15_rcs/03block_rcs_nhanes.R`
-- Modify: `Blocks/15_rcs/04block_rcs_iptw_weighted.R`
+- Modify: `Blocks/18_rcs/03block_rcs_nhanes.R`
+- Modify: `Blocks/18_rcs/04block_rcs_iptw_weighted.R`
 - Modify: harvest 识别 `rcs_nhanes_panel_stats` / `rcs_iptw_panel_stats`
 
 - [ ] **Step 1: 在各自写 results 处增加 panel_stats（Model2 优先）**
@@ -570,8 +570,8 @@ ctx$results$rcs_incidence_panel_stats <- list(
 ### Task 7: KM 落盘 `logrank_p`
 
 **Files:**
-- Modify: `Blocks/27_KM/01block_km_binary.R`
-- Modify: `Blocks/27_KM/02block_km_strata.R`
+- Modify: `Blocks/31_KM/01block_km_binary.R`
+- Modify: `Blocks/31_KM/02block_km_strata.R`
 - Modify: `.pub_figure_km_annotation_lines`（已支持 `strata`，Task 1）
 
 **Interfaces:**
@@ -655,12 +655,12 @@ Expected: 全部 OK
 ```bash
 git add \
   R/pub_figure_export.R \
-  Blocks/15_rcs/01block_rcs_prognosis.R \
-  Blocks/15_rcs/02block_rcs_incidence.R \
-  Blocks/15_rcs/03block_rcs_nhanes.R \
-  Blocks/15_rcs/04block_rcs_iptw_weighted.R \
-  Blocks/27_KM/01block_km_binary.R \
-  Blocks/27_KM/02block_km_strata.R \
+  Blocks/18_rcs/01block_rcs_prognosis.R \
+  Blocks/18_rcs/02block_rcs_incidence.R \
+  Blocks/18_rcs/03block_rcs_nhanes.R \
+  Blocks/18_rcs/04block_rcs_iptw_weighted.R \
+  Blocks/31_KM/01block_km_binary.R \
+  Blocks/31_KM/02block_km_strata.R \
   .cursor/rules/pub_figure_image_information.mdc \
   tests/test_pub_figure_export.R \
   tests/test_pub_figure_onplot_annotations.R \

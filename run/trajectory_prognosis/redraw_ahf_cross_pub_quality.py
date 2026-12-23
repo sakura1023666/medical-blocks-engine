@@ -620,22 +620,34 @@ ax_main = fig.add_subplot(gs[1, 0])
 ax_right = fig.add_subplot(gs[1, 1])
 ax_cbar = fig.add_subplot(gs[0, 1])
 
-im = ax_main.imshow(
-    mort_mat,
-    cmap=mpl.colors.LinearSegmentedColormap.from_list(
-        "mort2", ["#FFF7EC", "#FDBB84", "#E34A33", "#B30000"]
-    ),
-    vmin=0,
-    vmax=100,
-    aspect="equal",
-    interpolation="nearest",
+# 矢量色块：imshow 写入 PDF 时会被压成 2-bit Indexed，93% 与 9% 会糊成同一浅色
+cmap_s6 = mpl.colors.LinearSegmentedColormap.from_list(
+    "mort2", ["#FFF7EC", "#FDBB84", "#E34A33", "#B30000"]
 )
+norm_s6 = mpl.colors.Normalize(vmin=0, vmax=100)
+for yi in range(2):
+    for xi in range(2):
+        ax_main.add_patch(
+            mpatches.Rectangle(
+                (xi - 0.5, yi - 0.5),
+                1.0,
+                1.0,
+                facecolor=cmap_s6(norm_s6(mort_mat[yi, xi])),
+                edgecolor="white",
+                lw=0.8,
+                zorder=1,
+            )
+        )
+ax_main.set_xlim(-0.5, 1.5)
+ax_main.set_ylim(1.5, -0.5)
+ax_main.set_aspect("equal")
 for yi in range(2):
     for xi in range(2):
         # bubble sized by n
         n = n_mat[yi, xi]
         r = 0.12 + 0.28 * math.sqrt(n / n_mat.max())
-        circ = plt.Circle((xi, yi), r, facecolor="white", edgecolor="#111827", lw=0.7, alpha=0.35)
+        # 只留圈线表示 n，避免挡住死亡率填色
+        circ = plt.Circle((xi, yi), r, facecolor="none", edgecolor="#111827", lw=0.9, alpha=0.95, zorder=2)
         ax_main.add_patch(circ)
         # 气泡是浅色半透明圆，高死亡率格也必须用深字，否则浅底白字不可读
         tc = "#111827"
@@ -694,7 +706,9 @@ ax_right.set_xlabel("Row mort.%", fontsize=7.5)
 ax_right.set_xlim(0, max(row_m) * 1.55)
 
 ax_cbar.axis("off")
-cb = fig.colorbar(im, ax=ax_cbar, fraction=0.9, aspect=8)
+sm_s6 = mpl.cm.ScalarMappable(norm=norm_s6, cmap=cmap_s6)
+sm_s6.set_array([])
+cb = fig.colorbar(sm_s6, ax=ax_cbar, fraction=0.9, aspect=8)
 cb.set_label("Cell mortality (%)", fontsize=8)
 
 fig.text(
@@ -707,7 +721,7 @@ fig.text(
 save_pdf(fig, FIG_PDF / "Figure S11. Exploratory 2 by 2 Sodium eGFR class heatmap.pdf")
 write_md(
     "Figure S11. Exploratory 2 by 2 Sodium eGFR class heatmap",
-    "探索性 2×2：中心格填色为死亡率，白圈大小示意 n；上/右侧为列/行合计死亡率。"
+    "探索性 2×2：中心格填色为死亡率，圈线大小示意 n；上/右侧为列/行合计死亡率。"
     "Sodium 类1 虚线框标稀疏；主文合并后见表2/图7。",
     "- 对应 Table S21；MIMIC 发现集。",
 )

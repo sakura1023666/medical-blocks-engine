@@ -134,10 +134,11 @@ def draw_nejm_forest(
     legend_items: list[tuple[str, str]] | None = None,
     figsize_w: float = 10.8,
     show_n: bool = True,
+    header_lab: str = "Subgroup / contrast",
 ):
     n_rows = len(rows)
-    fig_h = max(4.6, 1.55 + n_rows * 0.42)
-    fig, ax = plt.subplots(figsize=(figsize_w, fig_h + 0.55))
+    fig_h = 1.28 + n_rows * 0.34
+    fig, ax = plt.subplots(figsize=(figsize_w, fig_h + 0.28))
     ax.set_xlim(0, 1)
     ax.set_ylim(-1.2, n_rows + 0.8)
     ax.invert_yaxis()
@@ -149,7 +150,7 @@ def draw_nejm_forest(
         # match Figure 8 column anchors
         x_lab, x_n, x_hr, x_p, x_f0, x_f1 = 0.01, None, 0.46, 0.66, 0.74, 0.98
 
-    ax.text(x_lab, -0.85, "Subgroup / contrast", fontsize=9, fontweight="bold", va="center")
+    ax.text(x_lab, -0.85, header_lab, fontsize=9, fontweight="bold", va="center")
     if show_n:
         ax.text(x_n, -0.85, "N (events)", fontsize=9, fontweight="bold", va="center", ha="center")
     ax.text(x_hr, -0.85, "HR (95% CI)", fontsize=9, fontweight="bold", va="center", ha="center")
@@ -245,14 +246,15 @@ def draw_nejm_forest(
         ax.legend(
             handles=handles,
             loc="lower left",
-            bbox_to_anchor=(0.01, -0.10),
+            bbox_to_anchor=(0.01, -0.02),
             frameon=False,
             ncol=len(handles),
             fontsize=8,
         )
 
-    ax.set_ylim(n_rows + 1.15, -1.35)
-    fig.text(0.01, 0.01, footnote, fontsize=7.2, color=C_MUTED, transform=fig.transFigure)
+    ax.set_ylim(n_rows + 0.92, -1.25)
+    fig.tight_layout(rect=[0.01, 0.045, 0.99, 0.99])
+    fig.text(0.01, 0.012, footnote, fontsize=7.2, color=C_MUTED, transform=fig.transFigure)
     save_pdf(fig, out_path)
 
 
@@ -377,10 +379,11 @@ draw_nejm_forest(
         "Interaction P from nested likelihood-ratio tests. See Table S29."
     ),
     legend_items=[("Adjusted Cox", C_BLUE)],
+    header_lab="Subgroup / contrast",
 )
 write_md(
     "Figure S8. Subgroup associations of eGFR class",
-    "NEJM 表格式亚组森林图（与主文 Figure 8 同版式）：左列为分层与水平，中列为 N（事件）、"
+    "表格式亚组森林图，版式对齐主文 Figure 8：左列为分层与水平，中列为 N（事件）、"
     "HR（95% CI）与 P，右列为对数尺度森林。对比为 Sodium class 2 内 eGFR class 1 vs 2；"
     "含 Overall、CKD、糖尿病、CRRT、入院钠三分位、CRRT 校正模型及交互 P。"
     "CRRT Yes 层 HR<1，已在表中如实列出。",
@@ -466,10 +469,11 @@ draw_nejm_forest(
     ),
     legend_items=[("Cox", C_BLUE), ("Fine-Gray", C_ORANGE)],
     figsize_w=10.2,
+    header_lab="Endpoint / contrast",
 )
 write_md(
     "Figure S9. Secondary endpoint and competing-risk sensitivity",
-    "NEJM 表格式森林图（与主文 Figure 8 同版式）：同一 eGFR class 对比下，并列 7 天院内死亡 Cox、"
+    "表格式森林图，版式对齐主文 Figure 8：左列表头为 Endpoint / contrast。同一 eGFR class 对比下，并列 7 天院内死亡 Cox、"
     "主终点 28 天院内死亡 Cox 与 Fine-Gray（院内死亡，出院竞争）亚分布 HR。蓝点为 Cox，橙点为 Fine-Gray。",
     "- 暴露：eGFR 轨迹类（限 Sodium class 2）\n"
     "- 结局：主终点为入院锚定 28 天院内死亡；副终点为 7 天院内死亡\n"
@@ -479,8 +483,241 @@ write_md(
 
 
 # =============================================================================
-# Figure S10 + clean Table S33 (quartile exposure only)
+# Figure S10 from locked Table S33 (do not refit; keep published HR strings)
 # =============================================================================
+s33 = read_table("Table S33. Sodium correction rate sensitivity in the derivation cohort.xlsx")
+s33.columns = [clean(c) for c in s33.columns]
+cox33 = s33[s33["Section"].astype(str).str.contains("Cox", na=False)].copy()
+
+
+def _s33_row(substr: str):
+    hit = cox33[cox33["Model"].astype(str).str.contains(substr, na=False, regex=False)]
+    if hit.empty:
+        raise SystemExit(f"Table S33 missing row: {substr}")
+    return hit.iloc[0]
+
+
+rows_s10: list[dict] = []
+rows_s10.append({"is_header": True, "label": "Continuous rate"})
+for lab, key in [
+    ("    Per 1 mmol/L per day", "per 1 mmol/L/day"),
+    ("    Per 1 mmol/L per day (+ Sodium class)", "Sodium class"),
+]:
+    r = _s33_row(key)
+    hr = parse_hr(r["HR (95% CI)"])
+    rows_s10.append(
+        {
+            "is_header": False,
+            "label": lab,
+            "n_txt": f"{_as_int(r['N']):,} ({_as_int(r['Events']):,})",
+            "hr_txt": fmt_hr(*hr),
+            "p_txt": parse_p(r["P"]),
+            "HR": hr[0],
+            "LCL": hr[1],
+            "UCL": hr[2],
+            "color": C_BLUE,
+        }
+    )
+rows_s10.append({"is_header": True, "label": "Quartiles vs Q1 (lowest rate)"})
+for lab, key in [("Q2", "Q2 vs Q1"), ("Q3", "Q3 vs Q1"), ("Q4 (highest)", "Q4 vs Q1")]:
+    r = _s33_row(key)
+    hr = parse_hr(r["HR (95% CI)"])
+    rows_s10.append(
+        {
+            "is_header": False,
+            "label": f"    {lab}",
+            "n_txt": f"{_as_int(r['N']):,} ({_as_int(r['Events']):,})",
+            "hr_txt": fmt_hr(*hr),
+            "p_txt": parse_p(r["P"]),
+            "HR": hr[0],
+            "LCL": hr[1],
+            "UCL": hr[2],
+            "color": C_BLUE,
+        }
+    )
+
+q_row = s33[s33["Model"].astype(str).str.contains("cutpoint", na=False)].iloc[0]
+qtxt = clean(q_row["HR (95% CI)"])
+draw_nejm_forest(
+    rows_s10,
+    FIG_PDF / "Figure S10. Sodium correction rate quartile associations.pdf",
+    hr_min=0.7,
+    hr_max=1.6,
+    ticks=[0.8, 1, 1.2, 1.4, 1.6],
+    footnote=(
+        f"48-hour sodium correction rate; quartile cutpoints {qtxt} mmol/L per day. "
+        "Sensitivity only; not in the primary adjustment set. "
+        "Adjustment: APSIII, CHARLSON, Weight, HR. MIMIC derivation. See Table S33."
+    ),
+    legend_items=[("Adjusted Cox", C_BLUE)],
+    figsize_w=10.2,
+    header_lab="Exposure / contrast",
+)
+write_md(
+    "Figure S10. Sodium correction rate quartile associations",
+    "表格式森林图，版式对齐主文 Figure 8：连续纠钠速率（每 1 mmol/L/日；及额外校正 Sodium class）"
+    "与 Q2–Q4 相对 Q1 的校正 HR。左列表头为 Exposure / contrast。敏感性分析，不进入主调整集。",
+    "- 暴露：48 小时纠钠速率（日钠序列）\n"
+    "- 结局：入院锚定 28 天院内死亡\n"
+    "- 数据库：MIMIC；与 Table S33 同源\n"
+    f"- 四分位切点：{qtxt} mmol/L per day",
+)
+
+# =============================================================================
+# Figure S7 — two-panel exploratory forest, Figure 8 column grammar
+# =============================================================================
+t3 = read_table("Table 3. Primary joint and eGFR focused associations.xlsx")
+t3.columns = [clean(c) for c in t3.columns]
+s22 = read_table("Table S22. Exploratory sparse class Cox and Firth estimates.xlsx")
+s22.columns = [clean(c) for c in s22.columns]
+
+
+def _lookup(df, contrast_sub, estimator_sub=None):
+    hit = df[df["Contrast"].astype(str).str.contains(contrast_sub, na=False, regex=False)]
+    if estimator_sub:
+        hit = hit[hit["Estimator"].astype(str).str.contains(estimator_sub, na=False, regex=False)]
+    if hit.empty:
+        raise SystemExit(f"missing contrast {contrast_sub} / {estimator_sub}")
+    return hit.iloc[0]
+
+
+def _panel_rows(specs):
+    rows = []
+    for spec in specs:
+        if spec.get("header"):
+            rows.append({"is_header": True, "label": spec["label"]})
+            continue
+        r = spec["row"]
+        hr = parse_hr(r["HR (95% CI)"])
+        rows.append(
+            {
+                "is_header": False,
+                "label": spec["label"],
+                "hr_txt": fmt_hr(*hr),
+                "p_txt": parse_p(r["P"]),
+                "HR": hr[0],
+                "LCL": hr[1],
+                "UCL": hr[2],
+                "color": C_ORANGE if "Firth" in str(r["Estimator"]) else C_BLUE,
+            }
+        )
+    return rows
+
+
+left_rows = _panel_rows(
+    [
+        {"header": True, "label": "Collapsed joint (adjusted)"},
+        {
+            "label": "eGFR class 1 vs both class 2",
+            "row": _lookup(t3, "eGFR class 1 (Sodium class 2) vs both class 2", "Adjusted"),
+        },
+        {
+            "label": "Sodium class 1 vs both class 2",
+            "row": _lookup(t3, "Sodium class 1 (any eGFR) vs both class 2", "Adjusted"),
+        },
+        {"header": True, "label": "Firth collapsed"},
+        {
+            "label": "eGFR class 1 vs both class 2",
+            "row": _lookup(t3, "eGFR class 1 (Sodium class 2) vs both class 2", "Firth"),
+        },
+        {
+            "label": "Sodium class 1 vs both class 2",
+            "row": _lookup(t3, "Sodium class 1 (any eGFR) vs both class 2", "Firth"),
+        },
+    ]
+)
+# read_table drops section-only rows, so S22 estimate order is locked:
+# mutual Sodium, mutual eGFR, Sodium alone, Firth Sodium, then collapsed rows.
+if len(s22) < 4:
+    raise SystemExit("Table S22 has fewer estimate rows than expected")
+right_rows = _panel_rows(
+    [
+        {"label": "Sodium class 1 vs 2 (mutual)", "row": s22.iloc[0]},
+        {"label": "eGFR class 1 vs 2 (mutual)", "row": s22.iloc[1]},
+        {"label": "Sodium class 1 vs 2 (alone)", "row": s22.iloc[2]},
+        {"label": "Firth Sodium class 1 vs 2", "row": s22.iloc[3]},
+    ]
+)
+locked_right = ["8.912", "2.825", "11.300", "13.582"]
+got_right = [f"{r['HR']:.3f}" for r in right_rows if not r["is_header"]]
+if got_right != locked_right:
+    raise SystemExit(f"S7 right panel drifted from Table S22: {got_right}")
+locked_left = ["3.133", "16.870", "4.288", "22.253"]
+got_left = [f"{r['HR']:.3f}" for r in left_rows if not r["is_header"]]
+if got_left != locked_left:
+    raise SystemExit(f"S7 left panel drifted from Table 3: {got_left}")
+
+
+def draw_s7_panel(ax, rows, title, hr_min, hr_max, ticks):
+    n_rows = len(rows)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(n_rows + 0.85, -1.35)
+    ax.axis("off")
+    ax.set_title(title, loc="left", fontweight="bold", fontsize=10, pad=8)
+    x_lab, x_hr, x_p, x_f0, x_f1 = 0.01, 0.46, 0.68, 0.76, 0.99
+    ax.text(x_lab, -0.85, "Contrast", fontsize=8.5, fontweight="bold", va="center")
+    ax.text(x_hr, -0.85, "HR (95% CI)", fontsize=8.5, fontweight="bold", va="center", ha="center")
+    ax.text(x_p, -0.85, "P", fontsize=8.5, fontweight="bold", va="center", ha="center")
+    ax.text((x_f0 + x_f1) / 2, -0.85, "Hazard ratio", fontsize=8.5, fontweight="bold", va="center", ha="center")
+    ax.plot([0.01, 0.99], [-0.48, -0.48], color="#111827", lw=0.9, clip_on=False)
+
+    def xmap(v):
+        v = min(max(v, hr_min), hr_max)
+        return x_f0 + (math.log(v) - math.log(hr_min)) / (math.log(hr_max) - math.log(hr_min)) * (x_f1 - x_f0)
+
+    xref = xmap(1.0)
+    ax.plot([xref, xref], [-0.25, n_rows - 0.55], color="#9CA3AF", lw=0.7, ls="--", clip_on=False)
+    for i, r in enumerate(rows):
+        y = i
+        if r["is_header"]:
+            ax.text(x_lab, y, r["label"], fontsize=8.2, fontweight="bold", va="center")
+            continue
+        if i % 2 == 0:
+            ax.axhspan(y - 0.38, y + 0.38, color=C_GRID, zorder=0)
+        ax.text(x_lab, y, r["label"], fontsize=7.6, va="center")
+        ax.text(x_hr, y, r["hr_txt"], fontsize=7.4, va="center", ha="center", family=FONT)
+        ax.text(x_p, y, r["p_txt"], fontsize=7.4, va="center", ha="center", family=FONT)
+        col = r["color"]
+        lo_c, hi_c = max(r["LCL"], hr_min), min(r["UCL"], hr_max)
+        ax.plot([xmap(lo_c), xmap(hi_c)], [y, y], color=col, lw=1.25, solid_capstyle="round", zorder=3)
+        ax.plot(xmap(r["HR"]), y, "o", color=col, ms=4.6, zorder=4, markeredgecolor="white", markeredgewidth=0.5)
+    for tv in ticks:
+        if hr_min <= tv <= hr_max:
+            ax.text(xmap(tv), n_rows + 0.28, f"{tv:g}", ha="center", va="top", fontsize=7.0, color="#4B5563")
+
+
+fig, axes = plt.subplots(1, 2, figsize=(10.8, 4.15))
+draw_s7_panel(axes[0], left_rows, "A  Collapsed joint contrasts", 0.8, 36, [1, 2, 5, 10, 20, 30])
+draw_s7_panel(axes[1], right_rows, "B  Sparse class contrasts", 0.8, 20, [1, 2, 5, 10, 20])
+handles = [
+    Line2D([0], [0], marker="o", color=C_BLUE, lw=1.2, markersize=5, label="Cox"),
+    Line2D([0], [0], marker="o", color=C_ORANGE, lw=1.2, markersize=5, label="Firth"),
+]
+fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.06, 0.045), frameon=False, ncol=2, fontsize=8)
+fig.text(
+    0.01,
+    0.012,
+    "Exploratory. Large HRs for Sodium class 1 reflect rarity; primary inference uses Figure 8. Values match Table 3 and Table S22.",
+    fontsize=7.1,
+    color=C_MUTED,
+)
+fig.tight_layout(rect=[0.01, 0.08, 0.99, 0.98])
+save_pdf(fig, FIG_PDF / "Figure S7. Exploratory cross association forest including sparse contrasts.pdf")
+write_md(
+    "Figure S7. Exploratory cross association forest including sparse contrasts",
+    "双面板表格式森林，列结构对齐主文 Figure 8：Contrast、HR（95% CI）、P、对数尺度 Hazard ratio。"
+    "A 为合并组调整 Cox 与 Firth；B 为稀疏类别对比。蓝点 Cox，橙点 Firth。"
+    "A 横轴上限覆盖 Firth 上限 30.239；B 横轴上限 20。",
+    "- 暴露：Sodium 与 eGFR 轨迹类别\n"
+    "- 结局：入院锚定 28 天院内死亡\n"
+    "- 样本量：MIMIC 发现集 n=4,763\n"
+    "- 与 Table 3、Table S22 同源",
+)
+
+print("OK: redrawn Figure S7, S8, S9, S10 from locked tables")
+raise SystemExit(0)
+
+# legacy refit block retained below but not executed
 r_code = textwrap.dedent(
     f"""
     suppressPackageStartupMessages({{ library(survival) }})
@@ -701,7 +938,7 @@ r_s33 = textwrap.dedent(
         "Correction rate (48h): maximum of (Sodium day2−day1)/1 and (Sodium day3−day1)/2 when available; requires day-1 Sodium.",
         "Covariates: APSIII, CHARLSON, Weight, HR. Endpoint: admission-anchored 28-day in-hospital mortality.",
         "Quartile rows are exposure quartiles only (not covariate coefficients).",
-        "eICU not analysed in this table pending the same day-window / missingness rule lock used here."
+        "This sensitivity is limited to the MIMIC derivation cohort."
       )
     )
     """

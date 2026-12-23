@@ -43,17 +43,17 @@ stopifnot(grepl("pub_figure_profile\\.R", utils_txt, perl = TRUE))
 # 目标 Block 含 profile 门控（缺省分支不得改美学）
 gate_files <- c(
   "Blocks/00_attrition/01block_attrition_flowchart.R",
-  "Blocks/13_roc/02block_simple_ROC.R",
-  "Blocks/13_roc/01block_ROC.R",
-  "Blocks/15_rcs/02block_rcs_incidence.R",
-  "Blocks/15_rcs/01block_rcs_prognosis.R",
-  "Blocks/18_subgroup/01block_subgroup_prognosis.R",
-  "Blocks/18_subgroup/02block_subgroup_incidence.R",
-  "Blocks/18_subgroup/04block_subgroup_prognosis_continuous.R",
-  "Blocks/18_subgroup/05block_subgroup_incidence_continuous.R",
-  "Blocks/27_KM/01block_km_binary.R",
-  "Blocks/27_KM/02block_km_strata.R",
-  "Blocks/28_plot/01block_plot_cutoff.R"
+  "Blocks/16_roc/02block_simple_ROC.R",
+  "Blocks/16_roc/01block_ROC.R",
+  "Blocks/18_rcs/02block_rcs_incidence.R",
+  "Blocks/18_rcs/01block_rcs_prognosis.R",
+  "Blocks/21_subgroup/01block_subgroup_prognosis.R",
+  "Blocks/21_subgroup/02block_subgroup_incidence.R",
+  "Blocks/21_subgroup/04block_subgroup_prognosis_continuous.R",
+  "Blocks/21_subgroup/05block_subgroup_incidence_continuous.R",
+  "Blocks/31_KM/01block_km_binary.R",
+  "Blocks/31_KM/02block_km_strata.R",
+  "Blocks/32_plot/01block_plot_cutoff.R"
 )
 for (rel in gate_files) {
   fp <- file.path(root, rel)

@@ -100,8 +100,8 @@ source(file.path(root, "R/trajectory_prognosis_batch_runner.R"))
 source(file.path(root, "configs/indices/composite_index_vars.R"))
 source(file.path(root, "R/trajectory_survival_utils.R"))
 source(file.path(root, "R/trajectory_pub_curate.R"))
-source(file.path(root, "Blocks/03_imputation/01block_imputation.R"))  # Table S1 重建需要 .imp01_build_table_s1
-source(file.path(root, "Blocks/53_trajectory_prognosis_full/07block_trajectory_baseline_by_class.R"))
+source(file.path(root, "Blocks/06_imputation/01block_imputation.R"))  # Table S1 重建需要 .imp01_build_table_s1
+source(file.path(root, "Blocks/30_trajectory/21block_trajectory_baseline_by_class.R"))
 
 config_path <- normalizePath(opt$config, winslash = "/", mustWork = TRUE)
 source(config_path)

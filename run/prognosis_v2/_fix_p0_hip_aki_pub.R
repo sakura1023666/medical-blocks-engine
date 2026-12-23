@@ -20,7 +20,7 @@ source("R/pub_figure_export.R", local = FALSE)
 source("R/quantile_scheme_cascade.R", local = FALSE)
 source("R/subgroup_forest_plot.R", local = FALSE)
 source("R/pv2_literature_pub_tables.R", local = FALSE)
-source("Blocks/20_mediation/01block_mediation_prognosis.R", local = FALSE)
+source("Blocks/23_mediation/01block_mediation_prognosis.R", local = FALSE)
 
 .out <- {
   cands <- c(

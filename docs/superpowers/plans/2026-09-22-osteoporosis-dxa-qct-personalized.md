@@ -31,10 +31,10 @@
 | `{STUDY}/data/_column_review.md` | 列审阅（无 disease 泄漏进协变量） |
 | `{STUDY}/config_osteo_fracture_qct.R` | 核 A：index=`QCT_vBMD` |
 | `{STUDY}/config_osteo_fracture_dxa.R` | 核 A Panel B：index=`DXA_T_min`（共享前段 checkpoint 或短跑 MV） |
-| `Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R` | **新建** κ/交叉/Bland |
-| `Blocks/75_osteo_dxa_qct/02block_diagnostic_vs_fracture.R` | **新建** 金标准诊断+分层 |
-| `Blocks/75_osteo_dxa_qct/03block_modality_discordance_profile.R` | **新建** 不一致四分类画像 |
-| `Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R` | 共享：读列名、OP 二分类、分层因子 |
+| `Blocks/70_dxa_qct/01block_dxa_qct_agreement.R` | **新建** κ/交叉/Bland |
+| `Blocks/70_dxa_qct/02block_diagnostic_vs_fracture.R` | **新建** 金标准诊断+分层 |
+| `Blocks/70_dxa_qct/03block_modality_discordance_profile.R` | **新建** 不一致四分类画像 |
+| `Blocks/70_dxa_qct/00osteo_dxa_qct_common.R` | 共享：读列名、OP 二分类、分层因子 |
 | `tests/test_osteo_dxa_qct_blocks.R` | 三块纯函数/冒烟单测 |
 | `{STUDY}/scripts/merge_table2_dual_bmd_panels.R` | 合并 QCT/DXA 两套 MV → Table2 |
 | `docs/Blocks_catalog.md` | `update_blocks_catalog.py` 同步 |
@@ -155,7 +155,7 @@ disease_vars <- c(
 ### Task 3: 公共 helper `00osteo_dxa_qct_common.R`
 
 **Files:**
-- Create: `Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R`
+- Create: `Blocks/70_dxa_qct/00osteo_dxa_qct_common.R`
 - Test: `tests/test_osteo_dxa_qct_blocks.R`（先写 helper 测）
 
 **Interfaces:**
@@ -170,7 +170,7 @@ disease_vars <- c(
 
 ```r
 # tests/test_osteo_dxa_qct_blocks.R
-source("Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R")
+source("Blocks/70_dxa_qct/00osteo_dxa_qct_common.R")
 x <- c(1,1,1,0,0,0)
 y <- c(1,1,0,0,0,1)
 k <- .osteo75_cohen_kappa(x, y)
@@ -194,7 +194,7 @@ Expected: 打印 `helper OK`。
 ### Task 4: 新建 Block `dxa_qct_agreement`
 
 **Files:**
-- Create: `Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R`
+- Create: `Blocks/70_dxa_qct/01block_dxa_qct_agreement.R`
 - Modify: `tests/test_osteo_dxa_qct_blocks.R`
 
 **Interfaces:**
@@ -229,7 +229,7 @@ Expected: PASS；无依赖完整 pipeline。
 ### Task 5: 新建 Block `diagnostic_vs_fracture`
 
 **Files:**
-- Create: `Blocks/75_osteo_dxa_qct/02block_diagnostic_vs_fracture.R`
+- Create: `Blocks/70_dxa_qct/02block_diagnostic_vs_fracture.R`
 - Modify: `tests/test_osteo_dxa_qct_blocks.R`
 
 **Interfaces:**
@@ -261,7 +261,7 @@ stopifnot(auc$auc > 0.5)
 ### Task 6: 新建 Block `modality_discordance_profile`
 
 **Files:**
-- Create: `Blocks/75_osteo_dxa_qct/03block_modality_discordance_profile.R`
+- Create: `Blocks/70_dxa_qct/03block_modality_discordance_profile.R`
 - Modify: `tests/test_osteo_dxa_qct_blocks.R`
 
 **Interfaces:**

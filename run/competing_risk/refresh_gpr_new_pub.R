@@ -5,7 +5,7 @@ setwd(root)
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/mi_rubin_pool.R"))
 source(file.path(root, "R/pipeline_runner.R"))
-source(file.path(root, "Blocks/55_competing_risk_full/18block_competing_pub_export.R"))
+source(file.path(root, "Blocks/47_competing_risk/18block_competing_pub_export.R"))
 
 # Prefer latest ck with mice_row_ids
 ck_candidates <- c(

@@ -40,8 +40,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 |
 |------|-------|------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后宽表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后分析集 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后宽表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后分析集 |
 | 03 | `cftraj_circs_compute` | `64/01block_cftraj_circs_compute.R` | `Table_CircS_Components.csv` |
 | 04 | `cftraj_wide_to_long` | `64/02block_cftraj_wide_to_long.R` | 纵向认知 long（global + episodic） |
 | 05 | `cftraj_lcmm_fit` | `64/03block_cftraj_lcmm_fit.R` | `LCMM/Table_CfTraj_LCMM_Assignment.csv` |

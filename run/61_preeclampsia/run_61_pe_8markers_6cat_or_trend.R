@@ -316,7 +316,7 @@ cli::cli_alert_success("主分析表写出 rows={nrow(tab_lm)}")
 # ============================================================================
 cli::cli_h1("3D extension: full cohort Early Firth 6cat")
 
-load(file.path(out_shared, "step03_imputation", "D01_AfterMI_Data.RData"))
+load(file.path(out_shared, "step06_imputation", "D01_AfterMI_Data.RData"))
 fc <- .factorize(object)
 # 临床病理序：Normal → GH → CH → PE → SPE → CH+PE
 levels6 <- c(

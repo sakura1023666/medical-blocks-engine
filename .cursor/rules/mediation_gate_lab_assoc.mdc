@@ -25,7 +25,7 @@ alwaysApply: true
 
 ## 实现入口
 
-- 公共：`Blocks/20_mediation/00mediation_common.R`
+- 公共：`Blocks/23_mediation/00mediation_common.R`
   - `.mi02_mediation_should_export` / `.mi02_unlink_mediation_exports` / `.mi02_export_lab_association_table` / `.mi02_resolve_lab_indicator_pool` / `.mi02_apply_dual_shared_lab_pool` / `.mi02_also_include_lm_sig_mediators`
 - 双库池：`R/dual_db_harmonize.R` → `dual_db_lock_shared_lab_indicator_pool`
 - remirror：`incidence_batch_harmonize_dual_lab_assoc_varnames`

@@ -39,7 +39,7 @@ source(file.path(.engine, "R/dual_db_combine_figures.R"), local = FALSE)
 source(file.path(.engine, "R/subgroup_forest_plot.R"), local = FALSE)
 source(file.path(.engine, "R/attrition_log.R"), local = FALSE)
 source(file.path(.engine, "R/pv2_index_roc.R"), local = FALSE)
-source(file.path(.engine, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(.engine, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 
 dbs <- readRDS(file.path(.arch, "imputed_dbs.rds"))
 .lock <- readRDS(file.path(.arch, "quantile_scheme_resolved.rds"))

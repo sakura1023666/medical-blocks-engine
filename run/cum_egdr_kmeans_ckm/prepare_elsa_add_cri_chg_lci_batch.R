@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # 向 ELSA 骨质疏松 cum×k-means 宽表追加 8 个未跑指标双波列 + cum
 # CRI_II / CHG / LCI / TCBI / HGI / HbA1c_HDL_C / sdLDL_C / METS_VF
-# 公式对齐 Blocks/00_index/01block_index.R
+# 公式对齐 Blocks/03_index/01block_index.R
 # 用法:
 #   Rscript run/cum_egdr_kmeans_ckm/prepare_elsa_add_cri_chg_lci_batch.R
 

@@ -97,11 +97,11 @@ tryCatch(
 message("export_summary_figures: ", fig)
 
 ======= collect hooks =======
-Blocks/54_cross_lagged_full/phases/collect_summary_result_hip.sh:512:Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" "$STUDY"
-Blocks/54_cross_lagged_full/phases/collect_summary_result_circadian.sh:3:# mosaic/export 在 generic 末尾调用 export_summary_figures.R
-Blocks/54_cross_lagged_full/phases/collect_summary_result.sh:16:  Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" "$STUDY"
-Blocks/54_cross_lagged_full/phases/collect_summary_result_generic.sh:557:Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" "$STUDY"
---- tail Blocks/54_cross_lagged_full/phases/collect_summary_result.sh ---
+Blocks/54_cross_lagged/phases/collect_summary_result_hip.sh:512:Rscript "$ENG_ROOT/Blocks/54_cross_lagged/phases/export_summary_figures.R" "$STUDY"
+Blocks/54_cross_lagged/phases/collect_summary_result_circadian.sh:3:# mosaic/export 在 generic 末尾调用 export_summary_figures.R
+Blocks/54_cross_lagged/phases/collect_summary_result.sh:16:  Rscript "$ENG_ROOT/Blocks/54_cross_lagged/phases/export_summary_figures.R" "$STUDY"
+Blocks/54_cross_lagged/phases/collect_summary_result_generic.sh:557:Rscript "$ENG_ROOT/Blocks/54_cross_lagged/phases/export_summary_figures.R" "$STUDY"
+--- tail Blocks/54_cross_lagged/phases/collect_summary_result.sh ---
    { [[ ! -f "$STUDY/config_long_panel.R" ]] || ! grep -qE "circadian_index_var" "$STUDY/config_long_panel.R" 2>/dev/null; }
 then
   # 表名仍是髋部时才走旧脚本（新课题即使目录叫 allages 也用 generic）
@@ -117,14 +117,14 @@ if [[ "$_is_hip" == "1" ]]; then
 else
   bash "$HERE/collect_summary_result_generic.sh" "$STUDY"
 fi
---- tail Blocks/54_cross_lagged_full/phases/collect_summary_result_circadian.sh ---
+--- tail Blocks/54_cross_lagged/phases/collect_summary_result_circadian.sh ---
 #!/usr/bin/env bash
 # Back-compat alias: circadian-specific collect is now the generic collector.
 # mosaic/export 在 generic 末尾调用 export_summary_figures.R
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 bash "$HERE/collect_summary_result_generic.sh" "$@"
---- tail Blocks/54_cross_lagged_full/phases/collect_summary_result_generic.sh ---
+--- tail Blocks/54_cross_lagged/phases/collect_summary_result_generic.sh ---
   echo "=== figure ==="; ls -1 "$FIG" | sort
   echo; echo "=== table ==="; ls -1 "$TAB" | sort
 } > "$OUT/MANIFEST.txt"
@@ -139,8 +139,8 @@ ENG_ROOT="${MEDICAL_BLOCKS_ROOT:-}"
 if [[ -z "$ENG_ROOT" ]]; then
   ENG_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 fi
-Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" "$STUDY"
---- tail Blocks/54_cross_lagged_full/phases/collect_summary_result_hip.sh ---
+Rscript "$ENG_ROOT/Blocks/54_cross_lagged/phases/export_summary_figures.R" "$STUDY"
+--- tail Blocks/54_cross_lagged/phases/collect_summary_result_hip.sh ---
   echo "summary policy: main logistic=tertile; Change S5=auto(2y/3y+); S5.1=all two_wave; S6=corr Crude/M1/M2(M1≠M2); S7=merged longitudinal mediation only; S8=CLPN adjacency with FI item labels; S1/S2=CLPN bootstrap stability (lit Supp 25–26); S9–S17.1 sensitivity (chronic>=2 / complete-case unimputed listwise N may be <AfterMI / exclude event<=2y; competing_risk skipped); no per-DB S7; no S9 flowchart tables"
   echo "attrition: drop if baseline ID absent from ALL follow-up years; FU time = first disease year else last FU year"
   echo
@@ -155,4 +155,4 @@ ENG_ROOT="${MEDICAL_BLOCKS_ROOT:-}"
 if [[ -z "$ENG_ROOT" ]]; then
   ENG_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 fi
-Rscript "$ENG_ROOT/Blocks/54_cross_lagged_full/phases/export_summary_figures.R" "$STUDY"
+Rscript "$ENG_ROOT/Blocks/54_cross_lagged/phases/export_summary_figures.R" "$STUDY"

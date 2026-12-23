@@ -829,9 +829,9 @@ def main() -> None:
     # Figure 3：按原文用单次 testing data，不在此用 CV 重画
     import subprocess
 
-    t2 = Path(__file__).resolve().parents[2] / "Blocks/71_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py"
+    t2 = Path(__file__).resolve().parents[2] / "Blocks/65_two_stage_transformer_stroke/scripts/rebuild_table2_yang_layout.py"
     subprocess.check_call([sys.executable, str(t2), "--from-cv", str(CV_ROOT)])
-    fig3 = Path(__file__).resolve().parents[2] / "Blocks/71_two_stage_transformer_stroke/scripts/redraw_fig3_sapsii.py"
+    fig3 = Path(__file__).resolve().parents[2] / "Blocks/65_two_stage_transformer_stroke/scripts/redraw_fig3_sapsii.py"
     subprocess.check_call([sys.executable, str(fig3)])
     print("[done] Table2/3 + S6 from CV; Figure 3 from single testing set (paper protocol)")
 

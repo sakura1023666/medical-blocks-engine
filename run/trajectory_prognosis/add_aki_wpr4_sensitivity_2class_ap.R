@@ -39,7 +39,7 @@ source(file.path(.root, "R/trajectory_survival_utils.R"), local = FALSE)
 source(file.path(.root, "R/trajectory_paper_tables.R"), local = FALSE)
 source(file.path(.root, "R/pub_figure_export.R"), local = FALSE)
 source(file.path(.root, "R/dual_db_combine_figures.R"), local = FALSE)
-source(file.path(.root, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
+source(file.path(.root, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
 cfg_path <- file.path(proj_root, "config.R")
 if (file.exists(cfg_path)) source(cfg_path, local = FALSE)
 

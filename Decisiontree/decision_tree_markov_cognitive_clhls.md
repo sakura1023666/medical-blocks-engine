@@ -38,7 +38,7 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 |
 |------|-------|------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 纵向 CLHLS 清洗 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 纵向 CLHLS 清洗 |
 | 02 | `markov_state_prep` | `59/01block_markov_state_prep.R` | CH / CI / Death；5 项生活方式评分 |
 | 03 | `markov_msm_fit` | `59/02block_markov_msm_fit.R` | `Table_Markov_MSM_Qmatrix.csv`、`Table_Markov_MSM_HazardRatios.csv` |
 | 04 | `markov_msm_bootstrap` | `59/05block_markov_msm_bootstrap.R` | `Table_Markov_MSM_Bootstrap_CI.csv` |

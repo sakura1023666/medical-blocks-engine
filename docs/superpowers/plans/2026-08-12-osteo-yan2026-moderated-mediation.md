@@ -2,7 +2,7 @@
 
 > **For agentic workers:** 本会话按任务内联执行（用户已要求「实现计划并开工」）。步骤用 checkbox 跟踪。
 
-**Goal:** 在 `Blocks/20_mediation/07–12` 落地 Yan2026 九步法，对 OA 数据跑 X(URX+WQS)→M(血检)→Y(Group)，含调节与有调节中介。
+**Goal:** 在 `Blocks/23_mediation/07–12` 落地 Yan2026 九步法，对 OA 数据跑 X(URX+WQS)→M(血检)→Y(Group)，含调节与有调节中介。
 
 **Architecture:** 独立 config/run；数据 prep 注入 `ctx$data$cleaned`；中介用 `mediation::mediate`（boot + BCa）；调节/有调节中介用手写 GLM 交互 + bootstrap 条件间接效应；结果写到 `medition/yan2026_modmed_reproduce/`。
 
@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Rscript: `/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe`
-- 不改既有 osteo 课题；新 block 仅加在 `Blocks/20_mediation/`
+- 不改既有 osteo 课题；新 block 仅加在 `Blocks/23_mediation/`
 - crude、无 survey 权重；正式 sims=5000；冒烟可用环境变量/config `sims`
 - 硬排除：`analysis_exclusion$disease_vars` 含 Diabetes/Group 等
 - Spec: `docs/superpowers/specs/2026-08-12-osteo-yan2026-moderated-mediation-design.md`
@@ -23,7 +23,7 @@
 | File | Responsibility |
 |------|----------------|
 | `R/moderated_mediation_process.R` | PROCESS 式单次中介提取、调节交互检验、条件间接效应、简单斜率 |
-| `Blocks/20_mediation/07block_modmed_data_prep.R` | 读 RData、合并 WQS（行序对齐）、编码 Y/Gender |
+| `Blocks/23_mediation/07block_modmed_data_prep.R` | 读 RData、合并 WQS（行序对齐）、编码 Y/Gender |
 | `08block_modmed_spearman.R` | Spearman 表+热图 |
 | `09block_modmed_mediation_batch.R` | 108 次中介 + 显著筛选 |
 | `10block_modmed_moderation.R` | Age/BMI/Gender × 路径 a/b/c' |
@@ -39,7 +39,7 @@
 
 **Files:**
 - Create: `R/moderated_mediation_process.R`
-- Create: `Blocks/20_mediation/07block_modmed_data_prep.R`
+- Create: `Blocks/23_mediation/07block_modmed_data_prep.R`
 - Modify: `R/pipeline_runner.R`（在 `mediation_longitudinal` 附近追加 6 个 mapping；本 task 先加 prep，后续 task 补全）
 
 - [ ] **Step 1:** 实现 `modmed_merge_wqs(merged, wqs_fit)`：断言 `wqs_fit$data` 与 merged 行序键一致后赋 `WQS`

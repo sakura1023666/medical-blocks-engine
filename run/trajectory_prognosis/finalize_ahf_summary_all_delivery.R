@@ -65,11 +65,13 @@ stopifnot(dir.exists(.sr))
   "## Shared versus index-specific deliverables",
   paste0(
     "Figure 1 (flowchart) and Table 1 / Tables S1–S2 are shared. ",
-    "Index-specific trajectory and dynamic-versus-static displays are stacked as A over B ",
-    "(Sodium over eGFR) in Figure 2 and Figure S1. Kaplan–Meier and the remaining left–right pairs ",
+    "Figure 2 places the four trajectory panels in two rows: Sodium derivation and validation on the top row, ",
+    "eGFR derivation and validation on the bottom row. In the Sodium derivation panel, the Class 1 predicted mean ",
+    "reaches 200.7 mmol/L at day 28; this is the model-predicted mean of a sparse class (n = 70), not an observed individual sodium value. ",
+    "Figure S1 remains stacked as A over B (Sodium over eGFR). Kaplan–Meier and the remaining left–right pairs ",
     "stay A|B (Figures 3, S2, S3). Dynamic prediction and PAMM panels are stacked A over B ",
     "(Figures 4–6, S4, S5) so the combined page stays within 11 inches without shrinking axis text below 5 pt. ",
-    "Figure S1 panel B is eGFR derivation-only because eICU landmarks become non-estimable after day 8. ",
+    "Figure S1 panel B shows the eGFR derivation cohort only. ",
     "Shared Table 1 validation N = 1,441 is the Sodium-eligible eICU pool. ",
     "eGFR validation assignment N = 1,440. The Sodium and eGFR assignment sets are not nested: ",
     "2 Sodium-assigned stays lack an eGFR assignment, 1 eGFR-assigned stay lacks a Sodium assignment, ",
@@ -83,8 +85,10 @@ stopifnot(dir.exists(.sr))
   "## Outcome",
   paste0(
     "Primary: admission-anchored 28-day in-hospital mortality (MIMIC derivation events = 671 / 4,763). ",
-    "Sensitivity (Figures S3–S5): complete-follow-up 28-day all-cause mortality reconstructed from timestamps ",
-    "(697 events on the same derivation set; 26 deaths occurred within 28 days after hospital discharge)."
+    "Sensitivity (Figures S3–S5; Table S34): complete-follow-up 28-day all-cause mortality reconstructed from timestamps ",
+    "(697 events on the same derivation set; 26 deaths occurred within 28 days after hospital discharge). ",
+    "After refitting, Sodium classes were 75 and 4,688 and eGFR classes were 871 and 3,892; ",
+    "complete-follow-up events were Sodium class 1 = 72, class 2 = 625, eGFR class 1 = 309, and class 2 = 388."
   ),
   "",
   "## Cross-combination (Figures 7–8; Tables 2–3; S21–S22)",
@@ -94,11 +98,20 @@ stopifnot(dir.exists(.sr))
     "Primary reporting collapsed Sodium class 1 across eGFR into three joint groups ",
     "(both class 2 reference; eGFR class 1 among Sodium class 2; Sodium class 1 any eGFR) ",
     "(Table 2; Figure 7). Associations used covariate-adjusted Cox models and Firth penalized ",
-    "partial-likelihood contrasts; eGFR-focused and continuous per-SD models are emphasised ",
+    "partial-likelihood contrasts. Firth estimates used a one-dimensional penalized Cox partial likelihood: ",
+    "Efron partial likelihood plus 0.5 times the log of the Fisher information, with profile penalized-likelihood ",
+    "confidence intervals and penalized likelihood-ratio P values. The implementation uses the survival package for risk sets and does not call logistf. ",
+    "eGFR-focused and continuous per-SD models are emphasised ",
     "(Table 3; Figure 8). Large unpenalized Sodium class 1 HRs remain in Tables S22 / Figure S7."
   ),
   "",
-  "## Supplementary extensions (Tables S23–S33; Figures S8–S10)",
+  paste0(
+    "Figure 3 uses piecewise landmark Kaplan-Meier curves. The red cut is day 10 for Sodium and day 4 for eGFR. ",
+    "The left log-rank P uses the full analysis set from admission to the cut; the right log-rank P is conditional ",
+    "survival among patients still at risk at the cut, restarted at 100% through day 28."
+  ),
+  "",
+  "## Supplementary extensions (Tables S23–S34; Figures S8–S10)",
   paste0(
     "Additional analyses used existing analysis extracts and class-assignment files without re-extraction. ",
     "Tables S23–S26 report baseline characteristics by primary ng = 2 trajectory class. ",
@@ -121,12 +134,11 @@ stopifnot(dir.exists(.sr))
     "Primary eICU class assignment for all main analyses remains transferred from MIMIC Jointlcmm (Tables S5/S9). ",
     "Tables S5, S6, S9 and S10 lock ng = 2 validation rows to the current assignment used in Figures 2 and 3; ",
     "ng = 3 to 5 rows are recomputed by applying discovery-set parameters to the same assignment IDs, with the locked log1p transform for eGFR. ",
+    "Table S34 reports complete-follow-up class counts and events after the sensitivity JLCM refit. ",
     "Table S33 / Figure S10 are a MIMIC-only sensitivity for 48-hour sodium correction rate from the daily sodium series ",
     "(not entered into the primary adjustment set). The correction-rate subset is N = 4,760 with 670 primary events; ",
     "3 patients in the derivation cohort lacked day-1 or follow-up sodium and were excluded from that table only. ",
-    "eICU eGFR class assignment uses the discovery-set log1p scale. ",
-    "EF, diuretics, and fluid balance were not available in the analysis extract ",
-    "and were not analysed."
+    "eICU eGFR class assignment uses the discovery-set log1p scale."
   ),
   "",
   "## Covariates",
@@ -138,7 +150,7 @@ stopifnot(dir.exists(.sr))
     ". Time-dependent piecewise Cox tables (S11–S14) report unadjusted class contrasts. ",
     "Tables S19–S20 use the same adjusted class contrast as Table S22 (Sodium) and Table 3 (eGFR). ",
     "Constant hazard-ratio Cox models are accompanied by piecewise Cox tables (S11–S14) and PAMM time-varying surfaces, because class-associated mortality hazards change over follow-up. ",
-    "Schoenfeld residual tests are not reported separately; time-varying hazards are shown by the piecewise Cox tables and PAMM surfaces."
+    "Time-varying hazards are shown by the piecewise Cox tables and PAMM surfaces."
   ),
   "",
   "## Imputation",
@@ -156,7 +168,7 @@ stopifnot(dir.exists(.sr))
   paste0(
     "Covariate imputation did not include the outcome in the predictor matrix, so imputed covariates may be attenuated toward the null. ",
     "Primary Cox associations use the first completed dataset rather than Rubin pooling. ",
-    "Schoenfeld residual tests are not exported as a separate table; piecewise Cox and PAMM surfaces are the reported time-variation checks. ",
+    "Time-varying hazards are assessed with the piecewise Cox tables and PAMM surfaces. ",
     "Independent eICU hlme Sodium ng = 2 is degenerate (entropy 0.000648) and is not used for primary class assignment."
   ),
   "",
@@ -173,7 +185,7 @@ stopifnot(dir.exists(.sr))
   paste0(
     "Analyses were performed in R with lcmm, survival, pammtools, mgcv, survminer, openxlsx, ",
     "forestploter, data.table, ggplot2, dplyr, tidyr, mice, cmprsk, and survIDINRI; ",
-    "Firth Cox via the project Firth engine. ",
+    "Firth Cox used the one-dimensional penalized partial-likelihood implementation described above. ",
     "Paired figure composition used PyMuPDF. Exact versions are listed in the software versions file."
   )
 )
@@ -187,7 +199,7 @@ writeLines(.md, file.path(.sr, "Methods_statistical_analysis.md"), useBytes = TR
   paste0("forestploter ", .fp),
   paste0("Python ", paste(strsplit(system2("python3", c("--version"), stdout = TRUE, stderr = TRUE), " ")[[1L]][-1L], collapse = " "),
          " (PyMuPDF for paired figure compose; matplotlib for cross figures)."),
-  "Firth Cox: project penalized partial-likelihood engine.",
+  "Firth Cox: one-dimensional penalized partial likelihood (Efron partial likelihood + 0.5 log Fisher information; profile penalized-likelihood CI; penalized likelihood-ratio P). Risk sets from the survival package; logistf is not used.",
   paste0("cmprsk ", tryCatch(as.character(utils::packageVersion("cmprsk")), error = function(e) "NA"),
          "; survIDINRI ", tryCatch(as.character(utils::packageVersion("survIDINRI")), error = function(e) "NA"), ".")
 )
@@ -248,9 +260,14 @@ for (.bn in c(
   if (file.exists(.src)) file.copy(.src, file.path(.sr, "Tables", .bn), overwrite = TRUE)
 }
 
-# scrub
+# scrub; restore pre-scrub cell values so literature digits are not rounded away
+.snap1 <- if (exists("trajectory_fcimb_snapshot_tables", mode = "function")) trajectory_fcimb_snapshot_tables(.sr) else NULL
 if (exists("pub_delivery_scrub_display", mode = "function")) {
   tryCatch(pub_delivery_scrub_display(.sr, root = .root), error = function(e) warning(e$message))
+}
+if (!is.null(.snap1) && exists("trajectory_fcimb_restore_tables_from_snapshot", mode = "function")) {
+  tryCatch(trajectory_fcimb_restore_tables_from_snapshot(.sr, .snap1), error = function(e) warning(e$message))
+  if (dir.exists(.snap1)) unlink(.snap1, recursive = TRUE)
 }
 
 # Data + 项目信息
@@ -286,7 +303,7 @@ if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
         "",
         "套路：双库轨迹预后；JLCM（Sodium、eGFR 各 ng=2）+ 拼图交付 + 稀有交叉格合并 + Firth/调整 Cox + dynpred + PAMM",
         "",
-        "本交付范围：Sodium + eGFR 合并交付（主文 Figure 1–8；补充 Figure S1–S10；Table 1–3 与 Table S1–S33）",
+        "本交付范围：Sodium + eGFR 合并交付（主文 Figure 1–8；补充 Figure S1–S10；Table 1–3 与 Table S1–S34）",
         "",
         "纳排：intersect_ge3 分析集 MIMIC n=4,763",
         "",
@@ -401,8 +418,13 @@ tryCatch(
   trajectory_ahf_apply_pub_gates(.sr),
   error = function(e) stop(e)
 )
+.snap2 <- if (exists("trajectory_fcimb_snapshot_tables", mode = "function")) trajectory_fcimb_snapshot_tables(.sr) else NULL
 if (exists("pub_delivery_scrub_display", mode = "function")) {
   tryCatch(pub_delivery_scrub_display(.sr, root = .root), error = function(e) stop(e))
+}
+if (!is.null(.snap2) && exists("trajectory_fcimb_restore_tables_from_snapshot", mode = "function")) {
+  tryCatch(trajectory_fcimb_restore_tables_from_snapshot(.sr, .snap2), error = function(e) stop(e))
+  if (dir.exists(.snap2)) unlink(.snap2, recursive = TRUE)
 }
 
 # 中期：须 34 wx04 复审 P0=0 后才写。标记文件 reports/wx04_p0_clear.txt 含 P0=0。
@@ -434,7 +456,10 @@ if (!.skip_mid) {
       .sr, index_lab = "Sodium_eGFR", client = "黄世杰", no_date = TRUE, ng = 2L,
       outcome_lab = "28天院内死亡",
       methods_lab = "分指标JLCM；拼图；交叉稀有格合并与Firth",
-      formula_lines = c("Sodium = daily serum sodium", "eGFR = CKD-EPI")
+      formula_lines = c(
+        "Sodium = 日血清钠（mmol/L）",
+        "eGFR = CKD-EPI（mL/min/1.73 m²）"
+      )
     ),
     error = function(e) cli::cli_alert_warning("中期: {e$message}")
   )

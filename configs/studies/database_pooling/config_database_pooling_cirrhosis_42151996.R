@@ -18,7 +18,7 @@ config$dbpool$blendedicu_ready <- "/mnt/sda/BlendedICU/data/cirrhosis_dzx_421519
 config$dbpool$blended_out <- "/mnt/sda/BlendedICU/data/cirrhosis_dzx_42151996/blendedlos_cirrhosis"
 config$dbpool$skip_realextraction_adapt <- TRUE
 config$dbpool$python_bin <- "/home/ps/anaconda3/envs/torch/bin/python"
-config$dbpool$upstream_dir <- file.path(.root, "Blocks/78_database_pooling_full/upstream/BlendedLoS")
+config$dbpool$upstream_dir <- file.path(.root, "Blocks/72_database_pooling/upstream/BlendedLoS")
 config$dbpool$fast_train <- FALSE
 config$dbpool$literature_mode <- TRUE
 config$dbpool$n_epochs <- 200L

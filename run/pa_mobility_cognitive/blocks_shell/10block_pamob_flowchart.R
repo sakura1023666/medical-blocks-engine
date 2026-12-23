@@ -5,7 +5,7 @@
 
 block_pamob_flowchart <- function(ctx, ...) {
   source(file.path(ctx$config$project$root %||% getwd(),
-                   "Blocks/74_pa_lmm/00pamob_common.R"), local = FALSE)
+                   "Blocks/69_pa_lmm/00pamob_common.R"), local = FALSE)
   .pamob_source_utils(ctx)
   bl <- pamob_cfg(ctx)
   baseline_wave <- as.integer(bl$baseline_wave %||% 2011L)[1L]

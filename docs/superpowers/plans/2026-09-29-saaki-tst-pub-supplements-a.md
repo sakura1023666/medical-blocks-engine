@@ -4,7 +4,7 @@
 
 **Goal:** Add S8+ calibration, multi-model DCA, NRI/IDI, eICU strata + domain-shift note without changing locked main results.
 
-**Architecture:** One-shot script `Blocks/71_two_stage_transformer_stroke/scripts/add_pub_supplements_midterm.py` reads existing `model_b.pth` + npz + APSIII map; writes only new files under `summary_results/`.
+**Architecture:** One-shot script `Blocks/65_two_stage_transformer_stroke/scripts/add_pub_supplements_midterm.py` reads existing `model_b.pth` + npz + APSIII map; writes only new files under `summary_results/`.
 
 **Tech Stack:** Python (Windows Miniconda `torch` env), sklearn, matplotlib, numpy.
 

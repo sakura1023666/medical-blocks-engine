@@ -32,10 +32,10 @@ dbpool_tail_blocks <- function() {
 }
 
 dbpool_source_blocks <- function(root) {
-  common <- file.path(root, "Blocks/78_database_pooling_full/00dbpool_common.R")
+  common <- file.path(root, "Blocks/72_database_pooling/00dbpool_common.R")
   if (file.exists(common)) source(common, local = FALSE)
   files <- sort(list.files(
-    file.path(root, "Blocks/78_database_pooling_full"),
+    file.path(root, "Blocks/72_database_pooling"),
     pattern = "^[0-9].*\\.R$",
     full.names = TRUE
   ))

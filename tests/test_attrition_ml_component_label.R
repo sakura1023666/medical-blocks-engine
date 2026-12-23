@@ -2,7 +2,7 @@
 root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = normalizePath(getwd(), winslash = "/"))
 if (!exists("%||%", mode = "function")) `%||%` <- function(x, y) if (is.null(x)) y else x
 if (!exists("register_block", mode = "function")) register_block <- function(...) invisible(NULL)
-source(file.path(root, "Blocks/00_index/01block_index.R"), local = FALSE)
+source(file.path(root, "Blocks/03_index/01block_index.R"), local = FALSE)
 source(file.path(root, "R/attrition_log.R"), local = FALSE)
 
 df <- data.frame(

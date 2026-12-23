@@ -26,10 +26,10 @@ alwaysApply: true
 
 - Gate A：`R/dual_db_harmonize.R`、`R/incidence_dual_batch_runner.R`
 - 标题同步：`incidence_batch_sync_supp_table_title`
-- 结局编码：`R/utils.R` → `pipeline_outcome_as_01`；调用方：`Blocks/06_univariate/*`、`Blocks/11_logistic/*`
-- 亚组：`Blocks/18_subgroup/03block_subgroup_nhanes_weighted.R`、`02block_subgroup_incidence.R`
+- 结局编码：`R/utils.R` → `pipeline_outcome_as_01`；调用方：`Blocks/09_univariate/*`、`Blocks/14_logistic/*`
+- 亚组：`Blocks/21_subgroup/03block_subgroup_nhanes_weighted.R`、`02block_subgroup_incidence.R`
 - 重镜像：`run/incidence/remirror_index_pub_outputs.R`
-- 锁协变量跳过救援：`Blocks/11_logistic/00logistic_nhanes_weighted_common.R`
+- 锁协变量跳过救援：`Blocks/14_logistic/00logistic_nhanes_weighted_common.R`
 
 ## 检查清单
 

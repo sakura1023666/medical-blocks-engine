@@ -3,11 +3,11 @@
 ###############################################################################
 
 root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = normalizePath("..", winslash = "/"))
-if (!file.exists(file.path(root, "Blocks/22_ml_models/02block_ml_rf.R"))) {
+if (!file.exists(file.path(root, "Blocks/25_ml_models/02block_ml_rf.R"))) {
   root <- normalizePath(".", winslash = "/")
 }
 source(file.path(root, "R/utils.R"), local = FALSE)
-source(file.path(root, "Blocks/22_ml_models/02block_ml_rf.R"), local = FALSE)
+source(file.path(root, "Blocks/25_ml_models/02block_ml_rf.R"), local = FALSE)
 
 ctx <- list(results = list())
 prep <- list(

@@ -26,9 +26,9 @@
 
 ## 已接线
 
-- 竞争风险主回归：`Blocks/55_competing_risk_full/09block_competing_models_123.R`
-- 预后 Cox 四分位：`Blocks/10_cox/03block_cox_quartile.R` → `mi_coxph`
-- 发病 logistic 四分位：`Blocks/11_logistic/01block_logistic_quartile_glm.R` → `mi_glm_binomial`
+- 竞争风险主回归：`Blocks/47_competing_risk/09block_competing_models_123.R`
+- 预后 Cox 四分位：`Blocks/13_cox/03block_cox_quartile.R` → `mi_coxph`
+- 发病 logistic 四分位：`Blocks/14_logistic/01block_logistic_quartile_glm.R` → `mi_glm_binomial`
 - 预后 2.0 Table3：`run/prognosis_v2/pv2_mi_cox.R`
 
 ## 模板

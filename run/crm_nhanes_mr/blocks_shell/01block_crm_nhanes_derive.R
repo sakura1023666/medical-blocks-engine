@@ -1,5 +1,5 @@
 ###############################################################################
-#  crm_nhanes_derive — NHANES CRM×MR 共享入排 + 派生（Task 2 / 70_crm_nhanes_pub）
+#  crm_nhanes_derive — NHANES CRM×MR 共享入排 + 派生（Task 2 / 64_crm_nhanes_pub）
 #
 #  依据：Han et al. 2025 JAHA e038723；本仓库设计
 #  docs/superpowers/specs/2026-07-24-crm-nhanes-mr-design.md
@@ -223,7 +223,7 @@ block_crm_nhanes_derive <- function(ctx, ...) {
   cut_female <- as.numeric(bl$hyperuricemia_cut_female %||% cut_default)[1L]
   hyper_cut <- ifelse(female_vec, cut_female, cut_male)
   data$hyperuricemia <- as.integer(data$SUA >= hyper_cut)
-  # Hyperuricemia：hyperuricemia 的大写别名，供 57_dual_incidence_mr_full/crm_gout_strata
+  # Hyperuricemia：hyperuricemia 的大写别名，供 49_crm/crm_gout_strata
   # 等消费方按其既有列名约定读取（该 block 不在本任务改动范围内）。
   data$Hyperuricemia <- data$hyperuricemia
 
@@ -359,7 +359,7 @@ block_crm_nhanes_derive <- function(ctx, ...) {
   } else if (isTRUE(bl$pause_on_missing_gout %||% FALSE)) {
     stop("PAUSE_FOR_USER_DECISION: 无痛风列，见 crm_nhanes_pub$gout_col / gout_proxy_sua_cut", call. = FALSE)
   }
-  # Gout：始终写出大写别名列，供 crm_gout_strata（57_dual_incidence_mr_full）分层消费。
+  # Gout：始终写出大写别名列，供 crm_gout_strata（49_crm）分层消费。
   # 痛风列缺失且无 proxy 时【证据不足】——保持 NA；有 proxy 时写入 0/1 并在 results 记录代理规则。
   data$Gout <- if (gout_available) data$gout else NA_integer_
 

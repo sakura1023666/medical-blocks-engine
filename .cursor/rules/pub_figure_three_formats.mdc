@@ -37,7 +37,7 @@ alwaysApply: true
 
 - `R/pub_figure_export.R`：`export_pub_figures` / `pub_figure_ensure_formats` / `pub_figure_formats_status` / `pub_figure_drop_raster_dirs`
 - `R/incidence_dual_batch_runner.R`：finalize 挂点
-- `Blocks/71_two_stage_transformer_stroke/12block_tst_summary_results.R`
+- `Blocks/65_two_stage_transformer_stroke/12block_tst_summary_results.R`
 - `R/pipeline_runner.R`
 
 ## 检查清单

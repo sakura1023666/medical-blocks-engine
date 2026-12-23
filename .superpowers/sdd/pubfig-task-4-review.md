@@ -21,7 +21,7 @@
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| Create `Blocks/54_cross_lagged_full/phases/export_summary_figures.R` | ✅ | File present; 96 lines |
+| Create `Blocks/54_cross_lagged/phases/export_summary_figures.R` | ✅ | File present; 96 lines |
 | Resolve engine root via `MEDICAL_BLOCKS_ROOT` or study ancestor | ✅ | L9–17 |
 | Source `utils.R`, `dual_db_combine_figures.R`, `pub_figure_export.R`, optional `cross_lagged_study_meta.R` | ✅ | L19–26 |
 | Target `summary_result/figure/` | ✅ | L26–31 |
@@ -68,7 +68,7 @@
 Temp study `.tmp/cl_export_review_smoke3` with three per-cohort PDFs (`Figure 2-CHARLS. …`, `-ELSA`, `-HRS`) plus single-panel `Figure 5. Change analysis.pdf`:
 
 ```text
-$ Rscript Blocks/54_cross_lagged_full/phases/export_summary_figures.R .tmp/cl_export_review_smoke3
+$ Rscript Blocks/54_cross_lagged/phases/export_summary_figures.R .tmp/cl_export_review_smoke3
 ✔ 多库拼图完成: 1 张（layout=auto; order=CHARLS, ELSA, HRS）
 export_summary_figures: .../summary_result/figure
 ```

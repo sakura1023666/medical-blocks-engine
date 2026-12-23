@@ -47,8 +47,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 / 方法 |
 |------|-------|------|-----------------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后宽表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | 插补后分析集 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后宽表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | 插补后分析集 |
 | 03 | `prepost_data_prep` | `65/01block_prepost_data_prep.R` | composite Z、piecewise 时间变量 → `PrePost_long_ready.csv` |
 | 04 | `prepost_descriptive` | `65/02block_prepost_descriptive.R` | 基线描述 |
 | 05 | `prepost_lmm_fit` | `65/03block_prepost_lmm_fit.R` | `Table_PrePost_LMM_Global.csv`、`Table_PrePost_Predicted_Trajectory.csv` |

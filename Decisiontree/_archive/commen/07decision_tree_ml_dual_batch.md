@@ -8,7 +8,7 @@
   - 批量: `run/ml/run_ml_dual_batch.R --workers auto`
 - **参考**: `05decision_tree_incidence_dual.md` + `06decision_tree_survival_dual_batch.md`
 - **引擎**: `R/ml_dual_batch_runner.R` + `R/incidence_dual_batch_runner.R`（共享层/派发/飞书）
-- **专用 Blocks**: `Blocks/24_ml_dual/`
+- **专用 Blocks**: `Blocks/27_ml_dual/`
 
 ---
 
@@ -173,9 +173,9 @@ R="/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"
 
 | register_block | 文件 |
 |----------------|------|
-| `ml_inherit_primary_features` | `Blocks/24_ml_dual/01block_ml_inherit_primary_features.R` |
-| `ml_feature_selection_bundle` | `Blocks/24_ml_dual/02block_ml_feature_selection_bundle.R` |
-| `ml_models_bundle` | `Blocks/24_ml_dual/03block_ml_models_bundle.R` |
+| `ml_inherit_primary_features` | `Blocks/27_ml_dual/01block_ml_inherit_primary_features.R` |
+| `ml_feature_selection_bundle` | `Blocks/27_ml_dual/02block_ml_feature_selection_bundle.R` |
+| `ml_models_bundle` | `Blocks/27_ml_dual/03block_ml_models_bundle.R` |
 
 ---
 

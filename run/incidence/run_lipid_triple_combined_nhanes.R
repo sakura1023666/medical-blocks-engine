@@ -43,10 +43,10 @@ Sys.setenv(MEDICAL_BLOCKS_ROOT = .root)
     "R/utils.R",
     "R/nhanes_survey_weight.R",
     "R/pub_figure_export.R",
-    "Blocks/12_obj/01block_obj.R",
-    "Blocks/11_logistic/00logistic_nhanes_weighted_common.R",
-    "Blocks/11_logistic/13block_logistic_quartile_nhanes_weighted.R",
-    "Blocks/15_rcs/03block_rcs_nhanes.R"
+    "Blocks/15_obj/01block_obj.R",
+    "Blocks/14_logistic/00logistic_nhanes_weighted_common.R",
+    "Blocks/14_logistic/13block_logistic_quartile_nhanes_weighted.R",
+    "Blocks/18_rcs/03block_rcs_nhanes.R"
   )) {
     p <- file.path(.root, rel)
     if (file.exists(p)) source(p, local = FALSE)

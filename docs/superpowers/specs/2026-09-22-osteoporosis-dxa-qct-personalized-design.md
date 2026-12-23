@@ -136,7 +136,7 @@ flowchart TD
 
 ## 5. 新建 Block 规格（定稿必含）
 
-目录建议：`Blocks/75_osteo_dxa_qct/`（或并入 `13_roc` / `04_baseline` 旁独立文件，实现计划再定路径；**必须 `register_block` + 跑 catalog 同步**）。
+目录建议：`Blocks/70_dxa_qct/`（或并入 `16_roc` / `07_baseline` 旁独立文件，实现计划再定路径；**必须 `register_block` + 跑 catalog 同步**）。
 
 ### 5.1 `dxa_qct_agreement`
 

@@ -58,8 +58,8 @@ ctx$config <- config
 ctx$config$project$output_dir <- out_base
 
 # 载入轨迹块 + 补跑壳
-source(file.path(root, "Blocks/26_trajectory/31block_trajectory_plot_gbmt_priori_mean_ci.R"), local = FALSE)
-source(file.path(root, "Blocks/26_trajectory/30block_trajectory_plot_gbmt_priori.R"), local = FALSE)
+source(file.path(root, "Blocks/30_trajectory/31block_trajectory_plot_gbmt_priori_mean_ci.R"), local = FALSE)
+source(file.path(root, "Blocks/30_trajectory/30block_trajectory_plot_gbmt_priori.R"), local = FALSE)
 source(file.path(root, "run/61_preeclampsia/blocks_shell/01block_pe_plan_supplement.R"), local = FALSE)
 
 cli::cli_h1("pe_plan_supplement")

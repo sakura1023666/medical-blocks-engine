@@ -54,7 +54,7 @@
 
 ## Block
 
-新块只在 `Blocks/79_sleep_dyslipid_prognosis_full/`。引擎 `pipeline_block_sources()` 只追加这 5 个名字，不改旧 block 行为。
+新块只在 `Blocks/73_sleep_dyslipid/`。引擎 `pipeline_block_sources()` 只追加这 5 个名字，不改旧 block 行为。
 
 1. `sleep_dyslipid_cohort`
 2. `sleep_duration_range`

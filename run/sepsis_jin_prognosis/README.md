@@ -47,15 +47,15 @@ CFG="G:/02block_result/36_spesis/prediction_41194138/config_survival.R"
 
 | register_block | 路径 | 本课题用途 |
 |---|---|---|
-| （预后 dual 前缀） | `02_data_clean` … `15_rcs` / `18_subgroup` / `27_KM` | 清洗→指标→插补→Table1→UV→VIF→Cox/RCS/KM/亚组 |
-| `cox_tertile` / `cox_interaction` | `10_cox/` | 三分位主 Cox；连续×SOFA 交互（已有） |
-| `km_strata` | `27_KM/` | 四组 KM（已有） |
-| `derived_grouping` | `02_data_clean/02block_derived_grouping.R` | 暴露×SOFA → Q1–Q4（本课题缺口补） |
-| `cox_multi_horizon` | `10_cox/09block_cox_multi_horizon.R` | 院内/30d/365d Cox（缺口补） |
-| `logistic_nomogram` | `11_logistic/20block_logistic_nomogram.R` | rms 列线图+校准（缺口补；非 Shiny） |
-| `shap_glm` | `17_shap/02block_shap_glm.R` | 解释 nomogram/glm（缺口补；树模型仍用 `shap`） |
-| `mediation_prognosis` | `20_mediation/` | TotalCo2 代理 bicarbonate（已有） |
-| `simple_ROC` / `boxplot` | `13_roc` / `05_boxplot` | 补充图（已有） |
+| （预后 dual 前缀） | `05_data_clean` … `18_rcs` / `21_subgroup` / `31_KM` | 清洗→指标→插补→Table1→UV→VIF→Cox/RCS/KM/亚组 |
+| `cox_tertile` / `cox_interaction` | `13_cox/` | 三分位主 Cox；连续×SOFA 交互（已有） |
+| `km_strata` | `31_KM/` | 四组 KM（已有） |
+| `derived_grouping` | `05_data_clean/02block_derived_grouping.R` | 暴露×SOFA → Q1–Q4（本课题缺口补） |
+| `cox_multi_horizon` | `13_cox/09block_cox_multi_horizon.R` | 院内/30d/365d Cox（缺口补） |
+| `logistic_nomogram` | `14_logistic/20block_logistic_nomogram.R` | rms 列线图+校准（缺口补；非 Shiny） |
+| `shap_glm` | `20_shap/02block_shap_glm.R` | 解释 nomogram/glm（缺口补；树模型仍用 `shap`） |
+| `mediation_prognosis` | `23_mediation/` | TotalCo2 代理 bicarbonate（已有） |
+| `simple_ROC` / `boxplot` | `16_roc` / `08_boxplot` | 补充图（已有） |
 
 Helper：`R/literature_jin_index_sofa.R`（分组函数）。**禁止**再复活 `Blocks/82_jin_*` 套路整包。
 

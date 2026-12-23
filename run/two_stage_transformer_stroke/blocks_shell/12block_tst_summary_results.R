@@ -6,7 +6,7 @@
 #  Figures 须与预后/发病一致：pdf/png/tiff/image_information 四目录
 #  （R/pub_figure_export.R::export_pub_figures）。
 #
-#  调用: Blocks/67_transformer/scripts/build_summary_results.py
+#  调用: Blocks/60_transformer/scripts/build_summary_results.py
 #  配置（可选）:
 #    config$tst_stroke$summary_primary_landmark = 72L
 #    config$tst_stroke$summary_results_dirname = "summary_results"（仅文档；脚本固定该名）
@@ -153,7 +153,7 @@ block_tst_summary_results <- function(ctx, ...) {
   if (!nzchar(score_name)) score_name <- "SAPSII"
   fig3_lm <- as.integer(ts$summary_fig3_landmark %||% 0L)[1L]
 
-  script <- file.path(root, "Blocks/67_transformer/scripts/build_summary_results.py")
+  script <- file.path(root, "Blocks/60_transformer/scripts/build_summary_results.py")
   if (!file.exists(script)) {
     stop("tst_summary_results: 脚本不存在: ", script, call. = FALSE)
   }

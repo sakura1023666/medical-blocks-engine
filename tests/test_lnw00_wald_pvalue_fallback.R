@@ -2,7 +2,7 @@
 # 表内 P 须回退 Wald z，避免 Model3 空 P。
 root <- normalizePath(".")
 source(file.path(root, "R/utils.R"), local = FALSE)
-src <- file.path(root, "Blocks/11_logistic/00logistic_nhanes_weighted_common.R")
+src <- file.path(root, "Blocks/14_logistic/00logistic_nhanes_weighted_common.R")
 stopifnot(file.exists(src))
 source(src, local = FALSE)
 

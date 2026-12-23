@@ -4,7 +4,7 @@ if (!nzchar(root)) root <- normalizePath(".", winslash = "/")
 if (!exists("%||%", mode = "function")) {
   `%||%` <- function(x, y) if (is.null(x)) y else x
 }
-source(file.path(root, "Blocks/20_mediation/00mediation_common.R"), local = FALSE)
+source(file.path(root, "Blocks/23_mediation/00mediation_common.R"), local = FALSE)
 
 td <- tempfile("med_unlink_")
 dir.create(file.path(td, "Tables"), recursive = TRUE)

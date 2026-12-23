@@ -2,7 +2,7 @@
 #  crm_nhanes_pub_align — NHANES CRM 发表产出对齐核对（Pub_align_checklist）
 #
 #  依据：本仓库设计 docs/superpowers/specs/2026-07-24-crm-nhanes-mr-design.md
-#  （70_crm_nhanes_pub 产出清单：Figure S2 / Table S4 / Figure 1 / Table 2 / Table 4 /
+#  （64_crm_nhanes_pub 产出清单：Figure S2 / Table S4 / Figure 1 / Table 2 / Table 4 /
 #  Figure 3 及其数值伴随表）
 #
 #  # ── 前置条件 ─────────────────────────────────────────────────────────────

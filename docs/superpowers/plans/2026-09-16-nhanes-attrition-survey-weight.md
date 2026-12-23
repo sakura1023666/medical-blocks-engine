@@ -21,7 +21,7 @@
 
 **Files:**
 - Modify: `tests/test_attrition_log.R`
-- Modify: `Blocks/12_obj/01block_obj.R:276-281`
+- Modify: `Blocks/15_obj/01block_obj.R:276-281`
 
 **Interfaces:**
 - Consumes: `attrition_record(ctx, step_id, label, n, kind, meta)`
@@ -72,7 +72,7 @@ attrition_record_survey_weight_step <- function(ctx, design_n) {
 }
 ```
 
-在 `Blocks/12_obj/01block_obj.R` 的 `design_base` 成功分支调用：
+在 `Blocks/15_obj/01block_obj.R` 的 `design_base` 成功分支调用：
 
 ```r
 if (exists("attrition_record_survey_weight_step", mode = "function")) {
@@ -146,7 +146,7 @@ Expected: 两个测试均以 `OK` 结束。
 
 **Files:**
 - Verify: `R/attrition_log.R`
-- Verify: `Blocks/12_obj/01block_obj.R`
+- Verify: `Blocks/15_obj/01block_obj.R`
 - Verify: `tests/test_attrition_log.R`
 
 **Interfaces:**
@@ -158,7 +158,7 @@ Expected: 两个测试均以 `OK` 结束。
 Run:
 
 ```bash
-Rscript -e 'parse("R/attrition_log.R"); parse("Blocks/12_obj/01block_obj.R"); parse("tests/test_attrition_log.R")'
+Rscript -e 'parse("R/attrition_log.R"); parse("Blocks/15_obj/01block_obj.R"); parse("tests/test_attrition_log.R")'
 ```
 
 Expected: exit code 0。

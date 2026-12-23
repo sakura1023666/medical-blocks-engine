@@ -167,7 +167,7 @@ if (!exists("%||%", mode = "function")) {
   `%||%` <- function(x, y) if (is.null(x)) y else x
 }
 
-common_path <- file.path(root, "Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R")
+common_path <- file.path(root, "Blocks/75_dxa_qct/00osteo_dxa_qct_common.R")
 stopifnot(file.exists(common_path))
 source(common_path, local = FALSE)
 

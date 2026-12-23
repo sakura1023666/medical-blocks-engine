@@ -228,7 +228,7 @@ source(file.path(Sys.getenv("MEDICAL_BLOCKS_ROOT"),
 
 ```text
 medical-blocks-studies/editable/01block_index.R
-  → 引擎 Blocks/00_index/01block_index.R（符号链接）
+  → 引擎 Blocks/03_index/01block_index.R（符号链接）
 ```
 
 Windows 示例：

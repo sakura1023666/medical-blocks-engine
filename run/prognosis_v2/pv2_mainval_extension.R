@@ -8,9 +8,9 @@ engine <- if (dir.exists("E:/01block/01Block-new-Final")) {
 source(file.path(engine, "R/utils.R"), local = FALSE)
 source(file.path(engine, "run/prognosis_v2/pv2_paths.R"), local = FALSE)
 source(file.path(engine, "run/prognosis_v2/pv2_mi_cox.R"), local = FALSE)
-source(file.path(engine, "Blocks/15_rcs/05block_rcs_cox_models_panel.R"), local = FALSE)
+source(file.path(engine, "Blocks/18_rcs/05block_rcs_cox_models_panel.R"), local = FALSE)
 if (!exists("register_block", mode = "function")) register_block <- function(...) invisible(NULL)
-source(file.path(engine, "Blocks/10_cox/17block_cox_extreme_category_contrast.R"), local = FALSE)
+source(file.path(engine, "Blocks/13_cox/17block_cox_extreme_category_contrast.R"), local = FALSE)
 pv2_ensure_dirs()
 suppressPackageStartupMessages({
   library(data.table)
@@ -194,7 +194,7 @@ data.table::fwrite(cut_df, file.path(ckpt, "Table S10. RCS cutoffs.csv"))
 
 # 用 Model 1 切点做二分（默认 min-risk；PV2_RCS_CUT_MODE=model1_hr1 时用 nearest HR=1）
 # Model 3 切点仍在 S10 上半部报告供对照
-s10_cox <- list()
+s13_cox <- list()
 .s10_cut_fallback <- character(0)
 for (nm in names(dbs)) {
   rc <- .pv2_resolve_model1_cut(cut_df, nm)
@@ -209,14 +209,14 @@ for (nm in names(dbs)) {
   if (!is.null(r)) {
     r$cutoff_hours <- cut_h
     r$cut_mode <- .pv2_rcs_cut_mode
-    s10_cox[[length(s10_cox) + 1L]] <- r
+    s13_cox[[length(s13_cox) + 1L]] <- r
   }
 }
-s10_cox_df <- do.call(rbind, s10_cox)
-data.table::fwrite(s10_cox_df, file.path(ckpt, "Table S10. RCS cutoff Cox.csv"))
+s13_cox_df <- do.call(rbind, s13_cox)
+data.table::fwrite(s13_cox_df, file.path(ckpt, "Table S10. RCS cutoff Cox.csv"))
 for (nm in unique(cut_df$database)) {
   c1 <- cut_df[cut_df$database == nm, ]
-  c2 <- s10_cox_df[s10_cox_df$database == nm, ]
+  c2 <- s13_cox_df[s13_cox_df$database == nm, ]
   body1 <- data.frame(
     Model = c1$model,
     `Minimum-risk sleep, h` = c1$min_risk_hours,

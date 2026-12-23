@@ -23,8 +23,8 @@
 |------|------|
 | `python/two_stage_transformer/prepare.py` | 真小时张量 |
 | `tests/test_tst_prepare_hourly.py` | prepare 单测 |
-| `Blocks/71_two_stage_transformer_stroke/02block_tst_timeseries.R` | eicu 长表分支 |
-| `Blocks/71_two_stage_transformer_stroke/01block_tst_cohort.R` | eICU 键/结局/LOS |
+| `Blocks/65_two_stage_transformer_stroke/02block_tst_timeseries.R` | eicu 长表分支 |
+| `Blocks/65_two_stage_transformer_stroke/01block_tst_cohort.R` | eICU 键/结局/LOS |
 | `.../33_AKI/.../data/eicu/dabiao.csv` | 入选名单 |
 | `.../33_AKI/.../config_two_stage_transformer_stroke_task_parallel.R` | 课题 config |
 
@@ -49,7 +49,7 @@
 ### Task 2: tst_timeseries eicu_hourly_long
 
 **Files:**
-- Modify: `Blocks/71_two_stage_transformer_stroke/02block_tst_timeseries.R`
+- Modify: `Blocks/65_two_stage_transformer_stroke/02block_tst_timeseries.R`
 
 **Interfaces:**
 - Consumes: `config$tst_timeseries$lab_format`, `value_col`, `lab_long_path`
@@ -63,7 +63,7 @@
 ### Task 3: tst_cohort eICU
 
 **Files:**
-- Modify: `Blocks/71_two_stage_transformer_stroke/01block_tst_cohort.R`
+- Modify: `Blocks/65_two_stage_transformer_stroke/01block_tst_cohort.R`
 
 - [ ] **Step 1:** dabiao/prognosis 候选加 `patientunitstayid`
 - [ ] **Step 2:** 派生 `is_hosp_dead`；LOS 用 `unitlosday`；排除 `<1` 天；空 disposition 剔除

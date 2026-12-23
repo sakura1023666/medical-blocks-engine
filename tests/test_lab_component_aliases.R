@@ -6,9 +6,9 @@ if (!exists("%||%", mode = "function")) {
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-source(file.path(root, "Blocks/00_index/01block_index.R"), local = FALSE)
+source(file.path(root, "Blocks/03_index/01block_index.R"), local = FALSE)
 source(file.path(root, "R/utils.R"), local = FALSE)
-source(file.path(root, "Blocks/03_imputation/03block_analysis_exclusion.R"), local = FALSE)
+source(file.path(root, "Blocks/06_imputation/03block_analysis_exclusion.R"), local = FALSE)
 
 stopifnot(exists("pipeline_expand_lab_var_aliases", mode = "function"))
 exp <- pipeline_expand_lab_var_aliases(c("Triglycerides", "Total_Cholesterol", "Weight"))

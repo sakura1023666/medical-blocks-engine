@@ -6,7 +6,7 @@
 
 | 角色 | 路径 |
 |---|---|
-| 方法实现 | `Blocks/78_database_pooling_full/scripts/eval_icuaaki_rlos_mae_cluster_auroc.py` |
+| 方法实现 | `Blocks/72_database_pooling/scripts/eval_icuaaki_rlos_mae_cluster_auroc.py` |
 | 薄 CLI | `run/dbpool/run_icuaaki_rlos_cluster_supp.py` |
 | Finalize 挂点 | `finalize_icuaaki_paper_pub.py` → `_maybe_append_rlos_cluster_supp`（`ICUAKI_SKIP_RLOS_CLUSTER=1` 可关） |
 | P0 防再犯 | `Blocks/78_…/scripts/dbpool_pub_p0_assert.py`（chain N / equal-n / hour-5 / MAPE 存活者 / 2,000 boot / TPC 超参 / S9） |

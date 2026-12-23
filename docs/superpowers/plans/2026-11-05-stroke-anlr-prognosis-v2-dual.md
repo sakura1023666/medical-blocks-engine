@@ -6,7 +6,7 @@
 
 **Architecture:** 方案 A——新建双库 prognosis_v2 薄 runner + remirror；算法进/复用引擎（Rubin Cox、分位级联、Boruta/SHAP、RCS、ROC、S7→S8 中介、PH、发表收口）。不覆盖 `prognosis_38902748`。
 
-**Tech Stack:** R；`run/prognosis_v2/*`；`R/pv2_*`；`Blocks/20_mediation/13block_mediation_multi_db_cox.R`；`R/pub_*`；MICE m=5 + Rubin。
+**Tech Stack:** R；`run/prognosis_v2/*`；`R/pv2_*`；`Blocks/23_mediation/13block_mediation_multi_db_cox.R`；`R/pub_*`；MICE m=5 + Rubin。
 
 **Spec:** `docs/superpowers/specs/2026-11-05-stroke-anlr-prognosis-v2-dual-design.md`
 
@@ -118,7 +118,7 @@
 
 **Files:**
 - Modify/Extend: `remirror_stroke_anlr_pub.R` 或薄 `_rebuild_s7_s8_stroke_anlr.R`
-- Source: `Blocks/20_mediation/13block_mediation_multi_db_cox.R`、`run/prognosis_v2/pv2_mediation.R`
+- Source: `Blocks/23_mediation/13block_mediation_multi_db_cox.R`、`run/prognosis_v2/pv2_mediation.R`
 
 **Order (硬):**
 

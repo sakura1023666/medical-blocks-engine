@@ -31,7 +31,7 @@
 ### Task 2: Block implementation
 
 **Files:**
-- Modify: `Blocks/13_roc/02block_simple_ROC.R`
+- Modify: `Blocks/16_roc/02block_simple_ROC.R`
 
 - [ ] Default `mode` → `"multivariable"`.
 - [ ] Empty locked covariates → `stop(...)`.

@@ -156,7 +156,7 @@ config <- list(
       crude_p_threshold = 0.05,
       crude_sig_method  = "trend_or_any_group"
     ),
-    # 全 Blocks/11_logistic 共用：协变量池 = multicollinearity_nhanes_final (vif_final_pass)
+    # 全 Blocks/14_logistic 共用：协变量池 = multicollinearity_nhanes_final (vif_final_pass)
     # Model 1 = 人口学；Model 2 = Model 1 + 临床（均在终筛池内）
     covariate_source = "vif_final_pass",
     demo_factor_names = c(

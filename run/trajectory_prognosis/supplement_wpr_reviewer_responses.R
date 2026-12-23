@@ -38,7 +38,7 @@ source(file.path(engine, "R/utils.R"), local = FALSE)
 source(file.path(engine, "R/trajectory_survival_utils.R"), local = FALSE)
 source(file.path(engine, "R/trajectory_paper_tables.R"), local = FALSE)
 source(file.path(engine, "R/pub_figure_export.R"), local = FALSE)
-source(file.path(engine, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
+source(file.path(engine, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
 
 jlcm_path <- file.path(
   wpr_root, "mimic/step14_trajectory_jlcm/Data/D01_jlcm_WPR_models.RData"

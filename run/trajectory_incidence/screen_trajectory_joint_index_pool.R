@@ -7,7 +7,7 @@
 # 逻辑:
 #   1) 载入 master 宽表（或 config$data$rawdata_path）
 #   2) 候选复合指标池 = config$joint_trajectory$index_pool_candidates（NULL → 从 index_pairs 展开）
-#   3) 每指标每波：按 00_index 公式可算率；基线波成分缺失 n
+#   3) 每指标每波：按 03_index 公式可算率；基线波成分缺失 n
 #   4) Gate 0：disease_vars 成分整指标剔除
 #   铁律联动：trajectory_joint_index_screening
 
@@ -52,7 +52,7 @@ cand <- unique(as.character(bl$index_pool_candidates %||% unlist(bl$index_pairs)
 cand <- cand[nzchar(cand)]
 
 # Gate 0：疾病派生指标剔除
-.idx_path <- file.path(root, "Blocks/00_index/01block_index.R")
+.idx_path <- file.path(root, "Blocks/03_index/01block_index.R")
 if (file.exists(.idx_path)) source(.idx_path, local = FALSE)
 dv <- as.character((config$analysis_exclusion %||% list())$disease_vars %||% character(0))
 drop_ix <- character(0)

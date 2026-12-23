@@ -27,9 +27,9 @@ alwaysApply: true
 
 ## 实现入口
 
-- 发病 MIMIC/对照库：`Blocks/18_subgroup/02block_subgroup_incidence.R`
-- 发病 NHANES 加权：`Blocks/18_subgroup/03block_subgroup_nhanes_weighted.R`
-- 预后 Cox：`Blocks/18_subgroup/01block_subgroup_prognosis.R`
+- 发病 MIMIC/对照库：`Blocks/21_subgroup/02block_subgroup_incidence.R`
+- 发病 NHANES 加权：`Blocks/21_subgroup/03block_subgroup_nhanes_weighted.R`
+- 预后 Cox：`Blocks/21_subgroup/01block_subgroup_prognosis.R`
 - 全部人群三件套：`R/subgroup_forest_plot.R` → `subgroup_resolve_main_scheme` / `subgroup_collapse_middle_levels` / `subgroup_fold_quantile_contrast_rows`
 - N 覆盖（旧口径兼容）：`R/subgroup_forest_plot.R` → `subgroup_stratum_n_map` / `subgroup_overlay_forest_count`
 - 模板：`configs/templates/config_incidence_dual_batch.template.R` 的 `subgroup = list(...)`
@@ -37,7 +37,7 @@ alwaysApply: true
 
 ## 调整版亚组（`subgroup$adjust_covariates`）行结构铁律
 
-`adjust_covariates` 非空时走 `Blocks/18_subgroup/02block_subgroup_incidence.R` 的 `.sgi02_adjusted_subgroup_glm`（jstable 只收单自变量，多协变量须手动逐层 glm）。**输出 res 必须与 jstable 同构**：变量标题行（无缩进、仅 P for interaction）+ 水平缩进行（`"  level"`，含 OR/CI/P）。**禁止**扁平行 `"Var: level"` —— `subgroup_prepare_forest_plot_df` 会把整表判成标题行，导致 **OR (95% CI) 文本列全空、图不像发表森林图**（白内障 TyG_WWI 已踩）。层内调整协变量须剔除分层变量自身（Age_Group 层同时剔 Age）。`R/subgroup_forest_plot.R` 的 `subgroup_merge_levels_into_variable` 已保留原缩进，勿回退成裸 `trimws`。
+`adjust_covariates` 非空时走 `Blocks/21_subgroup/02block_subgroup_incidence.R` 的 `.sgi02_adjusted_subgroup_glm`（jstable 只收单自变量，多协变量须手动逐层 glm）。**输出 res 必须与 jstable 同构**：变量标题行（无缩进、仅 P for interaction）+ 水平缩进行（`"  level"`，含 OR/CI/P）。**禁止**扁平行 `"Var: level"` —— `subgroup_prepare_forest_plot_df` 会把整表判成标题行，导致 **OR (95% CI) 文本列全空、图不像发表森林图**（白内障 TyG_WWI 已踩）。层内调整协变量须剔除分层变量自身（Age_Group 层同时剔 Age）。`R/subgroup_forest_plot.R` 的 `subgroup_merge_levels_into_variable` 已保留原缩进，勿回退成裸 `trimws`。
 
 ```r
 # ✅ 双库一致

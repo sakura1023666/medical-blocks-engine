@@ -1,6 +1,6 @@
 # 数据库池化 · 发表收口（薄封装）
 
-训练/建库主入口：`run/database_pooling/` 与 `Blocks/78_database_pooling_full/scripts/`。  
+训练/建库主入口：`run/database_pooling/` 与 `Blocks/72_database_pooling/scripts/`。  
 本目录只负责 **summary_results 交付收口**（全项目复用）。
 
 规则：`.cursor/rules/dbpool_pub_reuse.mdc`  
@@ -31,7 +31,7 @@ Rscript run/dbpool/finalize_summary_delivery.R \
 
 | 挂点 | 文件 |
 |------|------|
-| batch tail | `Blocks/78_database_pooling_full/09block_dbpool_batch_finalize.R` |
+| batch tail | `Blocks/72_database_pooling/09block_dbpool_batch_finalize.R` |
 | 定稿表图脚本末尾 | `Blocks/78_…/scripts/finalize_easl_paper_pub.py` |
 | ULN 三联 pack 末尾 | `Blocks/78_…/scripts/pack_uln_triple_summary.py` |
 
@@ -53,7 +53,7 @@ python run/dbpool/run_icuaaki_rlos_cluster_supp.py \
   --out     .../summary_results_units
 ```
 
-实现：`Blocks/78_database_pooling_full/scripts/eval_icuaaki_rlos_mae_cluster_auroc.py`  
+实现：`Blocks/72_database_pooling/scripts/eval_icuaaki_rlos_mae_cluster_auroc.py`  
 `finalize_icuaaki_paper_pub.py` 末尾自动挂（`ICUAKI_SKIP_RLOS_CLUSTER=1` 可关）。  
 复用地图：`docs/reuse/2026-12-07-icuaaki-rlos-mae-cluster-auroc-reuse-map.md`
 

@@ -539,7 +539,7 @@ if (file.exists(.s678_script)) {
 # Fig6：OASIS 中介路径图（数字与 Table S8 同源：暴露 per 1 SD）
 message("==== Figure 6 mediation path (OASIS) ====")
 if (!"OASIS" %in% names(d)) stop("OASIS not in imputed data")
-source(file.path(.engine, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(.engine, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 .macaron <- list(
   exposure = "#A8D5E5", mediator = "#F6C6C6", outcome = "#C8E6C9",
   path_a = "#5B9BD5", path_b = "#ED7D31", path_c = "#70AD47", prop = "#7F7F7F"

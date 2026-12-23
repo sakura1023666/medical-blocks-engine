@@ -14,7 +14,7 @@ Hooked `export_pub_figures()` at the end of `competing_pub_export` (with optiona
 
 ## Changes
 
-### 1. `Blocks/55_competing_risk_full/18block_competing_pub_export.R`
+### 1. `Blocks/55_competing_risk/18block_competing_pub_export.R`
 
 **Location:** Before `cli_alert_success` (after manifest / covariate writes)
 
@@ -86,7 +86,7 @@ Added source-scan guards:
 
 ## Files touched
 
-- `Blocks/55_competing_risk_full/18block_competing_pub_export.R`
+- `Blocks/55_competing_risk/18block_competing_pub_export.R`
 - `R/pipeline_runner.R`
 - `tests/test_result_review_guards.R`
 - `.superpowers/sdd/pubfig-task-5-report.md` (this file)

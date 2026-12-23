@@ -42,24 +42,24 @@ message("batch=", batch)
 message("data_root=", config$pamob$data_root)
 
 .block_files <- list(
-  pamob_assemble_charls = "Blocks/74_pa_mobility_cognitive_full/02block_pamob_assemble_charls.R",
-  pamob_cognition_long = "Blocks/74_pa_mobility_cognitive_full/03block_pamob_cognition_long.R",
-  pamob_baseline_charls = "Blocks/74_pa_mobility_cognitive_full/04block_pamob_baseline_charls.R",
-  pamob_lmm_global = "Blocks/74_pa_mobility_cognitive_full/05block_pamob_lmm_global.R",
-  pamob_lmm_episodic = "Blocks/74_pa_mobility_cognitive_full/06block_pamob_lmm_episodic.R",
-  pamob_contrast_preset = "Blocks/74_pa_mobility_cognitive_full/07block_pamob_contrast_preset.R",
-  pamob_traj_plot = "Blocks/74_pa_mobility_cognitive_full/08block_pamob_traj_plot.R",
-  pamob_sensitivity_charls = "Blocks/74_pa_mobility_cognitive_full/09block_pamob_sensitivity_charls.R",
-  pamob_flowchart = "Blocks/74_pa_mobility_cognitive_full/10block_pamob_flowchart.R",
-  pamob_concept_fig1 = "Blocks/74_pa_mobility_cognitive_full/11block_pamob_concept_fig1.R",
-  pamob_assemble_nhanes = "Blocks/74_pa_mobility_cognitive_full/12block_pamob_assemble_nhanes.R",
-  pamob_baseline_nhanes = "Blocks/74_pa_mobility_cognitive_full/13block_pamob_baseline_nhanes.R",
-  pamob_svy_dsst = "Blocks/74_pa_mobility_cognitive_full/14block_pamob_svy_dsst.R",
-  pamob_svy_nfl = "Blocks/74_pa_mobility_cognitive_full/15block_pamob_svy_nfl.R",
-  pamob_panel_fig4 = "Blocks/74_pa_mobility_cognitive_full/16block_pamob_panel_fig4.R",
-  pamob_sensitivity_nhanes = "Blocks/74_pa_mobility_cognitive_full/17block_pamob_sensitivity_nhanes.R",
-  pamob_contextual_inventory = "Blocks/74_pa_mobility_cognitive_full/19block_pamob_contextual_inventory.R",
-  pamob_pub_export = "Blocks/74_pa_mobility_cognitive_full/18block_pamob_pub_export.R"
+  pamob_assemble_charls = "Blocks/69_pa_lmm/02block_pamob_assemble_charls.R",
+  pamob_cognition_long = "Blocks/69_pa_lmm/03block_pamob_cognition_long.R",
+  pamob_baseline_charls = "Blocks/69_pa_lmm/04block_pamob_baseline_charls.R",
+  pamob_lmm_global = "Blocks/69_pa_lmm/05block_pamob_lmm_global.R",
+  pamob_lmm_episodic = "Blocks/69_pa_lmm/06block_pamob_lmm_episodic.R",
+  pamob_contrast_preset = "Blocks/69_pa_lmm/07block_pamob_contrast_preset.R",
+  pamob_traj_plot = "Blocks/69_pa_lmm/08block_pamob_traj_plot.R",
+  pamob_sensitivity_charls = "Blocks/69_pa_lmm/09block_pamob_sensitivity_charls.R",
+  pamob_flowchart = "Blocks/69_pa_lmm/10block_pamob_flowchart.R",
+  pamob_concept_fig1 = "Blocks/69_pa_lmm/11block_pamob_concept_fig1.R",
+  pamob_assemble_nhanes = "Blocks/69_pa_lmm/12block_pamob_assemble_nhanes.R",
+  pamob_baseline_nhanes = "Blocks/69_pa_lmm/13block_pamob_baseline_nhanes.R",
+  pamob_svy_dsst = "Blocks/69_pa_lmm/14block_pamob_svy_dsst.R",
+  pamob_svy_nfl = "Blocks/69_pa_lmm/15block_pamob_svy_nfl.R",
+  pamob_panel_fig4 = "Blocks/69_pa_lmm/16block_pamob_panel_fig4.R",
+  pamob_sensitivity_nhanes = "Blocks/69_pa_lmm/17block_pamob_sensitivity_nhanes.R",
+  pamob_contextual_inventory = "Blocks/69_pa_lmm/19block_pamob_contextual_inventory.R",
+  pamob_pub_export = "Blocks/69_pa_lmm/18block_pamob_pub_export.R"
 )
 
 .load_blocks <- function(names) {

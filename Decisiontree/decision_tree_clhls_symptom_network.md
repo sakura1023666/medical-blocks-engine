@@ -3,7 +3,7 @@
 > 配置：`configs/config_clhls_symptom_network.R`  
 > 入口：`run/clhls_symptom_network/run_clhls_symptom_network.R`  
 > 文献：Chang 2025 *BMC Psychiatry* — CLHLS 独居老人 CESD-10 × GAD-7（N=2028）  
-> Block：`Blocks/81_clhls_symptom_network_full/`  
+> Block：`Blocks/44_complex_network/`  
 > 算法：对齐既往网络脚本（Pearson → nearPD → EBICglasso γ=0.5；Barrat/Onnela；bridge；性别；NCT；bootnet）
 
 ## 地基判定

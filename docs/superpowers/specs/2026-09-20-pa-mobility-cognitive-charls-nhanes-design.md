@@ -4,7 +4,7 @@
 **状态**：用户已口头批准设计方向（选型 A：LMM 主分析）；本文件待用户审阅后进入实施计划  
 **方案来源**：`想法_身体活动-移动能力联合表型与认知衰老_双数据库完整执行框架_服务商版 copy.docx`  
 **方法学参考**：`adversarial_lit_reading/papers/轨迹发病.pdf`（流水线/发表物组织参考；**主模型不采用 LCMM 潜类别**）  
-**实现路径**：新建 `Blocks/74_pa_mobility_cognitive_full/` + dual-slot batch（不硬套 `incidence_dual_batch`）
+**实现路径**：新建 `Blocks/69_pa_lmm/` + dual-slot batch（不硬套 `incidence_dual_batch`）
 
 ---
 
@@ -35,7 +35,7 @@
 | 决策树 | `Decisiontree/decision_tree_pa_mobility_cognitive.md` |
 | Config | `configs/config_pa_mobility_cognitive.R`、`configs/config_pa_mobility_cognitive_batch.R`、`configs/templates/config_pa_mobility_cognitive*.template.R` |
 | Run | `run/pa_mobility_cognitive/run_pa_mobility_cognitive.R`、`run_pa_mobility_cognitive_batch.R` |
-| Blocks | `Blocks/74_pa_mobility_cognitive_full/`（序号接 73 之后） |
+| Blocks | `Blocks/69_pa_lmm/`（序号接 73 之后） |
 | 设计/计划 | 本文件；实施计划 `docs/superpowers/plans/2026-09-20-pa-mobility-cognitive-charls-nhanes.md` |
 
 **R 运行时**：一律  
@@ -126,9 +126,9 @@ flowchart TD
 
 | Step | Block | 文件（拟） | 复用/新建 | 主要产出 |
 |------|-------|-----------|-----------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 复用 | 清洗表 |
-| 02 | `column_mapping` | `Blocks/01_column_mappings/` | 复用 | 双库列名协调词典 |
-| 03 | `imputation` | `Blocks/03_imputation/` | 复用 | 插补；主暴露/结局缺失不填成「无困难/无活动」 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 复用 | 清洗表 |
+| 02 | `column_mapping` | `Blocks/04_column_mappings/` | 复用 | 双库列名协调词典 |
+| 03 | `imputation` | `Blocks/06_imputation/` | 复用 | 插补；主暴露/结局缺失不填成「无困难/无活动」 |
 | 04 | `pamob_feasibility` | `74/01block_pamob_feasibility.R` | **新建** | 波次×变量矩阵、逐步纳排 n、四组 N、闸门报告 |
 | 05 | `pamob_pa_score` | `74/02block_pamob_pa_score.R` | **新建** | CHARLS MET-min/week + 二分类 |
 | 06 | `pamob_mobility` | `74/03block_pamob_mobility.R` | **新建** | CHARLS 四项 + preserved/limited |
@@ -193,7 +193,7 @@ Figures 必须含 `pdf/` `png/` `tiff/` `image_information/`（`pub_figure_three
 
 | 现有 | 关系 |
 |------|------|
-| `52_trajectory_incidence` / `64_cftraj` | 仅参考 batch/决策树组织；**不**把 LCMM 作主路径 |
+| `30_trajectory` / `64_cftraj` | 仅参考 batch/决策树组织；**不**把 LCMM 作主路径 |
 | `55/.../competing_lmm_trajectory`、`61/.../network_temp_mixed_model` | LMM/`lme4` 实现参考 |
 | `baseline_nhanes`、`R/nhanes_survey_weight.R`、加权 logistic blocks | NHANES 设计/权重复用 |
 | `incidence_dual_batch` | **不套用**（结局非 0/1 发病指标批量） |

@@ -5,7 +5,7 @@ if (!exists("%||%", mode = "function")) {
   `%||%` <- function(x, y) if (is.null(x)) y else x
 }
 
-common_path <- file.path(root, "Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R")
+common_path <- file.path(root, "Blocks/70_dxa_qct/00osteo_dxa_qct_common.R")
 stopifnot(file.exists(common_path))
 source(common_path, local = FALSE)
 
@@ -52,7 +52,7 @@ cat("helper OK\n")
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-agree_path <- file.path(root, "Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R")
+agree_path <- file.path(root, "Blocks/70_dxa_qct/01block_dxa_qct_agreement.R")
 stopifnot(file.exists(agree_path))
 source(agree_path, local = FALSE)
 stopifnot(exists(".dqa75_compute", mode = "function"))
@@ -104,7 +104,7 @@ stopifnot(is.finite(ctx2$results$dxa_qct_agreement$kappa_binary))
 cat("agreement OK\n")
 
 # ── diagnostic_vs_fracture: helpers + .dvf75_compute on mini data ─────────────
-diag_path <- file.path(root, "Blocks/75_osteo_dxa_qct/02block_diagnostic_vs_fracture.R")
+diag_path <- file.path(root, "Blocks/70_dxa_qct/02block_diagnostic_vs_fracture.R")
 stopifnot(file.exists(diag_path))
 source(diag_path, local = FALSE)
 stopifnot(exists(".dvf75_compute", mode = "function"))
@@ -181,7 +181,7 @@ stopifnot(is.character(ctx_d2$results$diagnostic_vs_fracture$table3_path) ||
 cat("diagnostic OK\n")
 
 # ── modality_discordance_profile: Table S5 by discordance_group ───────────────
-disc_path <- file.path(root, "Blocks/75_osteo_dxa_qct/03block_modality_discordance_profile.R")
+disc_path <- file.path(root, "Blocks/70_dxa_qct/03block_modality_discordance_profile.R")
 stopifnot(file.exists(disc_path))
 source(disc_path, local = FALSE)
 stopifnot(exists(".mdp75_compute", mode = "function"))

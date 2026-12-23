@@ -168,7 +168,7 @@ stopifnot(identical(
     "Table S. Baseline characteristics by training and internal validation sets (after multiple imputation).xlsx",
     cfg_on
   ),
-  "t1_train_val"
+  "s_extra"
 ))
 stopifnot(identical(
   .ml_ptc_classify_table("Table S. DeLong tests (external validation set).xlsx", cfg_on),
@@ -224,7 +224,7 @@ stopifnot(all(ev_syn$.estimate >= 0, ev_syn$.estimate <= 1))
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-source(file.path(root, "Blocks/23_ml_performance/01block_performance_ml.R"), local = FALSE)
+source(file.path(root, "Blocks/26_ml_performance/01block_performance_ml.R"), local = FALSE)
 pw_lo <- data.frame(
   Outcome = c(rep(1L, 15L), rep(0L, 85L)),
   M = runif(100L, 0, 0.35)
@@ -340,7 +340,7 @@ stopifnot(identical(
     s_idx = 11L,
     db_tag = "MIMIC IV"
   ),
-  "Table S11-MIMIC IV. NRI and IDI (external validation set).xlsx"
+  "Table S11-eICU. NRI and IDI (external validation set).xlsx"
 ))
 stopifnot(identical(
   .ml_ptc_target_basename(
@@ -413,13 +413,22 @@ if (requireNamespace("openxlsx", quietly = TRUE)) {
   incidence_batch_curate_ml_pub_tables(td2, cfg_on)
   left2 <- list.files(td2, pattern = "\\.xlsx$")
   stopifnot(!any(grepl("Normality", left2, ignore.case = TRUE)))
-  stopifnot(any(grepl("^Table S3-.+VIF screen \\(training set\\)", left2)))
-  stopifnot(any(grepl("^Table S3-.+VIF screen \\(internal validation set\\)", left2)))
-  stopifnot(any(grepl("^Table S3-.+VIF screen \\(external validation set\\)", left2)))
-  stopifnot(any(grepl("^Table S4-.+Hyperparameters", left2)))
-  stopifnot(any(grepl("^Table S5-.+Log-Loss", left2)))
-  stopifnot(any(grepl("^Table S6-.+DeLong tests \\(training set\\)", left2)))
-  stopifnot(any(grepl("^Table S11-.+NRI and IDI \\(external validation set\\)", left2)))
+  ## 双库不合并：附表也全局唯一连号，禁止三张 VIF 共用 S3
+  vif_bn <- left2[grepl("VIF screen", left2, ignore.case = TRUE)]
+  stopifnot(length(vif_bn) == 3L)
+  vif_nos <- as.integer(sub("^Table S([0-9]+).*", "\\1", vif_bn))
+  stopifnot(length(unique(vif_nos)) == 3L)
+  stopifnot(any(grepl("Hyperparameters", left2)))
+  stopifnot(any(grepl("Log-Loss", left2)))
+  stopifnot(any(grepl("DeLong tests \\(training set\\)", left2)))
+  stopifnot(any(grepl("NRI and IDI \\(external validation set\\)", left2)))
+  stopifnot(any(grepl("^Table S[0-9]+-eICU\\. DeLong tests \\(external validation set\\)", left2)))
+  stopifnot(any(grepl("^Table S[0-9]+-eICU\\. NRI and IDI \\(external validation set\\)", left2)))
+  stopifnot(!any(grepl("DeLong tests \\(external validation set\\)", left2) & grepl("MIMIC", left2)))
+  stopifnot(!any(grepl("NRI and IDI \\(external validation set\\)", left2) & grepl("MIMIC", left2)))
+  s_nos <- as.integer(sub("^Table S([0-9]+).*", "\\1", left2[grepl("^Table S[0-9]+", left2)]))
+  stopifnot(!any(duplicated(s_nos)))
+  stopifnot(identical(sort(s_nos), seq_len(max(s_nos))))
   unlink(td2, recursive = TRUE)
 }
 

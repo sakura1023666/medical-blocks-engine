@@ -4,9 +4,9 @@
 
 **Goal:** 在髋部骨折交叉滞后研究中，按发病式横断面跑 CHARLS/ELSA/HRS，VIF 后 rbind 出 Pooled（必含 Country），再挂纵向中介与其它 C0* 块；先交付 prep + Table 1。
 
-**Architecture:** Prep 产出三份基线 `dabiao`（含 `FI`/`Frailty`/`Disease_Group`）。一期用精简 `pipeline`（clean→map→impute→trim→baseline_binary）经 `run_incidence_single.R` 出 Table 1。二期扩展为三库 UV→VIF 后拼 Pooled 再四路 logistic/RCS。三期把用户纵向脚本 block 化进 `20_mediation/` 与 `54_cross_lagged_full/`，并重写决策树/config/run。
+**Architecture:** Prep 产出三份基线 `dabiao`（含 `FI`/`Frailty`/`Disease_Group`）。一期用精简 `pipeline`（clean→map→impute→trim→baseline_binary）经 `run_incidence_single.R` 出 Table 1。二期扩展为三库 UV→VIF 后拼 Pooled 再四路 logistic/RCS。三期把用户纵向脚本 block 化进 `23_mediation/` 与 `46_cross_lagged/`，并重写决策树/config/run。
 
-**Tech Stack:** R, `R/pipeline_runner.R`, `run/incidence/run_incidence_single.R`, `Blocks/04_baseline/01block_baseline_binary.R`, `mediation` 包（三期）, `jsonlite`
+**Tech Stack:** R, `R/pipeline_runner.R`, `run/incidence/run_incidence_single.R`, `Blocks/07_baseline/01block_baseline_binary.R`, `mediation` 包（三期）, `jsonlite`
 
 **Spec:** `docs/superpowers/specs/2026-07-30-cross-lagged-hip-frailty-design.md`
 
@@ -19,7 +19,7 @@
 - Table 1：**只含连续 FI**（二分不进表）；FI 组间不显著 → 告警，不默认 stop
 - 基线波：CHARLS 2011 / ELSA wave2 / HRS 2012
 - 纵向中介：X 基线 FI → M 中间抑郁 → Y 更晚骨折
-- 不新建 `Blocks/NN_*` 目录；中介进 `20_mediation/`；其它纵向进 `54_cross_lagged_full/`
+- 不新建 `Blocks/NN_*` 目录；中介进 `23_mediation/`；其它纵向进 `46_cross_lagged/`
 - **除非用户明确要求 git commit，否则跳过所有 commit 步骤**
 
 ## File Structure
@@ -33,8 +33,8 @@
 | `configs/templates/config_cross_lagged_frailty_batch.template.R` | 二/三期正式模板 |
 | `run/cross_lagged/run_cross_lagged_frailty_batch.R` | 三库+Pooled 编排 |
 | `Decisiontree/decision_tree_cross_lagged_frailty.md` | 逐步决策树 |
-| `Blocks/20_mediation/0Nblock_mediation_longitudinal.R` | 纵向中介 |
-| `Blocks/54_cross_lagged_full/1Nblock_*.R` | 长表准备 / pooled_bind / 图网 |
+| `Blocks/23_mediation/0Nblock_mediation_longitudinal.R` | 纵向中介 |
+| `Blocks/46_cross_lagged/1Nblock_*.R` | 长表准备 / pooled_bind / 图网 |
 
 ---
 
@@ -278,7 +278,7 @@ Expected: 三库均有 Table 1；表中有 `FI` 行与组间 P；无 `Frailty` �
 ### Task 4: Pooled bind 块 + 二期 config/run 骨架
 
 **Files:**
-- Create: `Blocks/54_cross_lagged_full/13block_cross_lagged_pooled_bind.R`
+- Create: `Blocks/46_cross_lagged/13block_cross_lagged_pooled_bind.R`
 - Modify: `configs/templates/config_cross_lagged_frailty_batch.template.R`
 - Modify: `run/cross_lagged/run_cross_lagged_frailty_batch.R`
 
@@ -289,7 +289,7 @@ Expected: 三库均有 Table 1；表中有 `FI` 行与组间 P；无 `Frailty` �
 - [ ] **Step 1: 实现 `block_cross_lagged_pooled_bind`**
 
 ```r
-# Blocks/54_cross_lagged_full/13block_cross_lagged_pooled_bind.R
+# Blocks/46_cross_lagged/13block_cross_lagged_pooled_bind.R
 # register_block("cross_lagged_pooled_bind", ...)
 # 从 config$cross_lagged_pooled_bind$sources 读三库 imputed 路径或 ctx$results$cohort_imputed_list
 # 每库 mutate(Country = ...)；取列交集；rbind
@@ -311,9 +311,9 @@ Expected: 三库均有 Table 1；表中有 `FI` 行与组间 P；无 `Frailty` �
 ### Task 5: 纵向中介块（审查 C04/C05/相关 table3）
 
 **Files:**
-- Create: `Blocks/20_mediation/06block_mediation_longitudinal.R`  
+- Create: `Blocks/23_mediation/06block_mediation_longitudinal.R`  
   （若已有 05，用下一序号；以目录现有最大号 +1）
-- Create: `Blocks/20_mediation/07block_mediation_longitudinal_diagram.R`（若图与拟合宜拆分；否则合并进 06）
+- Create: `Blocks/23_mediation/07block_mediation_longitudinal_diagram.R`（若图与拟合宜拆分；否则合并进 06）
 - Review in place: 根目录 `C04发病-中介.R`、`C05_中介图.R`、`C01相关性分析-table3.R`（逻辑修正；重复删除）
 
 **Interfaces:**
@@ -340,7 +340,7 @@ Expected: 三库均有 Table 1；表中有 `FI` 行与组间 P；无 `Frailty` �
 ### Task 6: 纵向 prepare + 其余 C0* 块
 
 **Files:**
-- Create: `Blocks/54_cross_lagged_full/14block_cross_lagged_long_prepare.R`
+- Create: `Blocks/46_cross_lagged/14block_cross_lagged_long_prepare.R`
 - Create/Replace as needed:  
   `15block_cross_lagged_corr_table.R` ← `C01相关性分析-table3` 中相关部分（若未并入中介）  
   `16block_cross_lagged_forest_or.R` ← `C01_ForestPlot - nolevel-OR.R`  
@@ -382,7 +382,7 @@ Expected: 三库均有 Table 1；表中有 `FI` 行与组间 P；无 `Frailty` �
 | 一期到 Table 1，仅连续 FI | T2 |
 | 决策树重写 | T3 |
 | Pooled rbind + Country，VIF 后 | T4 |
-| 纵向中介进 20_mediation | T5 |
+| 纵向中介进 23_mediation | T5 |
 | C0* → 54_*，去重改逻辑 | T6 |
 | 分期成功标准 | T7 |
 | 不用 AIP_FI / 不新建 Blocks 目录 | Global + T5/T6 |

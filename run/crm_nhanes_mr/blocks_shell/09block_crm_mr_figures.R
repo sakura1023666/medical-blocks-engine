@@ -9,7 +9,7 @@
 #  # ── 前置条件 ─────────────────────────────────────────────────────────────
 #  典型位置: mr worker 末尾（mr_snp_screen → mr_twosample → mr_egger_presso →
 #            mr_pleiotropy → mr_sensitivity → crm_mr_figures）；57 chain 只读复用，
-#            本块不修改 Blocks/57_dual_incidence_mr_full 任何文件。
+#            本块不修改 Blocks/49_crm 任何文件。
 #
 #  说明（E:/孟德尔 inventory 结果，证据链——Task 5 Step 1）：
 #  `ls "E:/孟德尔/0代码"`（WSL 侧 /mnt/e/孟德尔/0代码）列出 14 个**特定疾病**脚本

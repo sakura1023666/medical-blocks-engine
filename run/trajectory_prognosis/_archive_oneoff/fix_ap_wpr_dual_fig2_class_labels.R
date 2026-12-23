@@ -27,7 +27,7 @@ source(file.path(.engine, "R/utils.R"), local = FALSE)
 source(file.path(.engine, "R/trajectory_survival_utils.R"), local = FALSE)
 source(file.path(.engine, "R/pub_figure_export.R"), local = FALSE)
 source(file.path(.engine, "R/dual_db_combine_figures.R"), local = FALSE)
-source(file.path(.engine, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
+source(file.path(.engine, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
 
 block_root <- {
   x <- Sys.getenv("BLOCK_RESULT_ROOT", "")

@@ -26,7 +26,7 @@ setwd(.root)
 source("R/utils.R")
 source("R/pipeline_runner.R")
 source("configs/indices/composite_index_vars.R")
-source("Blocks/26_trajectory/30block_trajectory_pamm.R")
+source("Blocks/30_trajectory/30block_trajectory_pamm.R")
 
 Sys.setenv(SMOKE_NO_FEISHU = "1", MEDICAL_BLOCKS_AUTO_PUB_QC = "0")
 

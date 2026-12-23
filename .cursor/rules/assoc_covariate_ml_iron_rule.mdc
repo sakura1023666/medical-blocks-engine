@@ -29,7 +29,7 @@ alwaysApply: true
 ## 实现入口（必须挂上）
 
 - 规则函数：`R/ml_assoc_covariate_rule.R`（`ml_resolve_assoc_covariates` / `ml_assoc_vif_final_vars` / `ml_resolve_assoc_covariates_literature_m123`）
-- Block：`ml_assoc_covariate_resolve`（`Blocks/24_ml_dual/07block_ml_assoc_covariate_resolve.R`）
+- Block：`ml_assoc_covariate_resolve`（`Blocks/27_ml_dual/07block_ml_assoc_covariate_resolve.R`）
 - 默认开启（铁律 A）：`configs/ml_dual_shared_overrides.R` 的 `config$assoc_covariate`
 - 文献三层（铁律 B）：`configs/ml_literature_aki_dev_ext_assoc_overrides.R`
 

@@ -13,7 +13,7 @@
 ## 实现入口
 
 - **权重列排除**：课题 `config.R` 中 `config$baseline_binary$exclude_vars` 须含 `.config_weight_drop`（与 `config$multicollinearity$exclude_vars` 同源）。
-- **早停**：`Blocks/04_baseline/01block_baseline_binary.R` 的 `early_stop_if_index_ns`（默认 `sig_cutoff = 0.05`）。
+- **早停**：`Blocks/07_baseline/01block_baseline_binary.R` 的 `early_stop_if_index_ns`（默认 `sig_cutoff = 0.05`）。
 - **Worker 收尾**：`run/ml/run_ml_dual_batch_worker.R` — 早停抛错 → tryCatch → `.write_status("error")`。
 - **汇总脚本**：`._aggregate_fast.py` — `collect(ix, 'Tables', {'.xlsx', '.csv'})`，不含 `.tex`。
 

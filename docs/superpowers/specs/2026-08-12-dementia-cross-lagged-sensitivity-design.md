@@ -93,7 +93,7 @@ Rscript run/cross_lagged/run_cross_lagged_frailty.R \
 或直接：
 
 ```bash
-Rscript Blocks/54_cross_lagged_full/phases/phase_sensitivity.R \
+Rscript Blocks/46_cross_lagged/phases/phase_sensitivity.R \
   --study-root "/mnt/g/02block_result/20_Dementia/cross-laged_40595747"
 ```
 

@@ -24,7 +24,7 @@ def main() -> int:
     script = (
         root
         / "Blocks"
-        / "78_database_pooling_full"
+        / "72_database_pooling"
         / "scripts"
         / "eval_icuaaki_rlos_mae_cluster_auroc.py"
     )

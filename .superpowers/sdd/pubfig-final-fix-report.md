@@ -34,7 +34,7 @@
 
 ### I2 — Sample N in finalize meta (best effort)
 
-**Files:** `R/incidence_dual_batch_runner.R`, `Blocks/54_cross_lagged_full/phases/export_summary_figures.R`
+**Files:** `R/incidence_dual_batch_runner.R`, `Blocks/54_cross_lagged/phases/export_summary_figures.R`
 
 - New `incidence_batch_pub_figure_meta_n(index_root, config, db_seq)`:
   - Reads `_batch_status.json` (`n_nhanes_after`, `n_mimic_after`).
@@ -75,6 +75,6 @@ Rscript tests/test_cross_lagged_export_summary_figures.R  # OK
 
 - `R/pub_figure_export.R`
 - `R/incidence_dual_batch_runner.R`
-- `Blocks/54_cross_lagged_full/phases/export_summary_figures.R`
+- `Blocks/54_cross_lagged/phases/export_summary_figures.R`
 - `tests/test_pub_figure_export.R`
 - `.superpowers/sdd/pubfig-final-fix-report.md` (this file)

@@ -3,7 +3,7 @@
 > 配置：`configs/config_glide_sol_seoul.R`  
 > 运行：`run/environment/run_glide_sol_seoul.R`  
 > 文献：Zonato et al. 2026 *Geosci. Model Dev.*（GLIDE-SOL / SOLWEIG-GPU）  
-> Blocks：`Blocks/74_glide_sol_full/`  
+> Blocks：`Blocks/68_glide_sol_full/`  
 > Python：`python/block_glide_sol.py`
 
 ## 研究设定

@@ -11,7 +11,7 @@ suppressPackageStartupMessages({
   source("R/utils.R")
   source("R/pamob_utils.R")
 })
-source("Blocks/74_pa_mobility_cognitive_full/19block_pamob_contextual_inventory.R", local = FALSE)
+source("Blocks/69_pa_lmm/19block_pamob_contextual_inventory.R", local = FALSE)
 
 batch <- "/mnt/g/02block_result/02_Cognitive_impairment/pa_mobility_cognitive_charls_nhanes"
 data_root <- "/mnt/g/02block_result/02_Cognitive_impairment/trajectory_Personalized_yuhan/data"

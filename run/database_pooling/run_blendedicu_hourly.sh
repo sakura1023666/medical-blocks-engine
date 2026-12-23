@@ -8,4 +8,4 @@ PY="${BLENDEDICU_PYTHON:-/mnt/sda/BlendedICU/env/bin/python}"
 if [[ ! -x "$PY" ]]; then
   PY="${ROOT}/.venv_dbpool/bin/python"
 fi
-exec "$PY" "${ROOT}/Blocks/78_database_pooling_full/scripts/build_blendedlos_hourly.py" "$@"
+exec "$PY" "${ROOT}/Blocks/72_database_pooling/scripts/build_blendedlos_hourly.py" "$@"

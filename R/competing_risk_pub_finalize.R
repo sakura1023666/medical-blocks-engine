@@ -69,7 +69,7 @@ competing_write_methods_md <- function(path,
       "Natural cubic spline dose–response plots (splines::ns, df = 3; default quantile knots) report P-overall (spline joint test) and P-nonlinear (spline versus linear). ",
       "Subgroup forests used the same Fine-Gray / cause-specific family as the corresponding main contrast, with multiplicative interaction tested by likelihood-ratio comparison of models with and without exposure×stratum terms. ",
       "Table 1/3 Overall mortality counts deaths recorded during follow-up, including deaths after the primary event. ",
-      "Figure 4/8 and Table 2/4 CIF mortality events count death before the primary event within the horizon, with the primary event treated as competing; the two death counts are therefore not interchangeable."
+      "CIF mortality events in the CIF figures and Tables 2/4 count death before the primary event within the horizon, with the primary event treated as competing; the two death counts are therefore not interchangeable."
     ),
     "",
     paste0(

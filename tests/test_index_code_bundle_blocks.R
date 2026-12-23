@@ -38,7 +38,7 @@ stopifnot("cox_quartile" %in% used)
 stopifnot(!"cox_tertile" %in% used)  # 未跑过的不得进 used
 stopifnot("logistic_binary_glm" %in% used)
 cox_src <- file.path(
-  ix_root, "code", "blocks", "Blocks", "10_cox", "03block_cox_quartile.R"
+  ix_root, "code", "blocks", "Blocks", "13_cox", "03block_cox_quartile.R"
 )
 stopifnot(file.exists(cox_src))
 man <- file.path(ix_root, "code", "blocks", "MANIFEST.md")

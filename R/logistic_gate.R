@@ -10,7 +10,7 @@
 #  汇总策略（交叉滞后 / 发病 summary_result）：
 #    闸门确认主分组后，仅主分组 GLM（通常为 tertile → Table 2）进入汇总；
 #    binary / quartile / quintile 敏感性表留在 phase step 目录，不进 summary_result
-#    （见 Blocks/54_cross_lagged_full/phases/collect_summary_result.sh）。
+#    （见 Blocks/46_cross_lagged/phases/collect_summary_result.sh）。
 #  RCS / Table S-XX：
 #    图可标全部 OR=1/峰值交点（rcs_cutoffs_all）；
 #    FI_RCS_Group 与 logistic_*_glm_rcs 只用主 cutoff 二分
@@ -181,7 +181,7 @@ logistic_gate_scheme_depth <- function(scheme) {
 
 #' 双库统一分位：取更深级联层（两库都能过闸的共有方案）
 #' 例：NHANES=tertile、MIMIC=quartile → 统一 tertile（与
-#' Blocks/00_dual_db/04block_dual_db_logistic_scheme_harmonize.R 一致）。
+#' Blocks/02_dual_db/04block_dual_db_logistic_scheme_harmonize.R 一致）。
 #' 深度：quartile=1 < tertile=2 < binary=3 < quintile=4
 logistic_gate_unify_schemes <- function(scheme_a, scheme_b) {
   da <- logistic_gate_scheme_depth(scheme_a)

@@ -45,7 +45,7 @@ setwd(root)
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/pipeline_runner.R"))
 source(file.path(root, "R/logistic_gate.R"))
-source(file.path(root, "Blocks/11_logistic/01block_logistic_quartile_glm.R"))
+source(file.path(root, "Blocks/14_logistic/01block_logistic_quartile_glm.R"))
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 

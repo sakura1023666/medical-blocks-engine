@@ -7,9 +7,9 @@
 # 验证跑通: ELSA Wave 2-9, N=2,849, TyG×BMI / TyG×WHtR 双体系 K=4, 2026-11
 #
 # 引擎方法块（按方法夹，非 82 套路目录）:
-#   26_trajectory: tj_data_ingest / tj_gbmtm_fit
-#   10_cox: tj_cox_rubin | 18_subgroup: tj_subgroup | 36_sensitivity: tj_sensitivity
-#   55_competing_risk: tj_finegray_rubin | 85_pub_export: tj_pub_export / tj_lit_export
+#   30_trajectory: tj_data_ingest / tj_gbmtm_fit
+#   13_cox: tj_cox_rubin | 21_subgroup: tj_subgroup | 40_sensitivity: tj_sensitivity
+#   47_competing_risk: tj_finegray_rubin | 77_pub_export: tj_pub_export / tj_lit_export
 #   pipeline: tj_data_ingest -> tj_gbmtm_fit -> imputation -> tj_cox_rubin
 #             -> [tj_finegray_rubin] -> tj_subgroup -> tj_sensitivity -> tj_pub_export
 # 入口: run/trajectory_incidence/run_trajectory_incidence_joint.R
@@ -81,7 +81,7 @@ config <- list(
     id_column = "id",
     waves = c(2, 4, 6),                # 轨迹测量波（对照文献随访波次）
     wave_suffix = "_w",
-    recompute_indices = TRUE,          # 用 00_index 公式按波重算；master 已含 <IX>_w<k> 列时置 FALSE
+    recompute_indices = TRUE,          # 用 03_index 公式按波重算；master 已含 <IX>_w<k> 列时置 FALSE
     age_filter = "age >= 50",          # 人群门控（依据文献纳排；换病种必查并注释）
 
     # 指标体系：每个体系 = 一联合轨迹对（多指标课题默认多对，逐对出图）

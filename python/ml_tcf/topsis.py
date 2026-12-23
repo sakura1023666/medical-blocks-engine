@@ -1,6 +1,6 @@
 """TOPSIS classification fusion utilities (from Wang et al. npj Digit Med 2025; PMID 40295871).
 
-Upstream notebook: github.com/472404420/NPJ-codes (extracted into Blocks/22_ml_models/_extract_npj_tcf/).
+Upstream notebook: github.com/472404420/NPJ-codes (extracted into Blocks/25_ml_models/_extract_npj_tcf/).
 """
 from __future__ import annotations
 

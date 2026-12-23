@@ -16,7 +16,7 @@
 
 ## 铁律
 
-1. **单一入口**：`Blocks/78_database_pooling_full/scripts/harmonize_blendedlos_units.py`（`harmonize_root` / `assert_units_harmonized`）。禁止课题再写一次性 `fix_*_glucose.py` 长期分叉。
+1. **单一入口**：`Blocks/72_database_pooling/scripts/harmonize_blendedlos_units.py`（`harmonize_root` / `assert_units_harmonized`）。禁止课题再写一次性 `fix_*_glucose.py` 长期分叉。
 2. **prepare 必调和**：`prepare_*_blendedlos.py`（至少 ICUAKI）在 assemble 前调和 `blendedlos_ready`，assemble 后再调和并 assert 产物树。
 3. **训练必门控**：`run_dbpool_experiment.py` → `assert_units_harmonized(blended_out)`；失败即停。仅 debug 可设 `DBPOOL_SKIP_UNITS_GATE=1`，**禁止**用于发表重训。
 4. **旧脚本兼容**：`fix_mimic_blood_glucose_mmol.py` 仅为薄包装，转调全量 harmonize。

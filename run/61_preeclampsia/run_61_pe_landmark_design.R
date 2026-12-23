@@ -24,7 +24,7 @@ setwd(root)
 source(file.path(script_path, "pe_temporal_exposure_clean.R"))
 source(file.path(script_path, "pe_landmark.R"))
 
-.aftermi <- "/mnt/g/02block_result/61_Preeclampsia/Output/Full_pipeline_new/_shared/step03_imputation/D01_AfterMI_Data.RData"
+.aftermi <- "/mnt/g/02block_result/61_Preeclampsia/Output/Full_pipeline_new/_shared/step06_imputation/D01_AfterMI_Data.RData"
 .crude  <- "/mnt/g/02block_result/61_Preeclampsia/Output/Full_pipeline_new/_shared/step00_qc_baseline/D01_Analysis_Baseline.RData"
 .out_dir <- "/mnt/g/02block_result/61_Preeclampsia/Output/Full_pipeline_new/_shared/supplement_plan/landmark"
 dir.create(.out_dir, recursive = TRUE, showWarnings = FALSE)

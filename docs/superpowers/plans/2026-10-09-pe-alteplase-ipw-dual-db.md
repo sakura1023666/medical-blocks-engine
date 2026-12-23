@@ -34,7 +34,7 @@
 | `Decisiontree/decision_tree_ipw_pe_alteplase.md` | 分析决策树 |
 | `47_PE/.../reports/exposure_definition_*.md` | 暴露列语义与 n |
 | `47_PE/.../Data/_column_review.md` | 列审阅 / disease_vars |
-| `Blocks/69_ipw_diabetes_stroke_full/10block_ipw_alteplase_exposure.R`（新）或泛化现有暴露块 | 阿替普酶暴露 + 28d 结局 |
+| `Blocks/62_ipw_diabetes_stroke/10block_ipw_alteplase_exposure.R`（新）或泛化现有暴露块 | 阿替普酶暴露 + 28d 结局 |
 | `R/pipeline_runner.R` | 注册新 block 名 |
 | `configs/templates/config_ipw_pe_alteplase_dual_batch.template.R` | 模板 |
 | `run/ipw_pe_alteplase/run_*_batch.R` + `_worker.R` | 双库 batch |
@@ -142,7 +142,7 @@ stopifnot(all(c("surv_time_28d","surv_event_28d") %in% names(df)) ||
 ### Task 3: 暴露 Block + 注册 + 决策树
 
 **Files:**
-- Create: `Blocks/69_ipw_diabetes_stroke_full/10block_ipw_alteplase_exposure.R`
+- Create: `Blocks/62_ipw_diabetes_stroke/10block_ipw_alteplase_exposure.R`
 - Modify: `R/pipeline_runner.R`（注册 `ipw_alteplase_exposure`）
 - Create: `Decisiontree/decision_tree_ipw_pe_alteplase.md`
 - Run: `python3 scripts/update_blocks_catalog.py`（若新增 register_block）

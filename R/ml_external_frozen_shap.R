@@ -11,7 +11,7 @@
 #   - bake 口径与 Task5 ml_predict_external_bundle 完全一致：bundle 训练帧
 #     的 prepped recipe + baked_columns 列序 + 因子水平强制转换；
 #   - 面板内 AUC 一律 sklearn 同口径的 pROC 仅作图形；性能数字（3/3/2/4）
-#     走 pub_format_est；SHAP 内核只 source 复用 Blocks/17_shap/00shap_router
+#     走 pub_format_est；SHAP 内核只 source 复用 Blocks/20_shap/00shap_router
 #     (.shap_compute_for_tag / .shap_method_for_tag)，不改内核；
 #   - 分类列在 linear_coef / tree_shapviz 路径按引擎 baked 数值矩阵处理；
 #     因子水平由冻结 recipe 统一 dummy 化（列名回映 features 见
@@ -55,7 +55,7 @@ ml_fshap_router <- function() {
     if (.Platform$OS.type != "windows" && grepl("^[A-Za-z]:/", root)) {
       root <- paste0("/mnt/", tolower(substr(root, 1L, 1L)), substring(root, 3L))
     }
-    f <- file.path(root, "Blocks/17_shap/00shap_router.R")
+    f <- file.path(root, "Blocks/20_shap/00shap_router.R")
     if (!file.exists(f)) stop("缺少 SHAP 路由源码: ", f, call. = FALSE)
     # router 依赖 %||%；在独立 env 里 source，避免污染/覆盖全局同名函数
     assign("%||%", (function(a, b) if (!is.null(a)) a else b),

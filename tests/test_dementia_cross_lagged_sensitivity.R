@@ -43,7 +43,7 @@ cat("Task2 loader tests OK\n")
 
 # --- Task 3: logistic tertile cut (T1/T2/T3, right=FALSE) ---
 register_block <- function(...) invisible(NULL)
-source("Blocks/11_logistic/05block_logistic_tertile_glm.R", local = FALSE)
+source("Blocks/14_logistic/05block_logistic_tertile_glm.R", local = FALSE)
 
 x <- c(1, 2, 3, 4, 5, 6, 7, 8, 9)
 qs <- as.numeric(quantile(x, probs = c(1 / 3, 2 / 3)))

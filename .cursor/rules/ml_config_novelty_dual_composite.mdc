@@ -10,7 +10,7 @@ alwaysApply: true
 ## 铁律
 
 1. **双库先统一列名**：`column_mapping` → `dual_db_column_harmonize`；落盘对齐词典（标准名 | 主库有 | 次库有）。未统一不得定指标池、不得写 `index_combos`、不得开 full workers。
-2. **暴露只能是复合指标库真公式指标**：来源 `configs/indices/composite_index_vars.R` + `Blocks/00_index/01block_index.R`。禁止 dabiao 原始单列（Glucose/SOFA/Creatinine 等）当主暴露；禁止透传「组成=自身」条目（如 `HDL`/`LDL`）进配对池。
+2. **暴露只能是复合指标库真公式指标**：来源 `configs/indices/composite_index_vars.R` + `Blocks/03_index/01block_index.R`。禁止 dabiao 原始单列（Glucose/SOFA/Creatinine 等）当主暴露；禁止透传「组成=自身」条目（如 `HDL`/`LDL`）进配对池。
 3. **多指标课题默认「双复合组合」job**：`index_mode=combo_loop`，每 job 一对 `(A,B)`（如 `NLR_RAR`）；禁止用 `single_loop` 把单个复合指标当成「组合假设」交差。
 4. **写 config 前 PubMed 查新**：疾病 × 双复合指标联合；近 15 年；数据集不参与去重。落盘 `reports/pubmed_novelty_*`；**用户确认 TopN 后**才写 `.study` / `index_combos`。
 5. **双库不可算轴禁止进池**：本库对缺关键成分则整指标剔除。ICU 双库常见：**HbA1c 轴**（`SHR`/`HGI`/`HbA1c_HDL_C`/`eGDR`）在无 HbA1c 的外验库上禁止进入主分析组合。

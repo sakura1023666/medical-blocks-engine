@@ -9,7 +9,7 @@ alwaysApply: true
 
 `.cursor/skills/full-project-flow/SKILL.md`
 
-顺序不可跳：跑代码 → summary_results + prune failed + **自动联网 PubMed 查重并删未过** → 133 QC → 34 wx04 → P0 回 133 修并复审至 P0=0 → 中期 → 34 报告 2B + 3–14。
+顺序不可跳：跑代码 → summary_results + prune failed + **自动联网 PubMed 查重并删未过** → **出图后 PlotCase 随机样式** → 133 QC → 34 wx04 → P0 回 133 修并复审至 P0=0 → 中期 → 34 报告 2B + 3–14。
 全流程默认不停：查重后不等人确认。
 
 - 分析与修分析 P0：133（`/mnt/g/02block_result/...`）

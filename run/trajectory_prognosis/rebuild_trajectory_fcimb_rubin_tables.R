@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 薄 CLI：fcimb Tables S7–S11 Rubin 重导
-# 方法在 Blocks/26_trajectory/32block_trajectory_fcimb_rubin_tables.R
+# 方法在 Blocks/30_trajectory/32block_trajectory_fcimb_rubin_tables.R
 #
 #   Rscript run/trajectory_prognosis/rebuild_trajectory_fcimb_rubin_tables.R \
 #     --proj ... --index WPR
@@ -21,7 +21,7 @@ source("R/utils.R")
 source("R/mi_rubin_pool.R")
 source("R/trajectory_survival_utils.R")
 source("R/trajectory_fcimb_delivery_finalize.R")
-source("Blocks/26_trajectory/32block_trajectory_fcimb_rubin_tables.R")
+source("Blocks/30_trajectory/32block_trajectory_fcimb_rubin_tables.R")
 
 .args <- commandArgs(trailingOnly = TRUE)
 .get <- function(flag, default = NULL) {

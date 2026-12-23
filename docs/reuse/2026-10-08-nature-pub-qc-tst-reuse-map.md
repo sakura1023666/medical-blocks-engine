@@ -41,8 +41,8 @@
 
 | 路径 | 作用 |
 |------|------|
-| `Blocks/71_two_stage_transformer_stroke/scripts/add_pub_supplements_midterm.py` | 只增不改：校准/DCA/NRI/外验分层等 S3–S7 + Fig S8–S11 |
-| `Blocks/71_two_stage_transformer_stroke/scripts/README.md` | 已登记用法 |
+| `Blocks/65_two_stage_transformer_stroke/scripts/add_pub_supplements_midterm.py` | 只增不改：校准/DCA/NRI/外验分层等 S3–S7 + Fig S8–S11 |
+| `Blocks/65_two_stage_transformer_stroke/scripts/README.md` | 已登记用法 |
 
 新 TST 课题：改 `--project-root` 复用；勿在 `02block_result` 下另存一份引擎脚本。
 

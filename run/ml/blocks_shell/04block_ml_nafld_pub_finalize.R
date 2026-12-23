@@ -8,14 +8,14 @@
 block_ml_nafld_pub_finalize <- function(ctx, ...) {
   cfg <- ctx$config
   root <- cfg$project$root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = getwd())
-  common <- file.path(root, "Blocks/22_ml_models/00ml_nafld_cm_common.R")
-  if (!file.exists(common)) common <- file.path(getwd(), "Blocks/22_ml_models/00ml_nafld_cm_common.R")
+  common <- file.path(root, "Blocks/25_ml_models/00ml_nafld_cm_common.R")
+  if (!file.exists(common)) common <- file.path(getwd(), "Blocks/25_ml_models/00ml_nafld_cm_common.R")
   if (file.exists(common)) source(common, local = FALSE)
-  nested <- file.path(root, "Blocks/22_ml_models/02block_ml_nafld_nested_cv.R")
+  nested <- file.path(root, "Blocks/25_ml_models/02block_ml_nafld_nested_cv.R")
   if (file.exists(nested)) source(nested, local = FALSE)
-  polish <- file.path(root, "Blocks/22_ml_models/05ml_nafld_cm_pub_polish.R")
+  polish <- file.path(root, "Blocks/25_ml_models/05ml_nafld_cm_pub_polish.R")
   if (file.exists(polish)) source(polish, local = FALSE)
-  complements <- file.path(root, "Blocks/22_ml_models/10ml_nafld_scheme_complements.R")
+  complements <- file.path(root, "Blocks/25_ml_models/10ml_nafld_scheme_complements.R")
   if (file.exists(complements)) source(complements, local = FALSE)
 
   source(file.path(root, "R/utils.R"), local = FALSE)

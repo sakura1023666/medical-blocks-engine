@@ -1,5 +1,5 @@
 # Review package Task 4
-  314 Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R
+  314 Blocks/75_dxa_qct/01block_dxa_qct_agreement.R
   103 tests/test_osteo_dxa_qct_blocks.R
   417 total
 ==== BLOCK ====
@@ -8,7 +8,7 @@
 #
 #  register_block: "dxa_qct_agreement"
 #  典型流水线: imputation / baseline_binary 之后；diagnostic_vs_fracture 之前
-#  公共 helper: Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R
+#  公共 helper: Blocks/75_dxa_qct/00osteo_dxa_qct_common.R
 #
 #  # ── 配置 config$dxa_qct_agreement ─────────────────────────────────────────
 #  enable          = TRUE
@@ -40,7 +40,7 @@
   roots <- c(roots, getwd())
   roots <- unique(roots[nzchar(roots)])
   for (r in roots) {
-    p <- file.path(r, "Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R")
+    p <- file.path(r, "Blocks/75_dxa_qct/00osteo_dxa_qct_common.R")
     if (file.exists(p)) {
       source(p, local = FALSE)
       return(invisible(TRUE))
@@ -348,7 +348,7 @@ cat("helper OK\n")
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-agree_path <- file.path(root, "Blocks/75_osteo_dxa_qct/01block_dxa_qct_agreement.R")
+agree_path <- file.path(root, "Blocks/75_dxa_qct/01block_dxa_qct_agreement.R")
 stopifnot(file.exists(agree_path))
 source(agree_path, local = FALSE)
 stopifnot(exists(".dqa75_compute", mode = "function"))

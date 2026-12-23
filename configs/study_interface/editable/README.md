@@ -5,7 +5,7 @@
 ## 链接目标
 
 `01block_index.R` → 引擎  
-`MEDICAL_BLOCKS_ROOT/Blocks/00_index/01block_index.R`
+`MEDICAL_BLOCKS_ROOT/Blocks/03_index/01block_index.R`
 
 用编辑器打开本目录下的 `01block_index.R` 即在改引擎原文件。
 

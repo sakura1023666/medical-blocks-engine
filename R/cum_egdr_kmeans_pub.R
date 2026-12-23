@@ -2382,7 +2382,7 @@ ckm_stroke_rcs_nonlinear_narrative <- function(panels, alpha = 0.05) {
 
 # -----------------------------------------------------------------------------
 # Delivery Data/analysis_scripts（白名单 Data/；禁止只放 workspace）
-# 挂点：rebuild_publication_* / Blocks/76/09 ckm_pub_finalize（config 开时）
+# 挂点：rebuild_publication_* / Blocks/77_pub_export/03block_ckm_pub_finalize.R（config 开时）
 # -----------------------------------------------------------------------------
 ckm_stroke_package_delivery_analysis_scripts <- function(
     summary_root,
@@ -2417,7 +2417,7 @@ ckm_stroke_package_delivery_analysis_scripts <- function(
       "# cum\u00d7k-means analysis scripts",
       "",
       "Delivery copies of prepare / rebuild / engine helpers used for this index.",
-      "Source of truth remains Blocks/76 + R/; do not edit only these copies."
+      "Source of truth remains method Blocks + R/; do not edit only these copies."
     )
   }
   writeLines(as.character(readme_lines), file.path(as_dir, "README.md"))

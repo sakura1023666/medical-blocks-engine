@@ -89,7 +89,11 @@ trajectory_ahf_digit_policy_lines <- function() {
     system2("pdftotext", c("-layout", tmp, "-"), stdout = TRUE, stderr = FALSE),
     error = function(e) character()
   )
-  paste(out, collapse = "\n")
+  txt <- paste(out, collapse = "\n")
+  # pdftotext may emit soft hyphens inside "in-hospital"
+  txt <- gsub("\u00ad", "-", txt, fixed = TRUE)
+  txt <- gsub("[\u2010\u2011\u2212]", "-", txt, perl = TRUE)
+  txt
 }
 
 .ahf_read_xlsx <- function(path, decode = TRUE) {
@@ -742,7 +746,7 @@ trajectory_ahf_write_project_info <- function(summary_root) {
     "",
     "套路：双库轨迹预后；JLCM（Sodium、eGFR 各 ng=2）+ 拼图交付 + 稀有交叉格合并 + Firth/调整 Cox + 动态预测 + PAMM",
     "",
-    "本交付范围：Sodium + eGFR 合并交付（主文 Figure 1–8；补充 Figure S1–S10；Table 1–3 与 Table S1–S33）",
+    "本交付范围：Sodium + eGFR 合并交付（主文 Figure 1–8；补充 Figure S1–S10；Table 1–3 与 Table S1–S34）",
     "",
     "纳排：分析集 MIMIC n=4,763；eICU n=1,441",
     "",
@@ -1156,6 +1160,27 @@ trajectory_ahf_scan_p0_tokens <- function(summary_root) {
   }
   s33 <- list.files(file.path(summary_root, "Tables"), pattern = "^Table S33\\.")
   if (!length(s33)) hits <- c(hits, "Table S33: missing")
+  s34 <- list.files(file.path(summary_root, "Tables"), pattern = "^Table S34\\.")
+  if (!length(s34)) hits <- c(hits, "Table S34: missing")
+  md_dir_forest <- file.path(summary_root, "Figures", "image_information")
+  forest_need <- c(
+    "Figure 8. Primary joint and eGFR focused associations.md" = "3.133",
+    "Figure S7. Exploratory cross association forest including sparse contrasts.md" = "22.253",
+    "Figure S8. Subgroup associations of eGFR class.md" = "3.087",
+    "Figure S9. Secondary endpoint and competing-risk sensitivity.md" = "4.502",
+    "Figure S10. Sodium correction rate quartile associations.md" = "1.024"
+  )
+  for (bn in names(forest_need)) {
+    fp <- file.path(md_dir_forest, bn)
+    if (!file.exists(fp)) {
+      hits <- c(hits, paste0(bn, ": missing"))
+      next
+    }
+    md <- paste(readLines(fp, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    if (!grepl("图上标注", md, fixed = TRUE) || !grepl(forest_need[[bn]], md, fixed = TRUE)) {
+      hits <- c(hits, paste0(bn, ": forest image_information missing face HR"))
+    }
+  }
   need_fig <- c(
     "Figure S8. Subgroup associations of eGFR class.pdf",
     "Figure S9. Secondary endpoint and competing-risk sensitivity.pdf",
@@ -1241,7 +1266,7 @@ trajectory_ahf_refresh_delivery_notes <- function(summary_root) {
   }
   fix_face(
     "Figure 2. Trajectory of Sodium and eGFR latent classes",
-    "上下拼图（A Sodium 在上，B eGFR 在下）。各面板含发现集与外验子面板。eGFR 纵轴为原单位 mL/min/1.73 m\u00b2；模型在 log1p 尺度拟合，图面已回变换。外验分类与发现集使用同一变换。"
+    "两行两列。上行 A Sodium：左为发现集 a，右为外验 b。下行 B eGFR：左为发现集 a，右为外验 b。eGFR 纵轴为原单位 mL/min/1.73 m\u00b2；模型在 log1p 尺度拟合，图面已回变换。外验分类与发现集使用同一变换。Sodium 发现集 Class 1（n = 70）预测均值在第 28 天升至 200.7 mmol/L，纵轴因此标到 200；这是稀有类的模型预测均值，不是单例观测钠值。"
   )
   fix_face(
     "Figure S1. Dynamic versus static prediction discrimination Sodium and eGFR",
@@ -1264,6 +1289,27 @@ trajectory_ahf_refresh_delivery_notes <- function(summary_root) {
     }
     writeLines(md, path, useBytes = TRUE)
   }
+  write_forest_ann(
+    "Figure 8. Primary joint and eGFR focused associations",
+    c(
+      "- eGFR class 1 (Sodium class 2) vs both class 2：3.133 (2.649, 3.707)；P <0.001。",
+      "- Firth 同对比：4.288 (3.568, 5.145)；P <0.001。",
+      "- eGFR class 1 vs 2：3.081 (2.625, 3.617)；互调后 3.142 (2.675, 3.690)。",
+      "- Sodium per 1 SD 互调：1.111 (1.029, 1.199)；P=0.007。",
+      "- 连续互调：Sodium 1.066 (0.990, 1.149)，P=0.090；eGFR 0.898 (0.817, 0.987)，P=0.026。",
+      "- 调整集 APSIII、CHARLSON、Weight、HR。主文森林不展示稀疏 Sodium class 1 未惩罚对比。"
+    )
+  )
+  write_forest_ann(
+    "Figure S7. Exploratory cross association forest including sparse contrasts",
+    c(
+      "- A 合并组调整：eGFR class 1 vs both class 2，3.133 (2.649, 3.707)；Sodium class 1 vs both class 2，16.870 (12.801, 22.231)。",
+      "- A Firth：4.288 (3.568, 5.145)；22.253 (16.068, 30.239)。",
+      "- B 互调：Sodium class 1 vs 2，8.912 (6.815, 11.655)；eGFR class 1 vs 2，2.825 (2.403, 3.320)。",
+      "- B Sodium class 1 vs 2 单独：11.300 (8.667, 14.733)；Firth 13.582 (9.931, 18.139)。",
+      "- 与 Table 3、Table S22 同源。MIMIC 发现集 n=4,763。"
+    )
+  )
   write_forest_ann(
     "Figure S8. Subgroup associations of eGFR class",
     c(
@@ -1289,7 +1335,7 @@ trajectory_ahf_refresh_delivery_notes <- function(summary_root) {
       "- 连续速率每 1 mmol/L/日：N=4,760（事件 670）；HR 1.024 (0.993, 1.057)；P=0.129。",
       "- 连续速率加 Sodium class：1.036 (1.005, 1.068)；P=0.022。",
       "- Q2/Q3/Q4 vs Q1：0.918 / 1.128 / 1.136；P 分别为 0.453 / 0.268 / 0.249。",
-      "- 切点 -0.75 / 0.50 / 2.00 mmol/L per day。"
+      "- 切点 -0.750 / 0.500 / 2.000 mmol/L per day。"
     )
   )
   # 分析上下文数据库口径必须跟图面，禁止 derivation-only 图写外验按面板
@@ -1313,12 +1359,7 @@ trajectory_ahf_refresh_delivery_notes <- function(summary_root) {
     path <- file.path(md_dir, paste0(stem, ".md"))
     if (!file.exists(path)) next
     md <- paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-    db_line <- paste0("- 数据库：", .db_ctx[[stem]])
-    if (grepl("- 数据库：", md, fixed = TRUE)) {
-      md <- sub("- 数据库：.*", db_line, md)
-    } else if (grepl("## 分析上下文", md, fixed = TRUE)) {
-      md <- sub("## 分析上下文", paste0("## 分析上下文\n\n", db_line), md, fixed = TRUE)
-    }
+    md <- sub("- 数据库：.*", paste0("- 数据库：", .db_ctx[[stem]]), md)
     writeLines(md, path, useBytes = TRUE)
   }
   invisible(TRUE)
@@ -1638,49 +1679,6 @@ trajectory_ahf_refresh_validation_fit_tables <- function(summary_root) {
   invisible(TRUE)
 }
 
-
-trajectory_ahf_rewrite_ng_selection_footnotes <- function(summary_root) {
-  .ahf_ensure_surgical()
-  specs <- list(
-    list(
-      bn = "Table S3. Model fit metrics for Sodium classes in the derivation cohort.xlsx",
-      note = paste0(
-        "Class columns = proportion of people (%). Primary solution: ng = 2. ",
-        "Among solutions with ng >= 2, every candidate had a smallest class below 5% (ng = 2 smallest class 1.47%). ",
-        "The lock therefore used the lowest BIC among converged solutions with ng >= 2: ng = 2 (BIC 257,826.0; entropy 0.921). ",
-        "Solutions with smallest class <5% remain disclosed."
-      )
-    ),
-    list(
-      bn = "Table S7. Model fit metrics for eGFR classes in the derivation cohort.xlsx",
-      note = paste0(
-        "Class columns = proportion of people (%). Primary solution: ng = 2, locked to match the Sodium class count for dual-index and joint analyses. ",
-        "Engine auto ranking used entropy >= 0.3 and smallest class >= 5%, then lowest BIC. ",
-        "Under that auto rule, ng = 2 (BIC 9,082.5; entropy 0.808; smallest class 18.27%) and ng = 3 (BIC 8,822.8; entropy 0.767; smallest class 10.50%) both qualified, and ng = 3 had the lower BIC. ",
-        "The dual-index lock kept ng = 2. ng = 4 entropy 0.804 but smallest class 1.53% < 5%. Higher-ng grids remain disclosed."
-      )
-    )
-  )
-  n <- 0L
-  for (sp in specs) {
-    fp <- file.path(summary_root, "Tables", sp$bn)
-    if (!file.exists(fp)) next
-    df <- .ahf_read_xlsx(fp, decode = TRUE)
-    labs <- as.character(df[[1L]])
-    hit <- which(grepl("Primary solution: ng = 2", labs, fixed = TRUE))
-    if (!length(hit)) hit <- nrow(df)
-    if (!identical(labs[hit[1L]], sp$note)) {
-      pub_xlsx_edit_cells(
-        fp,
-        data.frame(row = hit[1L], col = 1L, value = sp$note, stringsAsFactors = FALSE),
-        root = .ahf_gate_root()
-      )
-      n <- n + 1L
-    }
-  }
-  invisible(n)
-}
-
 trajectory_ahf_apply_pub_gates <- function(summary_root) {
   stopifnot(dir.exists(summary_root))
   if (exists("pub_xlsx_strip", mode = "function")) {
@@ -1710,7 +1708,6 @@ trajectory_ahf_apply_pub_gates <- function(summary_root) {
       tryCatch(pub_xlsx_strip(xf), error = function(e) NULL)
     }
   }
-  trajectory_ahf_rewrite_ng_selection_footnotes(summary_root)
   hits <- trajectory_ahf_scan_p0_tokens(summary_root)
   if (length(hits)) {
     stop("AHF 交付门控未过: ", paste(hits, collapse = "; "), call. = FALSE)

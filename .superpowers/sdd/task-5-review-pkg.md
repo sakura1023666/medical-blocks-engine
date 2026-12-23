@@ -1,5 +1,5 @@
 # Review package Task 5
-468 Blocks/75_osteo_dxa_qct/02block_diagnostic_vs_fracture.R
+468 Blocks/75_dxa_qct/02block_diagnostic_vs_fracture.R
 4:#  register_block: "diagnostic_vs_fracture"
 15:#  strata              = c("Nathan_bin","AAC","BMI_bin")
 16:#  strata_supplemental = c("Age_bin")           # Figure S3
@@ -40,7 +40,7 @@
 #
 #  register_block: "diagnostic_vs_fracture"
 #  典型流水线: dxa_qct_agreement 之后；modality_discordance_profile 之前
-#  公共 helper: Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R
+#  公共 helper: Blocks/75_dxa_qct/00osteo_dxa_qct_common.R
 #
 #  # ── 配置 config$diagnostic_vs_fracture ────────────────────────────────────
 #  enable              = TRUE
@@ -77,7 +77,7 @@
   roots <- c(roots, getwd())
   roots <- unique(roots[nzchar(roots)])
   for (r in roots) {
-    p <- file.path(r, "Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R")
+    p <- file.path(r, "Blocks/75_dxa_qct/00osteo_dxa_qct_common.R")
     if (file.exists(p)) {
       source(p, local = FALSE)
       return(invisible(TRUE))
@@ -505,7 +505,7 @@ register_block(
 )
 ==== TEST grep ====
 105:# ── diagnostic_vs_fracture: helpers + .dvf75_compute on mini data ─────────────
-106:diag_path <- file.path(root, "Blocks/75_osteo_dxa_qct/02block_diagnostic_vs_fracture.R")
+106:diag_path <- file.path(root, "Blocks/75_dxa_qct/02block_diagnostic_vs_fracture.R")
 110:stopifnot(exists("block_diagnostic_vs_fracture", mode = "function"))
 170:    diagnostic_vs_fracture = cfg_diag
 174:ctx_d2 <- block_diagnostic_vs_fracture(ctx_d)

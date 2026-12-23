@@ -1,15 +1,15 @@
 # ExWAS 发表块复用地图（2026-12-17）
 
-泛癌 NHANES 毒物课题收口后，可复用逻辑迁入 `Blocks/35_environment/` + `R/environment_exwas_pub.R`。  
+泛癌 NHANES 毒物课题收口后，可复用逻辑迁入 `Blocks/39_environment/` + `R/environment_exwas_pub.R`。  
 `run/environment_exwas/_archive_oneoff/` 仅保留旧一次性脚本，**禁止当正式入口**。
 
 ## 正式入口
 
 | 能力 | 路径 |
 |------|------|
-| ERS 加权亚组森林 | `Blocks/35_environment/glm/03block_ers_subgroup_forest.R`（`ers_subgroup_forest`） |
-| 中介敏感性 medsens | `Blocks/35_environment/mediation/01block_exwas_mediation_sensitivity.R` |
-| 发表收口 | `Blocks/35_environment/pub/01block_exwas_delivery_finalize.R` |
+| ERS 加权亚组森林 | `Blocks/39_environment/glm/03block_ers_subgroup_forest.R`（`ers_subgroup_forest`） |
+| 中介敏感性 medsens | `Blocks/39_environment/mediation/01block_exwas_mediation_sensitivity.R` |
+| 发表收口 | `Blocks/39_environment/pub/01block_exwas_delivery_finalize.R` |
 | 教育二分 / α 标注 / 分母桥接 / 拼图 | `R/environment_exwas_pub.R` |
 | 小数位 / 展示名 | `R/exwas_pub_digits.R` |
 | Methods 模板 | `R/pub_exwas_methods.R` |

@@ -24,7 +24,7 @@ Rscript run/feishu/run_feishu_test.R --write-test
 | `trajectory_prognosis/` | `run_trajectory_prognosis_plt_batch.R` | 血小板 JLCM 轨迹预后 |
 | `study/` | `run_four_literature_studies_parallel_batch.R` | 四套文献流水线并行总入口 |
 | | `run_four_paper_pipelines_parallel_batch.R` | 交叉滞后/竞争风险/AI临床/双库MR 四套并行 |
-| `cross_lagged/` | `run_cross_lagged_frailty.R` | 交叉滞后**唯一**入口（`--batch` / `--phase`；阶段在 `Blocks/54_cross_lagged_full/phases/`；试点在 `.../pilots/`） |
+| `cross_lagged/` | `run_cross_lagged_frailty.R` | 交叉滞后**唯一**入口（`--batch` / `--phase`；阶段在 `Blocks/46_cross_lagged/phases/`；试点在 `.../pilots/`） |
 | `competing_risk/` | `run_competing_risk_chf_batch.R` | TyG 竞争风险（B22） |
 | `ai_clinical/` | `run_ai_clinical_cdm_batch.R` | LLM 临床决策评测（B24） |
 | `dual_incidence_mr/` | `run_dual_incidence_mr_crm_batch.R` | 双库发病+MR（B13） |
@@ -59,7 +59,7 @@ Rscript run/feishu/run_feishu_test.R --write-test
 
 - `run_incidence_{dual,single,iptw,nhanes,nhanes_batch}.R`
 - `rerun_gate_b_logistic.R` / `rerun_subgroup_forest_fix.R` / `_redraw_ac_roc_boxplot.R`
-- `run/crm_nhanes_mr/rerun_table*.R`（已并入 `Blocks/70_crm_nhanes_pub/14block_crm_nhanes_table_builders.R`）
+- `run/crm_nhanes_mr/rerun_table*.R`（已并入 `Blocks/64_crm_nhanes_pub/14block_crm_nhanes_table_builders.R`）
 
 对应 config 模板仍保留在 `configs/templates/`（请改指向 dual_batch）。
 

@@ -91,7 +91,7 @@ flowchart TD
 
 ### B. 强化现有（不新增序号，改 `13` 行为；**不改旧成功课题默认**）
 
-- `Blocks/26_trajectory/13block_trajectory_lcmm_external_validate.R`  
+- `Blocks/30_trajectory/13block_trajectory_lcmm_external_validate.R`  
   - 现状含 smoke/随机回退 → 改为：**仅** `lcmm::predictClass` 真迁移；失败即停  
   - config：`discovery_cohort="MIMIC"`, `validate_cohort="eICU"`
 
@@ -99,7 +99,7 @@ flowchart TD
 
 | 文件 | register_block | 依赖 | 作用 |
 |------|----------------|------|------|
-| `Blocks/26_trajectory/30block_trajectory_pamm.R` | `trajectory_pamm` | R `pammtools` + `mgcv`（无公开作者代码；用包官方接口） | Fig5/6：连续指标时变非线性；可选门槛/占比/累积负担 |
+| `Blocks/30_trajectory/30block_trajectory_pamm.R` | `trajectory_pamm` | R `pammtools` + `mgcv`（无公开作者代码；用包官方接口） | Fig5/6：连续指标时变非线性；可选门槛/占比/累积负担 |
 
 **公开代码**：未找到 Wang 2026 作者仓库；PAMM 实现依据 [pammtools](https://github.com/adibender/pammtools)。
 

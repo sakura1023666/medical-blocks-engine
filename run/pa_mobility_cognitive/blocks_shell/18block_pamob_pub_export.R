@@ -4,7 +4,7 @@
 
 block_pamob_pub_export <- function(ctx, ...) {
   source(file.path(ctx$config$project$root %||% getwd(),
-                   "Blocks/74_pa_lmm/00pamob_common.R"), local = FALSE)
+                   "Blocks/69_pa_lmm/00pamob_common.R"), local = FALSE)
   .pamob_source_utils(ctx)
   root <- ctx$config$project$root %||% getwd()
   source(file.path(root, "R/pub_figure_export.R"), local = FALSE)

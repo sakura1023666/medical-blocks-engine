@@ -2518,7 +2518,7 @@ pipeline_ensure_index_formula_helpers <- function(root) {
       exists(".idx_definitions", mode = "function")) {
     return(invisible(TRUE))
   }
-  idx_file <- file.path(root, "Blocks/00_index/01block_index.R")
+  idx_file <- file.path(root, "Blocks/03_index/01block_index.R")
   if (!file.exists(idx_file)) return(invisible(FALSE))
   source(idx_file, local = FALSE)
   invisible(exists("index_get_formula_components", mode = "function"))
@@ -5038,6 +5038,9 @@ pipeline_ggsave_pdf <- function(filename, plot, width, height, family = NULL, cf
     } else {
       "Times New Roman"
     }
+  }
+  if (exists("plotcase_style_apply_plot", mode = "function")) {
+    plot <- tryCatch(plotcase_style_apply_plot(plot, cfg), error = function(e) plot)
   }
   ggplot2::ggsave(
     filename = filename,
@@ -7714,8 +7717,11 @@ render_queued_tables <- function(ctx) {
   walk(g)
 }
 
-.print_queued_plot_object <- function(out, font_family = NULL) {
+.print_queued_plot_object <- function(out, font_family = NULL, config = NULL) {
   if (is.null(out)) return(invisible(NULL))
+  if (exists("plotcase_style_apply_plot", mode = "function")) {
+    out <- tryCatch(plotcase_style_apply_plot(out, config), error = function(e) out)
+  }
   if (inherits(out, "ggsurvplot")) {
     print(out, newpage = FALSE)
     return(invisible(out))
@@ -7808,7 +7814,7 @@ render_queued_figures <- function(ctx) {
     # ggplot / patchwork 等需显式 print 才写入设备；否则会出现空 PDF（仅壳）。
     # 约定：plot_fn 只 return 对象，不要内部 print()——否则会打成两页。
     # 禁止在此处调用 grid::grid.ls()：它会初始化 grid，导致随后 print(ggplot) 变成 2 页。
-    .print_queued_plot_object(out, font_family = ff)
+    .print_queued_plot_object(out, font_family = ff, config = ctx$config)
     invisible(out)
   }
 
@@ -7911,7 +7917,7 @@ render_queued_figures <- function(ctx) {
         )
         out <- it$plot_fn()
         out <- .patch_plot_font(out, ff_par)
-        .print_queued_plot_object(out, font_family = ff)
+        .print_queued_plot_object(out, font_family = ff, config = ctx$config)
         grDevices::dev.off()
         opened <- FALSE
         invisible(TRUE)
@@ -9217,6 +9223,15 @@ local({
   )
   path_pal <- cand_pal[file.exists(cand_pal)][1L]
   if (!is.na(path_pal) && nzchar(path_pal)) source(path_pal, local = FALSE)
+
+  # PlotCase 出图后随机样式锁定（同类图只换配色）
+  cand_pcs <- c(
+    if (!is.null(rdir)) file.path(rdir, "plotcase_style.R"),
+    file.path(Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""), "R", "plotcase_style.R"),
+    file.path("R", "plotcase_style.R")
+  )
+  path_pcs <- cand_pcs[file.exists(cand_pcs)][1L]
+  if (!is.na(path_pcs) && nzchar(path_pcs)) source(path_pcs, local = FALSE)
 
   # 发表图 profile 门控（缺省 NULL=旧图；仅 mimic_inc_prog_sle_aki 改 theme）
   cand_pfp <- c(

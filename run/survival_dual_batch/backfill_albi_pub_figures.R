@@ -4,7 +4,7 @@ Sys.setenv(MEDICAL_BLOCKS_ROOT = "/mnt/e/01block/01Block-new-Final")
 root <- Sys.getenv("MEDICAL_BLOCKS_ROOT")
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/subgroup_forest_plot.R"), local = FALSE)
-source(file.path(root, "Blocks/05_boxplot/01block_boxplot.R"), local = FALSE)
+source(file.path(root, "Blocks/08_boxplot/01block_boxplot.R"), local = FALSE)
 
 suppressPackageStartupMessages({
   library(survival)

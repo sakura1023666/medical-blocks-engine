@@ -83,7 +83,7 @@ dir.create(supp, recursive = TRUE, showWarnings = FALSE)
 }
 
 # ── load AfterMI + ensure outcomes / Disease_detail ──────────────────────────
-load(file.path(out_shared, "step03_imputation", "D01_AfterMI_Data.RData"))
+load(file.path(out_shared, "step06_imputation", "D01_AfterMI_Data.RData"))
 dat <- object
 if (!"Disease_detail" %in% names(dat) || all(is.na(dat$Disease_detail))) {
   # fallback: analysis baseline Disease is 6-level

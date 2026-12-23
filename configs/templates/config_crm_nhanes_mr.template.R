@@ -1,6 +1,6 @@
 ###############################################################################
 #  config_crm_nhanes_mr.template.R — NHANES 单库 CRM × 孟德尔随机化（Han 2025 JAHA）
-#  单次运行（非 batch）：串行跑 obs_main 全套 70_crm_nhanes_pub 链
+#  单次运行（非 batch）：串行跑 obs_main 全套 64_crm_nhanes_pub 链
 #
 #  依据：Han et al. 2025 JAHA e038723
 #  设计: docs/superpowers/specs/2026-07-24-crm-nhanes-mr-design.md

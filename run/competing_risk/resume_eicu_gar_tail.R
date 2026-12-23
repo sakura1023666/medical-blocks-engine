@@ -35,11 +35,11 @@ ctx$config$project$root <- root
 ctx$config$project$database <- "eICU"
 
 for (f in c(
-  "Blocks/55_competing_risk/12block_competing_ph_calibration.R",
-  "Blocks/55_competing_risk/19block_competing_supp_tables.R",
-  "Blocks/55_competing_risk/18block_competing_pub_export.R",
-  "Blocks/55_competing_risk/14block_competing_baseline_quartile.R",
-  "Blocks/55_competing_risk/15block_competing_baseline_trajectory.R",
+  "Blocks/47_competing_risk/12block_competing_ph_calibration.R",
+  "Blocks/47_competing_risk/19block_competing_supp_tables.R",
+  "Blocks/47_competing_risk/18block_competing_pub_export.R",
+  "Blocks/47_competing_risk/14block_competing_baseline_quartile.R",
+  "Blocks/47_competing_risk/15block_competing_baseline_trajectory.R",
   "R/competing_supp_fit.R", "R/competing_supp_xlsx.R", "R/competing_risk_pub.R",
   "R/pub_figure_export.R", "R/dual_db_combine_figures.R", "R/pub_xlsx_surgical.R"
 )) {

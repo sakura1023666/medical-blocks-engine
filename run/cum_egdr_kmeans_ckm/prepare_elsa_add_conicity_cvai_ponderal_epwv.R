@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 向 ELSA 骨质疏松 cum×k-means 宽表追加 Conicity / CVAI / Ponderal / ePWV 双波列
-# 公式对齐 Blocks/00_index/01block_index.R（ePWV：NBPS/NBPD → MBP）
+# 公式对齐 Blocks/03_index/01block_index.R（ePWV：NBPS/NBPD → MBP）
 # 用法:
 #   Rscript run/cum_egdr_kmeans_ckm/prepare_elsa_add_conicity_cvai_ponderal_epwv.R
 

@@ -8,7 +8,7 @@
 2. **拼图外标仅库名**：`dual_db$combine_figures$label_format` 默认 `"{db}"`（如 `CHARLS` / `NHANES` / `Pooled`）。**禁止**默认 `A. {db}` / `A. CHARLS`。课题若显式要字母可配回 `A. {db}`。
 3. **RCS 子图标题无字母前缀**：写 `Crude Model` / `Model 1` / `Model 2`（及 Model 3），**禁止** `A.Crude` / `B.Model 1` / `C.Model 2`。
 4. **亚组 ≥4 面板用 2×2**：`layout` 取 `side`（或 `grid`）；compose 在 N=4 时自动上下各二。**禁止**把四库亚组竖拼成一条超长图。RCS 多库仍默认 `stack`（每库已是三模型横条）。
-5. **一次性 remirror/hotfix 用完归档**；可复用逻辑必须回写 `R/dual_db_combine_figures.R`、`Blocks/15_rcs/*`、`Blocks/00_attrition`、`R/attrition_log.R`、`R/cross_lagged_fig1_pub.R`。
+5. **一次性 remirror/hotfix 用完归档**；可复用逻辑必须回写 `R/dual_db_combine_figures.R`、`Blocks/18_rcs/*`、`Blocks/00_attrition`、`R/attrition_log.R`、`R/cross_lagged_fig1_pub.R`。
 
 ## 实现入口
 
@@ -19,7 +19,7 @@
 | 双库 Fig1 | `attrition_draw_dual_panel_pdf`（空 title + 库名外标） |
 | 单库 Fig1 block | `Blocks/00_attrition/01block_attrition_flowchart.R`（默认空 title） |
 | 交叉滞后 Fig1 | `14block_cross_lagged_long_prepare.R` / `cross_lagged_xs_flowchart.R` / `cross_lagged_remosaic_fig1` |
-| RCS 标题 | `Blocks/15_rcs/02block_rcs_incidence.R`、`03block_rcs_nhanes.R`、`04block_rcs_iptw_weighted.R` |
+| RCS 标题 | `Blocks/18_rcs/02block_rcs_incidence.R`、`03block_rcs_nhanes.R`、`04block_rcs_iptw_weighted.R` |
 
 ## 检查清单
 

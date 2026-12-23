@@ -1,5 +1,5 @@
 ###############################################################################
-#  00ip_common — 发病/预后两阶段共用（72_incidence_prognosis_two_stage）
+#  00ip_common — 发病/预后两阶段共用（66_two_stage_cohort）
 #
 #  ip_admin_censor_28: 28 天行政截尾
 #    futime   = min(t, 28)

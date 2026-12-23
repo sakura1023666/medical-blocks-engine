@@ -1,6 +1,6 @@
 # 联合轨迹发病（GBMTM）指标池筛选铁律（全项目复用）
 
-凡 **双指标联合轨迹发病（`tj_*` 方法块：`26_trajectory` / `10_cox` / … / `85_pub_export`；旧 `82_*` 仅 redirect）** 写 config
+凡 **双指标联合轨迹发病（`tj_*` 方法块：`30_trajectory` / `13_cox` / … / `77_pub_export`；旧 `82_*` 仅 redirect）** 写 config
 `joint_trajectory$index_pairs` **之前**必须过本门控。踩坑背景：ELSA×CVD 文献复现
 （Liu et al. Cardiovasc Diabetol 2026;25:207）暴露体系为 **预先点名**，非穷举排列。
 
@@ -20,7 +20,7 @@
 - 当前体系 A、B 的成分列不得进 Model1–4 协变量集（展示例外走 `protect_vars`）。
 
 ### Gate 1 — 可算性（数据可行性）
-1. 复合指标必须来自 `configs/indices/composite_index_vars.R` + `Blocks/00_index/01block_index.R`
+1. 复合指标必须来自 `configs/indices/composite_index_vars.R` + `Blocks/03_index/01block_index.R`
    真公式库；**禁止** dabiao 原始单列当「指标」。
 2. 每个候选指标须能按 `config$joint_trajectory$waves` 逐波计算：
    成分列 `<comp>_w<k>` 在**≥2 个轨迹波**有非缺失覆盖（建议 ≥50%；`recompute_indices=TRUE`）。
@@ -57,7 +57,7 @@
 
 - 指标池：`configs/indices/composite_index_vars.R`；波次重算 `tj_calc_index_waves()`
  （`R/literature_trajectory_joint.R`）
-- 成分剔除：`Blocks/03_imputation/03block_analysis_exclusion.R`（`disease_vars`）
+- 成分剔除：`Blocks/06_imputation/03block_analysis_exclusion.R`（`disease_vars`）
 - 可算性预检：`Rscript run/trajectory_incidence/screen_trajectory_joint_index_pool.R --config <cfg>`
 - 纳排诚实分项：`attrition_index_component_missing_label`（`R/attrition_log.R`）
 - 检索落盘模板：`configs/templates/reports_tj_index_screen.template.md`

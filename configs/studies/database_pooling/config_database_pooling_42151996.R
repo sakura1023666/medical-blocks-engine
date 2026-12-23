@@ -23,7 +23,7 @@ config$dbpool$data_root <- "/mnt/g/02block_result/48_ICU/database_pooled_4215199
 config$dbpool$blended_out <- file.path(config$project$output_dir, "blendedlos_ready")
 config$dbpool$skip_realextraction_adapt <- TRUE
 config$dbpool$python_bin <- file.path(.root, ".venv_dbpool/bin/python")
-config$dbpool$upstream_dir <- file.path(.root, "Blocks/78_database_pooling_full/upstream/BlendedLoS")
+config$dbpool$upstream_dir <- file.path(.root, "Blocks/72_database_pooling/upstream/BlendedLoS")
 config$dbpool$smoke_max_stays_per_db <- NULL
 config$dbpool$dry_run <- FALSE
 config$dbpool$run_upstream_split <- TRUE

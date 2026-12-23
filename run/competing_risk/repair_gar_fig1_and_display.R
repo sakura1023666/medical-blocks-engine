@@ -27,11 +27,11 @@ source(file.path(engine, "R/pub_delivery_prune.R"), local = FALSE)
 source(file.path(engine, "R/pub_xlsx_surgical.R"), local = FALSE)
 source(file.path(engine, "R/pub_figure_export.R"), local = FALSE)
 register_block <- function(...) invisible(NULL)
-source(file.path(engine, "Blocks/55_competing_risk_full/14block_competing_baseline_quartile.R"), local = FALSE)
-source(file.path(engine, "Blocks/55_competing_risk_full/15block_competing_baseline_trajectory.R"), local = FALSE)
-source(file.path(engine, "Blocks/55_competing_risk_full/17block_competing_flowchart.R"), local = FALSE)
-source(file.path(engine, "Blocks/55_competing_risk_full/18block_competing_pub_export.R"), local = FALSE)
-source(file.path(engine, "Blocks/55_competing_risk_full/19block_competing_supp_tables.R"), local = FALSE)
+source(file.path(engine, "Blocks/47_competing_risk/14block_competing_baseline_quartile.R"), local = FALSE)
+source(file.path(engine, "Blocks/47_competing_risk/15block_competing_baseline_trajectory.R"), local = FALSE)
+source(file.path(engine, "Blocks/47_competing_risk/17block_competing_flowchart.R"), local = FALSE)
+source(file.path(engine, "Blocks/47_competing_risk/18block_competing_pub_export.R"), local = FALSE)
+source(file.path(engine, "Blocks/47_competing_risk/19block_competing_supp_tables.R"), local = FALSE)
 
 sys.source(cfg_path, envir = environment())
 stopifnot(exists("config") && is.list(config))
@@ -117,7 +117,7 @@ if (file.exists(counts_csv)) {
     title = "Figure 1. Flowchart of patient selection",
     baseline_label = as.character(
       (config$competing_flowchart %||% list())$baseline_label %||%
-        "Adult patients with AKI in MIMIC-IV from the CRRT competing-risk ICU baseline extract"
+        "Adult patients with AKI in MIMIC-IV from the competing-risk ICU baseline extract"
     )[1L],
     baseline_n = base_n,
     exclude_items = data.frame(

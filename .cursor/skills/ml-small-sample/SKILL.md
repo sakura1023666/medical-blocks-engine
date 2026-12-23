@@ -17,23 +17,23 @@ description: >-
 | Table 4/5 | `R/ml_small_sample_table45.R` | `ml_write_table45()` |
 | 后处理入口 | `run/ml_small_sample/rebuild_pub_from_probs.R` | 读 config → 宽表 + 2×4 + 补充表 |
 | Python 训练 | `python/ml_small_sample_train.py` | 5×10 CV + val → ml_python_results.csv |
-| 训练 Block | `Blocks/22_ml_models/29block_ml_small_sample_python_cv.R` | pipeline 入口 `ml_small_sample_python_cv` |
+| 训练 Block | `Blocks/25_ml_models/29block_ml_small_sample_python_cv.R` | pipeline 入口 `ml_small_sample_python_cv` |
 | Figure 4 | `python/ml_figure_combined_2x4.py` | ROC/校准/指标CI/DCA；传 `--models` |
-| 宽表 + 2×4 | `Blocks/23_ml_performance/03block_ml_small_sample_pub.R` | `ml_small_sample_pub` |
-| 补充表 / 真 DeLong | `Blocks/24_ml_supplementary/02block_ml_small_sample_supp.R` | `pROC::roc.test(method="delong")` |
-| 主模型 SHAP | `Blocks/17_shap/03block_shap_primary_kernel.R` | SHAP 必须 = primary_model |
-| 锁定划分 | `Blocks/21_train_validation/02block_train_validation_locked_split.R` | 复现已发表 train/val ID |
-| 问卷计分 | `Blocks/02_data_clean/03block_psychometrics_scale_score.R` | clip / 均值 / 合成暴露 |
-| 切点结局 | `Blocks/02_data_clean/07block_binary_outcome_cutoff.R` | 连续量表 → 0/1 |
-| IPAQ 天数 | `Blocks/02_data_clean/08block_ipaq_activity_days.R` | 文本选项 → 活动天数 |
-| CFA + Cronbach | `Blocks/62_sem/09block_sem_cfa_cronbach.R` | 多因子拟合比较 |
-| 连续线性关联 | `Blocks/07_multivariate/06block_multivariate_linear_continuous.R` | 连续 Y 回归表 |
-| 连续结局中介 | `Blocks/20_mediation/21block_mediation_linear_bootstrap.R` | ACME NS 不画路径图 |
-| Boruta ∩ Treebag | `Blocks/19_feature_selection/12block_feature_selection_boruta_treebag_consensus.R` | 仅训练集 |
-| 关联敏感性 | `Blocks/36_sensitivity/06block_sensitivity_association_scenarios.R` | 预声明场景 |
-| 亚组森林 | `Blocks/18_subgroup/17block_subgroup_continuous_or_forest.R` | 连续 OR；NE；刻度 0.5/1/2/4 |
-| RCS 面板 | `Blocks/15_rcs/08block_rcs_ml_feature_panel.R` | 默认 log10(OR)、4 knots |
-| LPA 剖面 | `Blocks/83_latent_profile/03block_latent_profile_standardized_profiles.R` | 曲线数必须 = K |
+| 宽表 + 2×4 | `Blocks/26_ml_performance/03block_ml_small_sample_pub.R` | `ml_small_sample_pub` |
+| 补充表 / 真 DeLong | `Blocks/28_ml_supplementary/02block_ml_small_sample_supp.R` | `pROC::roc.test(method="delong")` |
+| 主模型 SHAP | `Blocks/20_shap/03block_shap_primary_kernel.R` | SHAP 必须 = primary_model |
+| 锁定划分 | `Blocks/24_train_validation/02block_train_validation_locked_split.R` | 复现已发表 train/val ID |
+| 问卷计分 | `Blocks/05_data_clean/03block_psychometrics_scale_score.R` | clip / 均值 / 合成暴露 |
+| 切点结局 | `Blocks/05_data_clean/07block_binary_outcome_cutoff.R` | 连续量表 → 0/1 |
+| IPAQ 天数 | `Blocks/05_data_clean/08block_ipaq_activity_days.R` | 文本选项 → 活动天数 |
+| CFA + Cronbach | `Blocks/55_sem/09block_sem_cfa_cronbach.R` | 多因子拟合比较 |
+| 连续线性关联 | `Blocks/10_multivariate/06block_multivariate_linear_continuous.R` | 连续 Y 回归表 |
+| 连续结局中介 | `Blocks/23_mediation/21block_mediation_linear_bootstrap.R` | ACME NS 不画路径图 |
+| Boruta ∩ Treebag | `Blocks/22_feature_selection/12block_feature_selection_boruta_treebag_consensus.R` | 仅训练集 |
+| 关联敏感性 | `Blocks/40_sensitivity/06block_sensitivity_association_scenarios.R` | 预声明场景 |
+| 亚组森林 | `Blocks/21_subgroup/17block_subgroup_continuous_or_forest.R` | 连续 OR；NE；刻度 0.5/1/2/4 |
+| RCS 面板 | `Blocks/18_rcs/08block_rcs_ml_feature_panel.R` | 默认 log10(OR)、4 knots |
+| LPA 剖面 | `Blocks/75_latent_profile/03block_latent_profile_standardized_profiles.R` | 曲线数必须 = K |
 | Python 指标 | `python/ml_small_sample_metrics.py` | 与 R 侧逻辑对齐 |
 | Config 模板 | `configs/templates/config_ml_small_sample.template.R` | **写 config 时改这里两个键** |
 | 发表收口 | `R/ml_small_sample_pub_finalize.R` + `run/ml_small_sample/finalize_summary_delivery.R` | Times / 禁 `_` / digits / Data+项目信息 / 白名单 prune |

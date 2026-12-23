@@ -26,7 +26,7 @@ suppressPackageStartupMessages({
 }
 setwd(.root)
 source("R/utils.R")
-source("Blocks/26_trajectory/02block_trajectory_jlcm.R")
+source("Blocks/30_trajectory/02block_trajectory_jlcm.R")
 
 .args <- commandArgs(trailingOnly = TRUE)
 .ng_max <- 4L

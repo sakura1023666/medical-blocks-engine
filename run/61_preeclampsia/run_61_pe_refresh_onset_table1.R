@@ -24,7 +24,7 @@ ctx0$config <- cfg
 
 for (f in c(
   "step02_pe_encode_group3_outcomes.rds", "pe_encode_group3_outcomes.rds",
-  "step03_imputation.rds", "imputation.rds", "step01_imputation.rds",
+  "step06_imputation.rds", "imputation.rds", "step01_imputation.rds",
   "step04_attrition_flowchart.rds", "attrition_flowchart.rds", "step02_attrition_flowchart.rds",
   "step05_baseline_multiclass.rds", "baseline_multiclass.rds", "step03_baseline_multiclass.rds"
 )) {
@@ -52,7 +52,7 @@ run_pipeline(
   )
 )
 
-load(file.path(out_base, "_shared/step03_imputation/D01_AfterMI_Data.RData"))
+load(file.path(out_base, "_shared/step06_imputation/D01_AfterMI_Data.RData"))
 onset <- suppressWarnings(as.numeric(object$Gestational_Week_Onset))
 dis <- as.character(object$Disease)
 cli::cli_h2("AfterMI onset by Disease")
@@ -69,7 +69,7 @@ cli::cli_alert_info(
 if (!"Apgar5_lt8" %in% names(object) && "APGAR_5min" %in% names(object)) {
   a5 <- suppressWarnings(as.numeric(object$APGAR_5min))
   object$Apgar5_lt8 <- as.integer(is.finite(a5) & a5 < 8)
-  save(object, file = file.path(out_base, "_shared/step03_imputation/D01_AfterMI_Data.RData"))
+  save(object, file = file.path(out_base, "_shared/step06_imputation/D01_AfterMI_Data.RData"))
   cli::cli_alert_warning("已回补 Apgar5_lt8")
 }
 

@@ -28,8 +28,8 @@ source("R/utils.R", local = FALSE)
 source("R/trajectory_survival_utils.R", local = FALSE)
 source("R/dual_db_combine_figures.R", local = FALSE)
 source("R/pub_figure_export.R", local = FALSE)
-source("Blocks/26_trajectory/04block_trajectory_plot_jlcm.R", local = FALSE)
-source("Blocks/53_trajectory_prognosis_full/06block_trajectory_subgroup_class.R", local = FALSE)
+source("Blocks/30_trajectory/04block_trajectory_plot_jlcm.R", local = FALSE)
+source("Blocks/30_trajectory/20block_trajectory_subgroup_class.R", local = FALSE)
 
 block_root <- if (dir.exists("/mnt/g/02block_result")) "/mnt/g/02block_result" else "G:/02block_result"
 proj <- file.path(block_root, "44_AKI_SPESIS_CKD/Prognosis_Trajectory_38882552/tr")
@@ -200,7 +200,7 @@ cli_h1("Fix S1/S2/S3/S9/S10 — primary DB = eICU")
   # call block function pieces
   res <- tryCatch({
     # Directly invoke block with forced class
-    source("Blocks/53_trajectory_prognosis_full/06block_trajectory_subgroup_class.R", local = TRUE)
+    source("Blocks/30_trajectory/20block_trajectory_subgroup_class.R", local = TRUE)
     # Use .tsc06_run_one if available after source — re-source in this env
     NULL
   }, error = function(e) NULL)

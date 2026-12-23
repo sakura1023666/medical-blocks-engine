@@ -14,7 +14,7 @@
 
 ## 实现入口（挂载点）
 
-- 块：`Blocks/16_weightcox/01block_segmented_cox_binary.R`
+- 块：`Blocks/19_segmented_cox/01block_segmented_cox_binary.R`
   - `.scb01_resolve_cutoff()`：cutoff 链尾 maxstat fallback
   - 协变量回退链：config > 搜索命中 > `Model2Factors` > 单因素筛选
 - 闸门跳过：`R/cox_gate.R` `skip_by_branch`

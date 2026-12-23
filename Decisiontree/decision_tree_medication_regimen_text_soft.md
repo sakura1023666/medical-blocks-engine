@@ -38,8 +38,8 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 |
 |------|-------|------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 清洗后 TEXT/SOFT 宽表 |
-| 02 | `imputation` | `Blocks/03_imputation/` | `D01_AfterMI_Data.RData` |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 清洗后 TEXT/SOFT 宽表 |
+| 02 | `imputation` | `Blocks/06_imputation/` | `D01_AfterMI_Data.RData` |
 | 03 | `medication_composite_risk` | `58/01block_medication_composite_risk.R` | `Table_Medication_CompositeRisk_Cox.csv` |
 | 04 | `medication_descriptive` | `58/02block_medication_descriptive.R` | 基线描述表 |
 | 05 | `medication_km_treatment` | `58/03block_medication_km_treatment.R` | 治疗组 KM 曲线 |
@@ -47,7 +47,7 @@ flowchart TD
 | 07 | `medication_trial_comparisons` | `58/05block_medication_trial_comparisons.R` | `Table_Medication_TEXT_SOFT_Trial_Comparisons.csv`（8 年 freedom + 绝对获益） |
 | 08 | `medication_stepp_strata` | `58/06block_medication_stepp_strata.R` | 分层 STEPP 窗口绝对获益 |
 | 09 | `medication_literature_targets` | `58/07block_medication_literature_targets.R` | 原文目标值对照 |
-| 10 | `stepp_prognosis` | `Blocks/32_stepp/`（复用） | STEPP 2×2 主图 PDF |
+| 10 | `stepp_prognosis` | `Blocks/36_stepp/`（复用） | STEPP 2×2 主图 PDF |
 
 ## 关键比较（预设于 block 07/08）
 

@@ -568,7 +568,14 @@ trajectory_fcimb_write_midterm_report <- function(
     sprintf("客户: %s", client),
     sprintf("暴露指标: %s", ix_disp),
     sprintf("结局: %s", outcome_lab),
-    sprintf("报告标题: %s轨迹类别与%s的关联分析", ix_disp, outcome_lab),
+    sprintf(
+      "报告标题: %s",
+      if (ix %in% c("Sodium_eGFR") || grepl("Sodium.*eGFR|eGFR.*Sodium", ix_disp)) {
+        "AHF Sodium 与 eGFR 轨迹类别及 28 天院内死亡"
+      } else {
+        sprintf("%s轨迹类别与%s的关联分析", ix_disp, outcome_lab)
+      }
+    ),
     "标题副题: 中期分析结果",
     sprintf("研究人群: %s", .pop),
     sprintf("分析方法: %s（主分析 %d 类）", methods_lab, as.integer(ng)[1L]),
@@ -1360,25 +1367,49 @@ trajectory_fcimb_restore_literature_digits <- function(summary_root) {
     "        return s",
     "    if 'Reference' in s:",
     "        return s",
+    "    # locked 3-decimal HR/CI strings must not be collapsed to 2 decimals",
+    "    if re.search(r'\\d+\\.\\d{3}', s):",
+    "        return s",
     "    est, lo, hi, suf = m.group(1), m.group(2), m.group(3), m.group(4) or ''",
     "    try:",
     "        e2, l2, h2 = float(est), float(lo.replace('<','').strip()), float(hi.replace('<','').strip())",
     "    except Exception:",
     "        return s",
-    "    # 与 rebuild .fmt_hr 同口径：2 位把仍分开的 CI 收成一点，或正数收成 0.00，则升到 3 位",
-    "    use3 = False",
-
-    "    same2 = (f'{e2:.2f}' == f'{l2:.2f}' == f'{h2:.2f}') and not (abs(e2-l2)<1e-12 and abs(e2-h2)<1e-12)",
-    "    zero2 = (e2 > 0 and f'{e2:.2f}' == '0.00')",
-    "    use3 = bool(same2 or zero2)",
-    "    nd = 3 if use3 else 2",
-    "    def fmt(x):",
-    "        return f'{float(x):.{nd}f}'",
-    "    lo_s = lo.strip()",
-    "    hi_s = hi.strip()",
-    "    lo_out = lo_s if lo_s.startswith('<') else fmt(l2)",
-    "    hi_out = hi_s if hi_s.startswith('<') else fmt(h2)",
-    "    return f'{fmt(e2)} ({lo_out}, {hi_out}){suf}'",
+    "    # 与 rebuild .fmt_hr 同口径：2 位把仍分开的区间收成同一点时升到 3 位",
+    "    d = 2",
+    "    while d < 3:",
+    "        same2 = round(e2, d) == round(l2, d) == round(h2, d)",
+    "        distinct = abs(e2 - l2) > 10 ** (-(d + 2)) or abs(h2 - l2) > 10 ** (-(d + 2))",
+    "        zero_hit = any((z > 0 and round(z, d) == 0) for z in (e2, l2, h2))",
+    "        if not (same2 and distinct) and not zero_hit:",
+    "            break",
+    "        d += 1",
+    "    def fmt_one(z, raw):",
+    "        raw = str(raw).strip()",
+    "        if raw.startswith('<'):",
+    "            return raw",
+    "        if z > 0 and z < 10 ** (-d):",
+    "            return '<' + format(10 ** (-d), f'.{d}f')",
+    "        return format(z, f'.{d}f')",
+    "    return f'{fmt_one(e2, est)} ({fmt_one(l2, lo)}, {fmt_one(h2, hi)}){suf}'",
+    "def fmt_med(s):",
+    "    raw = s.strip()",
+    "    m = MED_PAREN.match(raw)",
+    "    br = False",
+    "    if not m:",
+    "        m = MED_BR.match(raw)",
+    "        br = bool(m)",
+    "    if not m:",
+    "        return s",
+    "    a, b, c = float(m.group(1)), float(m.group(2)), float(m.group(3))",
+    "    if br:",
+    "        return f'{a:.2f} [{b:.2f}, {c:.2f}]'",
+    "    return f'{a:.2f} ({b:.2f}, {c:.2f})'",
+    "def fmt_npct(s):",
+    "    m = NPCT.match(s.strip())",
+    "    if not m:",
+    "        return s",
+    "    return f'{m.group(1)} ({float(m.group(2)):.2f}%)'",
     "n = 0",
     "for xf in sorted(tab.glob('*.xlsx')):",
     "    wb = load_workbook(xf)",
@@ -1390,192 +1421,28 @@ trajectory_fcimb_restore_literature_digits <- function(summary_root) {
     "                if not isinstance(v, str):",
     "                    continue",
     "                nv = fmt_hr_cell(v)",
+    "                if nv == v:",
+    "                    nv = fmt_med(v)",
+    "                if nv == v:",
+    "                    nv = fmt_npct(v)",
     "                if nv != v:",
     "                    cell.value = nv",
     "                    changed = True",
     "                    n += 1",
     "    if changed:",
     "        wb.save(xf)",
-    "print('FCIMB_LIT_DIGITS', n)"
+    "print('FCIMB_LITERATURE_DIGITS', n)"
   ), helper)
   on.exit(unlink(helper), add = TRUE)
   cmd <- paste(shQuote(py), shQuote(helper), shQuote(tab))
   out <- tryCatch(system(cmd, intern = TRUE), error = function(e) conditionMessage(e))
+  if (!is.null(attr(out, "status")) && !identical(as.integer(attr(out, "status")), 0L)) {
+    warning("literature digit restore python: ", paste(out, collapse = " | "))
+  }
   if (exists("pub_xlsx_strip", mode = "function")) {
-    for (xf in list.files(tab, pattern = "\\.xlsx$", full.names = TRUE))
+    for (xf in list.files(tab, pattern = "\\.xlsx$", full.names = TRUE)) {
       tryCatch(pub_xlsx_strip(xf), error = function(e) NULL)
+    }
   }
   invisible(list(ok = TRUE, log = out))
-}
-
-#' 一键交付收口（scrub → Methods/software → 可选中期 → prune）
-trajectory_fcimb_finalize_summary_delivery <- function(
-    summary_root,
-    index_lab = "WPR",
-    ng = 4L,
-    covars = NULL,
-    client = "",
-    no_date = TRUE,
-    write_midterm = TRUE,
-    formula_line = NULL,
-    root = NULL,
-    single_db = NULL,
-    disease_lab = NULL,
-    mice_seed = NULL) {
-  sr <- as.character(summary_root %||% "")[1L]
-  stopifnot(dir.exists(sr))
-  eng <- as.character(root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = ""))[1L]
-  if (!nzchar(eng) || !dir.exists(file.path(eng, "R"))) {
-    eng <- "/mnt/e/01block/01Block-new-Final"
-  }
-  Sys.setenv(MEDICAL_BLOCKS_ROOT = eng)
-  .ix0 <- as.character(index_lab %||% "WPR")[1L]
-  .fig_pdfs <- list.files(file.path(sr, "Figures/pdf"), pattern = "\\.pdf$", full.names = FALSE)
-  if (is.null(single_db)) {
-    single_db <- any(grepl("^Figure 4\\. PAMM", .fig_pdfs))
-  }
-  .single <- isTRUE(single_db)
-  if (exists("trajectory_fcimb_infer_ng_from_tables", mode = "function")) {
-    .ng_tbl <- trajectory_fcimb_infer_ng_from_tables(sr)
-    if (is.finite(.ng_tbl) && .ng_tbl >= 2L) ng <- .ng_tbl
-  }
-  .mice <- if (exists("trajectory_fcimb_resolve_mice_params", mode = "function")) {
-    trajectory_fcimb_resolve_mice_params(sr, eng)
-  } else {
-    list(seed = 42558177L, m = 5L, maxit = 5L)
-  }
-  if (is.null(mice_seed) || !is.finite(suppressWarnings(as.integer(mice_seed)[1L]))) {
-    mice_seed <- .mice$seed
-  }
-  if (is.null(covars) || !length(covars)) {
-    if (.ix0 %in% c("Sodium", "eGFR")) {
-      covars <- c("APSIII", "CHARLSON", "Weight", "HR")
-    } else {
-      covars <- c("CHARLSON", "Age", "RDW", "NeutrophilCount")
-    }
-  }
-  for (f in c(
-    "R/utils.R", "R/pub_delivery_prune.R", "R/pub_figure_export.R",
-    "R/pub_xlsx_surgical.R"
-  )) {
-    fp <- file.path(eng, f)
-    if (file.exists(fp)) try(source(fp, local = FALSE), silent = TRUE)
-  }
-
-  fig <- file.path(sr, "Figures")
-  if (dir.exists(fig) && exists("pub_figure_ensure_formats", mode = "function")) {
-    tryCatch(
-      pub_figure_ensure_formats(
-        fig,
-        config = list(pub_figures = list(export_png = FALSE, export_tiff = FALSE))
-      ),
-      error = function(e) warning("ensure_formats: ", conditionMessage(e))
-    )
-  }
-
-  snap <- NULL
-  if (exists("trajectory_fcimb_snapshot_tables", mode = "function")) {
-    snap <- tryCatch(trajectory_fcimb_snapshot_tables(sr), error = function(e) NULL)
-  }
-  scrub <- list()
-  if (exists("pub_delivery_scrub_display", mode = "function")) {
-    scrub <- tryCatch(
-      pub_delivery_scrub_display(sr, root = eng),
-      error = function(e) list(error = conditionMessage(e))
-    )
-  }
-  if (!is.null(snap) && exists("trajectory_fcimb_restore_tables_from_snapshot", mode = "function")) {
-    tryCatch(
-      trajectory_fcimb_restore_tables_from_snapshot(sr, snap),
-      error = function(e) warning("snapshot restore: ", conditionMessage(e))
-    )
-  }
-  if (exists("trajectory_fcimb_restore_literature_digits", mode = "function")) {
-    tryCatch(
-      trajectory_fcimb_restore_literature_digits(sr),
-      error = function(e) warning("literature digits: ", conditionMessage(e))
-    )
-  }
-
-  if (is.null(disease_lab) || !nzchar(as.character(disease_lab %||% "")[1L])) {
-    if (.ix0 %in% c("Sodium", "eGFR") || grepl("67_AHF|/AHF/", sr, ignore.case = TRUE))
-      disease_lab <- "acute heart failure (AHF)"
-    else if (grepl("41_AP|/AP/|acute.?pancreat", sr, ignore.case = TRUE))
-      disease_lab <- "acute pancreatitis (AP)"
-  }
-  .jlcm_covs <- character(0)
-  .jlcm_rdata <- file.path(dirname(sr), "mimic/step14_trajectory_jlcm/Data",
-                           paste0("D01_jlcm_", .ix0, "_models.RData"))
-  if (file.exists(.jlcm_rdata)) {
-    .e <- new.env(parent = emptyenv())
-    try(load(.jlcm_rdata, envir = .e), silent = TRUE)
-    .mods <- .e$models_list_with_cov %||% .e$models
-    .m <- if (is.list(.mods)) (.mods[[paste0("m", as.integer(ng)[1L])]] %||% .mods$m2) else NULL
-    if (!is.null(.m) && !is.null(.m$call$survival)) {
-      .sf <- tryCatch(stats::as.formula(.m$call$survival), error = function(e) NULL)
-      if (!is.null(.sf)) {
-        .jlcm_covs <- setdiff(all.vars(.sf), c("surv_time", "surv_event", "Surv", "index_baseline"))
-      }
-    }
-  }
-  tryCatch(
-    trajectory_fcimb_refresh_image_information(sr, index_lab = index_lab, single_db = .single),
-    error = function(e) warning("image_information refresh: ", conditionMessage(e))
-  )
-
-  meth <- trajectory_fcimb_write_methods_software(
-    sr, index_lab = index_lab, ng = ng, covars = covars, formula_line = formula_line,
-    disease_lab = disease_lab, single_db = .single, jlcm_covars = .jlcm_covs,
-    mice_seed = mice_seed, mice_m = .mice$m, mice_maxit = .mice$maxit
-  )
-
-  assets <- list()
-  if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
-    .proj <- dirname(sr)
-    if (basename(.proj) %in% c("by_index", "by_unit")) .proj <- dirname(.proj)
-    if (grepl("【success】|【failed】", basename(.proj))) .proj <- dirname(dirname(.proj))
-    assets <- tryCatch(
-      pub_delivery_ensure_project_assets(sr, project_root = .proj),
-      error = function(e) list(error = conditionMessage(e))
-    )
-  }
-  .pi <- file.path(sr, "项目信息.md")
-  if (file.exists(.pi)) {
-    .ln <- readLines(.pi, warn = FALSE, encoding = "UTF-8")
-    .ln <- gsub("survival_28d", "28-day in-hospital mortality", .ln, fixed = TRUE)
-    .ln <- gsub("28-day survival", "28-day in-hospital mortality", .ln, fixed = TRUE)
-    .ln <- gsub("`", "", .ln, fixed = TRUE)
-    writeLines(.ln, .pi, useBytes = TRUE)
-  }
-
-  mid <- NULL
-  if (isTRUE(write_midterm)) {
-    mid <- tryCatch(
-      trajectory_fcimb_write_midterm_report(
-        sr, index_lab = index_lab, client = client, no_date = no_date, ng = ng,
-        database = if (.single) "MIMIC-IV" else "MIMIC-IV、eICU"
-      ),
-      error = function(e) {
-        warning("midterm: ", conditionMessage(e))
-        list(error = conditionMessage(e))
-      }
-    )
-  }
-
-  pruned <- NULL
-  if (exists("pub_prune_delivery_root", mode = "function")) {
-    pruned <- tryCatch(
-      pub_prune_delivery_root(sr),
-      error = function(e) list(error = conditionMessage(e))
-    )
-  }
-
-  invisible(list(
-    summary_root = normalizePath(sr, winslash = "/", mustWork = FALSE),
-    scrub = scrub,
-    methods = meth,
-    assets = assets,
-    midterm = mid,
-    pruned = pruned
-  ))
 }

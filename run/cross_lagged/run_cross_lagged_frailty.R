@@ -11,7 +11,7 @@
 #   Rscript run/cross_lagged/run_cross_lagged_frailty.R --batch
 #   Rscript run/cross_lagged/run_cross_lagged_frailty.R --batch --config ... --workers auto
 #
-#   # 研究后段 phase（逻辑在 Blocks/54_cross_lagged_full/phases/）
+#   # 研究后段 phase（逻辑在 Blocks/46_cross_lagged/phases/）
 #   Rscript run/cross_lagged/run_cross_lagged_frailty.R --phase vif_pooled --study-root /path
 #   Rscript run/cross_lagged/run_cross_lagged_frailty.R --phase post_vif --only CHARLS,ELSA
 #   Rscript run/cross_lagged/run_cross_lagged_frailty.R --phase relock
@@ -30,9 +30,9 @@
 #   --no-sync          关闭同步（或 env CROSS_LAGGED_NO_SYNC=1）
 #   study 目录下放 CROSS_LAGGED_SYNC_ROOT 单行路径亦可
 #
-# phase 逻辑目录: Blocks/54_cross_lagged_full/phases/
+# phase 逻辑目录: Blocks/46_cross_lagged/phases/
 # 全流程复跑 shell: .../phases/rerun_study_allages.sh
-# 试点脚本: Blocks/54_cross_lagged_full/pilots/
+# 试点脚本: Blocks/46_cross_lagged/pilots/
 #
 # phase 名: vif_pooled | post_vif | relock | long_figs | long_mediation |
 #           subgroup | summary | prune | pub_figs | midterm | midterm_rmd |
@@ -138,7 +138,7 @@ while (i <= length(args)) {
       "run_cross_lagged_frailty.R — run/cross_lagged 唯一入口\n",
       "  (default)          single-config pipeline\n",
       "  --batch            multi-cohort study_batch\n",
-      "  --phase NAME       study phase → Blocks/54_cross_lagged_full/phases/\n",
+      "  --phase NAME       study phase → Blocks/46_cross_lagged/phases/\n",
       "  --config PATH      config R file\n",
       "  --study-root PATH  study output root (for --phase)\n",
       "  --sync-root PATH   课题盘镜像目标（默认读 env/指针文件）\n",
@@ -150,7 +150,7 @@ while (i <= length(args)) {
       "  batch | sync\n",
       "  各分析 phase 结束后自动收集 summary_result/figure + table（可用 --phase summary 再收一次）\n",
       "  sensitivity 可用 --only DB --scenario exclude_chronic_ge2|complete_case|exclude_event_le_2y|external_validation\n",
-      "实现文件: Blocks/54_cross_lagged_full/phases/\n",
+      "实现文件: Blocks/46_cross_lagged/phases/\n",
       sep = ""
     )
     quit(save = "no", status = 0)
@@ -160,7 +160,7 @@ while (i <= length(args)) {
 }
 
 source(file.path(root, "R/utils.R"))
-source(file.path(root, "Blocks/54_cross_lagged_full/21block_cross_lagged_study_phases.R"))
+source(file.path(root, "Blocks/46_cross_lagged/21block_cross_lagged_study_phases.R"))
 options(cli.hyperlink = FALSE, warn = 1)
 
 # 同步目标：CLI 写入 env，供 phase / shell 统一读取

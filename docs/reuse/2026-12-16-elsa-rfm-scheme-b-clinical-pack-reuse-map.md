@@ -8,7 +8,7 @@
 | RFM 无 Gender 调整 | `configs/cum_egdr_kmeans/config_cum_kmeans_elsa_osteoporosis_batch.R` → `force_adjust_by_index$RFM` | 手改 Table2 脚注却不改 config |
 | Methods 自动 Scheme B | `ckm_stroke_elsa_methods_statistical_lines`（Gender 不在 M2/M3 时写 Primary estimand） | 课题手写 Methods 段长期分叉 |
 | 发表 rebuild | `rebuild_publication_elsa_osteoporosis.R --index RFM` | 结果目录 hotfix xlsx |
-| Block 加载 | `Blocks/76/.../00common_ckm_helpers.R` | 各块自行 source 分叉 |
+| Block 加载 | `R/ckm_block_helpers.R` | 各块自行 source 分叉 |
 
 ## 临床报告侧（34 Project）
 

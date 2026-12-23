@@ -11,9 +11,9 @@
 .cl_resolve_engine_root <- function(script_path) {
   if (basename(script_path) == "cross_lagged" && basename(dirname(script_path)) == "run")
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
-  if (basename(script_path) == "phases" && grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
+  if (basename(script_path) == "phases" && grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
     return(normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/"))
-  if (grepl("54_cross_lagged", basename(script_path), fixed = TRUE))
+  if (grepl("46_cross_lagged", basename(script_path), fixed = TRUE))
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
   env <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
   if (nzchar(env) && dir.exists(env)) return(normalizePath(env, winslash = "/"))

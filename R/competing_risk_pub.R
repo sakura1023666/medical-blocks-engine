@@ -13,6 +13,120 @@
   sub("^(Figure [0-9]+)-[A-Za-z0-9]+\\. ", "\\1. ", title)
 }
 
+#' 期刊图题只出现在图注；默认不把 Figure N 烘焙进图面（防报告侧重编号后内嵌旧号）
+.competing_pub_want_embedded_title <- function(cfg = NULL, flag = NULL) {
+  if (!is.null(flag)) return(isTRUE(flag))
+  if (is.list(cfg)) {
+    cr <- cfg$competing_risk %||% list()
+    if (!is.null(cr$pub_figure_embedded_title)) {
+      return(isTRUE(cr$pub_figure_embedded_title))
+    }
+  }
+  FALSE
+}
+
+.competing_traj_class_order <- function(groups) {
+  pref <- c("Decreasing", "Stable", "Increasing", "Low", "Middle", "High")
+  groups <- unique(as.character(groups))
+  groups <- groups[!is.na(groups) & nzchar(groups)]
+  c(intersect(pref, groups), setdiff(groups, pref))
+}
+
+#' 轨迹三类固定色：Decreasing 玫红 / Stable 绿 / Increasing 蓝（轨迹图与 CIF 共用）
+.competing_traj_class_colors <- function(groups) {
+  pal <- c(Decreasing = "#E16A86", Stable = "#50A315", Increasing = "#009ADE")
+  groups <- as.character(groups)
+  if (length(groups) && all(groups %in% names(pal))) {
+    return(unname(pal[groups]))
+  }
+  cols <- grDevices::hcl.colors(max(3L, length(groups)), "Dark 3")[seq_along(groups)]
+  cols
+}
+
+.competing_cif_strata_levels <- function(x) {
+  x <- unique(as.character(x))
+  x <- x[!is.na(x) & nzchar(x)]
+  if (any(grepl("^Q[1-4]$", x))) {
+    pref <- paste0("Q", 1:4)
+    return(c(intersect(pref, x), setdiff(x, pref)))
+  }
+  .competing_traj_class_order(x)
+}
+
+.competing_cif_group_colors <- function(groups) {
+  groups <- as.character(groups)
+  traj_hit <- groups %in% c("Decreasing", "Stable", "Increasing")
+  if (length(groups) && all(traj_hit)) {
+    return(.competing_traj_class_colors(groups))
+  }
+  grDevices::hcl.colors(max(1L, length(groups)), "Dark 3")
+}
+
+#' 各类 LMM BLUP 类均值轨迹（固定效应 + 随机效应），禁止用逐人 OLS 均值冒充
+.competing_lmm_blup_class_curves <- function(long, traj_map,
+                                             id_col = "ID",
+                                             day_col = "day",
+                                             value_col = "value",
+                                             traj_col = "trajectory") {
+  if (!requireNamespace("lme4", quietly = TRUE)) return(NULL)
+  if (is.null(long) || !is.data.frame(long) || !nrow(long)) return(NULL)
+  if (is.null(traj_map) || !is.data.frame(traj_map) || !nrow(traj_map)) return(NULL)
+  need_l <- c(id_col, day_col, value_col)
+  need_t <- c(id_col, traj_col)
+  if (!all(need_l %in% names(long)) || !all(need_t %in% names(traj_map))) return(NULL)
+  d <- long[, need_l, drop = FALSE]
+  d[[id_col]] <- as.character(d[[id_col]])
+  d[[day_col]] <- suppressWarnings(as.numeric(d[[day_col]]))
+  d[[value_col]] <- suppressWarnings(as.numeric(d[[value_col]]))
+  d <- d[is.finite(d[[day_col]]) & is.finite(d[[value_col]]), , drop = FALSE]
+  if (nrow(d) < 50L) return(NULL)
+  names(d)[names(d) == id_col] <- "ID"
+  names(d)[names(d) == day_col] <- "day"
+  names(d)[names(d) == value_col] <- "y"
+  fit <- tryCatch(
+    lme4::lmer(y ~ day + (1 + day | ID), data = d),
+    error = function(e) tryCatch(
+      lme4::lmer(y ~ day + (1 | ID), data = d),
+      error = function(e2) NULL
+    )
+  )
+  if (is.null(fit)) return(NULL)
+  re <- tryCatch(as.data.frame(lme4::ranef(fit)$ID), error = function(e) NULL)
+  if (is.null(re) || !nrow(re)) return(NULL)
+  fx <- tryCatch(lme4::fixef(fit), error = function(e) NULL)
+  if (is.null(fx)) return(NULL)
+  blup <- data.frame(
+    ID = as.character(rownames(re)),
+    intercept = as.numeric(fx[["(Intercept)"]]) + if ("(Intercept)" %in% names(re)) re[["(Intercept)"]] else re[[1L]],
+    slope = as.numeric(if ("day" %in% names(fx)) fx[["day"]] else 0) +
+      if ("day" %in% names(re)) re[["day"]] else 0,
+    stringsAsFactors = FALSE
+  )
+  mp <- unique(traj_map[, need_t, drop = FALSE])
+  names(mp)[names(mp) == id_col] <- "ID"
+  names(mp)[names(mp) == traj_col] <- "traj"
+  mp$ID <- as.character(mp$ID)
+  mp$traj <- as.character(mp$traj)
+  mm <- merge(blup, mp, by = "ID")
+  mm <- mm[!is.na(mm$traj) & nzchar(mm$traj), , drop = FALSE]
+  if (!nrow(mm)) return(NULL)
+  groups <- .competing_traj_class_order(unique(mm$traj))
+  days <- sort(unique(as.integer(d$day)))
+  out <- lapply(groups, function(g) {
+    sub <- mm[mm$traj == g, , drop = FALSE]
+    if (!nrow(sub)) return(NULL)
+    int_m <- mean(sub$intercept, na.rm = TRUE)
+    sl_m <- mean(sub$slope, na.rm = TRUE)
+    data.frame(
+      traj = g, day = days, y = int_m + sl_m * days,
+      mean_intercept = int_m, mean_slope = sl_m, n = nrow(sub),
+      stringsAsFactors = FALSE
+    )
+  })
+  names(out) <- groups
+  out
+}
+
 .competing_pub_write_xlsx <- function(df, path, title = NULL) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   if (is.null(title) || !nzchar(title)) {
@@ -286,7 +400,7 @@
 
     plot(1, type = "n", xlim = c(0, 1), ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
     for (i in seq_len(n_row)) .shade_row(i, 0, 1)
-    mtext(sprintf("HR%d (95%% CI)", hi), side = 3, line = 0.55, font = 2, cex = 0.82)
+    mtext("HR (95% CI)", side = 3, line = 0.55, font = 2, cex = 0.82)
     for (i in seq_len(n_row)) {
       if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) next
       # Lai：参照行完全留空（不写 Reference）
@@ -303,7 +417,7 @@
 
     plot(1, type = "n", xlim = c(0, 1), ylim = c(0.5, n_row + 0.5), axes = FALSE, xlab = "", ylab = "")
     for (i in seq_len(n_row)) .shade_row(i, 0, 1)
-    mtext(sprintf("P%d", hi), side = 3, line = 0.55, font = 2, cex = 0.82)
+    mtext("P", side = 3, line = 0.55, font = 2, cex = 0.82)
     for (i in seq_len(n_row)) {
       if (isTRUE(row_df$is_section[i]) || isTRUE(row_df$is_header[i])) next
       if (identical(row_df$level[i], ref_lv)) next
@@ -514,9 +628,9 @@
                                              day_col = "day", value_col = "value",
                                              traj_col = "GAR_trajectory",
                                              index_lab = "GAR", title, outfile,
-                                             group_levels = c("Decreasing", "Increasing", "Stable"),
+                                             group_levels = c("Decreasing", "Stable", "Increasing"),
                                              xlab = "Day",
-                                             show_title = TRUE) {
+                                             show_title = FALSE) {
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
   .competing_pdf_open(outfile, width = 7.5, height = 5.5)
   on.exit({ if (grDevices::dev.cur() > 1) try(grDevices::dev.off(), silent = TRUE) }, add = TRUE)
@@ -543,8 +657,7 @@
   groups <- group_levels[group_levels %in% present]
   if (!length(groups)) groups <- sort(present)
   long2[[traj_col]] <- factor(as.character(long2[[traj_col]]), levels = groups)
-  # 与 MIMIC 交付一致的 Dark 3 三色
-  cols <- grDevices::hcl.colors(max(3L, length(groups)), "Dark 3")[seq_along(groups)]
+  cols <- .competing_cif_group_colors(groups)
   agg_list <- lapply(groups, function(g) {
     sub <- long2[long2[[traj_col]] == g, , drop = FALSE]
     if (!nrow(sub)) return(NULL)
@@ -578,22 +691,29 @@
 #' CIF + 底部 At Risk / Events 联合表（紧凑风险表 + 自适应 y 轴）
 .competing_pub_cif_with_risk_table <- function(data, time_var, event_col, strata, cause,
                                                horizon, title, outfile,
-                                               times = NULL) {
+                                               times = NULL,
+                                               show_title = FALSE,
+                                               xlab = "Days since ICU admission") {
   dir.create(dirname(outfile), recursive = TRUE, showWarnings = FALSE)
   title <- gsub("_", " ", title, fixed = TRUE)
   title <- .competing_pub_strip_fig_db_title(title)
+  if (!isTRUE(show_title)) title <- ""
+  xlab <- as.character(xlab %||% "Days since ICU admission")[1L]
   d <- data[!is.na(data[[strata]]) & !is.na(data[[time_var]]) & !is.na(data[[event_col]]), , drop = FALSE]
   if (!nrow(d) || !is.finite(horizon) || horizon <= 0) {
     .competing_pdf_open(outfile, width = 8, height = 6); plot.new(); title(main = paste0(title, "\n(no data)")); dev.off()
     return(invisible(NULL))
   }
-  d[[strata]] <- factor(gsub("_", " ", as.character(d[[strata]]), fixed = TRUE))
+  raw_lv <- gsub("_", " ", as.character(d[[strata]]), fixed = TRUE)
+  lev <- .competing_cif_strata_levels(raw_lv)
+  d[[strata]] <- factor(raw_lv, levels = lev)
   groups <- levels(d[[strata]])
   if (!length(groups)) {
     .competing_pdf_open(outfile, width = 8, height = 6); plot.new(); title(main = paste0(title, "\n(no strata)")); dev.off()
     return(invisible(NULL))
   }
-  cols <- grDevices::hcl.colors(max(1L, length(groups)), "Dark 3")
+  cols <- .competing_cif_group_colors(groups)
+  names(cols) <- groups
 
   if (is.null(times) || !length(times)) {
     times <- seq(0, horizon, by = max(1, floor(horizon / 6)))
@@ -626,8 +746,11 @@
       if (!length(cause_nm)) cause_nm <- nm[!nm %in% "Tests"]
       for (k in seq_along(cause_nm)) {
         est <- ci[[cause_nm[k]]]$est
+        gnm <- sub(paste0(" ", cause, "$"), "", cause_nm[k])
+        gnm <- gsub("_", " ", gnm, fixed = TRUE)
+        col_k <- if (gnm %in% names(cols)) cols[[gnm]] else cols[((k - 1) %% length(cols)) + 1]
         curve_list[[k]] <- list(time = ci[[cause_nm[k]]]$time, est = est,
-                                col = cols[((k - 1) %% length(cols)) + 1])
+                                col = col_k, group = gnm)
         if (length(est)) y_max <- max(y_max, max(est, na.rm = TRUE), na.rm = TRUE)
       }
     }, error = function(e) NULL)
@@ -644,11 +767,11 @@
   if (y_top < y_max * 1.05) y_top <- min(1, y_max * 1.15)
   if (y_top < 0.1) y_top <- 0.1
 
-  .competing_pdf_open(outfile, width = 8.8, height = 6.8)
+  .competing_pdf_open(outfile, width = 8.8, height = 7.2)
   on.exit(dev.off(), add = TRUE)
-  # 风险表更矮更紧凑
+  # 风险表更矮更紧凑；底边距留给完整 x 轴题，避免与刻度数字叠字
   layout(matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE),
-         widths = c(1.1, 4.8), heights = c(3.85, 1.25))
+         widths = c(1.1, 4.8), heights = c(4.15, 1.25))
   pad_r <- max(horizon * 0.04, 1.0)
   xlim_plot <- c(0, horizon + pad_r)
   n_g <- length(groups)
@@ -658,16 +781,17 @@
   ys_at <- if (n_g == 1L) 0.80 else seq(0.88, 0.58, length.out = n_g)
   ys_ev <- if (n_g == 1L) 0.28 else seq(0.38, 0.10, length.out = n_g)
 
-  par(mar = c(2.0, 0.15, 2.4, 0.05))
+  top_mar <- if (nzchar(title)) 2.4 else 0.8
+  par(mar = c(3.6, 0.15, top_mar, 0.05))
   plot.new()
   text(0.65, 0.5, "Cumulative incidence", srt = 90, cex = 1.0)
 
-  par(mar = c(2.0, 0.55, 2.4, 1.0))
+  par(mar = c(3.6, 0.55, top_mar, 1.0))
   plot(1, type = "n", xlim = xlim_plot, ylim = c(0, y_top),
        xlab = "", ylab = "", main = title, xaxs = "i", yaxs = "i", axes = FALSE)
   axis(2)
   axis(1, at = times)
-  mtext("Days", side = 1, line = 1.35, cex = 0.85)
+  mtext(xlab, side = 1, line = 2.35, cex = 0.85)
   box()
   if (length(curve_list)) {
     for (k in seq_along(curve_list)) {
@@ -754,11 +878,86 @@ competing_write_pub_image_information <- function(sum_root,
   write_md <- function(stem, body) {
     writeLines(c(paste0("# ", stem), "", body), file.path(ii, paste0(stem, ".md")), useBytes = TRUE)
   }
-  # Fig1
+  # Fig1：逐步 n 与排除人数必须写实，禁止只 dump pdftotext
+  .fmt_n <- function(x) {
+    x <- suppressWarnings(as.integer(x)[1L])
+    if (!is.finite(x)) return("未收获")
+    if (exists("pub_format_int", mode = "function")) pub_format_int(x) else {
+      format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+    }
+  }
+  fc_cands <- c(
+    Sys.glob(file.path(sum_root, "Data", "derived", "Table_Flowchart_Counts_*.csv")),
+    Sys.glob(file.path(sum_root, "Tables", "Table_Flowchart_Counts_*.csv"))
+  )
+  fc_cands <- fc_cands[file.exists(fc_cands)]
+  fig1_steps <- character(0)
+  if (length(fc_cands)) {
+    steps <- tryCatch(
+      utils::read.csv(fc_cands[[1L]], stringsAsFactors = FALSE),
+      error = function(e) NULL
+    )
+    if (is.data.frame(steps) && nrow(steps) && all(c("kind", "n") %in% names(steps))) {
+      inc <- steps[steps$kind == "include", , drop = FALSE]
+      excl <- steps[steps$kind == "exclude", , drop = FALSE]
+      if (nrow(inc) >= 1L) {
+        start_lab <- as.character(inc$label[[1L]])
+        start_lab <- sub("CRRT competing-risk", "competing-risk", start_lab, fixed = TRUE)
+        fig1_steps <- c(
+          fig1_steps,
+          paste0("- 起点 n = ", .fmt_n(inc$n[[1L]]), "（", start_lab, "）")
+        )
+      }
+      prev_n <- if (nrow(inc) >= 1L) suppressWarnings(as.integer(inc$n[[1L]])) else NA_integer_
+      if (nrow(excl)) {
+        for (i in seq_len(nrow(excl))) {
+          this_ex <- suppressWarnings(as.integer(excl$n[[i]]))
+          remain <- if (is.finite(prev_n) && is.finite(this_ex)) prev_n - this_ex else NA_integer_
+          fig1_steps <- c(
+            fig1_steps,
+            paste0(
+              "- 排除：", as.character(excl$label[[i]]),
+              "（本步排除 ", .fmt_n(this_ex), " 人；剩余 n = ", .fmt_n(remain), "）"
+            )
+          )
+          if (is.finite(remain)) prev_n <- remain
+        }
+      }
+      if (nrow(inc) >= 2L) {
+        fig1_steps <- c(
+          fig1_steps,
+          paste0("- 纳入分析 n = ", .fmt_n(inc$n[[2L]]), "（", as.character(inc$label[[2L]]), "）")
+        )
+      }
+      cq <- steps[steps$kind == "cross_quartile", , drop = FALSE]
+      if (nrow(cq)) {
+        fig1_steps <- c(
+          fig1_steps,
+          paste0(
+            "- 横断面分叉：",
+            paste(sprintf("%s n=%s", cq$label, vapply(cq$n, .fmt_n, character(1))), collapse = "；")
+          )
+        )
+      }
+      lt <- steps[steps$kind == "long_trajectory", , drop = FALSE]
+      if (nrow(lt)) {
+        fig1_steps <- c(
+          fig1_steps,
+          paste0(
+            "- 纵向分叉：",
+            paste(sprintf("%s n=%s", lt$label, vapply(lt$n, .fmt_n, character(1))), collapse = "；")
+          )
+        )
+      }
+    }
+  }
+  if (!length(fig1_steps)) {
+    fig1_steps <- paste0("- 逐步人数未收获：缺 Table_Flowchart_Counts CSV；图面分析集 N=", n_txt)
+  }
   t1 <- pdf_txt("Figure 1")
   t1_lines <- if (nzchar(t1)) {
     ln <- trimws(unlist(strsplit(t1, "\n", fixed = TRUE)))
-    ln <- ln[nzchar(ln)]
+    ln <- ln[nzchar(ln) & ln != "\f"]
     paste(ln, collapse = "；")
   } else {
     paste0("分析集 N=", n_txt)
@@ -767,7 +966,9 @@ competing_write_pub_image_information <- function(sum_root,
     "Figure 1. Flowchart of patient selection",
     c(
       "## 图面说明",
-      "纳排流程图。逐步排除与底部分叉人数以图面为准。",
+      "纳排流程图。主列纳入、右侧 Exclude 与底部分叉人数以图面与纳排 CSV 为准。",
+      "### 逐步人数",
+      fig1_steps,
       paste0("图面文字：", t1_lines),
       "",
       ctx_lines("纳排后四分位与轨迹分叉")
@@ -783,7 +984,7 @@ competing_write_pub_image_information <- function(sum_root,
     list(stem = "Figure 5. Association of GAR quartile with mortality", grp = "GAR 四分位；死亡终点 Fine-Gray 与病因别 Cox",
          desc = "死亡终点双家族森林图：Fine-Gray（CRRT 为竞争事件）与 cause-specific Cox。"),
     list(stem = "Figure 6. Trajectory of GAR", grp = "轨迹三类日均曲线",
-         desc = "Decreasing / Increasing / Stable 三类 GAR 日均轨迹。类名按拟合均值轨迹命名，可与观测日均曲线有视觉差异。"),
+         desc = "Decreasing / Stable / Increasing 三类 GAR 日均轨迹。类名按拟合均值轨迹命名，可与观测日均曲线有视觉差异。"),
     list(stem = "Figure 7. Association of GAR trajectory with CRRT", grp = "轨迹三类；Fine-Gray Model 1–3；参照 Decreasing",
          desc = "主事件 Fine-Gray 森林图（轨迹）。图面含家族行；HR 与 P 与 Table 6 同源。"),
     list(stem = "Figure 8. CIF of mortality by GAR trajectory", grp = "轨迹三类；死亡 CIF",

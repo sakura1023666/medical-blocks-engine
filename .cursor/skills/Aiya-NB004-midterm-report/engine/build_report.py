@@ -469,7 +469,7 @@ figure img { max-width: 100%; max-height: 14.5cm; object-fit: contain; }
 .summary { background: #f7f9fb; border-left: 3pt solid #2c5f8a; padding: 6pt 10pt; margin: 4pt 0 14pt; }
 .summary p { margin: 0; font-size: 10.5pt; text-indent: 0; }
 .cover { text-align: center; margin-top: 44pt; display: flex; flex-direction: column; min-height: 23cm; }
-.cover h1 { font-family: "Liberation Sans", "SimHei", "Microsoft YaHei", sans-serif; font-size: 21pt; margin-bottom: 6pt; font-weight: bold; }
+.cover h1 { font-family: "Liberation Sans", "SimHei", "Microsoft YaHei", sans-serif; font-size: 21pt; margin-bottom: 6pt; font-weight: bold; line-height: 1.35; word-break: keep-all; overflow-wrap: normal; }
 .cover .cover-subtitle { font-size: 17pt; margin: 20pt 0 0; text-indent: 0; text-align: center; letter-spacing: 2pt; }
 .cover .datasrc { font-size: 14pt; color: #222; margin: 12pt 0 0; text-indent: 0; text-align: center; }
 .cover .info-list { text-align: left; width: 70%; margin: 40pt auto 0; }
@@ -618,13 +618,17 @@ def build_cover_alice(info: dict, ym: str) -> str:
     # 2026-09-09(326):标题副题填"无/-/—"= 取消主标题第二行,客户名缀主标题末行,
     # 类型值并入数据来源行尾(如"基于MIMIC-IV v3.1公共数据库–中期分析结果"),独立副标题行不再渲染。
     phrase_sup = phrase in ("无", "-", "—")
+    # 长标题按字数缩小字号，避免封面把末字拆到下一行
+    _title_len = len(str(title1 or ""))
+    _cover_fs = 21 if _title_len <= 22 else (18 if _title_len <= 36 else 16)
+    _h1_style = f' style="font-size:{_cover_fs}pt"'
     if phrase_sup:
-        title_html = f'<h1>{esc(title1)}{cust_suffix}</h1>'
+        title_html = f'<h1{_h1_style}>{esc(title1)}{cust_suffix}</h1>'
         sub_p = ""
         if datasrc and typ not in ("无", "-", "—"):
             datasrc = f"{datasrc}–{typ}"
     else:
-        title_html = f'<h1>{esc(title1)}</h1><h1>{esc(phrase)}{cust_suffix}</h1>'
+        title_html = f'<h1{_h1_style}>{esc(title1)}</h1><h1{_h1_style}>{esc(phrase)}{cust_suffix}</h1>'
     date_row = (
         ""
         if (not ym) or str(ym).strip() in ("无", "-", "—", "无日期", "none", "None", "NA")
@@ -894,9 +898,12 @@ def _is_windows_browser(browser: str) -> bool:
 
 
 def _wsl_win_path(path: Path) -> str:
-    if os.name == "nt":  # 原生 Windows 宿主:路径已是 Windows 形式,无需 wslpath(该命令只存在于 WSL 内)
-        return str(Path(path).resolve())
-    r = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True)
+    s = str(path)
+    # Windows 原生直通(12-17 修复,12-23 重放): 本机无 wslpath 命令,
+    # 盘符路径(G:/...)与 UNC(\\\\srv/...)本身即 Windows 形式,直接返回。
+    if re.match(r"^[A-Za-z]:[\\/]", s) or s.startswith("\\\\"):
+        return s
+    r = subprocess.run(["wslpath", "-w", s], capture_output=True, text=True)
     if r.returncode != 0 or not r.stdout.strip():
         sys.exit(f"wslpath 失败,无法交给 Windows 浏览器: {path}")
     return r.stdout.strip()

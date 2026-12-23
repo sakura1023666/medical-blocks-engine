@@ -23,8 +23,8 @@
 | File | Responsibility |
 |------|----------------|
 | `R/ml_cross_db_split.R` (create) | Role assignment by n; build combined train/test frames |
-| `Blocks/03_imputation/01block_imputation.R` | Optional train-fit / test-transform when `imputation$fit_on = "train"` |
-| `Blocks/21_train_validation/01block_train_validation.R` | `mode = "passthrough"` when train/test already set |
+| `Blocks/06_imputation/01block_imputation.R` | Optional train-fit / test-transform when `imputation$fit_on = "train"` |
+| `Blocks/24_train_validation/01block_train_validation.R` | `mode = "passthrough"` when train/test already set |
 | `configs/study_interface/ml_dual_batch_pipelines.R` | Cross-db pipeline list |
 | `run/ml/run_ml_dual_batch_worker.R` | Cross-db single-run path |
 | `R/ml_dual_batch_runner.R` / incidence helpers | Output dir without per-DB full dual loop when cross_db |
@@ -78,7 +78,7 @@ Expected: train=MIMIC_IV, test=eICU.
 ### Task 2: Imputation fit-on-train
 
 **Files:**
-- Modify: `Blocks/03_imputation/01block_imputation.R`
+- Modify: `Blocks/06_imputation/01block_imputation.R`
 - Config key: `config$imputation$fit_on` ∈ `c("all","train")` default `"all"`
 
 **Interfaces:**
@@ -98,7 +98,7 @@ Expected: train=MIMIC_IV, test=eICU.
 ### Task 3: train_validation passthrough
 
 **Files:**
-- Modify: `Blocks/21_train_validation/01block_train_validation.R` around `block_train_validation` (~348+)
+- Modify: `Blocks/24_train_validation/01block_train_validation.R` around `block_train_validation` (~348+)
 
 - [ ] **Step 1:** If `isTRUE(cfg$passthrough) || identical(cfg$mode, "passthrough")`:
   - Require non-null `ctx$data$train` and `ctx$data$test`
@@ -146,7 +146,7 @@ if (identical(config$ml_batch$split_mode %||% "per_db_internal", "cross_db")) {
 ### Task 5: Index screening OR/HR table
 
 **Files:**
-- Create: `Blocks/00_index/02block_index_screening_or_hr.R` (or `Blocks/29_...`)
+- Create: `Blocks/03_index/02block_index_screening_or_hr.R` (or `Blocks/29_...`)
 - Register in `R/pipeline_runner.R` block map
 - Hook after shared-layer index in `run_ml_dual_batch` (once, train-candidate DB = max n)
 

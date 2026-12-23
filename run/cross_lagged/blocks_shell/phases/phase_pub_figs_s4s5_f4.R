@@ -17,7 +17,7 @@
 script_path <- .init_script_dir()
 root <- {
   if (basename(script_path) == "phases" &&
-      grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
+      grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
     normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/")
   else if (basename(script_path) == "cross_lagged" && basename(dirname(script_path)) == "run")
     normalizePath(file.path(script_path, "..", ".."), winslash = "/")
@@ -69,11 +69,11 @@ source(file.path(root, "R/cross_lagged_fi_item_labels.R"))
 source(file.path(root, "R/clpn_node_label_db.R"))
 source(file.path(root, "R/clpn_network_plot.R"))
 register_block <- function(...) invisible(NULL)
-if (file.exists(file.path(root, "Blocks/54_cross_lagged/17block_cross_lagged_network.R"))) {
-  source(file.path(root, "Blocks/54_cross_lagged/17block_cross_lagged_network.R"), local = FALSE)
+if (file.exists(file.path(root, "Blocks/46_cross_lagged/17block_cross_lagged_network.R"))) {
+  source(file.path(root, "Blocks/46_cross_lagged/17block_cross_lagged_network.R"), local = FALSE)
 }
-if (file.exists(file.path(root, "Blocks/54_cross_lagged/22block_cross_lagged_network_bootstrap.R"))) {
-  source(file.path(root, "Blocks/54_cross_lagged/22block_cross_lagged_network_bootstrap.R"), local = FALSE)
+if (file.exists(file.path(root, "Blocks/46_cross_lagged/22block_cross_lagged_network_bootstrap.R"))) {
+  source(file.path(root, "Blocks/46_cross_lagged/22block_cross_lagged_network_bootstrap.R"), local = FALSE)
 }
 
 options(warn = 1, cli.hyperlink = FALSE)

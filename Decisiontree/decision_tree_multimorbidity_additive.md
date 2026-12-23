@@ -47,10 +47,10 @@ flowchart TD
 
 | Step | Block | 路径 | 状态 |
 |------|-------|------|------|
-| 1 | `multimorbidity_define_exposures` | `Blocks/44_multimorbidity/05block_...` | 新建 |
+| 1 | `multimorbidity_define_exposures` | `Blocks/42_multimorbidity/05block_...` | 新建 |
 | 2 | `multimorbidity_cognition_zscore` | `06block_...` | 新建 |
 | 3 | `multimorbidity_baseline_category` | `01block_...` | 增强 |
-| 4 | `multimorbidity_kml3d_trajectory` | `Blocks/26_trajectory/27block_...` | 重写 |
+| 4 | `multimorbidity_kml3d_trajectory` | `Blocks/30_trajectory/27block_...` | 重写 |
 | 5 | `multimorbidity_gee_cognition` | `02block_gee_cognition` | 增强 |
 | 6 | `multimorbidity_gee_trajectory` | `07block_...` | 新建 |
 | 7 | `multimorbidity_sankey_transition` | `08block_...` | 新建 |

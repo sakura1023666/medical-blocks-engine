@@ -41,10 +41,10 @@ source(cfg_path, local = FALSE)
 config$exwas_gastric_assemble$nutrition_csv <- to_host_path(config$exwas_gastric_assemble$nutrition_csv %||% "")
 config$project$output_dir <- to_host_path(config$project$output_dir)
 
-source(file.path(root, "Blocks/35_environment/prep/09block_exwas_gastric_assemble.R"))
-source(file.path(root, "Blocks/35_environment/single/02block_exwas_unweighted.R"))
-source(file.path(root, "Blocks/35_environment/glm/02block_ers_elastic_net.R"))
-source(file.path(root, "Blocks/35_environment/wqs/02block_wqs_exwas_fixed.R"))
+source(file.path(root, "Blocks/39_environment/prep/09block_exwas_gastric_assemble.R"))
+source(file.path(root, "Blocks/39_environment/single/02block_exwas_unweighted.R"))
+source(file.path(root, "Blocks/39_environment/glm/02block_ers_elastic_net.R"))
+source(file.path(root, "Blocks/39_environment/wqs/02block_wqs_exwas_fixed.R"))
 
 ctx <- list(config = config, data = list(), results = list())
 out <- config$project$output_dir

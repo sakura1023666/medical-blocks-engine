@@ -408,7 +408,7 @@ _rebuild_s5_from_rds() {
     '%||%' <- function(a, b) if (is.null(a) || length(a) == 0L || (length(a) == 1L && is.na(a))) b else a
     uf <- file.path(root, 'R/utils.R')
     if (file.exists(uf)) try(source(uf, local = FALSE), silent = TRUE)
-    f <- file.path(root, 'Blocks/54_cross_lagged/20block_cross_lagged_change_logistic.R')
+    f <- file.path(root, 'Blocks/46_cross_lagged/20block_cross_lagged_change_logistic.R')
     if (!file.exists(f)) { message('S5 rebuild skip: missing ', f); quit(save='no', status=0) }
     register_block <- function(...) invisible(NULL)
     source(f, local = FALSE)
@@ -452,7 +452,7 @@ _rebuild_s6_s7_from_rds() {
     dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
     # S6
-    f6 <- file.path(root, 'Blocks/54_cross_lagged/15block_cross_lagged_corr_table.R')
+    f6 <- file.path(root, 'Blocks/46_cross_lagged/15block_cross_lagged_corr_table.R')
     out6 <- file.path(out_dir, 'Table S6. Correlation regression FI Depression Hip fracture.xlsx')
     if (!file.exists(out6)) {
       if (file.exists(f6)) source(f6, local = FALSE)
@@ -465,7 +465,7 @@ _rebuild_s6_s7_from_rds() {
     } else message('S6 already present: ', out6)
 
     # S7 (filename uses unicode arrow U+2192)
-    f7 <- file.path(root, 'Blocks/20_mediation/06block_mediation_longitudinal.R')
+    f7 <- file.path(root, 'Blocks/23_mediation/06block_mediation_longitudinal.R')
     out7 <- file.path(out_dir, paste0(
       'Table S7. Longitudinal mediation Frailty Index',
       intToUtf8(0x2192L), 'Depression', intToUtf8(0x2192L), 'Hip fracture.xlsx'

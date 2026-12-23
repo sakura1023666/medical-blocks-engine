@@ -19,7 +19,7 @@
 | 纵向中介 | X=基线 ePWV → M=中间波 FI → Y=更晚波 DN；虚弱不好再开血检 pilot |
 | Pooled 时机 | **VIF final 之前不跑 Pooled**；logistic / RCS / 亚组等之后才进 |
 | Pooled Country | CHARLS=`China`，ELSA=`UK`，NHANES=`America`；Model 强制含 `Country` |
-| 架构 | 发病式前半 + 现有 `54_cross_lagged_full` 纵向尾；不新建 `Blocks/NN_*` |
+| 架构 | 发病式前半 + 现有 `46_cross_lagged` 纵向尾；不新建 `Blocks/NN_*` |
 | 疾病硬排除 | prep 后按 `review-raw-covariate-columns` 落盘 `_column_review.md`；昼夜列不进协变量 |
 
 ## 1. 研究问题
@@ -87,7 +87,7 @@ long_prepare → condition1–7 网络/相关/森林
 - NHANES **禁止**进入阶段 E 任何纵向 block。
 - 网络节点固定 `condition1–7`；不做指标成分网络。
 - `analysis_exclusion`：`condition1–7` / `met_count` / `DN`（及映射前同义列）不进协变量池；ePWV 成分（Age/SBP/DBP/MBP）按传递闭包排除。
-- 不新建顶层 `Blocks/NN_*`；纵向描述/网络继续用 `54_cross_lagged_full/`；纵向中介用 `20_mediation/` 或现有 longitudinal mediation block。
+- 不新建顶层 `Blocks/NN_*`；纵向描述/网络继续用 `46_cross_lagged/`；纵向中介用 `23_mediation/` 或现有 longitudinal mediation block。
 
 ## 4. 组件
 

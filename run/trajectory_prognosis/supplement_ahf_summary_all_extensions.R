@@ -354,7 +354,7 @@ cli::cli_h1("Table S27 交互检验")
   Cohort = "MIMIC derivation",
   N = c(nrow(.mimic), nrow(.mimic), nrow(.mimic), nrow(.m_s2)),
   Events = c(sum(.mimic$surv_event), sum(.mimic$surv_event), sum(.mimic$surv_event), sum(.m_s2$surv_event)),
-  Statistic = c(
+  `P value` = c(
     .fmt_p(.p_int_cls),
     .fmt_p(.p_int_z),
     {

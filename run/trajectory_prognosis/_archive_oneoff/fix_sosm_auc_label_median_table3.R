@@ -22,8 +22,8 @@ if (!file.exists(file.path(.root, "Blocks"))) {
 setwd(.root)
 source("R/utils.R")
 source("R/trajectory_paper_tables.R")
-source("Blocks/53_trajectory_prognosis_full/02block_trajectory_weibull_compare.R")
-source("Blocks/26_trajectory/04block_trajectory_plot_jlcm.R")
+source("Blocks/30_trajectory/16block_trajectory_weibull_compare.R")
+source("Blocks/30_trajectory/04block_trajectory_plot_jlcm.R")
 source("R/trajectory_survival_utils.R")
 
 study <- "/mnt/g/DockerHome/5006/medical-blocks-studies/02_fuzhumailiu/tr"

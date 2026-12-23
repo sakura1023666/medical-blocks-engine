@@ -2,7 +2,7 @@
 
 > 方法对抗阅读：复用 `paper_022` Q1–Q8（Wang 2026 cum-eGDR×k-means，labels 均 PASS）  
 > 课题迁移：用户确认 **仅 ELSA**、丢掉 HRS；**全部双波可算指标全跑**（含 TyG 族事件偏少）  
-> 地基：**发病 incidence** + 后缀 **cum_egdr_kmeans**（3A 复用 Blocks/76）  
+> 地基：**发病 incidence** + 后缀 **cum_egdr_kmeans**（3A 复用各方法目录 block）  
 > 数据：`.../10_osteoporosis/cum_egdr_kmeans_41654871/data/elsa_cum_kmeans_analysis_wide.csv`  
 > 波次：W4(2008)=T0 · W6(2012)=T1 风险起点 · W8(2016)=T2 结局；cum×**4**  
 > 可行性：`reports/elsa_only_dualwave_index_pool.csv` / `feasibility_hrs_elsa_cum_kmeans.md`  

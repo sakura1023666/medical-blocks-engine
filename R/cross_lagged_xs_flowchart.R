@@ -33,7 +33,7 @@ cross_lagged_xs_fig1_basename <- function(db) {
   }
   hits <- c(
     file.path(p1, "step05_imputation", "D01_AfterMI_Data.RData"),
-    file.path(p1, "step03_imputation", "D01_AfterMI_Data.RData"),
+    file.path(p1, "step06_imputation", "D01_AfterMI_Data.RData"),
     Sys.glob(file.path(p1, "step*", "D01_AfterMI_Data.RData"))
   )
   hits <- hits[file.exists(hits)]

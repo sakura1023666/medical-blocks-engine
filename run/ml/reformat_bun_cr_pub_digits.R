@@ -22,7 +22,7 @@ source(file.path(eng, "R/ml_dual_dev_ext.R"), local = FALSE)
 source(file.path(eng, "R/ml_dual_pub_table_curate.R"), local = FALSE)
 source(file.path(eng, "R/ml_index_summary_results.R"), local = FALSE)
 ## performance helpers for ROC redraw
-source(file.path(eng, "Blocks/23_ml_performance/01block_performance_ml.R"), local = FALSE)
+source(file.path(eng, "Blocks/26_ml_performance/01block_performance_ml.R"), local = FALSE)
 
 cfg_path <- get_opt(
   "--config",
@@ -276,8 +276,8 @@ cli::cli_alert_info("forest artifacts: {length(.forest_srcs)}")
 .source_blocks_sg <- function() {
   for (rel in c(
     "R/subgroup_forest_plot.R",
-    "Blocks/18_subgroup/00subgroup_common.R",
-    "Blocks/18_subgroup/02block_subgroup_incidence.R"
+    "Blocks/21_subgroup/00subgroup_common.R",
+    "Blocks/21_subgroup/02block_subgroup_incidence.R"
   )) {
     p <- file.path(eng, rel)
     if (file.exists(p)) source(p, local = FALSE)

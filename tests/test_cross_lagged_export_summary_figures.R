@@ -29,7 +29,7 @@ writeLines(
 )
 
 phase_script <- file.path(
-  root, "Blocks/54_cross_lagged_full/phases/export_summary_figures.R"
+  root, "Blocks/46_cross_lagged/phases/export_summary_figures.R"
 )
 stopifnot(file.exists(phase_script))
 

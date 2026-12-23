@@ -50,7 +50,7 @@ if (!file.exists(file.path(root, "R/utils.R"))) {
 source(file.path(root, "R/utils.R"), local = FALSE)
 source(file.path(root, "R/baseline_dictionary_labels.R"), local = FALSE)
 source(file.path(root, "R/pipeline_capability_layer.R"), local = FALSE)
-source(file.path(root, "Blocks/03_imputation/01block_imputation.R"), local = FALSE)
+source(file.path(root, "Blocks/06_imputation/01block_imputation.R"), local = FALSE)
 
 by_index_pub <- file.path(study_root, "by_index", paste0("【success】", index_name))
 if (!dir.exists(by_index_pub)) {

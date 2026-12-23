@@ -91,7 +91,7 @@ Expected: non-error, three non-empty T1/T2/T3 counts.
 ### Task 2: Cox continuous batch uses shared tertiles for all 4 features
 
 **Files:**
-- Modify: `Blocks/10_cox/08block_cox_ml_continuous_batch.R`
+- Modify: `Blocks/13_cox/08block_cox_ml_continuous_batch.R`
 - Modify: `studies/.../config.R` (`cox_ml_continuous_batch$method="tertile"`)
 
 **Interfaces:**
@@ -148,8 +148,8 @@ config$km_continuous <- list(
 ### Task 3: KM + prognosis subgroup share tertile cutpoints
 
 **Files:**
-- Modify: `Blocks/27_KM/03block_km_continuous_router.R` (default method `tertile` when config set; keep existing cutpoint loader)
-- Modify: `Blocks/18_subgroup/01block_subgroup_prognosis.R` exposure dichotomization section
+- Modify: `Blocks/31_KM/03block_km_continuous_router.R` (default method `tertile` when config set; keep existing cutpoint loader)
+- Modify: `Blocks/21_subgroup/01block_subgroup_prognosis.R` exposure dichotomization section
 
 - [ ] **Step 1: KM router preference**
 
@@ -205,7 +205,7 @@ For each page PDF temp, also write `..._pXX.svg`; after combine PDF, copy/keep S
 ### Task 5: SHAP display labels without underscores
 
 **Files:**
-- Modify: `Blocks/17_shap/01block_shap.R`
+- Modify: `Blocks/20_shap/01block_shap.R`
 
 - [ ] **Step 1: Add display label helper**
 
@@ -235,7 +235,7 @@ Ensure this happens after alignment/subsetting.
 ### Task 6: Fix Figure 3 C/D calibration empty panels
 
 **Files:**
-- Modify: `Blocks/23_ml_performance/01block_performance_ml.R` (`.pm_calibration_plot`)
+- Modify: `Blocks/26_ml_performance/01block_performance_ml.R` (`.pm_calibration_plot`)
 
 - [ ] **Step 1: Stop double-percent scaling**
 

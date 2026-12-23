@@ -15,9 +15,9 @@
 .cl_resolve_engine_root <- function(script_path) {
   if (basename(script_path) == "cross_lagged" && basename(dirname(script_path)) == "run")
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
-  if (basename(script_path) == "phases" && grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
+  if (basename(script_path) == "phases" && grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
     return(normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/"))
-  if (grepl("54_cross_lagged", basename(script_path), fixed = TRUE))
+  if (grepl("46_cross_lagged", basename(script_path), fixed = TRUE))
     return(normalizePath(file.path(script_path, "..", ".."), winslash = "/"))
   env <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
   if (nzchar(env) && dir.exists(env)) return(normalizePath(env, winslash = "/"))
@@ -73,7 +73,7 @@ source(file.path(root, "R/cross_lagged_covariate_lock.R"))
 source(file.path(root, "R/pipeline_runner.R"))
 source(file.path(root, "configs/indices/composite_index_vars.R"))
 source(file.path(root, "R/cross_lagged_study_meta.R"))
-source(file.path(root, "Blocks/54_cross_lagged/13block_cross_lagged_pooled_bind.R"))
+source(file.path(root, "Blocks/46_cross_lagged/13block_cross_lagged_pooled_bind.R"))
 
 .meta <- tryCatch(cross_lagged_study_meta(study_root), error = function(e) NULL)
 vif_cohorts <- if (!is.null(.meta)) {

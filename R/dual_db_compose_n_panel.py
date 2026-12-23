@@ -35,6 +35,10 @@ def _label_overlay_pdf(
         c = canvas.Canvas(buf, pagesize=(width, height))
         font_name = "Times-Bold"
         for cand in (
+            "C:/Windows/Fonts/timesbd.ttf",
+            "C:/Windows/Fonts/times.ttf",
+            "/mnt/c/Windows/Fonts/timesbd.ttf",
+            "/mnt/c/Windows/Fonts/times.ttf",
             "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf",
             "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf",
             "/usr/share/fonts/truetype/msttcorefonts/timesbd.ttf",

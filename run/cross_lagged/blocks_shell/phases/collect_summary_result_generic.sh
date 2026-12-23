@@ -195,7 +195,7 @@ for db in "${XS[@]}" Pooled; do
   if [[ "$IS_DEP_HTN" == "1" ]]; then
     # 抑郁×高血压：优先闸门选定的 quartile 步目录
     src=$(first_existing \
-      "$pdir/step11_logistic_quartile_glm/Tables/Table 1-${db}. Logistic regression of Frailty Index quartile.xlsx" \
+      "$pdir/step14_logistic_quartile_glm/Tables/Table 1-${db}. Logistic regression of Frailty Index quartile.xlsx" \
       "$pdir/step01_logistic_quartile_glm/Tables/Table 1-${db}. Logistic regression of Frailty Index quartile.xlsx" \
       "$pdir/step03_logistic_quartile_glm/Tables/Table 1-${db}. Logistic regression of Frailty Index quartile.xlsx" \
       "$pdir/Tables/Table 1-${db}. Logistic regression of Frailty Index quartile.xlsx" \
@@ -343,7 +343,7 @@ s7 <- if (is_leisure) {
 } else {
   paste0("Table ", .med_slot, ". Longitudinal mediation Frailty Index", arrow, "Depression", arrow, "Hip fracture.xlsx")
 }
-f5 <- file.path(root, "Blocks/54_cross_lagged/20block_cross_lagged_change_logistic.R")
+f5 <- file.path(root, "Blocks/46_cross_lagged/20block_cross_lagged_change_logistic.R")
 if (length(have) && file.exists(f5)) {
   source(f5, local = FALSE)
   if (exists("cross_lagged_change_build_table_s5", mode = "function")) {
@@ -355,7 +355,7 @@ if (length(have) && file.exists(f5)) {
       cross_lagged_change_build_table_s5(rds1, file.path(out_dir, "Table S5.1. Change analysis Mean FI and FI change.xlsx"), cohorts = have, title = "Table S5.1. Change analysis Mean FI and FI change")
   }
 }
-f6 <- file.path(root, "Blocks/54_cross_lagged/15block_cross_lagged_corr_table.R")
+f6 <- file.path(root, "Blocks/46_cross_lagged/15block_cross_lagged_corr_table.R")
 if (length(have) && file.exists(f6)) {
   source(f6, local = FALSE)
   if (exists("cross_lagged_corr_build_table_s6", mode = "function")) {
@@ -366,7 +366,7 @@ if (length(have) && file.exists(f6)) {
     ), silent = FALSE)
   }
 }
-f7 <- file.path(root, "Blocks/20_mediation/06block_mediation_longitudinal.R")
+f7 <- file.path(root, "Blocks/23_mediation/06block_mediation_longitudinal.R")
 if (length(have) && file.exists(f7)) {
   source(f7, local = FALSE)
   if (exists("cross_lagged_mediation_build_table_s7", mode = "function")) {

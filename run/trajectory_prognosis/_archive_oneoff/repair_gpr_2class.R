@@ -38,7 +38,7 @@ source(file.path(.root, "R/trajectory_survival_utils.R"))
 source(file.path(.root, "R/dual_db_combine_figures.R"))
 source(file.path(.root, "R/pub_figure_export.R"))
 source(file.path(.root, "configs/indices/composite_index_vars.R"))
-source(file.path(.root, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"))
+source(file.path(.root, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"))
 
 source(file.path(study_root, "config.R"))
 config$feishu$enable <- FALSE

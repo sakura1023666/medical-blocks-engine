@@ -9,7 +9,7 @@ alwaysApply: true
 
 ## 1. 调整版亚组必须报「最高 vs 最低」系数（禁 hit[1]=Middle）
 
-`Blocks/18_subgroup/02block_subgroup_incidence.R` → `.sgi02_adjusted_subgroup_glm`：
+`Blocks/21_subgroup/02block_subgroup_incidence.R` → `.sgi02_adjusted_subgroup_glm`：
 
 - 全人群 + Middle 合并后，treatment 哑变量顺序为 `Q1 | Middle | Q4`
 - **禁止** `grep(^index)[1]`（常为 Middle vs Q1）→ 层内 OR≈1 却图注写 Q4 vs Q1

@@ -1,1 +1,1 @@
-/mnt/e/01block/01Block-new-Final/Blocks/76_cum_egdr_kmeans_ckm_full/06block_rcs_ckm_strata_panels.R
+/mnt/e/01block/01Block-new-Final/Blocks/18_rcs/09block_rcs_ckm_strata_panels.R

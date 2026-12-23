@@ -2,7 +2,7 @@
 
 > 日期: 2026-08-31  
 > 状态: 已批准（方案 4 混合）  
-> 相关: `Blocks/71_two_stage_transformer_stroke/`、`configs/tst_feature_priority/`、`R/tst_feature_density_gate.R`
+> 相关: `Blocks/65_two_stage_transformer_stroke/`、`configs/tst_feature_priority/`、`R/tst_feature_density_gate.R`
 
 ## 问题
 

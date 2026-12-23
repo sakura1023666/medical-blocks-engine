@@ -10,7 +10,7 @@ if (!exists("register_block", envir = env, inherits = TRUE)) {
   env$register_block <- function(...) invisible(NULL)
 }
 tryCatch(
-  source(file.path(root, "Blocks/00_index/01block_index.R"), local = env),
+  source(file.path(root, "Blocks/03_index/01block_index.R"), local = env),
   error = function(e) invisible(NULL)
 )
 if (!exists(".idx_definitions", envir = env, mode = "function")) {
@@ -128,7 +128,7 @@ lines <- c(
   "# 指标定义与计算方法",
   "",
   paste0("> 生成时间：", format(Sys.time(), "%Y-%m-%d %H:%M:%S")),
-  "> 公式来源：Medical Blocks 引擎 `Blocks/00_index/01block_index.R` → `.idx_definitions()`",
+  "> 公式来源：Medical Blocks 引擎 `Blocks/03_index/01block_index.R` → `.idx_definitions()`",
   "",
   "---",
   "",
@@ -202,7 +202,7 @@ lines <- c(
   "",
   "---",
   "",
-  "*自动生成自 Medical Blocks 引擎，请以 `Blocks/00_index/01block_index.R` 为准。*"
+  "*自动生成自 Medical Blocks 引擎，请以 `Blocks/03_index/01block_index.R` 为准。*"
 )
 
 dir.create(dirname(out_path), recursive = TRUE, showWarnings = FALSE)
@@ -225,7 +225,7 @@ share_lines <- c(
   "# 复合指标定义与计算方法",
   "",
   paste0("> 生成时间：", format(Sys.time(), "%Y-%m-%d %H:%M:%S")),
-  "> 公式来源：Medical Blocks 引擎 `Blocks/00_index/01block_index.R` → `.idx_definitions()`",
+  "> 公式来源：Medical Blocks 引擎 `Blocks/03_index/01block_index.R` → `.idx_definitions()`",
   paste0("> 复合指标总数：**", length(defs), "**"),
   "",
   "---",
@@ -260,7 +260,7 @@ share_lines <- c(
   "1. 启用 `config$index$enable = TRUE` 时，由 `index` block 按上表计算并写入数据。",
   "2. `config$index$only` / `skip` 可限制计算范围；`digits` 控制舍入。",
   "3. 组成变量进入协变量池时须遵守疾病变量与指标组成硬排除铁律（`analysis_exclusion`）。",
-  "4. 公式以引擎 `Blocks/00_index/01block_index.R` 为准；本文件由 `run/pub/export_index_definitions_md.R` 再生。",
+  "4. 公式以引擎 `Blocks/03_index/01block_index.R` 为准；本文件由 `run/pub/export_index_definitions_md.R` 再生。",
   "",
   "---",
   "",

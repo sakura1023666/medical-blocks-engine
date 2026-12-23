@@ -36,10 +36,10 @@ config$project$root <- root
 config$pamob$data_root <- data_root
 
 # CHARLS unit 重跑：baseline → traj → flowchart（LMM 结果沿用 checkpoint）
-source("Blocks/74_pa_mobility_cognitive_full/04block_pamob_baseline_charls.R", local = FALSE)
-source("Blocks/74_pa_mobility_cognitive_full/08block_pamob_traj_plot.R", local = FALSE)
-source("Blocks/74_pa_mobility_cognitive_full/10block_pamob_flowchart.R", local = FALSE)
-source("Blocks/74_pa_mobility_cognitive_full/19block_pamob_contextual_inventory.R", local = FALSE)
+source("Blocks/69_pa_lmm/04block_pamob_baseline_charls.R", local = FALSE)
+source("Blocks/69_pa_lmm/08block_pamob_traj_plot.R", local = FALSE)
+source("Blocks/69_pa_lmm/10block_pamob_flowchart.R", local = FALSE)
+source("Blocks/69_pa_lmm/19block_pamob_contextual_inventory.R", local = FALSE)
 
 charls_dir <- file.path(batch, "by_unit", "【success】CHARLS")
 config_c <- config

@@ -27,7 +27,7 @@ proj <- {
 setwd(root)
 source(file.path(root, "R/utils.R"), local = FALSE)
 source(file.path(root, "R/baseline_dictionary_labels.R"), local = FALSE)
-source(file.path(root, "Blocks/04_baseline/01block_baseline_binary.R"), local = FALSE)
+source(file.path(root, "Blocks/07_baseline/01block_baseline_binary.R"), local = FALSE)
 
 cfg_path <- file.path(proj, "config_two_stage_transformer_stroke.R")
 sys.source(cfg_path, envir = environment())

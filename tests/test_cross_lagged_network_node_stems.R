@@ -3,7 +3,7 @@
 
 root <- "/mnt/e/01block/01Block-new-Final"
 source(file.path(root, "R/utils.R"))
-source(file.path(root, "Blocks/54_cross_lagged_full/17block_cross_lagged_network.R"))
+source(file.path(root, "Blocks/46_cross_lagged/17block_cross_lagged_network.R"))
 
 set.seed(1)
 n <- 80L

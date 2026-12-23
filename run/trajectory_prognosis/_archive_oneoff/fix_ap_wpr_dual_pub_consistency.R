@@ -45,12 +45,12 @@ source(file.path(.engine, "R/trajectory_survival_utils.R"), local = FALSE)
 source(file.path(.engine, "R/trajectory_paper_tables.R"), local = FALSE)
 source(file.path(.engine, "R/pub_figure_export.R"), local = FALSE)
 source(file.path(.engine, "R/dual_db_combine_figures.R"), local = FALSE)
-source(file.path(.engine, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
+source(file.path(.engine, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"), local = FALSE)
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
 source(
-  file.path(.engine, "Blocks/53_trajectory_prognosis_full/06block_trajectory_subgroup_class.R"),
+  file.path(.engine, "Blocks/30_trajectory/20block_trajectory_subgroup_class.R"),
   local = FALSE
 )
 source(file.path(.engine, "configs/config_trajectory_prognosis_ap_wpr_dual.R"))

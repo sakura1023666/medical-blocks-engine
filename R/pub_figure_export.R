@@ -679,11 +679,21 @@ pub_figure_harvest_findings <- function(figures_dir, meta = list()) {
   out <- list(association = list(), cutoffs = list(), attrition = list(), roc = list(),
               maxstat = list(), rcs = list(), km = list(), forest = list())
 
-  # Table 2：优先无库标签；否则各库一份
+  # 关联主表：按标题识别（唯一顺延后可能不是 Table 2）；回退旧 Table 2 文件名
   if (dir.exists(tab_dir)) {
-    t2 <- list.files(tab_dir, pattern = "^Table\\s*2.*\\.(xlsx|xls)$",
+    t2 <- list.files(tab_dir, pattern = "\\.(xlsx|xls)$",
                      full.names = TRUE, ignore.case = TRUE)
-    t2 <- t2[!grepl("Missing", basename(t2), ignore.case = TRUE)]
+    t2_assoc <- t2[grepl(
+      "Logistic regression|The Association Between|Joint association|Cox quartile|Weighted logistic",
+      basename(t2), ignore.case = TRUE
+    )]
+    t2_assoc <- t2_assoc[!grepl("RCS|screen|Missing", basename(t2_assoc), ignore.case = TRUE)]
+    if (length(t2_assoc)) {
+      t2 <- t2_assoc
+    } else {
+      t2 <- t2[grepl("^Table\\s*2", basename(t2), ignore.case = TRUE)]
+      t2 <- t2[!grepl("Missing|Baseline", basename(t2), ignore.case = TRUE)]
+    }
     if (length(t2)) {
       dbs <- as.character(meta$databases %||% character(0))
       # 无 -DB 的优先

@@ -1,5 +1,5 @@
 ###############################################################################
-#  composite_index_vars.R — 复合指标名单（与 Blocks/00_index/01block_index.R 对应）
+#  composite_index_vars.R — 复合指标名单（与 Blocks/03_index/01block_index.R 对应）
 #
 #  用法：source("configs/indices/composite_index_vars.R")
 #  产物：.composite_index_vars（字符向量；UA/CR 仅 UA_CR，旧名 UA_CrR 见 R/index_canonical.R）

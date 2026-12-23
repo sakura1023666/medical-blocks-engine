@@ -16,7 +16,7 @@
 | STEPP | **保留**；横轴 = 本库 `composite_risk`（VIF→Model2→Cox LP，**不含**阿替普酶） |
 | 双库拼图 | Fig1–5、Fig S1–S4 做成 **A MIMIC \| B eICU** 双栏定稿；根 `Figures/` 只留拼图 |
 | 表 | Table1 / S1–S4 **分库各一套**，编号角色对齐，不硬拼宽表 |
-| 地基 | **预后** + IPW 后缀；复用 `Blocks/69_ipw_diabetes_stroke_full/` + 既有 IPTW/STEPP/亚组块 |
+| 地基 | **预后** + IPW 后缀；复用 `Blocks/62_ipw_diabetes_stroke/` + 既有 IPTW/STEPP/亚组块 |
 | 复合指标 | `index.enable = FALSE`（与卒中 Jin 定稿一致，无 NLR 并行） |
 | 参考文献映射 | 原文放疗 → 阿替普酶；原文 5 年 OS → 28 天生存/死亡 |
 
@@ -117,13 +117,13 @@ unit:    imputation
 
 复用入口：
 
-- Blocks：`69_ipw_diabetes_stroke_full/*`、`iptw_*`、`stepp_prognosis`、`subgroup_*`  
+- Blocks：`62_ipw_diabetes_stroke/*`、`iptw_*`、`stepp_prognosis`、`subgroup_*`  
 - Runner：复制 `run/ipw_diabetes_stroke/` → `run/ipw_pe_alteplase/`（或同目录加 PE config）  
 - 拼图：对齐 `run/incidence/remirror_index_pub_outputs.R` 习惯，写 PE IPW remirror 或通用双栏拼接  
 
 ### 3.3 明确不做
 
-- 不挖第三块地基；不做 TEXT/SOFT `58_medication_regimen` 文本套路。  
+- 不挖第三块地基；不做 TEXT/SOFT `51_medication_regimen` 文本套路。  
 - 不做复合指标 batch 并行。  
 - 不把 MIMIC 的 `composite_risk` 系数套到 eICU。  
 - 不覆盖卒中 `Medication_regimen_model_42118193` 旧成功目录。

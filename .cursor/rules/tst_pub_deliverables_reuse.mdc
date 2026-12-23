@@ -6,7 +6,7 @@
 
 | 能力 | 路径 | 说明 |
 |------|------|------|
-| 汇总图表 | `Blocks/71_two_stage_transformer_stroke/scripts/build_summary_results.py` | `tst_summary_results` block 调用；SCI 命名、无下划线、S1/S2/S3、Table2 Day1–5 |
+| 汇总图表 | `Blocks/65_two_stage_transformer_stroke/scripts/build_summary_results.py` | `tst_summary_results` block 调用；SCI 命名、无下划线、S1/S2/S3、Table2 Day1–5 |
 | 发表图四目录 | `R/pub_figure_export.R` ← `12block_tst_summary_results.R` | `summary_results/Figures/{pdf,png,tiff,image_information}`，与预后一致 |
 | 插补 Table S1（分析队列对齐） | `.../scripts/rebuild_imputation_table_s1.R` | 时序删人后再出 S1；汇总阶段自动调用 |
 | Figure 1 CONSORT | `.../scripts/draw_fig1_consort.py` | 有 `--project-root` 时读本课题 flowchart；禁止静默套 AKI 默认人数 |
@@ -16,7 +16,7 @@
 | Fig2 / Fig S6 显著性 | `.../scripts/pub_pvalue_stars.py` | 柱图统一 `*`/`**`/`***`，**禁止**图上写 `P=0.xxx` |
 | eICU 外验 | `.../scripts/prepare_eicu_external_and_eval.py` | 主分析 MIMIC → Figure S7 |
 | 特征展示名 | `.../scripts/feature_display_names.py` | SHAP/表内禁止下划线 |
-| 插补多分类 P 值 | `Blocks/03_imputation/01block_imputation.R` | Race/Marital 等 >2 水平不再丢 P |
+| 插补多分类 P 值 | `Blocks/06_imputation/01block_imputation.R` | Race/Marital 等 >2 水平不再丢 P |
 | 时序裁剪同步 imputed | `Blocks/71_.../02block_tst_timeseries.R` | Table1 与分析队列 N 一致 |
 | SHAP 展示名 | `python/two_stage_transformer/shap_plot.py` | 从 `Blocks/.../scripts` 导入 |
 

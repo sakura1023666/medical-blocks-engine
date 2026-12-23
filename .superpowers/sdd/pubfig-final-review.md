@@ -241,9 +241,9 @@ None on the standard dual/multi-cohort path with complete figure pairing and def
 
 ## Files Touched (review package)
 
-**New:** `R/pub_figure_export.R`, `python/pub_figure_rasterize.py`, `R/dual_db_compose_n_panel.py`, `Blocks/54_cross_lagged_full/phases/export_summary_figures.R`, `tests/test_pub_figure_export.R`, `tests/test_dual_db_combine_n_panel.R`, `tests/test_cross_lagged_export_summary_figures.R`
+**New:** `R/pub_figure_export.R`, `python/pub_figure_rasterize.py`, `R/dual_db_compose_n_panel.py`, `Blocks/54_cross_lagged/phases/export_summary_figures.R`, `tests/test_pub_figure_export.R`, `tests/test_dual_db_combine_n_panel.R`, `tests/test_cross_lagged_export_summary_figures.R`
 
-**Modified:** `R/dual_db_combine_figures.R`, `R/incidence_dual_batch_runner.R`, `R/pipeline_runner.R`, `Blocks/55_competing_risk_full/18block_competing_pub_export.R`, `Blocks/54_cross_lagged_full/phases/collect_summary_result*.sh`, `configs/templates/config_*_dual_batch.template.R`, `tests/test_result_review_guards.R`, `docs/Blocks_catalog.md`
+**Modified:** `R/dual_db_combine_figures.R`, `R/incidence_dual_batch_runner.R`, `R/pipeline_runner.R`, `Blocks/55_competing_risk/18block_competing_pub_export.R`, `Blocks/54_cross_lagged/phases/collect_summary_result*.sh`, `configs/templates/config_*_dual_batch.template.R`, `tests/test_result_review_guards.R`, `docs/Blocks_catalog.md`
 
 ---
 

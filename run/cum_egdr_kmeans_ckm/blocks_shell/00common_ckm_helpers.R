@@ -1,1 +1,1 @@
-/mnt/e/01block/01Block-new-Final/Blocks/76_cum_egdr_kmeans_ckm_full/00common_ckm_helpers.R
+/mnt/e/01block/01Block-new-Final/R/ckm_block_helpers.R

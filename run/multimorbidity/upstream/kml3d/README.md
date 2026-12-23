@@ -8,7 +8,7 @@
 
 ## 本仓库实现
 
-- 方法块：`Blocks/26_trajectory/27block_trajectory_kml3d.R`
+- 方法块：`Blocks/30_trajectory/27block_trajectory_kml3d.R`
 - 默认 `config$multimorbidity$kml3d_engine = "kmeans_ch"`：联合标准化轨迹矩阵 + `stats::kmeans` + Calinski–Harabasz 选 k（与 `hrs/step03_kml3d/kml3d_part.R` 一致）
 - 若将来恢复 `kml3d` 包，设 `kml3d_engine = "kml3d"` 即可优先走真包，失败自动回退
 

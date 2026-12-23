@@ -2,13 +2,13 @@
 
 > 文献：Allyn et al. *Critical Care* 2026;30:364（DOI `10.1186/s13054-026-06034-5`）  
 > 对抗阅读：`adversarial_lit_reading` · `paper_025`（Q1 PASS；Q2–Q8 进行中）  
-> 公开代码：https://github.com/CIC-1410/BlendedLoS → **`Blocks/78_database_pooling_full/upstream/BlendedLoS/`**  
-> 适配脚本：`Blocks/78_database_pooling_full/scripts/`  
+> 公开代码：https://github.com/CIC-1410/BlendedLoS → **`Blocks/72_database_pooling/upstream/BlendedLoS/`**  
+> 适配脚本：`Blocks/72_database_pooling/scripts/`  
 
 > 数据：`/mnt/g/02block_result/48_ICU/database_pooled_42151996/data/RealExtraction_4DB_20261009/`  
 > 配置：`configs/templates/config_database_pooling_batch.template.R`  
 > 入口：`run/database_pooling/run_database_pooling_batch.R`  
-> Blocks：`Blocks/78_database_pooling_full/`  
+> Blocks：`Blocks/72_database_pooling/`  
 > 飞书 base：`RBjfb2iwmamW14s4WhKcS7kwnie` · protocol `database_pooling`  
 > Rscript：`/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe`
 

@@ -31,7 +31,7 @@
 | S1 角色标题 | `R/ml_index_summary_results.R` + `pub_sync_xlsx_a1_titles_to_filenames` / `pub_xlsx_edit_cells` |
 | Fig1 标签 | `R/attrition_log.R` + 课题 `config$attrition$steps`（`.cursor/rules/attrition_consort_flowchart.mdc`） |
 | Fig2 无 stamp | LASSO 发表重导走引擎块，禁止 PDF 后处理加字幕 |
-| S4 与主文算法集同步 | `Blocks/24_ml_supplementary` 导出列表 = Tables 3–5 模型集合 |
+| S4 与主文算法集同步 | `Blocks/28_ml_supplementary` 导出列表 = Tables 3–5 模型集合 |
 | image_information | `R/pub_figure_export.R` → `pub_figure_write_image_md` |
 | Methods/software | `ml_index_summary_results.R` / finalize 写 Methods 与 `Methods_software_versions.txt` |
 

@@ -83,26 +83,26 @@ flowchart TD
 
 | Step | 阶段 | Block | 路径 | 状态 |
 |------|------|-------|------|------|
-| 01 | 共享层 | `data_clean` | `Blocks/02_data_clean/` | 复用 |
-| 02 | 共享层 | `column_mapping` | `Blocks/01_column_mappings/` | 复用 |
-| 03 | 共享层 | `index` | `Blocks/00_index/01block_index.R` | **新增 APRI/BUN_Cr 公式** |
-| 04 | 共享层 | `trajectory_calc_28d_index` | `Blocks/53_trajectory_prognosis_full/08block_trajectory_calc_28d_index.R` | **新增**（合并实验室CSV→28天宽表→`12_{Index}.RData`；≥2天非空，不插补） |
-| 05 | Worker | `imputation` | `Blocks/03_imputation/` | 复用（复合指标列排除 MICE） |
-| 06 | Worker 前缀 | `baseline_binary` | `Blocks/04_baseline/` | 复用 |
-| 07 | Worker 前缀 | `univariate_prognosis` | `Blocks/06_univariate/` | 复用 |
-| 08 | Worker 前缀 | `multicollinearity_screen` | `Blocks/08_vif/` | 复用 |
-| 09 | Worker 前缀 | `multivariate_prognosis` | `Blocks/07_multivariate/` | 复用 |
-| 10 | Worker 前缀 | `multicollinearity_final` | `Blocks/08_vif/` | 复用 |
-| 11 | 轨迹段 | `trajectory_jlcm` | `Blocks/26_trajectory/02block_trajectory_jlcm.R` | **修复+增强**（协变量入公式、自适应类别数、class回写） |
-| 12 | 轨迹段 | `trajectory_baseline_by_class` | `Blocks/53_trajectory_prognosis_full/07block_trajectory_baseline_by_class.R` | **新增**（Table S5，TableS5.R 迁移） |
-| 13 | 轨迹段 | `trajectory_plot_jlcm` | `Blocks/26_trajectory/04block_trajectory_plot_jlcm.R` | 复用（已覆盖 Fig2A） |
-| 14 | 轨迹段 | `trajectory_km_class` | `Blocks/53_trajectory_prognosis_full/04block_trajectory_km_class.R` | **新增**（Fig2B+figS1） |
-| 15 | 轨迹段 | `trajectory_dynpred` | `Blocks/26_trajectory/06block_trajectory_dynpred.R` | 复用（已覆盖 Fig3） |
-| 16 | 轨迹段 | `trajectory_dynpred_individual` | `Blocks/53_trajectory_prognosis_full/05block_trajectory_dynpred_individual.R` | **新增**（Fig4 两队列合并） |
-| 17 | 轨迹段 | `trajectory_piecewise_cox` | `Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R` | **重写**（原空模型→自动cutpoint扫描，FigS2） |
-| 18 | 轨迹段 | `trajectory_weibull_compare` | `Blocks/53_trajectory_prognosis_full/02block_trajectory_weibull_compare.R` | **重写**（原简化C-index→完整dynpred对比，run_fig_v2+FigS7合并） |
-| 19 | 轨迹段 | `trajectory_subgroup_class` | `Blocks/53_trajectory_prognosis_full/06block_trajectory_subgroup_class.R` | **新增**（FigS3参数化） |
-| 20 | 轨迹段 | `trajectory_chisq` | `Blocks/26_trajectory/05block_trajectory_chisq.R` | 复用 |
+| 01 | 共享层 | `data_clean` | `Blocks/05_data_clean/` | 复用 |
+| 02 | 共享层 | `column_mapping` | `Blocks/04_column_mappings/` | 复用 |
+| 03 | 共享层 | `index` | `Blocks/03_index/01block_index.R` | **新增 APRI/BUN_Cr 公式** |
+| 04 | 共享层 | `trajectory_calc_28d_index` | `Blocks/30_trajectory/22block_trajectory_calc_28d_index.R` | **新增**（合并实验室CSV→28天宽表→`12_{Index}.RData`；≥2天非空，不插补） |
+| 05 | Worker | `imputation` | `Blocks/06_imputation/` | 复用（复合指标列排除 MICE） |
+| 06 | Worker 前缀 | `baseline_binary` | `Blocks/07_baseline/` | 复用 |
+| 07 | Worker 前缀 | `univariate_prognosis` | `Blocks/09_univariate/` | 复用 |
+| 08 | Worker 前缀 | `multicollinearity_screen` | `Blocks/11_vif/` | 复用 |
+| 09 | Worker 前缀 | `multivariate_prognosis` | `Blocks/10_multivariate/` | 复用 |
+| 10 | Worker 前缀 | `multicollinearity_final` | `Blocks/11_vif/` | 复用 |
+| 11 | 轨迹段 | `trajectory_jlcm` | `Blocks/30_trajectory/02block_trajectory_jlcm.R` | **修复+增强**（协变量入公式、自适应类别数、class回写） |
+| 12 | 轨迹段 | `trajectory_baseline_by_class` | `Blocks/30_trajectory/21block_trajectory_baseline_by_class.R` | **新增**（Table S5，TableS5.R 迁移） |
+| 13 | 轨迹段 | `trajectory_plot_jlcm` | `Blocks/30_trajectory/04block_trajectory_plot_jlcm.R` | 复用（已覆盖 Fig2A） |
+| 14 | 轨迹段 | `trajectory_km_class` | `Blocks/30_trajectory/18block_trajectory_km_class.R` | **新增**（Fig2B+figS1） |
+| 15 | 轨迹段 | `trajectory_dynpred` | `Blocks/30_trajectory/06block_trajectory_dynpred.R` | 复用（已覆盖 Fig3） |
+| 16 | 轨迹段 | `trajectory_dynpred_individual` | `Blocks/30_trajectory/19block_trajectory_dynpred_individual.R` | **新增**（Fig4 两队列合并） |
+| 17 | 轨迹段 | `trajectory_piecewise_cox` | `Blocks/30_trajectory/15block_trajectory_piecewise_cox.R` | **重写**（原空模型→自动cutpoint扫描，FigS2） |
+| 18 | 轨迹段 | `trajectory_weibull_compare` | `Blocks/30_trajectory/16block_trajectory_weibull_compare.R` | **重写**（原简化C-index→完整dynpred对比，run_fig_v2+FigS7合并） |
+| 19 | 轨迹段 | `trajectory_subgroup_class` | `Blocks/30_trajectory/20block_trajectory_subgroup_class.R` | **新增**（FigS3参数化） |
+| 20 | 轨迹段 | `trajectory_chisq` | `Blocks/30_trajectory/05block_trajectory_chisq.R` | 复用 |
 
 ## 多指标并行批量架构
 

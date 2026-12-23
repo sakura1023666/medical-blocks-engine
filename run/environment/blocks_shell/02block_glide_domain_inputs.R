@@ -12,7 +12,7 @@ block_glide_domain_inputs <- function(ctx, config) {
   }
   stop(
     "GLIDE-SOL step 'glide_domain_inputs' has no R body; implement via python/block_glide_sol.py ",
-    "or add python_run_glide_sol_step() helper. Source Final also lacked Blocks/74_glide_sol_full/."
+    "or add python_run_glide_sol_step() helper. Source Final also lacked Blocks/68_glide_sol_full/."
   )
 }
 

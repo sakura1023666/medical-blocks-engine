@@ -675,7 +675,7 @@ ml_dual_dev_ext_compose_pub <- function(index_root, cfg, tables_only = FALSE) {
   if (!length(models)) return(invisible(FALSE))
 
   er <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
-  pm_src <- file.path(er, "Blocks/23_ml_performance/01block_performance_ml.R")
+  pm_src <- file.path(er, "Blocks/26_ml_performance/01block_performance_ml.R")
   if (file.exists(pm_src) && !exists(".pm_multi_roc_plot", mode = "function")) {
     source(pm_src, local = FALSE)
   }
@@ -934,7 +934,7 @@ ml_dual_dev_ext_compose_pub <- function(index_root, cfg, tables_only = FALSE) {
   .write_tbl(ll, paste0("Table S. ", ll_title))
 
   ## DeLong / NRI：三集各一张
-  sm_src <- file.path(er, "Blocks/24_ml_supplementary/01block_supplementary_ml.R")
+  sm_src <- file.path(er, "Blocks/28_ml_supplementary/01block_supplementary_ml.R")
   if (file.exists(sm_src) && !exists(".sm_run_delong_grid", mode = "function")) {
     source(sm_src, local = FALSE)
   }

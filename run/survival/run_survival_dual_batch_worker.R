@@ -139,7 +139,7 @@ source(file.path(engine_root, "R/incidence_sensitivity_suite.R"))
 source(file.path(engine_root, "R/feishu_bitable.R"))
 source(file.path(engine_root, "R/pub_figure_export.R"))
 source(file.path(engine_root, "R/subgroup_forest_plot.R"))
-.med_common <- file.path(engine_root, "Blocks/20_mediation/00mediation_common.R")
+.med_common <- file.path(engine_root, "Blocks/23_mediation/00mediation_common.R")
 if (file.exists(.med_common)) {
   tryCatch(
     source(.med_common, local = FALSE),

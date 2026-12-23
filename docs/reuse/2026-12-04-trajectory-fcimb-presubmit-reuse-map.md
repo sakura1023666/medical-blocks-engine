@@ -6,9 +6,9 @@
 
 | 能力 | 归属 |
 |------|------|
-| PAMM Fig5/6 轴标默认 `HR for 28-day mortality` + 重导 API | `Blocks/26_trajectory/30block_trajectory_pamm.R` → `.tpamm_draw_fcimb_panels` / `trajectory_pamm_redraw_fcimb_panels` |
-| Weibull 动态 vs 静态：bootstrap / paired permutation（默认 B=2000；非 DeLong） | `Blocks/26_trajectory/16block_trajectory_weibull_compare.R`（图注写实 B）；流水线入口同名 |
-| Tables S7–S11 调整 Cox Rubin m=5 | `Blocks/26_trajectory/32block_trajectory_fcimb_rubin_tables.R` → `trajectory_fcimb_rebuild_rubin_tables` / `register_block("trajectory_fcimb_rubin_tables")` |
+| PAMM Fig5/6 轴标默认 `HR for 28-day mortality` + 重导 API | `Blocks/30_trajectory/30block_trajectory_pamm.R` → `.tpamm_draw_fcimb_panels` / `trajectory_pamm_redraw_fcimb_panels` |
+| Weibull 动态 vs 静态：bootstrap / paired permutation（默认 B=2000；非 DeLong） | `Blocks/30_trajectory/16block_trajectory_weibull_compare.R`（图注写实 B）；流水线入口同名 |
+| Tables S7–S11 调整 Cox Rubin m=5 | `Blocks/30_trajectory/32block_trajectory_fcimb_rubin_tables.R` → `trajectory_fcimb_rebuild_rubin_tables` / `register_block("trajectory_fcimb_rubin_tables")` |
 | Methods 文案（终点 / B / Fig1 展示 / Rubin） | `R/trajectory_fcimb_delivery_finalize.R` → `trajectory_fcimb_methods_lines(..., boot_n, perm_n)` |
 | eICU 5992→4388 对账说明 | 课题 `reports/eicu_4388_d02_reconciliation_*.md`；组装脚本 `run/trajectory_prognosis/prepare_copd_trajectory_data.R` |
 

@@ -219,7 +219,7 @@ config <- list(
   # ── GAP1（缺失）：多指标 ROC 对比（CMI/VAI/LAP/TyG 同图 + AUC 表）──────────
   # roc_multi_indicator = list(index_vars = c("<CMI>","<VAI>","<LAP>","<TyG>"))
   #   现有 ROC 块仅画 ML 模型；cutoff 块仅单指标 Youden；均不支持多指标叠加。
-  #   须先在 Blocks/13_roc/ 新建并在 pipeline_runner.R 注册，方可启用。
+  #   须先在 Blocks/16_roc/ 新建并在 pipeline_runner.R 注册，方可启用。
 
   # ── GAP2（缺失）：外部文献界值二分敏感分析（Wakabayashi 性别特异 CMI 界值）──
   # logistic_external_cutoff_nhanes_weighted = list(

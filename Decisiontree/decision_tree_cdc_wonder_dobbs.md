@@ -36,7 +36,7 @@ flowchart TD
 
 | Step | Block | 文件 | 主要产出 |
 |------|-------|------|----------|
-| 01 | `data_clean` | `Blocks/02_data_clean/` | 州级月度记录 |
+| 01 | `data_clean` | `Blocks/05_data_clean/` | 州级月度记录 |
 | 02 | `cdc_wonder_fetch` | `60/05block_cdc_wonder_fetch.R` | WONDER 月度缓存读入 |
 | 03 | `cits_aggregate_monthly` | `60/01block_cits_aggregate_monthly.R` | `Table_CITS_Monthly_Aggregate.csv` |
 | 04 | `cits_model_full` | `60/06block_cits_model_full.R` | `Table_CITS_Full_Model_Coefficients.csv`、`Table_CITS_DID_Change_per10k.csv` |

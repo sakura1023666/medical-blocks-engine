@@ -1,6 +1,7 @@
 ###############################################################################
 #  ml_dual_pub_table_curate.R — ML 双库指标汇总表整理
-#  主表 Table 1–5 + 附表 S1–S8，其余附表顺延；双库同类表合并为一张
+#  双库不合并：汇总目录主表/附表全局唯一顺延（禁止两个 Table 1 / 两个 Table S1）
+#  双库合并：主表 Table 1–5 + 附表 S 连续；同类表合并为一张
 ###############################################################################
 
 .ml_ptc_db_slots <- function() c("nhanes", "mimic")
@@ -51,6 +52,21 @@
     s_vif_val = , s_vif_train = , s_vif_screen = "s_vif_ext",
     role
   )
+}
+
+#' 外验角色表的库标签必须是次库。DeLong/NRI 外验表常由主库目录写出，
+#' 若沿用文件名或目录推断会得到 Table S9-NHANES，而表内是 CHARLS 外验。
+.ml_ptc_role_db_tag <- function(role, db_tag, cfg = list()) {
+  ext_roles <- c(
+    "s_imputation_ext", "s_vif_ext", "s_delong_ext", "s_nri_ext", "t5_ml_ext"
+  )
+  if (!.ml_ptc_is_dev_ext(cfg) || !(role %in% ext_roles)) return(db_tag)
+  sec <- tryCatch(
+    .ml_ptc_canonical_db_tag(.ml_ptc_slot_tag(cfg, "mimic"), cfg),
+    error = function(e) ""
+  )
+  if (!nzchar(sec)) return(db_tag)
+  sec
 }
 
 .ml_ptc_canonical_db_tag <- function(tag, cfg = list()) {
@@ -211,8 +227,8 @@
     grepl("Logistic regression", bns, ignore.case = TRUE) &
       !grepl("RCS", bns, ignore.case = TRUE)
   ]
-  t2 <- logi[grepl("^Table 2([.-]|$)", logi)]
-  pick <- if (length(t2)) t2[[1L]] else if (length(logi)) logi[[1L]] else ""
+  t_main <- logi[grepl("^Table [0-9]+([.-]|$)", logi) & !grepl("^Table S", logi, ignore.case = TRUE)]
+  pick <- if (length(t_main)) t_main[[1L]] else if (length(logi)) logi[[1L]] else ""
   for (sch in c("quintile", "quartile", "tertile", "binary")) {
     if (grepl(sch, pick, ignore.case = TRUE)) return(sch)
   }
@@ -285,9 +301,9 @@
     }
     return("t2_cox_quartile")
   }
-  ## Table 1-库名. Baseline …（normalize 前）或无 Table 前缀的基线特征表
-  if (grepl("Baseline characteristics of", core, ignore.case = TRUE) &&
-      !grepl("before and after|imputation|training and validation|Q1|Q2|quartile|tertile",
+  ## 基线表：of / by 疾病名均可；唯一顺延后外验基线可能已是 Table 2，仍按角色识别
+  if (grepl("Baseline characteristics (of|by)", core, ignore.case = TRUE) &&
+      !grepl("before and after|imputation|training and validation|training and internal|training vs internal|Q1|Q2|quartile|tertile",
              core_l, ignore.case = TRUE)) {
     return("t1_baseline")
   }
@@ -414,10 +430,11 @@
 }
 
 .ml_ptc_target_basename <- function(role, src_bn, cfg, s_idx = NULL, db_tag = NULL,
-                                    tables_dir = NULL) {
+                                    tables_dir = NULL, main_idx = NULL) {
   if (is.null(db_tag) || !nzchar(db_tag)) {
     db_tag <- .ml_ptc_resolve_db_tag(src_bn, cfg, tables_dir = tables_dir)
   }
+  db_tag <- .ml_ptc_role_db_tag(role, db_tag, cfg)
   db_inf <- .ml_ptc_table_db_infix(cfg, db_tag)
   cap <- .ml_ptc_clean_pub_basename(.ml_ptc_normalize_bn(src_bn, cfg))
   cap <- sub("^Table S?[0-9]+\\.[[:space:]]*", "", cap)
@@ -502,6 +519,17 @@
   if (!is.null(s_idx)) {
     return(paste0("Table ", .ml_ptc_supp_table_no(s_idx), db_inf, ". ", cap, ".xlsx"))
   }
+  main_n <- suppressWarnings(as.integer(main_idx)[1L])
+  if (is.finite(main_n) && main_n >= 1L) {
+    cap_main <- if (identical(role, "t5_ml_train")) {
+      "ML performance wide training"
+    } else if (identical(role, "t6_ml_val")) {
+      "ML performance wide validation"
+    } else {
+      cap
+    }
+    return(paste0("Table ", main_n, db_inf, ". ", cap_main, ".xlsx"))
+  }
   switch(role,
     t1_baseline = paste0("Table 1", db_inf, ". ", cap, ".xlsx"),
     t1_train_val = paste0("Table 1", db_inf, ". ", cap, ".xlsx"),
@@ -536,6 +564,133 @@
 .ml_ptc_table1_primary_only <- function(cfg = list()) {
   dual <- cfg$dual_db %||% list()
   isTRUE(dual$aggregate_table1_primary_only %||% FALSE)
+}
+
+#' 双库不合并时：主表/附表全局唯一顺延（禁止两个 Table 1 / 两个 Table S1）
+#'
+#' 默认开启。外验表接在同角色主库表之后顺延。若显式
+#' `dual_db$aggregate_table1_primary_only=TRUE`，外验基线改走附表，本开关仍给其余表唯一号。
+#' 关闭：`dual_db$unique_table_numbers=FALSE` 或 `ml_batch$unique_table_numbers=FALSE`。
+#' 分库 Tables 目录若只有一个库的表，保持角色编号（外验表现仍为 Table 5），避免 CHARLS
+#' 单库目录把 Table 5 压成 Table 3。汇总目录同时出现两库表时才唯一顺延。
+.ml_ptc_unique_table_numbers <- function(cfg = list(), files = NULL) {
+  dual <- cfg$dual_db %||% list()
+  batch <- cfg$ml_batch %||% cfg$incidence_batch %||% list()
+  if ("unique_table_numbers" %in% names(dual)) {
+    want <- isTRUE(dual$unique_table_numbers)
+  } else if ("unique_table_numbers" %in% names(batch)) {
+    want <- isTRUE(batch$unique_table_numbers)
+  } else if (exists("pub_config_is_single_db", mode = "function") &&
+             isTRUE(pub_config_is_single_db(cfg))) {
+    want <- FALSE
+  } else {
+    want <- !.ml_ptc_should_merge_dual_db_tables(cfg)
+  }
+  if (!isTRUE(want)) return(FALSE)
+  if (!is.null(files) && length(files)) {
+    tags <- unique(vapply(
+      basename(as.character(files)),
+      function(bn) .ml_ptc_extract_db_label(bn, cfg),
+      character(1L)
+    ))
+    tags <- tags[nzchar(tags) & !identical(tags, "Combined") & tags != "Combined"]
+    if (length(tags) < 2L) return(FALSE)
+  }
+  TRUE
+}
+
+.ml_ptc_cite_stem <- function(bn) {
+  bn <- as.character(bn)[1L]
+  if (!nzchar(bn)) return("")
+  bn <- sub("\\.xlsx$", "", basename(bn), ignore.case = TRUE)
+  m <- regexpr("^Table S?[0-9]+(?:-[^.]+)?", bn, perl = TRUE)
+  if (is.na(m) || m[[1L]] < 1L) return(bn)
+  regmatches(bn, m)
+}
+
+#' 表号顺延后，把 xlsx 脚注/单元格里的旧表号改成新号（数值格不动）
+.ml_ptc_rewrite_xlsx_cites_after_rename <- function(tables_dir, old_paths, new_paths) {
+  tables_dir <- as.character(tables_dir)[1L]
+  old_paths <- as.character(old_paths)
+  new_paths <- as.character(new_paths)
+  if (!dir.exists(tables_dir) || !length(old_paths) || length(old_paths) != length(new_paths)) {
+    return(invisible(0L))
+  }
+  old_stem <- vapply(old_paths, .ml_ptc_cite_stem, character(1L))
+  new_stem <- vapply(new_paths, .ml_ptc_cite_stem, character(1L))
+  keep <- nzchar(old_stem) & nzchar(new_stem) & old_stem != new_stem
+  if (!any(keep)) return(invisible(0L))
+  old_stem <- old_stem[keep]
+  new_stem <- new_stem[keep]
+  ord <- order(-nchar(old_stem), old_stem)
+  old_stem <- old_stem[ord]
+  new_stem <- new_stem[ord]
+  files <- list.files(tables_dir, pattern = "\\.xlsx$", full.names = TRUE, ignore.case = TRUE)
+  files <- files[!grepl("^\\.", basename(files))]
+  if (!length(files)) return(invisible(0L))
+  n_edit <- 0L
+  surgical <- exists("pub_xlsx_edit_cells", mode = "function")
+  for (fp in files) {
+    df <- tryCatch(
+      openxlsx::read.xlsx(fp, colNames = FALSE, skipEmptyRows = FALSE),
+      error = function(e) NULL
+    )
+    if (is.null(df) || !nrow(df) || !ncol(df)) next
+    edits <- list()
+    for (r in seq_len(nrow(df))) {
+      for (c in seq_len(ncol(df))) {
+        val <- df[[c]][[r]]
+        if (is.null(val) || is.na(val)) next
+        txt <- as.character(val)[1L]
+        if (!nzchar(txt) || !grepl("Table ", txt, fixed = TRUE)) next
+        new_txt <- txt
+        for (i in seq_along(old_stem)) {
+          if (grepl(old_stem[[i]], new_txt, fixed = TRUE)) {
+            new_txt <- gsub(old_stem[[i]], paste0("@@MLCITE", i, "@@"), new_txt, fixed = TRUE)
+          }
+        }
+        for (i in seq_along(new_stem)) {
+          tok <- paste0("@@MLCITE", i, "@@")
+          if (grepl(tok, new_txt, fixed = TRUE)) {
+            new_txt <- gsub(tok, new_stem[[i]], new_txt, fixed = TRUE)
+          }
+        }
+        if (!identical(new_txt, txt)) {
+          edits[[length(edits) + 1L]] <- data.frame(
+            row = r, col = c, value = new_txt, stringsAsFactors = FALSE
+          )
+        }
+      }
+    }
+    if (!length(edits)) next
+    ed <- do.call(rbind, edits)
+    if (isTRUE(surgical)) {
+      tryCatch(
+        pub_xlsx_edit_cells(fp, ed),
+        error = function(e) {
+          warning("表内交叉引用改号失败: ", basename(fp), " — ", conditionMessage(e), call. = FALSE)
+        }
+      )
+    } else {
+      warning("缺少 pub_xlsx_edit_cells，跳过表内交叉引用改号: ", basename(fp), call. = FALSE)
+      next
+    }
+    n_edit <- n_edit + 1L
+  }
+  invisible(n_edit)
+}
+
+.ml_ptc_order_files_primary_first <- function(files, cfg = list(), tables_dir = NULL) {
+  files <- as.character(files %||% character(0))
+  files <- files[nzchar(files)]
+  if (length(files) <= 1L) return(files)
+  pri <- tolower(.ml_ptc_canonical_db_tag(.ml_ptc_slot_tag(cfg, "nhanes"), cfg))
+  tags <- vapply(
+    basename(files),
+    function(bn) tolower(.ml_ptc_resolve_db_tag(bn, cfg, tables_dir = tables_dir)),
+    character(1L)
+  )
+  files[order(tags != pri, tags, basename(files))]
 }
 
 .ml_ptc_primary_db_label <- function(cfg = list()) {
@@ -673,6 +828,8 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
     )
   }
 
+  unique_nums <- .ml_ptc_unique_table_numbers(cfg, files = files)
+  main_n <- 0L
   for (role in main_order) {
     grp <- keyed[[role]]
     if (is.null(grp) || !length(grp)) next
@@ -703,10 +860,15 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
         # 外验 Table 1 → 附表（稍后按 s_extra 连续编号）；暂挂 keyed$s_extra
         keyed$s_extra <- c(keyed$s_extra %||% character(0), sec_hit)
       }
+      if (isTRUE(unique_nums)) main_n <- max(main_n, 1L)
       next
     }
     if (.ml_ptc_merge_role(role, cfg) && length(grp) >= 2L) {
-      tgt_bn <- .ml_ptc_target_basename(role, src_bn, cfg)
+      if (isTRUE(unique_nums)) main_n <- main_n + 1L
+      tgt_bn <- .ml_ptc_target_basename(
+        role, src_bn, cfg,
+        main_idx = if (isTRUE(unique_nums)) main_n else NULL
+      )
       tgt <- file.path(tables_dir, tgt_bn)
       db_labels <- vapply(
         basename(grp),
@@ -722,12 +884,19 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
       }
     } else {
       used <- character(0)
-      for (f in grp) {
+      grp_ord <- if (isTRUE(unique_nums)) {
+        .ml_ptc_order_files_primary_first(grp, cfg, tables_dir)
+      } else {
+        grp
+      }
+      for (f in grp_ord) {
         db_tag <- .ml_ptc_resolve_db_tag(basename(f), cfg, tables_dir = tables_dir)
+        if (isTRUE(unique_nums)) main_n <- main_n + 1L
         tgt <- file.path(
           tables_dir,
           .ml_ptc_target_basename(
-            role, basename(f), cfg, db_tag = db_tag, tables_dir = tables_dir
+            role, basename(f), cfg, db_tag = db_tag, tables_dir = tables_dir,
+            main_idx = if (isTRUE(unique_nums)) main_n else NULL
           )
         )
         if (tgt %in% used) next
@@ -740,23 +909,45 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
   }
 
   s_i <- 0L
-  ## 开发/内验/外验三张插补表共用 S1
+  ## 开发/内验/外验插补表：旧口径共用 S1；唯一顺延时每张一个 S 号
   if (.ml_ptc_is_dev_ext(cfg)) {
     imp_roles <- c("s_imputation_train", "s_imputation_val", "s_imputation_ext", "s_imputation")
     imp_files <- unique(unlist(keyed[imp_roles], use.names = FALSE))
     imp_files <- as.character(imp_files %||% character(0))
     imp_files <- imp_files[nzchar(imp_files) & file.exists(imp_files)]
     if (length(imp_files)) {
-      s_i <- 1L
+      if (isTRUE(unique_nums)) {
+        ## 角色顺序 train → val → ext，同角色内主库优先
+        imp_ord <- character(0)
+        for (ir in imp_roles) {
+          hit <- intersect(imp_files, as.character(keyed[[ir]] %||% character(0)))
+          if (length(hit)) {
+            imp_ord <- c(imp_ord, .ml_ptc_order_files_primary_first(hit, cfg, tables_dir))
+          }
+        }
+        leftover <- setdiff(imp_files, imp_ord)
+        if (length(leftover)) {
+          imp_ord <- c(imp_ord, .ml_ptc_order_files_primary_first(leftover, cfg, tables_dir))
+        }
+        imp_files <- unique(imp_ord)
+      }
       used_tgt <- character(0)
+      shared_s <- if (isTRUE(unique_nums)) NA_integer_ else 1L
+      if (!isTRUE(unique_nums)) s_i <- 1L
       for (f in imp_files) {
         role_f <- .ml_ptc_classify_table(basename(f), cfg = cfg, files = files)
         db_tag <- .ml_ptc_resolve_db_tag(basename(f), cfg, tables_dir = tables_dir)
         role_f <- .ml_ptc_dev_ext_force_ext(role_f, db_tag, cfg)
+        this_s <- if (isTRUE(unique_nums)) {
+          s_i <- s_i + 1L
+          s_i
+        } else {
+          shared_s
+        }
         tgt <- file.path(
           tables_dir,
           .ml_ptc_target_basename(
-            role_f, basename(f), cfg, s_idx = s_i, db_tag = db_tag, tables_dir = tables_dir
+            role_f, basename(f), cfg, s_idx = this_s, db_tag = db_tag, tables_dir = tables_dir
           )
         )
         if (tgt %in% used_tgt) next
@@ -781,16 +972,38 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
       vif_files <- as.character(vif_files %||% character(0))
       vif_files <- vif_files[nzchar(vif_files) & file.exists(vif_files)]
       if (!length(vif_files)) next
-      s_i <- s_i + 1L
+      if (isTRUE(unique_nums)) {
+        vif_ord <- character(0)
+        for (vr in vif_group) {
+          hit <- intersect(vif_files, as.character(keyed[[vr]] %||% character(0)))
+          if (length(hit)) {
+            vif_ord <- c(vif_ord, .ml_ptc_order_files_primary_first(hit, cfg, tables_dir))
+          }
+        }
+        leftover <- setdiff(vif_files, vif_ord)
+        if (length(leftover)) {
+          vif_ord <- c(vif_ord, .ml_ptc_order_files_primary_first(leftover, cfg, tables_dir))
+        }
+        vif_files <- unique(vif_ord)
+      } else {
+        s_i <- s_i + 1L
+      }
       used_tgt <- character(0)
+      shared_s <- s_i
       for (f in vif_files) {
         role_f <- .ml_ptc_classify_table(basename(f), cfg = cfg, files = files)
         db_tag <- .ml_ptc_resolve_db_tag(basename(f), cfg, tables_dir = tables_dir)
         role_f <- .ml_ptc_dev_ext_force_ext(role_f, db_tag, cfg)
+        this_s <- if (isTRUE(unique_nums)) {
+          s_i <- s_i + 1L
+          s_i
+        } else {
+          shared_s
+        }
         tgt <- file.path(
           tables_dir,
           .ml_ptc_target_basename(
-            role_f, basename(f), cfg, s_idx = s_i, db_tag = db_tag, tables_dir = tables_dir
+            role_f, basename(f), cfg, s_idx = this_s, db_tag = db_tag, tables_dir = tables_dir
           )
         )
         if (tgt %in% used_tgt) next
@@ -806,15 +1019,26 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
     if (identical(role, "s_extra")) {
       grp <- grp[order(basename(grp))]
     }
-    ## 双库同角色共用一个 S 号：Table S1-NHANES / Table S1-CHARLS
-    s_i <- s_i + 1L
+    if (isTRUE(unique_nums)) {
+      grp <- .ml_ptc_order_files_primary_first(grp, cfg, tables_dir)
+    } else {
+      ## 双库同角色共用一个 S 号：Table S1-NHANES / Table S1-CHARLS
+      s_i <- s_i + 1L
+    }
     used_tgt <- character(0)
+    shared_s <- s_i
     for (f in grp) {
       db_tag <- .ml_ptc_resolve_db_tag(basename(f), cfg, tables_dir = tables_dir)
+      this_s <- if (isTRUE(unique_nums)) {
+        s_i <- s_i + 1L
+        s_i
+      } else {
+        shared_s
+      }
       tgt <- file.path(
         tables_dir,
         .ml_ptc_target_basename(
-          role, basename(f), cfg, s_idx = s_i, db_tag = db_tag, tables_dir = tables_dir
+          role, basename(f), cfg, s_idx = this_s, db_tag = db_tag, tables_dir = tables_dir
         )
       )
       if (tgt %in% used_tgt) next
@@ -832,6 +1056,8 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
 
   tmp_map <- list()
   i <- 0L
+  old_bn <- character(0)
+  new_bn <- character(0)
   for (old in names(renames)) {
     i <- i + 1L
     tmp <- file.path(tables_dir, sprintf(".ml_tbl_curate_%03d.xlsx", i))
@@ -839,6 +1065,8 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
     if (!file.exists(old)) next
     file.rename(old, tmp)
     tmp_map[[renames[[old]]]] <- tmp
+    old_bn <- c(old_bn, basename(old))
+    new_bn <- c(new_bn, basename(renames[[old]]))
   }
   for (new in names(tmp_map)) {
     if (file.exists(new)) unlink(new)
@@ -848,11 +1076,14 @@ incidence_batch_curate_ml_pub_tables <- function(tables_dir, cfg = list()) {
       incidence_batch_write_xlsx_title(new, sub("\\.xlsx$", "", basename(new)))
     }
   }
+  if (length(old_bn)) {
+    .ml_ptc_rewrite_xlsx_cites_after_rename(tables_dir, old_bn, new_bn)
+  }
 
   n_merged <- length(merged_out)
   cli::cli_alert_success(
     paste0(
-      "ML 汇总表已顺延（T1 基线 → T2 胜出 logistic → T3/T4 ML；附表 S 连续且含 train/val）: ",
+      "ML 汇总表已顺延（双库不合并时主表/附表全局唯一连号，禁止两个 Table 1）: ",
       basename(tables_dir), "（合并 ", n_merged, "）"
     )
   )

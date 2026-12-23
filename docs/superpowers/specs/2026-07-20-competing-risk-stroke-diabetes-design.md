@@ -210,7 +210,7 @@ univariate_prognosis → feature_selection_lasso → feature_selection_random_fo
 
 ### 3.4 Model 1–6 如何从筛选结果取协变量
 
-实现：`Blocks/55_competing_risk_full/09block_competing_models_123.R`  
+实现：`Blocks/47_competing_risk/09block_competing_models_123.R`  
 函数：`.competing_resolve_model_covs()`。
 
 人口学池（config）：

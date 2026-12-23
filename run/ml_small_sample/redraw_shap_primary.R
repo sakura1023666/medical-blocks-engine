@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# 按主模型重画 Figure SHAP（Blocks/17_shap）
+# 按主模型重画 Figure SHAP（Blocks/20_shap）
 #
 #   Rscript run/ml_small_sample/redraw_shap_primary.R --config study/config.R
 
@@ -14,7 +14,7 @@ repo <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "/mnt/e/01block/01Block-new-Fi
 source(file.path(repo, "R/utils.R"))
 source(file.path(repo, "R/ml_small_sample_metrics.R"))
 source(file.path(repo, "R/ml_small_sample_modelset.R"))
-source(file.path(repo, "Blocks/17_shap/03block_shap_primary_kernel.R"))
+source(file.path(repo, "Blocks/20_shap/03block_shap_primary_kernel.R"))
 
 cfg <- source(cfg_path, local = TRUE)$value
 if (is.null(cfg)) cfg <- get("config", envir = .GlobalEnv)

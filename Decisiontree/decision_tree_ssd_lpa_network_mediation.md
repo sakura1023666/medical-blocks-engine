@@ -42,15 +42,15 @@
 
 ```mermaid
 flowchart TD
-  ingest[读入全样本xlsx] --> score[02_data_clean 量表计分]
+  ingest[读入全样本xlsx] --> score[05_data_clean 量表计分]
   score --> clean[data_clean/analysis_exclusion]
   clean --> t1[baseline Table1]
-  score --> lpa[83_latent_profile LPA on DAS]
+  score --> lpa[75_latent_profile LPA on DAS]
   lpa --> pred[多分类预测剖面隶属]
   score --> cfa[62 CFA SSD12 vs Whiteley]
   score --> med[20/14 平行竞争中介 + 间接效应差]
   lpa --> net[50/06 按剖面分层网络]
-  med --> roc[13_roc 阈值 ROC+DCA]
+  med --> roc[16_roc 阈值 ROC+DCA]
   cfa --> med
   t1 --> pub[发表收口+飞书]
   pred --> pub
@@ -60,15 +60,15 @@ flowchart TD
 
 | 步骤 | Block 落点 | 产物对齐文献 |
 |---|---|---|
-| 计分 | `02_data_clean/` 新号 | 各量表总分/维度 |
-| LPA | `Blocks/83_latent_profile/` | ≈Fig1, Table2 |
-| 基线按剖面 | `04_baseline` 复用 | ≈Table1 |
+| 计分 | `05_data_clean/` 新号 | 各量表总分/维度 |
+| LPA | `Blocks/75_latent_profile/` | ≈Fig1, Table2 |
+| 基线按剖面 | `07_baseline` 复用 | ≈Table1 |
 | 剖面预测 | `06` 多分类 + VIF | ≈Table3 |
-| 网络分层 | `50_complex_network/06…` | ≈Fig2–3, Table4 |
+| 网络分层 | `44_complex_network/06…` | ≈Fig2–3, Table4 |
 | 相关 | 复用相关表逻辑 | ≈Table5 |
-| 平行竞争中介 | `20_mediation/14…` | ≈Table6/Fig4 + **扩展**双中介差 |
-| CFA | `62_sem_…` 新号 | 反馈扩展 |
-| ROC/DCA | `13_roc/` | 反馈扩展 |
+| 平行竞争中介 | `23_mediation/14…` | ≈Table6/Fig4 + **扩展**双中介差 |
+| CFA | `55_sem_…` 新号 | 反馈扩展 |
+| ROC/DCA | `16_roc/` | 反馈扩展 |
 | 发表/飞书 | `run/ssd_lpa_network_mediation/` + `run/feishu/` | 图一个不漏 |
 
 ## 门控铁律

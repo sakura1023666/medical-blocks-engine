@@ -14,7 +14,7 @@
 #  与 05block（Table 2，横断面）刻意不同。
 #
 #  说明（RCS 方法学，证据链）：原文 Figure 3 的确切结点位置/数目在本仓库可读文本证据中
-#  未逐字确证——【证据不足】。本块采用与 Blocks/15_rcs/03block_rcs_nhanes.R 相同的既有
+#  未逐字确证——【证据不足】。本块采用与 Blocks/18_rcs/03block_rcs_nhanes.R 相同的既有
 #  实现范式：Hmisc::rcspline.eval() 生成 RCS 基（默认结点分位数 0.1/0.5/0.9，3 列基，
 #  与该文件默认一致）+ survey::svycoxph 加权 Cox 拟合 + survey::regTermTest 做
 #  "P for overall"（全部 RCS 基列）与"P for nonlinearity"（剔除线性项后的非线性基列）

@@ -42,8 +42,8 @@ dir.create(md_dir, recursive = TRUE, showWarnings = FALSE)
 
 source(file.path(root, "R/utils.R"), local = FALSE)
 source(file.path(root, "R/pub_figure_export.R"), local = FALSE)
-source(file.path(root, "Blocks/35_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
-source(file.path(root, "Blocks/35_environment/bkmr/02block_bkmr_analysis.R"), local = FALSE)
+source(file.path(root, "Blocks/39_environment/qgcomp/01block_qgcomp_environment.R"), local = FALSE)
+source(file.path(root, "Blocks/39_environment/bkmr/02block_bkmr_analysis.R"), local = FALSE)
 
 ff <- resolve_plot_font_family("Times New Roman")
 disease <- "Hashimoto"

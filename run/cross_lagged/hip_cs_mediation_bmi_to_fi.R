@@ -12,7 +12,7 @@ suppressPackageStartupMessages({
 
 eng <- "/mnt/e/01block/01Block-new-Final"
 source(file.path(eng, "R/utils.R"), local = FALSE)
-source(file.path(eng, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(eng, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 n_panel_py <- file.path(eng, "R/dual_db_compose_n_panel.py")
 g_base <- "/mnt/g/02block_result/16_Hip fracture/cross-laged_40595747"
 

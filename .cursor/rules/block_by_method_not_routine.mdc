@@ -2,7 +2,7 @@
 
 ## 铁律
 
-1. **`Blocks/` 只按统计/工程方法分夹**（如 `10_cox`、`26_trajectory`、`55_competing_risk`、`85_pub_export`）。
+1. **`Blocks/` 只按统计/工程方法分夹**（如 `13_cox`、`30_trajectory`、`47_competing_risk`、`77_pub_export`）。
 2. **套路**（一篇文献的完整分析链）放在：
    - `Decisiontree/decision_tree_<routine>.md`
    - `configs/templates/config_<routine>*.R`
@@ -14,9 +14,9 @@
 
 ## 反例（禁止）
 
-- `Blocks/82_trajectory_incidence_joint/02block_tj_gbmtm_fit.R` 当正式 GBMTM 源（已迁 `26_trajectory/`）
+- `Blocks/74_trajectory_incidence_joint/02block_tj_gbmtm_fit.R` 当正式 GBMTM 源（已迁 `30_trajectory/`）
 - 新建 `Blocks/86_pe_aspirin_joint_traj/` 再拷一套 Cox/亚组
-- 在 `*_full` / 病种名文件夹里改方法逻辑却不回写 `10_cox` / `26_trajectory` 等方法夹
+- 在 `*_full` / 病种名文件夹里改方法逻辑却不回写 `13_cox` / `30_trajectory` 等方法夹
 
 ## 检查
 

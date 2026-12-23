@@ -54,7 +54,7 @@ prefer <- c(
   "multicollinearity_screen.rds",
   "step08_multicollinearity_screen.rds",
   "imputation.rds",
-  "step03_imputation.rds"
+  "step06_imputation.rds"
 )
 ck_pick <- NULL
 for (bn in prefer) {

@@ -361,7 +361,7 @@ expect_true(fs1$status == "pending", "Fig S1 趋势图诚实标 pending")
 # ===========================================================================
 # 6) Block 可 source + register_block + dry-run 模式
 # ===========================================================================
-block_file <- file.path(root, "Blocks/24_ml_dual/09block_ml_stratified_reference_profile.R")
+block_file <- file.path(root, "Blocks/27_ml_dual/09block_ml_stratified_reference_profile.R")
 expect_true(file.exists(block_file), "09block 文件存在")
 env <- new.env(parent = globalenv())
 sys.source(block_file, envir = env)

@@ -143,7 +143,7 @@ cross-laged_40595747/
 | `scripts/prep_cross_lagged_suicide_cssrs.R` | 合并门诊 dabiao；修 1st 指向；编码六节点；QC n |
 | 研究区 `config_*.R` | 单 unit；`outcome`/`index` 按附属分析需要配置；主分析读节点列 |
 | `R/cross_lagged_study_meta.R` | 登记 `kind = "suicide_cssrs"`（grouping 若无分位主分析可固定为 `binary` 仅节点） |
-| 路径估计脚本或 block | 优先挂 `54_cross_lagged_full` 可复用相关/图块；CLPM 主表可新建薄脚本，**不**新建 `Blocks/NN_*` 大目录 |
+| 路径估计脚本或 block | 优先挂 `46_cross_lagged` 可复用相关/图块；CLPM 主表可新建薄脚本，**不**新建 `Blocks/NN_*` 大目录 |
 | 决策树 | `Decisiontree/decision_tree_cross_lagged_suicide_cssrs.md` |
 
 ## 8. 验收标准

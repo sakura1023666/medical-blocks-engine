@@ -64,7 +64,7 @@ def normalize_heatmap(show: np.ndarray, *, method: str = "global") -> np.ndarray
 def _resolve_display_names(feat: list[str], project_root: Path | None = None) -> list[str]:
     try:
         repo = Path(__file__).resolve().parents[2]
-        scripts = repo / "Blocks" / "71_two_stage_transformer_stroke" / "scripts"
+        scripts = repo / "Blocks" / "65_two_stage_transformer_stroke" / "scripts"
         if str(scripts) not in sys.path:
             sys.path.insert(0, str(scripts))
         from feature_display_names import map_feature_names

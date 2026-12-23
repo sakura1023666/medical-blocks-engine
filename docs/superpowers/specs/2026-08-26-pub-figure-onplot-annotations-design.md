@@ -118,8 +118,8 @@ Harvest 优先顺序：index 下分库目录 / `checkpoints/by_index/<ix>/<DB>/`
 ## 9. 实现入口（实现阶段）
 
 - `R/pub_figure_export.R`：`pub_figure_harvest_findings` / `.pub_figure_detailed_body` / `pub_figure_write_image_md`
-- `Blocks/15_rcs/01block_rcs_prognosis.R`、`02block_rcs_incidence.R`（及 nhanes/iptw 对齐）
-- `Blocks/27_KM/01block_km_binary.R`、`02block_km_strata.R`
+- `Blocks/18_rcs/01block_rcs_prognosis.R`、`02block_rcs_incidence.R`（及 nhanes/iptw 对齐）
+- `Blocks/31_KM/01block_km_binary.R`、`02block_km_strata.R`
 - `.cursor/rules/pub_figure_image_information.mdc`
 - 可选单测：`tests/` 下对 harvest + RCS 文案片段的 fixture 测试
 - 补刷：`run/pub/refresh_image_information.R`（不改流程，受益于新 harvest）

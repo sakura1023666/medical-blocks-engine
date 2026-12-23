@@ -267,34 +267,34 @@ ml_dual_literature_resolve_table_sources <- function(index_root) {
     hit[[1L]]
   }
   list(
-    baseline_primary = one(agg, "^Table 1-MIMIC IV\\. Baseline characteristics of AKI", "baseline_primary"),
+    baseline_primary = one(agg, "MIMIC IV\\. Baseline characteristics of AKI", "baseline_primary"),
     joint_cox_paired = c(
-      one(agg, "^Table 2-MIMIC IV\\. Joint association", "joint_cox_mimic"),
-      one(agg, "^Table 2-eICU\\. Joint association", "joint_cox_eicu")
+      one(agg, "MIMIC IV\\. Joint association", "joint_cox_mimic"),
+      one(agg, "eICU\\. Joint association", "joint_cox_eicu")
     ),
-    ml_train = one(agg, "^Table 3-MIMIC IV\\. ML performance wide training", "ml_train"),
-    ml_internal = one(agg, "^Table 4-MIMIC IV\\. ML performance wide validation", "ml_internal"),
-    ml_external = one(agg, "^Table 5-eICU\\. ML performance wide external validation", "ml_external"),
-    baseline_external = one(agg, "^Table 1-eICU\\. Baseline characteristics of AKI", "baseline_external"),
-    train_internal_baseline = one(agg, "^Table S4-MIMIC IV\\. Baseline characteristics by training", "train_internal_baseline"),
-    univariate_cox = one(agg, "^Table S5-MIMIC IV\\. Univariate Regression Analysis", "univariate_cox"),
+    ml_train = one(agg, "MIMIC IV\\. ML performance wide training", "ml_train"),
+    ml_internal = one(agg, "MIMIC IV\\. ML performance wide validation", "ml_internal"),
+    ml_external = one(agg, "eICU\\. ML performance wide external validation", "ml_external"),
+    baseline_external = one(agg, "eICU\\. Baseline characteristics of AKI", "baseline_external"),
+    train_internal_baseline = one(agg, "MIMIC IV\\. Baseline characteristics by training", "train_internal_baseline"),
+    univariate_cox = one(agg, "MIMIC IV\\. Univariate Regression Analysis", "univariate_cox"),
     vif = c(
-      one(pri, "^Table S6-MIMIC IV\\. Multicollinearity Analysis VIF screen \\(Train\\)", "vif_train"),
-      one(pri, "^Table S7-MIMIC IV\\. Multicollinearity Analysis VIF screen \\(internal validation", "vif_internal"),
-      one(ext, "^Table S3-eICU\\. Multicollinearity Analysis VIF screen \\(external validation", "vif_external")
+      one(pri, "MIMIC IV\\. Multicollinearity Analysis VIF screen \\(Train", "vif_train"),
+      one(pri, "MIMIC IV\\. Multicollinearity Analysis VIF screen \\(internal validation", "vif_internal"),
+      one(ext, "eICU\\. Multicollinearity Analysis VIF screen \\(external validation", "vif_external")
     ),
     comparator_roc_paired = c(
-      one(pri, "^Table S-MIMIC IV\\. ROC comparison with APSIII", "roc_mimic"),
-      one(ext, "^Table S-eICU\\. ROC comparison with APSIII", "roc_eicu")
+      one(pri, "MIMIC IV\\. ROC comparison with APSIII", "roc_mimic"),
+      one(ext, "eICU\\. ROC comparison with APSIII", "roc_eicu")
     ),
     ph_paired = c(
-      one(agg, "^Table S11-MIMIC IV\\. Proportional hazards assumption", "ph_mimic"),
-      one(agg, "^Table S11-eICU\\. Proportional hazards assumption", "ph_eicu")
+      one(agg, "MIMIC IV\\. Proportional hazards assumption", "ph_mimic"),
+      one(agg, "eICU\\. Proportional hazards assumption", "ph_eicu")
     ),
-    hyperparameters = one(agg, "^Table S7-MIMIC IV\\. Hyperparameters", "hyperparameters"),
-    logloss = one(agg, "^Table S8-MIMIC IV\\. Log-Loss", "logloss"),
-    delong = one(agg, "^Table S9-MIMIC IV\\. DeLong tests", "delong"),
-    nri_idi = one(agg, "^Table S10-MIMIC IV\\. NRI and IDI", "nri_idi")
+    hyperparameters = one(agg, "MIMIC IV\\. Hyperparameters", "hyperparameters"),
+    logloss = one(agg, "MIMIC IV\\. Log-Loss", "logloss"),
+    delong = one(agg, "MIMIC IV\\. DeLong tests", "delong"),
+    nri_idi = one(agg, "MIMIC IV\\. NRI and IDI", "nri_idi")
   )
 }
 

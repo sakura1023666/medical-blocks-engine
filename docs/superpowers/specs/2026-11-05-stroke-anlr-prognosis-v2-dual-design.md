@@ -64,7 +64,7 @@ summary_results/{Tables,Figures,Methods_*.md|txt}
 - `R/pv2_pub_p0_gate.R` + `R/pub_prognosis_v2_methods.R`
 - `R/pub_figure_export.R` / `R/attrition_log.R` / `R/dual_db_combine_figures.R`
 - 中介（预后套路入口）：
-  - 多库：`Blocks/20_mediation/13block_mediation_multi_db_cox.R` → `mediation_multi_db_write_xlsx`（先 correlation CSV/表，再 mediation 表）
+  - 多库：`Blocks/23_mediation/13block_mediation_multi_db_cox.R` → `mediation_multi_db_write_xlsx`（先 correlation CSV/表，再 mediation 表）
   - 薄封装参考：`run/prognosis_v2/pv2_s7_s8_nonlipid.R` / `_rebuild_s6_s7_s8_hip_aki.R` / `pv2_mediation.R`
   - 公共闸门：`.mi02_mediation_should_export` / `.mi02_unlink_mediation_exports` / `.mi02_resolve_lab_indicator_pool`
   - **禁止** LM 筛时提前 `export_sci_table` 关联表；**禁止**只出 S8/Fig6 不出 S7，或门控失败仍留 S7

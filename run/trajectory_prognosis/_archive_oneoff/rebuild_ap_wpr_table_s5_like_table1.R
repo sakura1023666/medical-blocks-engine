@@ -24,7 +24,7 @@ if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
 source(file.path(.engine, "R/utils.R"), local = FALSE)
-source(file.path(.engine, "Blocks/04_baseline/01block_baseline_binary.R"), local = FALSE)
+source(file.path(.engine, "Blocks/07_baseline/01block_baseline_binary.R"), local = FALSE)
 source(file.path(.engine, "configs/config_trajectory_prognosis_ap_wpr_dual.R"))
 
 block_root <- {

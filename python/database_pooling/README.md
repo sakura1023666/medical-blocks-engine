@@ -2,8 +2,8 @@
 
 适配与实验封装脚本的**唯一位置**：
 
-`Blocks/78_database_pooling_full/scripts/`
+`Blocks/72_database_pooling/scripts/`
 
 公开上游：
 
-`Blocks/78_database_pooling_full/upstream/BlendedLoS/`
+`Blocks/72_database_pooling/upstream/BlendedLoS/`

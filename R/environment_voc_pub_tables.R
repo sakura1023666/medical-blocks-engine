@@ -71,7 +71,7 @@ environment_batch_export_voc_pub_tables <- function(config, root) {
     source(file.path(root, "R/environment_voc_pub_tables.R"), local = FALSE)
   }
   if (!exists("block_obj", mode = "function")) {
-    obj_block <- file.path(root, "Blocks/12_obj/01block_obj.R")
+    obj_block <- file.path(root, "Blocks/15_obj/01block_obj.R")
     if (file.exists(obj_block)) source(obj_block, local = FALSE)
   }
   ctx <- environment_batch_load_ctx_for_voc_pub_tables(config, root)

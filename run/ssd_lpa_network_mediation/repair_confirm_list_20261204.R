@@ -100,7 +100,7 @@ if (exists("pub_figure_ensure_formats", mode = "function")) {
 
 # Write N4 note for authors
 n4 <- c(
-  "poLCA settings (from config + Blocks/83_latent_profile/01block_latent_profile_tidylpa.R):",
+  "poLCA settings (from config + Blocks/75_latent_profile/01block_latent_profile_tidylpa.R):",
   "  engine = poLCA",
   "  nrep = 10 (random starts)",
   "  maxiter = 4000",

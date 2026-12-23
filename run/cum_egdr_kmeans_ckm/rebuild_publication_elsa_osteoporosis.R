@@ -41,7 +41,7 @@ setwd(root)
 
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/pub_figure_export.R"))
-source(file.path(root, "Blocks/00_index/01block_index.R"))  # pipeline_index_raw_components
+source(file.path(root, "Blocks/03_index/01block_index.R"))  # pipeline_index_raw_components
 source(file.path(root, "R/literature_ckm_cum_egdr.R"))
 source(file.path(root, "R/cum_egdr_kmeans_pub.R"))
 

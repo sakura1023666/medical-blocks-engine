@@ -139,7 +139,7 @@ engine_root <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
 source(file.path(engine_root, "R/utils.R"), local = FALSE)
 source(file.path(engine_root, "configs/indices/composite_index_vars.R"), local = FALSE)
 source(file.path(engine_root, "R/trajectory_28d_index_utils.R"), local = FALSE)
-source(file.path(engine_root, "Blocks/00_index/01block_index.R"), local = FALSE)
+source(file.path(engine_root, "Blocks/03_index/01block_index.R"), local = FALSE)
 
 lab_for_components <- as.data.frame(lab)
 components <- trajectory_28d_build_daily_components(

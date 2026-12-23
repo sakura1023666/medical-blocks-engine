@@ -121,10 +121,10 @@ if (!is.null(.prim) && !is.null(.sec)) {
 
 ###############################################################################
 #  Jin 方法后缀：按方法目录挂块（禁止 82_* 套路整包）
-#  derived_grouping → 02_data_clean
-#  cox_multi_horizon → 10_cox
-#  logistic_nomogram → 11_logistic
-#  shap_glm → 17_shap（解释 nomogram/glm；ML 树模型仍用 shap）
+#  derived_grouping → 05_data_clean
+#  cox_multi_horizon → 13_cox
+#  logistic_nomogram → 14_logistic
+#  shap_glm → 20_shap（解释 nomogram/glm；ML 树模型仍用 shap）
 #  另复用：cox_tertile / cox_interaction / km_strata / rcs / mediation_prognosis
 ###############################################################################
 
@@ -397,7 +397,7 @@ config$mediation_prognosis <- utils::modifyList(config$mediation_prognosis %||% 
 config$mediation_prognosis[["mediators"]] <- character(0)
 config$mediation_prognosis[["best_mediator"]] <- ""
 
-## 连续暴露 × SOFA_bin 交互（复用 10_cox/cox_interaction；须在 derived_grouping 之后）
+## 连续暴露 × SOFA_bin 交互（复用 13_cox/cox_interaction；须在 derived_grouping 之后）
 ## pause_enable=FALSE：层内/编码异常时跳过交互块，不因 PAUSE 拖死整指标
 config$cox_interaction <- utils::modifyList(config$cox_interaction %||% list(), list(
   enable = TRUE,
@@ -407,7 +407,7 @@ config$cox_interaction <- utils::modifyList(config$cox_interaction %||% list(), 
   pause_on_low_events = FALSE
 ))
 
-## 四组 KM（复用 27_KM/km_strata；列由 derived_grouping 写入）
+## 四组 KM（复用 31_KM/km_strata；列由 derived_grouping 写入）
 config$km_strata <- utils::modifyList(config$km_strata %||% list(), list(
   enable = TRUE,
   strata_vars = c("Index_SOFA_Q"),

@@ -3,7 +3,7 @@
 ### Task 5: 竞争风险 + 通用单流水线收口
 
 **Files:**
-- Modify: `Blocks/55_competing_risk_full/18block_competing_pub_export.R`（在 `cli_alert_success` 之前）
+- Modify: `Blocks/55_competing_risk/18block_competing_pub_export.R`（在 `cli_alert_success` 之前）
 - Modify: `R/pipeline_runner.R`（`run_pipeline` 在 `pub_renumber_pub_dir` **之后**对根 `Figures/` 调用 export）
 
 **Interfaces:**
@@ -78,7 +78,7 @@ if (!isTRUE(is_dual_slot) && dir.exists(figs) && !dir.exists(file.path(figs, "pd
 - [ ] **Step 4: Commit**
 
 ```bash
-git add Blocks/55_competing_risk_full/18block_competing_pub_export.R R/pipeline_runner.R
+git add Blocks/55_competing_risk/18block_competing_pub_export.R R/pipeline_runner.R
 git commit -m "$(cat <<'EOF'
 feat: export publication figure formats from competing and single pipelines
 

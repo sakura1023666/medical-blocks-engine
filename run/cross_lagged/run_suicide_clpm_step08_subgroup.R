@@ -30,7 +30,7 @@ source(file.path(engine_root, "run/cross_lagged/suicide_clpm_step_sci_tables.R")
 if (!exists("register_block", mode = "function")) {
   register_block <- function(...) invisible(NULL)
 }
-source(file.path(engine_root, "Blocks/18_subgroup/02block_subgroup_incidence.R"), local = FALSE)
+source(file.path(engine_root, "Blocks/21_subgroup/02block_subgroup_incidence.R"), local = FALSE)
 
 .cfg_env <- new.env(parent = globalenv())
 sys.source(file.path(study_root, "config_suicide_clpm.R"), envir = .cfg_env)

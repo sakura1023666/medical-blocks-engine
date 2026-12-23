@@ -32,9 +32,9 @@ flowchart TD
 
 | Step | Block | 文件夹 | 状态 |
 |------|-------|--------|------|
-| 1 | `multimodal_omics_preprocess` | `Blocks/49_multimodal_full/` | ✅ |
-| 2 | `multimodal_early_fusion` | `Blocks/45_multimodal/` | ✅ |
-| 3 | `multimodal_dl_shap` | `Blocks/49_multimodal_full/` | ✅ smoke |
+| 1 | `multimodal_omics_preprocess` | `Blocks/43_multimodal/` | ✅ |
+| 2 | `multimodal_early_fusion` | `Blocks/43_multimodal/` | ✅ |
+| 3 | `multimodal_dl_shap` | `Blocks/43_multimodal/` | ✅ smoke |
 
 ## 实现说明
 

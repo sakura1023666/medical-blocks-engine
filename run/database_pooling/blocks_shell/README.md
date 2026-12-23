@@ -5,7 +5,7 @@
 ## 目录
 
 ```
-78_database_pooling_full/
+72_database_pooling/
 ├── 00dbpool_common.R … 09block_*.R     # register_block 流水线
 ├── upstream/
 │   ├── README.md                       # provenance

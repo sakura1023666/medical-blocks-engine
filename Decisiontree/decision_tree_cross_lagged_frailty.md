@@ -81,7 +81,7 @@ Rscript run/incidence/run_incidence_single.R \
 1. 优先：`intersect(CHARLS, ELSA, HRS | VIF final Model2)`（去掉 FI/Frailty）
 2. **若 final 交集为空** → 回退：`intersect(... | VIF screen / UV p&lt;0.1 后 Model2)`
 3. Model1 = 锁定集中的 Age（若有）；Model2 = 完整锁定集；Pooled Model2 再加 `Country`
-4. 实现：`R/cross_lagged_covariate_lock.R`；由 `--phase vif_pooled（Blocks/54_cross_lagged_full/phases/）` / `--phase relock` 调用
+4. 实现：`R/cross_lagged_covariate_lock.R`；由 `--phase vif_pooled（Blocks/46_cross_lagged/phases/）` / `--phase relock` 调用
 
 **Pooled 禁止进入：`data_clean` … `multicollinearity_final`。**
 
@@ -143,7 +143,7 @@ flowchart TD
 本阶段 **不** 调用 `mediation_incidence`。
 
 > 髋部骨折×FI 研究：ELSA 四分位 Q1 零事件完全分离 → 闸门降三分位；`summary_result` **Table 2 = 三分位**。  
-> **汇总策略**：闸门链仍可跑 quartile/binary/quintile（敏感性留在 `phase*` step 目录），但 **`summary_result` 不收录二分位/四分位/五分位 GLM 表**（`Blocks/54_cross_lagged_full/phases/collect_summary_result.sh` / `Blocks/54_cross_lagged_full/phases/reorder_summary_result.sh`）。  
+> **汇总策略**：闸门链仍可跑 quartile/binary/quintile（敏感性留在 `phase*` step 目录），但 **`summary_result` 不收录二分位/四分位/五分位 GLM 表**（`Blocks/46_cross_lagged/phases/collect_summary_result.sh` / `Blocks/46_cross_lagged/phases/reorder_summary_result.sh`）。  
 > **Table S5（Change）**：自动时间窗 — **2 年=`two_wave`，≥3 年=`three_plus`**；同一分位=闸门；四库并列。  
 > **Table S5.1（Change，全库两年）**：强制所有库 `two_wave`（与 CHARLS 同口径的敏感性表）；同样进 `summary_result`。  
 > **纵向/交叉滞后默认不要 Pooled**：S5/S6/S7/S8 仅 **CHARLS / ELSA / HRS**；`--phase long_figs` 默认 `--no-pooled`（加 `--with-pooled` 才开）。主文 logistic 的 Pooled 仍可在 phase2 保留。  

@@ -1279,7 +1279,7 @@ ckm_stroke_prepare_age_group <- function(df, cutoff = 60L) {
 }
 
 # -----------------------------------------------------------------------------
-# ELSA 宽表追加 BRI/RFM/LAP 双波列（公式与 Blocks/00_index/01block_index.R 对齐）
+# ELSA 宽表追加 BRI/RFM/LAP 双波列（公式与 Blocks/03_index/01block_index.R 对齐）
 # 入口：run/cum_egdr_kmeans_ckm/prepare_elsa_add_bri_rfm_lap.R（薄封装）
 # 禁止在 /tmp 或课题 scripts 再抄一份公式（LAP 女截距=58，非 85）
 # -----------------------------------------------------------------------------
@@ -1297,7 +1297,7 @@ ckm_elsa_compute_wave_bri_rfm_lap <- function(df) {
   Ht <- as.numeric(df$Height)
   TG <- as.numeric(df$TG)
   sex <- as.character(df$Gender)
-  # BRI（Thomas/Krakauer 几何）：与 00_index BRI 同式
+  # BRI（Thomas/Krakauer 几何）：与 03_index BRI 同式
   ratio <- (WC / (2 * pi)) / (0.5 * Ht)
   inside <- pmax(0, 1 - ratio^2)
   BRI <- 364.2 - 365.5 * sqrt(inside)
@@ -1307,7 +1307,7 @@ ckm_elsa_compute_wave_bri_rfm_lap <- function(df) {
     sex == "Female" ~ 76 - 20 * (Ht / WC),
     TRUE ~ NA_real_
   )
-  # LAP Kahn 2005：男 WC−65、女 WC−58；TG mg/dL→mmol/L（÷88.57）——对齐 00_index
+  # LAP Kahn 2005：男 WC−65、女 WC−58；TG mg/dL→mmol/L（÷88.57）——对齐 03_index
   LAP <- dplyr::case_when(
     sex == "Male" ~ (WC - 65) * TG / 88.57,
     sex == "Female" ~ (WC - 58) * TG / 88.57,

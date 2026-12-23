@@ -2,7 +2,7 @@
 
 > 日期：2026-07-17  
 > 状态：已批准实施实施  
-> 范围：5001 / 5003 / 5006 程序员研究区 + 引擎 `Blocks/00_index/01block_index.R`
+> 范围：5001 / 5003 / 5006 程序员研究区 + 引擎 `Blocks/03_index/01block_index.R`
 
 ## 1. 问题
 
@@ -14,7 +14,7 @@
 
 ```text
 medical-blocks-studies/editable/01block_index.R
-  → MEDICAL_BLOCKS_ROOT/Blocks/00_index/01block_index.R
+  → MEDICAL_BLOCKS_ROOT/Blocks/03_index/01block_index.R
 ```
 
 - 程序员只编辑 `editable/01block_index.R`
@@ -36,7 +36,7 @@ medical-blocks-studies/editable/01block_index.R
 `scripts/deploy_block_hooks_to_studies.sh`（或同脚本内逻辑）对每个端口：
 
 1. `mkdir -p editable/`
-2. `ln -sfn "$ENGINE/Blocks/00_index/01block_index.R" editable/01block_index.R`
+2. `ln -sfn "$ENGINE/Blocks/03_index/01block_index.R" editable/01block_index.R`
 3. 写入 `editable/README.md`（全局影响警告）
 
 引擎路径：优先读研究区 `engine.env` 的 `MEDICAL_BLOCKS_ROOT`，否则用部署时的仓库根。

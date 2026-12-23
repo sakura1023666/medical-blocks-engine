@@ -19,8 +19,8 @@ flowchart TD
 
 | Step | Block | 文件夹 |
 |------|-------|--------|
-| 1 | `complex_network_descriptive` | `Blocks/50_complex_network/` |
-| 2 | `complex_network_ggm` | `Blocks/50_complex_network/` + `python/` |
+| 1 | `complex_network_descriptive` | `Blocks/44_complex_network/` |
+| 2 | `complex_network_ggm` | `Blocks/44_complex_network/` + `python/` |
 
 ## 飞书
 

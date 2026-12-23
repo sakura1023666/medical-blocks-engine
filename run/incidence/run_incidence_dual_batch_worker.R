@@ -158,7 +158,7 @@ source(file.path(engine_root, "R/feishu_bitable.R"))
 source(file.path(engine_root, "R/pub_figure_export.R"))
 source(file.path(engine_root, "R/subgroup_vars.R"))
 source(file.path(engine_root, "R/subgroup_forest_plot.R"))
-source(file.path(engine_root, "Blocks/20_mediation/00mediation_common.R"))
+source(file.path(engine_root, "Blocks/23_mediation/00mediation_common.R"))
 source(config_path)   # 与主进程使用同一份 config
 
 gate_a_bundle <- tryCatch(

@@ -3,7 +3,7 @@
 > 状态：待用户确认  
 > 文献：Yang et al. 2025 *Precision Clinical Medicine* pbaf003（`adversarial_lit_reading/papers/两阶段transfomer.pdf`）  
 > 方法迁移：`缺血性脑卒中两阶段Transformer双轨复现方案.pdf`  
-> 方案：**方案 1** — 薄编排 + 复用 01–04 清洗/基线 + 缺口新建 `Blocks/71_two_stage_transformer_stroke`；`code/` 整理进 `python/`  
+> 方案：**方案 1** — 薄编排 + 复用 01–04 清洗/基线 + 缺口新建 `Blocks/65_two_stage_transformer_stroke`；`code/` 整理进 `python/`  
 > 范围：A1 + A2 + B + 统计/ML/DL 基线 + 消融 + 校准/DCA/SHAP（对齐复现方案 E1–E12）
 
 ## 0. 已确认决策
@@ -15,7 +15,7 @@
 | 数据文件 | 基线 `D01_baseline_MIMIC_ICU_frist_0626 (1).RData`（ICU 池）；**卒中名单 `dabiao.csv`（必需内连接）**；长表 `mimic-实验室指标-all-1~30天.csv`；预后宽表 `mimic预后数据-all.csv`；`mimic/12_*.RData` 仅作特征字典参考，**不作为指标 batch 单位** |
 | 并行模式 | **任务并行**（共享层 1 次 + worker 按任务派发）；**不做**预后式多指标 batch |
 | 三轨范围 | **完整双轨**：A1 公开仓库迁移 + A2 修正单阶段 + B 两阶段 + 基线 + 消融 + 解释 |
-| Blocks 前缀 | **`71_two_stage_transformer_stroke`**（接在 70 后） |
+| Blocks 前缀 | **`65_two_stage_transformer_stroke`**（接在 70 后） |
 | `mirror_pub_outputs_to_root` | **FALSE**（表/图留在 step 子目录，不镜像到 Output 根） |
 | 内部分割 | 患者级随机 **7:2:1**（对齐原文 Methods） |
 | 时间外 | 若入院年份可用则跑；否则决策树标注跳过原因 |
@@ -25,7 +25,7 @@
 | R 运行时 | `"/mnt/c/Program Files/R/R-4.5.1/bin/x64/Rscript.exe"` |
 | Python 运行时 | `C:/ProgramData/anaconda3/python.exe`（经 `R/python_literature.R`） |
 | 飞书 | base `RBjfb2iwmamW14s4WhKcS7kwnie`；任务名 upsert；进程内可临时覆盖 token，不改写 `.env.feishu` 密钥正文习惯对齐 CRM |
-| 不动旧项目 | 不修改 `Blocks/01–70`、`67_transformer_shortseq_full`、既有 `run/transformer_shortseq` 等已交付物；仅只读 `source` |
+| 不动旧项目 | 不修改 `Blocks/01–70`、`60_transformer`、既有 `run/transformer_shortseq` 等已交付物；仅只读 `source` |
 
 ## 1. 研究问题（本套路）
 
@@ -123,7 +123,7 @@ R 调用：扩展使用 `literature_python_script(root, name="block_two_stage_tr
 | Run | `run/two_stage_transformer_stroke/run_two_stage_transformer_stroke.R`、`*_task_parallel.R`、`*_worker.R` |
 | Runner | `R/tst_stroke_task_runner.R` |
 | 决策树 | `Decisiontree/decision_tree_two_stage_transformer_stroke.md` |
-| 缺口块 | `Blocks/71_two_stage_transformer_stroke/` |
+| 缺口块 | `Blocks/65_two_stage_transformer_stroke/` |
 | Python | `python/block_two_stage_transformer.py`、`python/two_stage_transformer/` |
 | 飞书建表 | `run/feishu/run_feishu_setup_tst_stroke_tables.R` |
 | 输出 | `Output/TwoStage_Transformer_Stroke/`（step 子目录；**不** mirror 到根 Tables/Figures） |

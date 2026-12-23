@@ -75,6 +75,17 @@ if (isTRUE(prune_only)) {
     if (!dir.exists(dir)) stop("目录不存在: ", dir, call. = FALSE)
     pub_delivery_normalize_fig_tab_dirs(dir)
     pub_delivery_clean_tables_xlsx_only(dir)
+    .fcimb_src <- file.path(engine, "R/trajectory_fcimb_delivery_finalize.R")
+    .meth <- file.path(dir, "Methods_statistical_analysis.md")
+    .fcimb <- file.exists(.meth) && file.exists(.fcimb_src) &&
+      grepl("fcimb-16-1871653", paste(readLines(.meth, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), fixed = TRUE)
+    .snap <- NULL
+    if (isTRUE(.fcimb)) {
+      tryCatch(source(.fcimb_src, local = FALSE), error = function(e) NULL)
+      if (exists("trajectory_fcimb_snapshot_tables", mode = "function")) {
+        .snap <- tryCatch(trajectory_fcimb_snapshot_tables(dir), error = function(e) NULL)
+      }
+    }
     if (exists("pub_delivery_scrub_display", mode = "function")) {
       tryCatch(
         pub_delivery_scrub_display(dir, root = engine),
@@ -96,18 +107,25 @@ if (isTRUE(prune_only)) {
         error = function(e) warning("Times font force: ", conditionMessage(e), call. = FALSE)
       )
     }
-    # 轨迹 fcimb 文献小数位会被全局 scrub 收成默认 3 位/去尾零；prune-only 后按 Methods 口径补回
-    .meth <- file.path(dir, "Methods_statistical_analysis.md")
-    .fcimb_src <- file.path(engine, "R/trajectory_fcimb_delivery_finalize.R")
-    if (file.exists(.meth) && file.exists(.fcimb_src) &&
-        grepl("fcimb-16-1871653", paste(readLines(.meth, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), fixed = TRUE)) {
-      tryCatch(source(.fcimb_src, local = FALSE), error = function(e) NULL)
-      if (exists("trajectory_fcimb_restore_literature_digits", mode = "function")) {
+    # scrub 会改写已锁定的文献小数位；有快照则原样写回，避免 11.300 被收成 11.30 或百分比丢第二位
+    if (isTRUE(.fcimb)) {
+      restored <- FALSE
+      if (!is.null(.snap) && exists("trajectory_fcimb_restore_tables_from_snapshot", mode = "function")) {
+        restored <- tryCatch({
+          trajectory_fcimb_restore_tables_from_snapshot(dir, .snap)
+          TRUE
+        }, error = function(e) {
+          warning("fcimb snapshot restore: ", conditionMessage(e), call. = FALSE)
+          FALSE
+        })
+      }
+      if (!isTRUE(restored) && exists("trajectory_fcimb_restore_literature_digits", mode = "function")) {
         tryCatch(
           trajectory_fcimb_restore_literature_digits(dir),
           error = function(e) warning("fcimb digit restore: ", conditionMessage(e), call. = FALSE)
         )
       }
+      if (!is.null(.snap) && dir.exists(.snap)) unlink(.snap, recursive = TRUE)
     }
     res <- pub_prune_delivery_root(dir, dry_run = has_flag("--dry-run"))
     cat("PRUNE_OK dir=", normalizePath(dir), " moved=", length(res$moved %||% character(0)), "\n", sep = "")
@@ -146,6 +164,17 @@ if (exists("pub_delivery_ensure_project_assets", mode = "function")) {
     error = function(e) warning("ensure project assets: ", conditionMessage(e), call. = FALSE)
   )
 }
+.fcimb_src <- file.path(engine, "R/trajectory_fcimb_delivery_finalize.R")
+.meth <- file.path(dir, "Methods_statistical_analysis.md")
+.fcimb <- file.exists(.meth) && file.exists(.fcimb_src) &&
+  grepl("fcimb-16-1871653", paste(readLines(.meth, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), fixed = TRUE)
+.snap <- NULL
+if (isTRUE(.fcimb)) {
+  tryCatch(source(.fcimb_src, local = FALSE), error = function(e) NULL)
+  if (exists("trajectory_fcimb_snapshot_tables", mode = "function")) {
+    .snap <- tryCatch(trajectory_fcimb_snapshot_tables(dir), error = function(e) NULL)
+  }
+}
 if (exists("pub_delivery_scrub_display", mode = "function")) {
   tryCatch(
     pub_delivery_scrub_display(dir, root = engine),
@@ -167,6 +196,13 @@ if (exists("pub_delivery_force_tables_times", mode = "function")) {
     pub_delivery_force_tables_times(dir),
     error = function(e) warning("Times font force: ", conditionMessage(e), call. = FALSE)
   )
+}
+if (isTRUE(.fcimb) && !is.null(.snap) && exists("trajectory_fcimb_restore_tables_from_snapshot", mode = "function")) {
+  tryCatch(
+    trajectory_fcimb_restore_tables_from_snapshot(dir, .snap),
+    error = function(e) warning("fcimb snapshot restore: ", conditionMessage(e), call. = FALSE)
+  )
+  if (dir.exists(.snap)) unlink(.snap, recursive = TRUE)
 }
 
 fig_dir <- file.path(dir, "Figures")

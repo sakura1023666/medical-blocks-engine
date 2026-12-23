@@ -21,7 +21,7 @@ source(file.path(.engine, "R/quantile_scheme_cascade.R"), local = FALSE)
 source(file.path(.engine, "R/pv2_literature_pub_tables.R"), local = FALSE)
 source(file.path(.engine, "run/prognosis_v2/pv2_mi_cox.R"), local = FALSE)
 source(file.path(.engine, "R/pub_figure_export.R"), local = FALSE)
-source(file.path(.engine, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(.engine, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 
 .proj <- stroke_anlr_proj()
 .out <- stroke_anlr_out(.proj)

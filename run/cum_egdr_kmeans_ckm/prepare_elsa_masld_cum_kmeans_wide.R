@@ -47,7 +47,7 @@ IDX <- c(
 )
 
 source(file.path(.root, "R/utils.R"), local = FALSE)
-source(file.path(.root, "Blocks/00_index/01block_index.R"), local = FALSE)
+source(file.path(.root, "Blocks/03_index/01block_index.R"), local = FALSE)
 
 .load_bl <- function(path) {
   e <- new.env(parent = emptyenv())

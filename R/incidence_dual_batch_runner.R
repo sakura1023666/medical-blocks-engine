@@ -126,7 +126,7 @@ incidence_batch_gate_a_from_clean <- function(config) {
 
   # auto_map_column_names 在 column_mapping block 文件里，确保已加载
   if (!exists("auto_map_column_names", mode = "function")) {
-    block_path <- file.path(getwd(), "Blocks/01_column_mappings/01block_column_mapping.R")
+    block_path <- file.path(getwd(), "Blocks/04_column_mappings/01block_column_mapping.R")
     if (file.exists(block_path)) source(block_path, local = FALSE)
   }
 
@@ -384,7 +384,7 @@ incidence_batch_filter_disease_derived_indices <- function(config, index_vars) {
   if (!isTRUE(ae$exclude_exposure_if_uses_disease_var %||% TRUE)) return(index_vars)
   if (!exists("pipeline_indices_using_vars", mode = "function")) {
     root <- config$project$root %||% getwd()
-    src <- file.path(root, "Blocks/00_index/01block_index.R")
+    src <- file.path(root, "Blocks/03_index/01block_index.R")
     if (file.exists(src)) source(src, local = FALSE)
   }
   if (!exists("pipeline_indices_using_vars", mode = "function")) return(index_vars)
@@ -632,7 +632,7 @@ incidence_batch_patch_config_for_index <- function(config, ix, root = NULL) {
   if (length(config$analysis_exclusion %||% list())) {
     config$analysis_exclusion$index_var <- ix
     if (!exists("pipeline_analysis_exclusion_manifest", mode = "function")) {
-      excl_src <- file.path(root, "Blocks/03_imputation/03block_analysis_exclusion.R")
+      excl_src <- file.path(root, "Blocks/06_imputation/03block_analysis_exclusion.R")
       if (file.exists(excl_src)) source(excl_src, local = FALSE)
     }
     if (exists("pipeline_analysis_exclusion_manifest", mode = "function")) {
@@ -4754,6 +4754,19 @@ incidence_batch_finalize_index_outputs <- function(root, config, ix, db_seq) {
     },
     error = function(e) cli::cli_alert_warning("指标 summary_results 收口跳过: {e$message}")
   )
+
+  # 出图后 PlotCase 随机样式：锁定并按图块重绘（避免各项目同一套配色）
+  if (!identical(Sys.getenv("MEDICAL_BLOCKS_PLOTCASE_REDRAWING", ""), "1")) {
+    tryCatch({
+      eng_ps <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
+      if (!nzchar(eng_ps)) eng_ps <- getwd()
+      ps_src <- file.path(eng_ps, "R", "plotcase_style.R")
+      if (file.exists(ps_src)) source(ps_src, local = FALSE)
+      if (exists("plotcase_style_after_figures", mode = "function")) {
+        plotcase_style_after_figures(root, config = config, force = FALSE, redraw = TRUE, index = ix)
+      }
+    }, error = function(e) cli::cli_alert_warning("PlotCase 样式跳过: {e$message}"))
+  }
 
   # Phase 6：指标发表收口后自动结构 QC（Agent 再填 nature Layer D）
   tryCatch({

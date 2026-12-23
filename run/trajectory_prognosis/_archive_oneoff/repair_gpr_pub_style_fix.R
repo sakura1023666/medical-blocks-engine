@@ -29,8 +29,8 @@ source(file.path(.root, "R/utils.R"))
 source(file.path(.root, "R/trajectory_survival_utils.R"))
 source(file.path(.root, "R/attrition_log.R"))
 source(file.path(.root, "R/pub_figure_export.R"))
-source(file.path(.root, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"))
-source(file.path(.root, "Blocks/53_trajectory_prognosis_full/01block_trajectory_piecewise_cox.R"))
+source(file.path(.root, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"))
+source(file.path(.root, "Blocks/30_trajectory/15block_trajectory_piecewise_cox.R"))
 source(file.path(study_root, "config.R"))
 config$feishu$enable <- FALSE
 

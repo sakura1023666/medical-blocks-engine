@@ -28,8 +28,8 @@
 | File | Responsibility |
 |------|----------------|
 | `R/cross_lagged_sensitivity.R` | Dementia loaders (AfterMI/dabiao/long/wide), outcome normalize, parameterized table basenames, lock helpers |
-| `Blocks/54_cross_lagged_full/phases/phase_sensitivity.R` | Dementia cohorts, disease/index config, Change outcome level, README |
-| `Blocks/11_logistic/05block_logistic_tertile_glm.R` | Opt-in `right=FALSE` + `T1/T2/T3` labels via `bl_cfg` (hip default unchanged) |
+| `Blocks/46_cross_lagged/phases/phase_sensitivity.R` | Dementia cohorts, disease/index config, Change outcome level, README |
+| `Blocks/14_logistic/05block_logistic_tertile_glm.R` | Opt-in `right=FALSE` + `T1/T2/T3` labels via `bl_cfg` (hip default unchanged) |
 | `tests/test_dementia_cross_lagged_sensitivity.R` | Unit tests for loaders, basename, outcome, tertile cut alignment |
 | study_root `phase3_relock_acceptance.txt` | Lock Model1/Model2 for Dementia |
 
@@ -187,7 +187,7 @@ for (db in c("CLHLS","SHARE","HRS","ELSA")) {
 ### Task 3: Align logistic tertile cut with main analysis (T1–T3, right=FALSE)
 
 **Files:**
-- Modify: `Blocks/11_logistic/05block_logistic_tertile_glm.R` (~lines 144–152)
+- Modify: `Blocks/14_logistic/05block_logistic_tertile_glm.R` (~lines 144–152)
 - Modify: `tests/test_dementia_cross_lagged_sensitivity.R`
 
 **Interfaces:**
@@ -240,7 +240,7 @@ Keep default when `bl_cfg` omits keys so hip runs unchanged.
 ### Task 4: Wire `phase_sensitivity.R` for Dementia
 
 **Files:**
-- Modify: `Blocks/54_cross_lagged_full/phases/phase_sensitivity.R`
+- Modify: `Blocks/46_cross_lagged/phases/phase_sensitivity.R`
 
 **Interfaces:**
 - Detect Dementia study if `basename(dirname(study_root))` contains `Dementia` or `file.exists(file.path(study_root,"data/Step01_RawData/D01_AfterMI_Data_ELSA.RData"))`
@@ -311,7 +311,7 @@ If change block hardcodes FI column names, add Dementia mapping only as required
 - [ ] **Step 5: Dry-run parse**
 
 ```bash
-Rscript -e 'parse("Blocks/54_cross_lagged_full/phases/phase_sensitivity.R")'
+Rscript -e 'parse("Blocks/46_cross_lagged/phases/phase_sensitivity.R")'
 ```
 
 Expected: expression parse OK.
@@ -393,7 +393,7 @@ Expected: `n=5049`; cuts finite; no error.
 
 ```bash
 cd /mnt/e/01block/01Block-new-Final
-Rscript Blocks/54_cross_lagged_full/phases/phase_sensitivity.R \
+Rscript Blocks/46_cross_lagged/phases/phase_sensitivity.R \
   --study-root /mnt/g/02block_result/20_Dementia/cross-laged_40595747 \
   --only ELSA --scenario exclude_chronic_ge2 --no-sync
 ```
@@ -403,7 +403,7 @@ Expected: `sensitivity/exclude_chronic_ge2/ELSA/Tables/` contains S9 + S10 style
 - [ ] **Step 2: Full four cohorts × three scenarios**
 
 ```bash
-Rscript Blocks/54_cross_lagged_full/phases/phase_sensitivity.R \
+Rscript Blocks/46_cross_lagged/phases/phase_sensitivity.R \
   --study-root /mnt/g/02block_result/20_Dementia/cross-laged_40595747
 ```
 

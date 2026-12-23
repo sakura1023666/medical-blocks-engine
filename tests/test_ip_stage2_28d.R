@@ -4,8 +4,8 @@ root <- Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = "")
 if (!nzchar(root)) root <- normalizePath(".", winslash = "/")
 source(file.path(root, "R/utils.R"), local = FALSE)
 
-common_src <- file.path(root, "Blocks/72_incidence_prognosis_two_stage/00ip_common.R")
-block_src <- file.path(root, "Blocks/72_incidence_prognosis_two_stage/02block_ip_stage2_cohort_28d.R")
+common_src <- file.path(root, "Blocks/66_two_stage_cohort/00ip_common.R")
+block_src <- file.path(root, "Blocks/66_two_stage_cohort/02block_ip_stage2_cohort_28d.R")
 if (file.exists(common_src)) source(common_src, local = FALSE)
 if (file.exists(block_src)) source(block_src, local = FALSE)
 
@@ -180,7 +180,7 @@ if (!is.null(mim)) {
   sle_real <- file.path(mim, "SLE.csv")
   arf_real <- file.path(mim, "ARF.csv")
   prog_real <- file.path(mim, "mimic预后数据-all.csv")
-  cohort_src <- file.path(root, "Blocks/72_incidence_prognosis_two_stage/01block_ip_cohort_sle_aki.R")
+  cohort_src <- file.path(root, "Blocks/66_two_stage_cohort/01block_ip_cohort_sle_aki.R")
   if (file.exists(bl_real) && file.exists(sle_real) && file.exists(arf_real) &&
       file.exists(prog_real) && file.exists(cohort_src)) {
     source(cohort_src, local = FALSE)

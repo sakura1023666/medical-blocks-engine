@@ -21,11 +21,11 @@ alwaysApply: true
 | 场景 | 入口 |
 |------|------|
 | API | `R/mi_rubin_pool.R` → `mi_coxph` / `mi_glm_binomial` / `mi_append_table_footnotes` / `mi_rubin_normalize_config` |
-| 单因素预后 | `Blocks/06_univariate/01block_univariate_prognosis.R`（Rubin 时保留 ID） |
-| 多因素预后 | `Blocks/07_multivariate/01block_multivariate_prognosis.R` |
-| 分位 Cox | `Blocks/10_cox/03block_cox_quartile.R` |
-| ML 连续特征 Cox | `Blocks/10_cox/08block_cox_ml_continuous_batch.R`（`dt` 须带 ID） |
-| NHANES 加权 logistic | `Blocks/11_logistic/*nhanes_weighted*` → `.lnw00_svyglm_fit` → `mi_svyglm`（每套重建 svydesign→svyglm→Rubin） |
+| 单因素预后 | `Blocks/09_univariate/01block_univariate_prognosis.R`（Rubin 时保留 ID） |
+| 多因素预后 | `Blocks/10_multivariate/01block_multivariate_prognosis.R` |
+| 分位 Cox | `Blocks/13_cox/03block_cox_quartile.R` |
+| ML 连续特征 Cox | `Blocks/13_cox/08block_cox_ml_continuous_batch.R`（`dt` 须带 ID） |
+| NHANES 加权 logistic | `Blocks/14_logistic/*nhanes_weighted*` → `.lnw00_svyglm_fit` → `mi_svyglm`（每套重建 svydesign→svyglm→Rubin） |
 | Methods 文案 | `R/ml_index_summary_results.R` |
 
 `run_pipeline` 启动时规范化 config。复用地图：`docs/reuse/2026-10-27-npc-ml-rubin-os-attrition-reuse-map.md`。

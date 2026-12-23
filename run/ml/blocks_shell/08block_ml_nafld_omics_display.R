@@ -940,9 +940,9 @@
       !requireNamespace("shapviz", quietly = TRUE)) { log("无 lightgbm/shapviz，S3 跳过", "warn"); return(invisible(FALSE)) }
   root <- (cfg$project %||% list())$output_dir
   eng <- cfg$project$root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = getwd())
-  polish <- file.path(eng, "Blocks/22_ml_models/05ml_nafld_cm_pub_polish.R")
+  polish <- file.path(eng, "Blocks/25_ml_models/05ml_nafld_cm_pub_polish.R")
   if (file.exists(polish)) source(polish, local = FALSE)
-  common <- file.path(eng, "Blocks/22_ml_models/00ml_nafld_cm_common.R")
+  common <- file.path(eng, "Blocks/25_ml_models/00ml_nafld_cm_common.R")
   if (file.exists(common)) source(common, local = FALSE)
   # CM 共识特征：读 Table 3（主文定稿口径）
   t3 <- tryCatch(utils::read.csv(file.path(root, "Tables",
@@ -989,8 +989,8 @@ block_ml_nafld_omics_display <- function(ctx, ...) {
   root <- cfg$project$root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = getwd())
   # 单块重跑（--from/--blocks）时须自行加载 common（含肌酐校正 helper），
   # 否则 .nafld_od_data 的 creatinine_correct 因函数缺失被 exists() 跳过 → 静默用未校正值
-  for (cf in c(file.path(root, "Blocks/22_ml_models/00ml_nafld_cm_common.R"),
-               file.path(getwd(), "Blocks/22_ml_models/00ml_nafld_cm_common.R"))) {
+  for (cf in c(file.path(root, "Blocks/25_ml_models/00ml_nafld_cm_common.R"),
+               file.path(getwd(), "Blocks/25_ml_models/00ml_nafld_cm_common.R"))) {
     if (file.exists(cf)) { source(cf, local = FALSE); break }
   }
   if (file.exists(file.path(root, "R/utils.R"))) source(file.path(root, "R/utils.R"), local = FALSE)

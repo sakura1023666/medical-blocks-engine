@@ -1,1 +1,1 @@
-../../../Blocks/55_competing_risk_full/18block_competing_pub_export.R
+../../../Blocks/47_competing_risk/18block_competing_pub_export.R

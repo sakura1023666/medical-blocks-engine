@@ -60,18 +60,18 @@ ctx <- list(
 
 # 直接 source 文件
 srcs <- c(
-  "Blocks/44_multimorbidity/05block_multimorbidity_define_exposures.R",
-  "Blocks/44_multimorbidity/06block_multimorbidity_cognition_zscore.R",
-  "Blocks/44_multimorbidity/01block_multimorbidity_baseline_category.R",
-  "Blocks/26_trajectory/27block_trajectory_kml3d.R",
-  "Blocks/44_multimorbidity/02block_multimorbidity_gee_cognition.R",
-  "Blocks/44_multimorbidity/07block_multimorbidity_gee_trajectory.R",
-  "Blocks/44_multimorbidity/08block_multimorbidity_sankey_transition.R",
-  "Blocks/44_multimorbidity/09block_multimorbidity_empirical_transition.R",
-  "Blocks/44_multimorbidity/02block_multimorbidity_gee_stratified.R",
-  "Blocks/44_multimorbidity/03block_multimorbidity_gee_interaction.R",
-  "Blocks/44_multimorbidity/04block_multimorbidity_sensitivity_suite.R",
-  "Blocks/44_multimorbidity/10block_multimorbidity_graphical_abstract.R"
+  "Blocks/42_multimorbidity/05block_multimorbidity_define_exposures.R",
+  "Blocks/42_multimorbidity/06block_multimorbidity_cognition_zscore.R",
+  "Blocks/42_multimorbidity/01block_multimorbidity_baseline_category.R",
+  "Blocks/30_trajectory/27block_trajectory_kml3d.R",
+  "Blocks/42_multimorbidity/02block_multimorbidity_gee_cognition.R",
+  "Blocks/42_multimorbidity/07block_multimorbidity_gee_trajectory.R",
+  "Blocks/42_multimorbidity/08block_multimorbidity_sankey_transition.R",
+  "Blocks/42_multimorbidity/09block_multimorbidity_empirical_transition.R",
+  "Blocks/42_multimorbidity/02block_multimorbidity_gee_stratified.R",
+  "Blocks/42_multimorbidity/03block_multimorbidity_gee_interaction.R",
+  "Blocks/42_multimorbidity/04block_multimorbidity_sensitivity_suite.R",
+  "Blocks/42_multimorbidity/10block_multimorbidity_graphical_abstract.R"
 )
 for (s in srcs) source(file.path(root, s), local = FALSE)
 
@@ -95,7 +95,7 @@ for (f in funs) ctx <- f(ctx)
 stopifnot("Obesity" %in% names(ctx$data$imputed))
 stopifnot("Cognition_z" %in% names(ctx$data$imputed))
 stopifnot("trajectory_cluster" %in% names(ctx$data$imputed))
-stopifnot(!any(grepl("BMI_proxy|rnorm\\(nrow", readLines(file.path(root, "Blocks/26_trajectory/27block_trajectory_kml3d.R")))))
+stopifnot(!any(grepl("BMI_proxy|rnorm\\(nrow", readLines(file.path(root, "Blocks/30_trajectory/27block_trajectory_kml3d.R")))))
 stopifnot(file.exists(file.path(out, "Tables", "Table_GEE_Cognition_Multimorbidity.csv")))
 stopifnot(file.exists(file.path(out, "Tables", "Table_GEE_Trajectory_Multimorbidity.csv")))
 sens <- utils::read.csv(file.path(out, "Tables", "Table_GEE_Sensitivity.csv"), stringsAsFactors = FALSE)

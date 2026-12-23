@@ -328,7 +328,7 @@ incidence_write_pipeline_brief <- function(output_ix_dir,
     "TyG_WWI"  = "TyG_WWI = log(Glucose*Triglycerides/2) * (Waist_circumference/sqrt(Weight))",
     "TyG_ABSI" = "TyG_ABSI = log(Glucose*Triglycerides/2) * (WC / (BMI^(2/3)*Height^(1/2)))",
     "TyG"      = "TyG = log(Glucose*Triglycerides/2)",
-    sprintf("暴露指标 = %s（具体公式见 Blocks/00_index/01block_index.R）", ix)
+    sprintf("暴露指标 = %s（具体公式见 Blocks/03_index/01block_index.R）", ix)
   )
 
   gate_section <- c(

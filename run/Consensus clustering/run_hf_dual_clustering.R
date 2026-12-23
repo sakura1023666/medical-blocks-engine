@@ -64,7 +64,7 @@
 .continuous_common_vars <- function(root, cfg) {
   p <- cfg$dual_db$primary
   s <- cfg$dual_db$secondary
-  map_src <- file.path(root, "Blocks/01_column_mappings/01block_column_mapping.R")
+  map_src <- file.path(root, "Blocks/04_column_mappings/01block_column_mapping.R")
   if (file.exists(map_src)) source(map_src, local = FALSE)
 
   env1 <- new.env()

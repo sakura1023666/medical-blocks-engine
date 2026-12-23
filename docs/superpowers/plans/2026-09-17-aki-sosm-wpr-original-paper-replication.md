@@ -153,7 +153,7 @@
 **Files:**
 - Create: `R/ml_reference_paper_profile.R`
 - Create: `tests/test_aki_sosm_wpr_reference_profile.R`
-- Create: `Blocks/24_ml_dual/09block_ml_stratified_reference_profile.R`
+- Create: `Blocks/27_ml_dual/09block_ml_stratified_reference_profile.R`
 
 **Interfaces:**
 - `ml_reference_profile_40537296()`。

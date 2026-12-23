@@ -32,7 +32,7 @@ source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/baseline_dictionary_labels.R"))
 source(file.path(root, "R/pipeline_runner.R"))
 source(config_path)
-source(file.path(root, "Blocks/04_baseline/02block_baseline_multiclass.R"), local = FALSE)
+source(file.path(root, "Blocks/07_baseline/02block_baseline_multiclass.R"), local = FALSE)
 
 options(warn = 1, cli.hyperlink = FALSE)
 Sys.setenv(SMOKE_NO_FEISHU = "1")
@@ -54,7 +54,7 @@ ck_shared <- as.character(ck_shared)[1L]
 }
 
 ck_imp <- file.path(ck_shared, "imputation.rds")
-if (!file.exists(ck_imp)) ck_imp <- file.path(ck_shared, "step03_imputation.rds")
+if (!file.exists(ck_imp)) ck_imp <- file.path(ck_shared, "step06_imputation.rds")
 if (!file.exists(ck_imp)) stop("缺少 imputation checkpoint: ", ck_shared, call. = FALSE)
 ctx <- .pe_load_ck(ck_imp)
 ctx$config <- config

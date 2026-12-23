@@ -61,7 +61,7 @@ obj <- readRDS(ck)
 ctx <- if (!is.null(obj$ctx)) obj$ctx else obj
 m2 <- as.character(ctx$results$Model2Factors %||% character(0))
 
-load(file.path(out_shared, "step03_imputation", "D01_AfterMI_Data.RData"))
+load(file.path(out_shared, "step06_imputation", "D01_AfterMI_Data.RData"))
 dat <- object
 dat$Disease_detail <- factor(as.character(dat$Disease_detail), levels = levels6)
 

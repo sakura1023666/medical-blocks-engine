@@ -1,7 +1,7 @@
 ### Task 5: 新建 Block `diagnostic_vs_fracture`
 
 **Files:**
-- Create: `Blocks/75_osteo_dxa_qct/02block_diagnostic_vs_fracture.R`
+- Create: `Blocks/75_dxa_qct/02block_diagnostic_vs_fracture.R`
 - Modify: `tests/test_osteo_dxa_qct_blocks.R`
 
 **Interfaces:**

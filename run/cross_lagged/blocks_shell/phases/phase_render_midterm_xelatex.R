@@ -13,7 +13,7 @@ options(warn = 1)
   normalizePath(getwd(), winslash = "/")
 }
 ENGINE <- if (basename(.script_dir) == "phases" &&
-             grepl("54_cross_lagged", basename(dirname(.script_dir)), fixed = TRUE)) {
+             grepl("46_cross_lagged", basename(dirname(.script_dir)), fixed = TRUE)) {
   normalizePath(file.path(.script_dir, "..", "..", ".."), winslash = "/")
 } else if (nzchar(Sys.getenv("MEDICAL_BLOCKS_ROOT", ""))) {
   normalizePath(Sys.getenv("MEDICAL_BLOCKS_ROOT"), winslash = "/")

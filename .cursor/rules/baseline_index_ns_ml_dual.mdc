@@ -13,7 +13,7 @@
 
 ## 实现入口
 
-- 判定：`Blocks/04_baseline/01block_baseline_binary.R` / `03block_baseline_nhanes.R` → `pipeline_baseline_index_ns_gate`（`R/utils.R`）
+- 判定：`Blocks/07_baseline/01block_baseline_binary.R` / `03block_baseline_nhanes.R` → `pipeline_baseline_index_ns_gate`（`R/utils.R`）
 - 暴露名单：`pipeline_resolve_index_vars_for_ns_gate`
 - 强制开关：`configs/ml_dual_shared_overrides.R` → `ml_dual_apply_baseline_index_ns_fail_rule`
 - Build：`configs/study_interface/ml_dual_batch_build.R`（末尾 + harmonization 放宽 Gate B）

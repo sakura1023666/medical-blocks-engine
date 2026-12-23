@@ -15,7 +15,7 @@ study_root <- if (length(commandArgs(TRUE))) commandArgs(TRUE)[[1L]] else
   "/mnt/g/DockerHome/5006/medical-blocks-studies/01_AKI/tr"
 source(file.path(.root, "R/utils.R"))
 source(file.path(.root, "R/trajectory_survival_utils.R"))
-source(file.path(.root, "Blocks/26_trajectory/04block_trajectory_plot_jlcm.R"))
+source(file.path(.root, "Blocks/30_trajectory/04block_trajectory_plot_jlcm.R"))
 source(file.path(.root, "R/pub_figure_export.R"))
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(splines) })
 

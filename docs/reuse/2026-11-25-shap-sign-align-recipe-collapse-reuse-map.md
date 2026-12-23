@@ -1,8 +1,8 @@
 # 复用地图：SHAP 符号对齐 + baked dummy 折叠（2026-11-25）
 
-本轮（CHARLS Age≥50 CKM，`UA_CR`）可复用能力**只进 `Blocks/17_shap`**，按文件分工，禁止塞进课题 `scripts/` / `tmp/` / `R/` 杂项。
+本轮（CHARLS Age≥50 CKM，`UA_CR`）可复用能力**只进 `Blocks/20_shap`**，按文件分工，禁止塞进课题 `scripts/` / `tmp/` / `R/` 杂项。
 
-## Blocks/17_shap 分工（强制）
+## Blocks/20_shap 分工（强制）
 
 | 文件 | 职责 | 规范函数名 |
 |------|------|------------|
@@ -43,7 +43,7 @@ shap = list(
 
 ## 新课题检查
 
-- [ ] 改 SHAP 方法只动 `Blocks/17_shap/00*` / `01block_shap.R`
+- [ ] 改 SHAP 方法只动 `Blocks/20_shap/00*` / `01block_shap.R`
 - [ ] 函数名 `.shap_*`；折叠与 `.shap_collapse_shapviz_to_venn_features` 平行命名
 - [ ] CLI 不复制面板代码
 - [ ] bee / dependence 与 analysis_group 同向；图面无 `Gender_Male` 类 dummy 名

@@ -1,6 +1,6 @@
 # upstream — 公开代码归档（可复用）
 
-本目录存放文献配套**公开代码原样镜像**，供 `Blocks/78_database_pooling_full` 复用。
+本目录存放文献配套**公开代码原样镜像**，供 `Blocks/72_database_pooling` 复用。
 
 | 子目录 | 来源 | 用途 |
 |---|---|---|

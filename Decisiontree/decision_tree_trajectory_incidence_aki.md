@@ -20,7 +20,7 @@ flowchart TD
 
 | Step | Block | 文件夹 |
 |------|-------|--------|
-| 1-3 | `trajectory_*` | `Blocks/52_trajectory_incidence/` |
+| 1-3 | `trajectory_*` | `Blocks/30_trajectory/` |
 
 ## 飞书
 

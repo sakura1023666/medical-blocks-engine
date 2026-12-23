@@ -4,9 +4,9 @@
 
 block_pamob_feasibility <- function(ctx, ...) {
   if (file.exists(file.path(ctx$config$project$root %||% getwd(),
-                            "Blocks/74_pa_lmm/00pamob_common.R"))) {
+                            "Blocks/69_pa_lmm/00pamob_common.R"))) {
     source(file.path(ctx$config$project$root %||% getwd(),
-                     "Blocks/74_pa_lmm/00pamob_common.R"), local = FALSE)
+                     "Blocks/69_pa_lmm/00pamob_common.R"), local = FALSE)
   }
   .pamob_source_utils(ctx)
   bl <- pamob_cfg(ctx)

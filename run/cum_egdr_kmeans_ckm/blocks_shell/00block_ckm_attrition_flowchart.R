@@ -1,1 +1,1 @@
-/mnt/e/01block/01Block-new-Final/Blocks/76_cum_egdr_kmeans_ckm_full/00block_ckm_attrition_flowchart.R
+/mnt/e/01block/01Block-new-Final/Blocks/00_attrition/02block_ckm_attrition_flowchart.R

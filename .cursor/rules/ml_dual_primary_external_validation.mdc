@@ -10,7 +10,7 @@
 4. **协变量同一套**：Model1/Model2 只来自主库 UV→VIF（及 assoc 铁律：UV 显著且未进 ML 特征）；外验经 Gate B / `lock_covariates_preset` 继承，禁止外验另筛。
 5. **禁止** 外验库单独重筛特征，或主库 N < 外验 N 却仍把小人库当 primary。
 6. Worker 会调用 `ml_dual_assert_primary_larger_n()`；配置反了会硬停。
-7. **汇总 Table 1**：可开 `dual_db$aggregate_table1_primary_only=TRUE`，汇总只留主库一张基线表。
+7. **汇总表号**：双库不合并时默认唯一顺延（主库 Table 1，外验基线 Table 2）。外验 DeLong / NRI 表库标签跟次库（如 `Table S9-CHARLS`），禁止外验内容挂主库后缀。仅当显式 `dual_db$aggregate_table1_primary_only=TRUE` 时，汇总只留主库一张基线表、外验基线改附表。
 
 ## 实现入口
 

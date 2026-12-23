@@ -44,7 +44,7 @@ local({
   cands <- c(
     cands,
     file.path(getwd(), "run/sle_aki_inc_prog/blocks_shell/00ip_common.R"),
-    file.path(getwd(), "Blocks/72_incidence_prognosis_two_stage/00ip_common.R")
+    file.path(getwd(), "Blocks/66_two_stage_cohort/00ip_common.R")
   )
   p <- cands[file.exists(cands)][1L]
   if (length(p) && !is.na(p) && nzchar(p)) source(p, local = FALSE)

@@ -6,22 +6,22 @@
 
 | 能力 | 入口 |
 |---|---|
-| 条目 clip + 分量表均值 + plus−minus 合成（如自主−控制） | `Blocks/02_data_clean/03block_psychometrics_scale_score.R` |
-| IPAQ 短表文本 → 活动天数 | `Blocks/02_data_clean/08block_ipaq_activity_days.R` |
-| 连续量表切点 → 0/1 结局 | `Blocks/02_data_clean/07block_binary_outcome_cutoff.R` |
-| CFA 拟合比较 + Cronbach α | `Blocks/62_sem/09block_sem_cfa_cronbach.R` |
-| 连续结局线性关联 + VIF | `Blocks/07_multivariate/06block_multivariate_linear_continuous.R` |
-| 连续结局中介 bootstrap；ACME NS 不画路径图 | `Blocks/20_mediation/21block_mediation_linear_bootstrap.R` |
-| 关联层预声明敏感性 | `Blocks/36_sensitivity/06block_sensitivity_association_scenarios.R` |
-| 锁定 train/val ID，禁止重抽 | `Blocks/21_train_validation/02block_train_validation_locked_split.R` |
-| Boruta ∩ Treebag + 双面板图 | `Blocks/19_feature_selection/12block_feature_selection_boruta_treebag_consensus.R` |
-| Python 5×10 CV + hold-out（含 TabPFN） | `Blocks/22_ml_models/29block_ml_small_sample_python_cv.R` → `python/ml_small_sample_train.py` |
-| 宽表 + 2×4 图 | `Blocks/23_ml_performance/03block_ml_small_sample_pub.R` |
-| Log-Loss / NRI / 超参 + **真 DeLong** | `Blocks/24_ml_supplementary/02block_ml_small_sample_supp.R` → `R/ml_small_sample_delong.R` |
-| 主模型 SHAP（Times；TabPFN 不用 RF TreeSHAP） | `Blocks/17_shap/03block_shap_primary_kernel.R` |
-| 连续暴露亚组 OR 森林；稀疏/分离层 **NE**；ggplot 稀疏刻度 | `Blocks/18_subgroup/17block_subgroup_continuous_or_forest.R` |
-| 终末连续特征 RCS：默认 **log10(OR)**，4 knots，面板自适应 | `Blocks/15_rcs/08block_rcs_ml_feature_panel.R` |
-| LPA 拟合 + 标准化剖面（曲线数必须 = K） | `Blocks/83_latent_profile/01` + `03` |
+| 条目 clip + 分量表均值 + plus−minus 合成（如自主−控制） | `Blocks/05_data_clean/03block_psychometrics_scale_score.R` |
+| IPAQ 短表文本 → 活动天数 | `Blocks/05_data_clean/08block_ipaq_activity_days.R` |
+| 连续量表切点 → 0/1 结局 | `Blocks/05_data_clean/07block_binary_outcome_cutoff.R` |
+| CFA 拟合比较 + Cronbach α | `Blocks/55_sem/09block_sem_cfa_cronbach.R` |
+| 连续结局线性关联 + VIF | `Blocks/10_multivariate/06block_multivariate_linear_continuous.R` |
+| 连续结局中介 bootstrap；ACME NS 不画路径图 | `Blocks/23_mediation/21block_mediation_linear_bootstrap.R` |
+| 关联层预声明敏感性 | `Blocks/40_sensitivity/06block_sensitivity_association_scenarios.R` |
+| 锁定 train/val ID，禁止重抽 | `Blocks/24_train_validation/02block_train_validation_locked_split.R` |
+| Boruta ∩ Treebag + 双面板图 | `Blocks/22_feature_selection/12block_feature_selection_boruta_treebag_consensus.R` |
+| Python 5×10 CV + hold-out（含 TabPFN） | `Blocks/25_ml_models/29block_ml_small_sample_python_cv.R` → `python/ml_small_sample_train.py` |
+| 宽表 + 2×4 图 | `Blocks/26_ml_performance/03block_ml_small_sample_pub.R` |
+| Log-Loss / NRI / 超参 + **真 DeLong** | `Blocks/28_ml_supplementary/02block_ml_small_sample_supp.R` → `R/ml_small_sample_delong.R` |
+| 主模型 SHAP（Times；TabPFN 不用 RF TreeSHAP） | `Blocks/20_shap/03block_shap_primary_kernel.R` |
+| 连续暴露亚组 OR 森林；稀疏/分离层 **NE**；ggplot 稀疏刻度 | `Blocks/21_subgroup/17block_subgroup_continuous_or_forest.R` |
+| 终末连续特征 RCS：默认 **log10(OR)**，4 knots，面板自适应 | `Blocks/18_rcs/08block_rcs_ml_feature_panel.R` |
+| LPA 拟合 + 标准化剖面（曲线数必须 = K） | `Blocks/75_latent_profile/01` + `03` |
 | Fig1 CONSORT | `R/attrition_log.R` |
 | 发表模型集 / 主模型 | `R/ml_small_sample_modelset.R` |
 | 发表收口 | `R/ml_small_sample_pub_finalize.R` |

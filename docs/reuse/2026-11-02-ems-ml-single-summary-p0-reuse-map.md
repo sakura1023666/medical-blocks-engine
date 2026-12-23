@@ -15,14 +15,14 @@
 | 逐格全等表去重 | `R/pub_dedup_identical_tables.R`（`run_pipeline` 收尾 + `ml_finalize_index_summary_results`） |
 | 单库 ML 自动写 summary_results | `R/pipeline_runner.R` 收尾（预后+ML 块默认开；`pub$write_summary_results=FALSE` 可关） |
 | Methods：MI 先于划分 / 主评价 TD-AUC / SHAP 口径 / predictor 措辞 | `R/ml_index_summary_results.R` ← `config$methods` |
-| KM 横轴跟 `RFS_Months` | `Blocks/27_KM/02block_km_strata.R` |
-| Cox ML：`Predictor cutoff` + 默认 `main_table` | `Blocks/10_cox/08block_cox_ml_continuous_batch.R` |
-| 单因素列头 Training/Overall | `Blocks/06_univariate/01block_univariate_prognosis.R` |
+| KM 横轴跟 `RFS_Months` | `Blocks/31_KM/02block_km_strata.R` |
+| Cox ML：`Predictor cutoff` + 默认 `main_table` | `Blocks/13_cox/08block_cox_ml_continuous_batch.R` |
+| 单因素列头 Training/Overall | `Blocks/09_univariate/01block_univariate_prognosis.R` |
 | 一次性 P0 返工 CLI | `run/ml/repair_ems_ml_pub_p0.R` |
 | PDF 超大页限幅 + 多页堆叠 | `python/pub_figure_normalize_pdf.py` → `pub_figure_normalize_pdf()` / `.pub_figure_rasterize_one` |
 | 栅格渲全部页（非首页） | `python/pub_figure_rasterize.py`（竖向 stack） |
 | formats_status 几何门控 | `bad_pdf_geometry`（pages&gt;1 或长边&gt;max_edge_in） |
-| RCS 写出即堆叠单页 | `Blocks/15_rcs/01block_rcs_prognosis.R`（pdf_combine 后 normalize） |
+| RCS 写出即堆叠单页 | `Blocks/18_rcs/01block_rcs_prognosis.R`（pdf_combine 后 normalize） |
 
 ## config 必写
 

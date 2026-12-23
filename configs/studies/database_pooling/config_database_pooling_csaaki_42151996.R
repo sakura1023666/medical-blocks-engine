@@ -24,7 +24,7 @@ config$dbpool$blendedicu_ready <- "/mnt/sda/BlendedICU/data/csaaki_gongqian_4215
 config$dbpool$blended_out <- "/mnt/sda/BlendedICU/data/csaaki_gongqian_42151996/blendedlos_csaaki"
 config$dbpool$skip_realextraction_adapt <- TRUE
 config$dbpool$python_bin <- "/home/ps/miniconda3/envs/torch-gpu/bin/python"
-config$dbpool$upstream_dir <- file.path(.root, "Blocks/78_database_pooling_full/upstream/BlendedLoS")
+config$dbpool$upstream_dir <- file.path(.root, "Blocks/72_database_pooling/upstream/BlendedLoS")
 config$dbpool$fast_train <- FALSE
 config$dbpool$literature_mode <- TRUE
 config$dbpool$n_epochs <- 200L

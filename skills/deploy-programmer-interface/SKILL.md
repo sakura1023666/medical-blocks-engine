@@ -168,7 +168,7 @@ medical-blocks-studies/
 ├── run_study.sh
 ├── editable/                  # 唯一可写引擎入口（方案 B）
 │   ├── README.md              # 全局影响警告
-│   └── 01block_index.R        # → MEDICAL_BLOCKS_ROOT/Blocks/00_index/01block_index.R
+│   └── 01block_index.R        # → MEDICAL_BLOCKS_ROOT/Blocks/03_index/01block_index.R
 ├── templates/                 # 从 configs/templates/ 同步副本 + README.md
 ├── docs/create-pipeline-config/
 │   ├── 程序员配置指南.md
@@ -354,7 +354,7 @@ cd /mnt/e/01block/01Block-new-Final
 
 - `docs/block_catalog/` — `catalog.json`、`hook_slots.yaml`（只读副本）
 - `search_blocks` / `add_block` / `remove_block`（`.sh` + `.bat`）
-- `editable/01block_index.R` — 符号链接到引擎 `Blocks/00_index/01block_index.R`（程序员唯一可写引擎文件）
+- `editable/01block_index.R` — 符号链接到引擎 `Blocks/03_index/01block_index.R`（程序员唯一可写引擎文件）
 
 **触发重导**：`pipeline_block_sources()` 增删 block、`configs/study_interface/hook_slots.yaml` 变更、或 CLI 包装器模板更新。
 

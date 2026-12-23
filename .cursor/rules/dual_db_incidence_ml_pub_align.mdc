@@ -10,7 +10,7 @@ ML 双库 / 发病双库批量在指标成功 finalize 时须与**单库发病**
 ## 铁律
 
 1. **汇总禁止双前缀**：`mirror_aggregate_prefix_db = FALSE`（默认）；禁止 `NHANES_Table 1-NHANES…`。
-2. **表名格式**：`Table N-<库名>. <标题>.xlsx`（主表 1–4 + 附表 S 连续；train/val 标题保留）。
+2. **表名格式**：`Table N-<库名>. <标题>.xlsx`（train/val 标题保留）。双库不合并时，**汇总** `Tables/` 主表号与附表号全局唯一顺延：主库 Table 1 之后，外验同角色表接下一号（外验基线 = Table 2）。**禁止**两个 `Table 1`、两个 `Table S1`。外验角色表的库标签必须是次库（如 `Table S9-CHARLS. DeLong tests (external validation set)`、`Table S12-CHARLS. NRI and IDI (external validation set)`）；禁止外验内容仍挂 `-NHANES`。三集混合的 Log-Loss 表保留主库标签。分库目录仅一侧表时仍可保留角色号（外验表现 Table 5）。仅当显式 `dual_db$aggregate_table1_primary_only=TRUE` 时，外验基线才改入附表。
 3. **图名格式**：`Figure N-<库名>. <标题>.pdf`；成对图在汇总 `Figures/` **A/B 拼成一张**（`dual_db_combine_paired_figures`）。
 4. **协变量对齐**：Gate B / `dual_db_covariate_harmonize` / ML `ml_assoc_covariate_resolve` 两库 Model1/2 一致；临床交集空时 `require_same_clinical_cols=FALSE` 各库保留 Model1/2（见 `baseline_index_ns_ml_dual.mdc` Gate B 节）。
 5. **Table 1 暴露显著性**：主/次库 Table 1 暴露 P ≥ 0.05 → `BASELINE_INDEX_NS_STOP` → `【failed】`（`baseline_index_ns_ml_dual.mdc`，不可关）。
@@ -31,7 +31,7 @@ ML 双库 / 发病双库批量在指标成功 finalize 时须与**单库发病**
 
 ## 检查清单
 
-- [ ] 汇总 `Tables/` 为 `Table 2-NHANES.` / `Table 2-CHARLS.`，无库名前缀重复
+- [ ] 汇总 `Tables/` 主表号/附表号全局唯一（无两个 Table 1 / 两个 Table S1）；无库名前缀重复
 - [ ] 汇总 `Figures/pdf/` ML/SHAP/Flowchart 为拼图，非两库各留一张
 - [ ] 各库 `Tables/` 与单库序号链一致（含 train/val 附表）
 - [ ] `_batch_status.json` success 且 code/ 包存在

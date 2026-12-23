@@ -19,7 +19,7 @@
   if (nzchar(env) && dir.exists(env)) env else normalizePath(getwd(), winslash = "/", mustWork = FALSE)
 }
 source(file.path(.mb_root, "configs/indices/composite_index_vars.R"))
-source(file.path(.mb_root, "Blocks/00_index/01block_index.R"))
+source(file.path(.mb_root, "Blocks/03_index/01block_index.R"))
 
 .study_config_file <- {
   ca <- commandArgs(trailingOnly = TRUE)

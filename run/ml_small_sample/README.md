@@ -11,9 +11,9 @@
 
 ## 块归位
 
-- SHAP 字体 / 面板 / 拼图：`Blocks/17_shap/`（`shap_primary_kernel`）
-- 宽表 + 2×4：`Blocks/23_ml_performance/`（`ml_small_sample_pub`）
-- Log-Loss / DeLong / NRI / 超参：`Blocks/24_ml_supplementary/`（`ml_small_sample_supp`）
+- SHAP 字体 / 面板 / 拼图：`Blocks/20_shap/`（`shap_primary_kernel`）
+- 宽表 + 2×4：`Blocks/26_ml_performance/`（`ml_small_sample_pub`）
+- Log-Loss / DeLong / NRI / 超参：`Blocks/28_ml_supplementary/`（`ml_small_sample_supp`）
 - 模型集与主模型：`R/ml_small_sample_modelset.R`
 
 ## 禁止再犯

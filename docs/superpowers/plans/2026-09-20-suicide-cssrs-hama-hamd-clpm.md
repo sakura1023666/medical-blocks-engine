@@ -6,7 +6,7 @@
 
 **Architecture:** 做法 B。不调用 `run_cross_lagged_frailty.R --batch` 全套。Prep 产出单库 `dabiao` → 插补仅协变量 → UV/VIF 锁 Model2 → 9 条预注册路径（线性 + logistic）→ Fig1/Table1/主表/相关。引擎侧只登记 `kind=suicide_cssrs` 与薄脚本/决策树。
 
-**Tech Stack:** R, `mice`, `glm`/`lm`, 现有 `Blocks/03_imputation` / UV / VIF 思路, `scripts/prep_cross_lagged_suicide_cssrs.R`, 研究区 config
+**Tech Stack:** R, `mice`, `glm`/`lm`, 现有 `Blocks/06_imputation` / UV / VIF 思路, `scripts/prep_cross_lagged_suicide_cssrs.R`, 研究区 config
 
 **Spec:** `docs/superpowers/specs/2026-09-20-suicide-cssrs-hama-hamd-clpm-design.md`
 

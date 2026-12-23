@@ -90,7 +90,7 @@ suppressPackageStartupMessages({
   library(survival)
   library(ggplot2)
 })
-source(file.path(engine, "Blocks/15_rcs/05block_rcs_cox_models_panel.R"), local = FALSE)
+source(file.path(engine, "Blocks/18_rcs/05block_rcs_cox_models_panel.R"), local = FALSE)
 dbs <- readRDS(pv2_artifact("imputed_dbs.rds"))
 for (nm in names(dbs)) {
   dbs[[nm]]$time <- dbs[[nm]]$futime_years
@@ -122,7 +122,7 @@ message("Fig4 rewritten: ", fig4)
 message("==== [2/6] Table S15 proportional hazards (cox.zph) ====")
 source(file.path(engine, "R/pv2_pub_names.R"), local = FALSE)
 if (!exists("register_block", mode = "function")) register_block <- function(...) invisible(NULL)
-source(file.path(engine, "Blocks/10_cox/18block_cox_ph_schoenfeld.R"), local = FALSE)
+source(file.path(engine, "Blocks/13_cox/18block_cox_ph_schoenfeld.R"), local = FALSE)
 m3 <- c("Age", "Gender", "SBP", "Education", "Diabetes", "Hypertension", "Alcohol", "Smoke", "BMI")
 note <- file.path(ckpt, "Covariate_selection_note.txt")
 if (file.exists(note)) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 泛癌毒物 ExWAS 交付收口（薄 CLI）
-# 可复用块：Blocks/35_environment/pub/01block_exwas_delivery_finalize.R
+# 可复用块：Blocks/39_environment/pub/01block_exwas_delivery_finalize.R
 # 铁律：.cursor/rules/environment_exwas_delivery_gate.mdc
 # 复用地图：docs/reuse/2026-12-17-environment-exwas-pub-blocks-reuse-map.md
 #

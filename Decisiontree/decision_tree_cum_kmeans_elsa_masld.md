@@ -2,7 +2,7 @@
 
 > 方法对抗阅读：复用 `paper_022` Q1–Q8（Wang 2026 cum-eGDR×k-means）  
 > 课题：客户园&园；疾病 MASLD（LAP→SLD + ≥1 CMRF）；数据库 ELSA 2004/2008/2012  
-> 地基：**发病 incidence** + 后缀 **cum_egdr_kmeans**（3A 复用 Blocks/76）  
+> 地基：**发病 incidence** + 后缀 **cum_egdr_kmeans**（3A 复用各方法目录 block）  
 > 数据：`.../62_MASLD/cum_egdr_kmeans_41654871/data/elsa_masld_cum_kmeans_analysis_wide.csv`  
 > 波次：W2(2004)=T0 · W4(2008)=T1 风险起点 · W6(2012)=T2 结局；cum×**4**  
 > **状态：按项目说明纳排后开跑（对齐骨质疏松 ePWV 交付套件）**

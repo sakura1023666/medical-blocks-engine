@@ -21,7 +21,7 @@
 script_path <- .init_script_dir()
 root <- {
   if (basename(script_path) == "pilots" &&
-      grepl("54_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
+      grepl("46_cross_lagged", basename(dirname(script_path)), fixed = TRUE))
     normalizePath(file.path(script_path, "..", "..", ".."), winslash = "/")
   else if (basename(script_path) == "cross_lagged" && basename(dirname(script_path)) == "run")
     normalizePath(file.path(script_path, "..", ".."), winslash = "/")
@@ -52,8 +52,8 @@ dir.create(out_tab, recursive = TRUE, showWarnings = FALSE)
 
 source(file.path(root, "R/utils.R"))
 source(file.path(root, "R/cross_lagged_fi_item_labels.R"))
-source(file.path(root, "Blocks/54_cross_lagged/14block_cross_lagged_long_prepare.R"))
-source(file.path(root, "Blocks/20_mediation/06block_mediation_longitudinal.R"))
+source(file.path(root, "Blocks/46_cross_lagged/14block_cross_lagged_long_prepare.R"))
+source(file.path(root, "Blocks/23_mediation/06block_mediation_longitudinal.R"))
 
 `%||%` <- function(a, b) if (is.null(a) || length(a) == 0L || (length(a) == 1L && is.na(a))) b else a
 
@@ -127,7 +127,7 @@ load_ck <- function(db) {
   cands <- c(
     file.path(cdir, "step08_multicollinearity_final.rds"),
     file.path(cdir, "multicollinearity_final.rds"),
-    file.path(cdir, "step04_baseline_binary.rds"),
+    file.path(cdir, "step07_baseline_binary.rds"),
     file.path(cdir, "baseline_binary.rds")
   )
   hit <- cands[file.exists(cands)][1]

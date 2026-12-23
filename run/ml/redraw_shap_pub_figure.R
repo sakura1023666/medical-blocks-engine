@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 ###############################################################################
-# redraw_shap_pub_figure.R — 薄 CLI（方法在 Blocks/17_shap，禁止本文件写业务）
+# redraw_shap_pub_figure.R — 薄 CLI（方法在 Blocks/20_shap，禁止本文件写业务）
 #
 # 加载链：
 #   00shap_router.R              — 符号对齐
@@ -35,7 +35,7 @@ setwd(eng)
 suppressPackageStartupMessages({
   ## 只 source SHAP 方法块：01block 会挂 router + display_common
   source(file.path(eng, "R/utils.R"), local = FALSE)
-  source(file.path(eng, "Blocks/17_shap/01block_shap.R"), local = FALSE)
+  source(file.path(eng, "Blocks/20_shap/01block_shap.R"), local = FALSE)
 })
 
 ix_root <- get_opt("--index-root", NULL)
@@ -94,7 +94,7 @@ ctx <- list(config = list(
 
 sh <- ctx$config$shap
 if (!exists(".shap_build_pub_combined_figure", mode = "function")) {
-  stop("未加载 .shap_build_pub_combined_figure（检查 Blocks/17_shap/00shap_display_common.R）",
+  stop("未加载 .shap_build_pub_combined_figure（检查 Blocks/20_shap/00shap_display_common.R）",
        call. = FALSE)
 }
 built <- .shap_build_pub_combined_figure(wf, ctx = ctx, sh = sh, tag = tag)

@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # 薄 CLI：从 PAMM gam pack 重导 Fig5/6（不重拟合）
-# 方法在 Blocks/26_trajectory/30block_trajectory_pamm.R → trajectory_pamm_redraw_fcimb_panels()
+# 方法在 Blocks/30_trajectory/30block_trajectory_pamm.R → trajectory_pamm_redraw_fcimb_panels()
 #
 #   Rscript run/trajectory_prognosis/redraw_trajectory_pamm_fcimb_panels.R \
 #     --proj /mnt/g/02block_result/55_COPD/Prognosis_Trajectory_v2_42558177 \
@@ -19,7 +19,7 @@ suppressPackageStartupMessages({ options(warn = 1) })
 }
 setwd(.root)
 source("R/utils.R")
-source("Blocks/26_trajectory/30block_trajectory_pamm.R")
+source("Blocks/30_trajectory/30block_trajectory_pamm.R")
 
 .args <- commandArgs(trailingOnly = TRUE)
 .get <- function(flag, default = NULL) {

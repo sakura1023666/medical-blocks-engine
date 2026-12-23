@@ -7,7 +7,7 @@ engine <- if (dir.exists("E:/01block/01Block-new-Final")) {
 source(file.path(engine, "R/utils.R"), local = FALSE)
 source(file.path(engine, "run/prognosis_v2/pv2_paths.R"), local = FALSE)
 source(file.path(engine, "run/prognosis_v2/pv2_mediation.R"), local = FALSE)
-source(file.path(engine, "Blocks/20_mediation/13block_mediation_multi_db_cox.R"), local = FALSE)
+source(file.path(engine, "Blocks/23_mediation/13block_mediation_multi_db_cox.R"), local = FALSE)
 pv2_ensure_dirs()
 tab_dir <- pv2_tab_dir
 ckpt <- pv2_ckpt_dir

@@ -32,7 +32,7 @@ if (is.character(.script) && nzchar(.script) && file.exists(.script)) {
   if (dir.exists(file.path(cand, "R"))) eng <- cand
 }
 source(file.path(eng, "R/utils.R"), local = FALSE)
-source(file.path(eng, "Blocks/20_mediation/01block_mediation_prognosis.R"), local = FALSE)
+source(file.path(eng, "Blocks/23_mediation/01block_mediation_prognosis.R"), local = FALSE)
 
 g_base <- "/mnt/g/02block_result/16_Hip fracture/cross-laged_40595747"
 dep_ref <- "/mnt/g/02block_result/22_depression/cross-laged_40595747/summary_result"

@@ -28,7 +28,7 @@ source("R/trajectory_survival_utils.R", local = FALSE)
 source("R/trajectory_paper_tables.R", local = FALSE)
 source("R/dual_db_combine_figures.R", local = FALSE)
 source("R/pub_figure_export.R", local = FALSE)
-source("Blocks/26_trajectory/04block_trajectory_plot_jlcm.R", local = FALSE)
+source("Blocks/30_trajectory/04block_trajectory_plot_jlcm.R", local = FALSE)
 
 block_root <- if (dir.exists("/mnt/g/02block_result")) "/mnt/g/02block_result" else "G:/02block_result"
 proj <- file.path(block_root, "44_AKI_SPESIS_CKD/Prognosis_Trajectory_38882552/tr")

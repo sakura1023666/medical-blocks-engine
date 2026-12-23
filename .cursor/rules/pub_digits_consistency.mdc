@@ -42,7 +42,7 @@ alwaysApply: true
 
 - `R/utils.R`：`.pipeline_pub_digits` / `pipeline_apply_pub_digits` / `pub_format_*` / `pub_normalize_pub_df` / `fmt_num` / `fmt_pval` / `pub_format_int` / `.pub_group_count_ints`
 - 渲染挂载点：`.prepare_df_for_tex` + `sci_xlsx_single_header_booktabs` → **`pub_normalize_pub_df`**（按列类型收 P/AUC/NRI/OR）
-- ML：`Blocks/24_ml_supplementary`（`.sm_format_delong_df` / `_logloss` / `_nri_idi`）、`Blocks/23_ml_performance`、`R/ml_dual_dev_ext.R`
+- ML：`Blocks/28_ml_supplementary`（`.sm_format_delong_df` / `_logloss` / `_nri_idi`）、`Blocks/26_ml_performance`、`R/ml_dual_dev_ext.R`
 - `R/pipeline_runner.R`：`run_pipeline` 启动时 `pipeline_apply_pub_digits(config)`（默认 `p_style=fixed`）
 - 模板：`configs/templates/config_*` 的 `pub_digits`（含 `p_style="fixed"`）
 - 回归测试：`tests/test_pub_metric_digits.R`

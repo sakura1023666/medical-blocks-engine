@@ -9,17 +9,17 @@
 
 | 步骤 | Block / 引擎 |
 |---|---|
-| 量表计分（李克特映射） | `Blocks/02_data_clean/03block_psychometrics_scale_score.R` |
-| LPA / poLCA（DAS1–12） | `Blocks/83_latent_profile/01block_latent_profile_tidylpa.R` |
-| WHO-DAS 六域剖面图 | `Blocks/83_latent_profile/02block_latent_profile_domain_profiles.R` |
-| CFA 区分效度 | `Blocks/62_sem_chain_mediation_full/10block_sem_cfa_discriminant.R` |
-| 多组路径 SEM | `Blocks/62_sem_chain_mediation_full/11block_sem_multigroup_path.R` |
-| 分离单中介（Table 6） | `Blocks/20_mediation/14block_parallel_competing_mediation.R` |
-| 真平行联合 SEM（S1A / S6） | `Blocks/20_mediation/20block_parallel_path_sem.R` |
-| 按剖面分层网络估计 | `Blocks/50_complex_network/06block_complex_network_profile_batch.R` |
-| LCA 三栏网络图 Fig2 | `Blocks/50_complex_network/10block_complex_network_lca_panels.R` |
-| 中心性面板 Fig3 | `Blocks/50_complex_network/11block_complex_network_centrality_panels.R` |
-| ROC + DCA | `Blocks/13_roc/03block_clinical_threshold_dca.R` |
+| 量表计分（李克特映射） | `Blocks/05_data_clean/03block_psychometrics_scale_score.R` |
+| LPA / poLCA（DAS1–12） | `Blocks/75_latent_profile/01block_latent_profile_tidylpa.R` |
+| WHO-DAS 六域剖面图 | `Blocks/75_latent_profile/02block_latent_profile_domain_profiles.R` |
+| CFA 区分效度 | `Blocks/55_sem/10block_sem_cfa_discriminant.R` |
+| 多组路径 SEM | `Blocks/55_sem/11block_sem_multigroup_path.R` |
+| 分离单中介（Table 6） | `Blocks/23_mediation/14block_parallel_competing_mediation.R` |
+| 真平行联合 SEM（S1A / S6） | `Blocks/23_mediation/20block_parallel_path_sem.R` |
+| 按剖面分层网络估计 | `Blocks/44_complex_network/06block_complex_network_profile_batch.R` |
+| LCA 三栏网络图 Fig2 | `Blocks/44_complex_network/10block_complex_network_lca_panels.R` |
+| 中心性面板 Fig3 | `Blocks/44_complex_network/11block_complex_network_centrality_panels.R` |
+| ROC + DCA | `Blocks/16_roc/03block_clinical_threshold_dca.R` |
 | 中介路径图（matplotlib） | `python/mediation/draw_dual_path_diagram.py` |
 | 发表收口 / 表 rebuild | `R/ssd_lpa_network_mediation_pub.R` + `R/ssd_lpa_network_mediation/` |
 | xlsx Excel 可打开清洗 | `R/pub_xlsx_tools/xlsx_sanitize_excel_openable.py` |

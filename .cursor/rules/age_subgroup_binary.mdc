@@ -24,7 +24,7 @@ alwaysApply: true
 
 ## 实现入口
 
-- NHANES 亚组：`Blocks/18_subgroup/03block_subgroup_nhanes_weighted.R`  
+- NHANES 亚组：`Blocks/21_subgroup/03block_subgroup_nhanes_weighted.R`  
   —— 无 `age_group_cutoffs` → 二分类；有则多档（**新课题勿开**）
 - 发病/预后连续亚组：`05block_subgroup_incidence_continuous.R` / `01block_subgroup_prognosis.R` 等，读 `subgroup$age_cutoff`
 - 模板：`configs/templates/config_incidence_*.template.R`、`config_survival_*.template.R`

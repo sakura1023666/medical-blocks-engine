@@ -8,10 +8,10 @@
 #    4. save_28d_index() 筛选 ≥2 天非空后保存 12_{Index}.RData
 ###############################################################################
 
-# ── 指标公式：从 Blocks/00_index/01block_index.R 动态加载（与发病 batch 一致）────
+# ── 指标公式：从 Blocks/03_index/01block_index.R 动态加载（与发病 batch 一致）────
 trajectory_28d_load_index_definitions <- function(root = getwd()) {
   if (!exists(".idx_definitions", mode = "function", inherits = TRUE)) {
-    idx_path <- file.path(root, "Blocks/00_index/01block_index.R")
+    idx_path <- file.path(root, "Blocks/03_index/01block_index.R")
     if (!file.exists(idx_path)) stop("找不到 index block: ", idx_path, call. = FALSE)
     source(idx_path, local = FALSE)
   }

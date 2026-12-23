@@ -859,7 +859,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 .nafld_ext_mr_real <- function(cfg, D, log) {
   root <- cfg$project$root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = getwd())
-  mrf <- file.path(root, "Blocks/22_ml_models/07ml_nafld_cm_mr.R")
+  mrf <- file.path(root, "Blocks/25_ml_models/07ml_nafld_cm_mr.R")
   if (!file.exists(mrf)) { log("MR helper 缺失，回退仅讨论", "warn"); return(NULL) }
   source(mrf, local = FALSE)
   eb <- cfg$external_bridge %||% list()
@@ -1267,9 +1267,9 @@ block_ml_nafld_external_bridge <- function(ctx, ...) {
   if (isFALSE(eb$enable)) { cli::cli_alert_info("external_bridge enable=FALSE，跳过"); return(ctx) }
   root <- cfg$project$root %||% Sys.getenv("MEDICAL_BLOCKS_ROOT", unset = getwd())
   if (file.exists(file.path(root, "R/utils.R"))) source(file.path(root, "R/utils.R"), local = FALSE)
-  common <- file.path(root, "Blocks/22_ml_models/00ml_nafld_cm_common.R")
+  common <- file.path(root, "Blocks/25_ml_models/00ml_nafld_cm_common.R")
   if (file.exists(common)) source(common, local = FALSE)
-  geo2f <- file.path(root, "Blocks/22_ml_models/09nafld_ext_geo48452.R")
+  geo2f <- file.path(root, "Blocks/25_ml_models/09nafld_ext_geo48452.R")
   if (file.exists(geo2f)) source(geo2f, local = FALSE)
   D <- .nafld_ext_dirs(cfg)
   for (p in c(D$work, D$tables, D$figures, D$supp))

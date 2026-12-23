@@ -9,7 +9,7 @@
 | `Decisiontree/decision_tree_ipw_diabetes_stroke.md` | 更新主链 |
 | `configs/templates/config_ipw_diabetes_stroke_batch.template.R` | pipeline + baseline + multicollinearity；去 lasso/RF |
 | live `config_ipw_diabetes_stroke_batch.R` | 同上 |
-| `Blocks/34_IPTW/01block_iptw_balance.R` | `from_model2` 解析 |
+| `Blocks/38_IPTW/01block_iptw_balance.R` | `from_model2` 解析 |
 | `Blocks/69_.../06block_ipw_literature_targets.R` | Table1 审计 |
 | `.superpowers/sdd/progress_ipw_diabetes.md` | 进度 |
 

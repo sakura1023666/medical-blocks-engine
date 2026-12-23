@@ -119,8 +119,8 @@ config$imputation$export_missing_fig <- FALSE
 |------|------|
 | `R/dual_db_harmonize.R`（或新 `R/dual_db_combine_figures.R`） | `dual_db_combine_paired_figures` 实现 |
 | `R/incidence_dual_batch_runner.R` | finalize 中调用 |
-| `Blocks/03_imputation/01block_imputation.R` / 模板 | 默认 `export_missing_fig=FALSE`；finalize 再清漏网 |
-| `Blocks/27_KM/02block_km_strata.R`、`R/subgroup_forest_plot.R` | 源端防溢出微调 |
+| `Blocks/06_imputation/01block_imputation.R` / 模板 | 默认 `export_missing_fig=FALSE`；finalize 再清漏网 |
+| `Blocks/31_KM/02block_km_strata.R`、`R/subgroup_forest_plot.R` | 源端防溢出微调 |
 | dual-batch 模板 | `combine_figures` + `export_missing_fig` |
 
 ## 9. 验收（BAR / 任意 survival 指标）

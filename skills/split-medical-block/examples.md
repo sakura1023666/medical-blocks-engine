@@ -12,7 +12,7 @@
 向用户确认两位前缀后再建目录，例如：
 
 - 用户：「baseline 用 04，前面 imputation 等是 01–03」
-- Agent：`mkdir Blocks/04_baseline` 或 `mv baseline 04_baseline`
+- Agent：`mkdir Blocks/07_baseline` 或 `mv baseline 07_baseline`
 - 勿在未确认时创建 `Blocks/baseline/`
 
 ## 拆分后（三块 + 可选保留父块）
@@ -56,13 +56,13 @@ project = list(study_type = "incidence", ...),
 
 ```r
 # 发病 + MIMIC 二分类
-source(file.path(root, "Blocks/04_baseline/01block_baseline_binary.R"))
+source(file.path(root, "Blocks/07_baseline/01block_baseline_binary.R"))
 ctx <- run_block(ctx, "baseline_binary")
 
 # NHANES 队列（不跑 binary）
 source(file.path(root, "Blocks/block_obj.R"))
 ctx <- run_block(ctx, "obj")
-source(file.path(root, "Blocks/04_baseline/03block_baseline_nhanes.R"))
+source(file.path(root, "Blocks/07_baseline/03block_baseline_nhanes.R"))
 ctx <- run_block(ctx, "baseline_nhanes")
 # 下游仍可读 ctx$results$sig_vars（来自加权表）
 ```
@@ -81,8 +81,8 @@ ctx <- run_block(ctx, "baseline_nhanes")
 ### 不抽公共 block
 
 - `Blocks/10_logistic/`：各 `NNblock_logistic_*` 内嵌 Tb / 随机搜索，无 `block_logistic_common.R`。
-- `Blocks/06_univariate/`：`01`–`04` 内嵌 `.uvp01_*` / `.uvi02_*` / `.uvi03_*` / `.uvn04_*`；`block_multicollinearity.R` 内嵌 `.mcol_*`。
-- `Blocks/04_baseline/`：`01`–`03` 各自 `.bb01_*` / `.bb02_*` / `.bb03_*`，无公共 helper 文件。
+- `Blocks/09_univariate/`：`01`–`04` 内嵌 `.uvp01_*` / `.uvi02_*` / `.uvi03_*` / `.uvn04_*`；`block_multicollinearity.R` 内嵌 `.mcol_*`。
+- `Blocks/07_baseline/`：`01`–`03` 各自 `.bb01_*` / `.bb02_*` / `.bb03_*`，无公共 helper 文件。
 
 ### Pipeline 决定数据，块内不选源
 

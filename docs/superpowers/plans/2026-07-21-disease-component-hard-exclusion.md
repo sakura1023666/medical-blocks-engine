@@ -23,7 +23,7 @@
 ### Task 1: Formula dependency resolver
 
 **Files:**
-- Modify: `Blocks/00_index/01block_index.R`
+- Modify: `Blocks/03_index/01block_index.R`
 - Test: `scripts/test_competing_sequential_feature_selection.R`
 
 **Interfaces:**
@@ -74,7 +74,7 @@ Run the same test and expect all resolver assertions to pass.
 ### Task 2: Reusable exclusion manifest and unit-data block
 
 **Files:**
-- Create: `Blocks/03_imputation/03block_analysis_exclusion.R`
+- Create: `Blocks/06_imputation/03block_analysis_exclusion.R`
 - Modify: `R/pipeline_runner.R`
 - Modify: `R/study_batch_runner.R`
 - Test: `scripts/test_competing_sequential_feature_selection.R`
@@ -182,9 +182,9 @@ Expected: filtered units and shared/worker lists are exactly identical.
 ### Task 4: Guarantee exclusion from every analysis table
 
 **Files:**
-- Modify: `Blocks/55_competing_risk_full/14block_competing_baseline_quartile.R`
-- Modify: `Blocks/55_competing_risk_full/15block_competing_baseline_trajectory.R`
-- Modify: `Blocks/03_imputation/01block_imputation.R` only if configuration propagation is insufficient
+- Modify: `Blocks/47_competing_risk/14block_competing_baseline_quartile.R`
+- Modify: `Blocks/47_competing_risk/15block_competing_baseline_trajectory.R`
+- Modify: `Blocks/06_imputation/01block_imputation.R` only if configuration propagation is insufficient
 - Modify: `Decisiontree/decision_tree_competing_risk_stroke_diabetes.md`
 - Test: `scripts/test_competing_sequential_feature_selection.R`
 

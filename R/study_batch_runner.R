@@ -220,7 +220,7 @@ study_batch_patch_config_for_unit <- function(config, unit) {
       if (!exists("pipeline_analysis_exclusion_manifest", mode = "function")) {
         excl_src <- file.path(
           cfg$project$root %||% getwd(),
-          "Blocks/03_imputation/03block_analysis_exclusion.R"
+          "Blocks/06_imputation/03block_analysis_exclusion.R"
         )
         if (file.exists(excl_src)) source(excl_src, local = FALSE)
       }

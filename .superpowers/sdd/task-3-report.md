@@ -7,7 +7,7 @@
 
 | Item | Path |
 |------|------|
-| Common helpers | `Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R` |
+| Common helpers | `Blocks/75_dxa_qct/00osteo_dxa_qct_common.R` |
 | Tests | `tests/test_osteo_dxa_qct_blocks.R` |
 
 ## TDD
@@ -28,7 +28,7 @@ Execution halted
 EXIT:1
 ```
 
-Cause: `Blocks/75_osteo_dxa_qct/00osteo_dxa_qct_common.R` did not exist yet; test intentionally `stopifnot(file.exists(common_path))` before `source`.
+Cause: `Blocks/75_dxa_qct/00osteo_dxa_qct_common.R` did not exist yet; test intentionally `stopifnot(file.exists(common_path))` before `source`.
 
 ### GREEN (Step 2–3 — implement helpers, re-run)
 
