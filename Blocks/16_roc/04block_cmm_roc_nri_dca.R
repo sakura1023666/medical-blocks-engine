@@ -16,6 +16,7 @@ block_cmm_roc_nri_dca <- function(ctx, ...) {
     return(ctx)
   }
   idx <- ctx$config$incidence$index_var %||% "METS_IR_FI"
+  if (exists("cmm_set_profile", mode = "function")) cmm_set_profile(ctx$config, idx)
   sp <- cmm_index_spec(idx)
   proj <- ctx$config$study_batch$output_base %||% ctx$config$project$output_dir
   ck <- file.path(proj, "checkpoints", "_shared", "cmm")

@@ -236,7 +236,7 @@ cmm_draw_fig1 <- function(rows, path, rows_land = NULL) {
           extra <- sub(".*n = [0-9,]+;? ?", "", ex_chr)
           extra <- gsub("[()]", "", extra)
           reason <- paste0(
-            "No paired Wave 3 exposure,\nCMM by Wave 3, age gate,\nor implausible inputs\nn = ",
+            paste0("No paired Wave 3 exposure,\n", if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "hypertension" else "CMM", " by Wave 3, age gate,\nor implausible inputs\nn = "),
             format(as.integer(gsub(",", "", n_tot)), big.mark = ","),
             if (nzchar(extra) && !identical(extra, ex_chr)) paste0("\n", extra) else ""
           )
@@ -254,7 +254,7 @@ cmm_draw_fig1 <- function(rows, path, rows_land = NULL) {
     .cmm_fig1_arrow_v(x_main_r, y_right[n_right] - 0.043, 0.305)
     .cmm_fig1_box(
       x_main_r, 0.255, 0.28, 0.078, inc_fill, inc_border,
-      "Follow-up after Wave 3\nthrough Wave 5 to ascertain\nincident CMM",
+      if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "Follow-up after Wave 3\nthrough Wave 5 to ascertain\nincident hypertension" else "Follow-up after Wave 3\nthrough Wave 5 to ascertain\nincident CMM",
       fontsize = 7.2
     )
     last <- land_rows[n_right, , drop = FALSE]
@@ -273,10 +273,12 @@ cmm_draw_fig1 <- function(rows, path, rows_land = NULL) {
       )
       .cmm_fig1_arrow_v(0.575, 0.185, 0.155)
       .cmm_fig1_arrow_v(0.735, 0.185, 0.155)
-      left_fork <- as.character(last$fork_left_label %||% "No incident CMM")
-      right_fork <- as.character(last$fork_right_label %||% "Incident CMM")
-      if (is.na(left_fork) || !nzchar(left_fork)) left_fork <- "No incident CMM"
-      if (is.na(right_fork) || !nzchar(right_fork)) right_fork <- "Incident CMM"
+      def_l <- if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "No incident hypertension" else "No incident CMM"
+      def_r <- if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "Incident hypertension" else "Incident CMM"
+      left_fork <- as.character(last$fork_left_label %||% def_l)
+      right_fork <- as.character(last$fork_right_label %||% def_r)
+      if (is.na(left_fork) || !nzchar(left_fork)) left_fork <- def_l
+      if (is.na(right_fork) || !nzchar(right_fork)) right_fork <- def_r
       .cmm_fig1_box(
         0.575, 0.105, 0.145, 0.078, "#F3F6F3", "#C9D5C9",
         paste0(left_fork, "\nn = ", cmm_paper_n(fl)), fontsize = 7.2
@@ -305,8 +307,8 @@ cmm_draw_fig1 <- function(rows, path, rows_land = NULL) {
 
 cmm_draw_fig2 <- function(base, land, km, path) {
   ids <- c("METS_IR", "FI", "METS_IR_FI")
-  labs <- c("METS-IR", "FI", "METS-IR-FI")
-  long_labs <- c("METS-IR", "Frailty Index", "METS-IR-FI")
+  labs <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs() else c("METS-IR", "FI", "METS-IR-FI")
+  long_labs <- c(labs[1], "Frailty Index", labs[3])
   cols <- cmm_cluster_cols()
   plots <- list()
 
@@ -380,9 +382,10 @@ cmm_draw_fig2 <- function(base, land, km, path) {
     ok <- !is.na(base[[sp$cls]]) & base$event_base %in% c(0, 1)
     cls <- factor(base[[sp$cls]][ok], levels = 1:3)
     ev <- base$event_base[ok]
-    tab <- as.data.frame(table(Cluster = cls, Status = ifelse(ev == 1, "CMM", "No CMM")),
+    tab <- as.data.frame(table(Cluster = cls, Status = ifelse(ev == 1, if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "Hypertension" else "CMM", if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "No hypertension" else "No CMM")),
                          stringsAsFactors = FALSE)
-    tab$Status <- factor(tab$Status, levels = c("No CMM", "CMM"))
+    st_lv <- if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) c("No hypertension", "Hypertension") else c("No CMM", "CMM")
+    tab$Status <- factor(tab$Status, levels = st_lv)
     tab$pct <- ave(tab$Freq, tab$Cluster, FUN = function(z) if (sum(z) > 0) 100 * z / sum(z) else 0)
     plots[[length(plots) + 1L]] <- ggplot2::ggplot(tab, ggplot2::aes(Cluster, pct, fill = Status)) +
       ggplot2::geom_col(position = ggplot2::position_dodge(width = 0.72), width = 0.66, colour = NA) +
@@ -391,11 +394,12 @@ cmm_draw_fig2 <- function(base, land, km, path) {
         position = ggplot2::position_dodge(width = 0.72),
         vjust = -0.35, size = 2.3, family = cmm_paper_family(), colour = "grey20"
       ) +
-      ggplot2::scale_fill_manual(values = c("No CMM" = "#D6E4F0", "CMM" = "#E7A39A")) +
+      fill_vals <- stats::setNames(c("#D6E4F0", "#E7A39A"), st_lv)
+      ggplot2::scale_fill_manual(values = fill_vals) +
       ggplot2::scale_y_continuous(limits = c(0, 112), breaks = seq(0, 100, 25),
                                   labels = function(z) paste0(z, "%")) +
       ggplot2::labs(
-        title = paste0(labs[i], ": CMM Outcomes by Cluster"),
+        title = paste0(labs[i], ": ", if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "hypertension" else "CMM", " outcomes by cluster"),
         x = "Cluster", y = "Proportion",
         tag = LETTERS[i + 9L], fill = NULL
       ) +
@@ -458,7 +462,7 @@ cmm_draw_fig2 <- function(base, land, km, path) {
       "text", x = 0.2, y = y_top * 0.58, label = p_lab,
       hjust = 0, vjust = 0.5, size = 2.45, family = cmm_paper_family(), colour = "grey15"
     ) +
-    ggplot2::labs(title = "Incident CMM", x = "Time (years)", y = "Cumulative Hazard", tag = tag) +
+    ggplot2::labs(title = if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "Incident hypertension" else "Incident CMM", x = "Time (years)", y = "Cumulative Hazard", tag = tag) +
     cmm_theme_paper(8) +
     ggplot2::theme(
       legend.position = c(0.02, 0.98),
@@ -491,9 +495,10 @@ cmm_draw_fig3 <- function(base, land, path) {
     }
   }
   ids <- c("METS_IR", "FI", "METS_IR_FI")
-  legend_w1 <- c("METS-IR tertiles", "Frailty index tertiles", "METS-IR-FI tertiles")
-  legend_cum <- c("cumMETS-IR tertiles", "cumFI tertiles", "cumMETS-IR-FI tertiles")
-  legend_cls <- c("Cluster METS-IR", "Cluster FI", "Cluster METS-IR-FI")
+  labs3 <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs() else c("METS-IR", "FI", "METS-IR-FI")
+  legend_w1 <- c(paste(labs3[1], "tertiles"), "Frailty index tertiles", paste(labs3[3], "tertiles"))
+  legend_cum <- c(paste0("cum", labs3[1], " tertiles"), "cumFI tertiles", paste0("cum", labs3[3], " tertiles"))
+  legend_cls <- c(paste("Cluster", labs3[1]), "Cluster FI", paste("Cluster", labs3[3]))
   plots <- list()
   tag_i <- 1L
   for (i in seq_along(ids)) {
@@ -627,7 +632,8 @@ cmm_draw_fig4 <- function(base, land, path) {
   ref_c <- stats::median(land$cum_METS_IR_FI, na.rm = TRUE)
   a <- .cmm_rcs_fit(base, "time_base", "event_base", "METS_IR_FI_w1", ref_b)
   b <- .cmm_rcs_fit(land, "time_land", "event_land", "cum_METS_IR_FI", ref_c)
-  fig <- .cmm_fig4_panel(a, "METS-IR-FI", "A") + .cmm_fig4_panel(b, "CumMETS-IR-FI", "B")
+  labj <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs()[[3]] else "METS-IR-FI"
+  fig <- .cmm_fig4_panel(a, labj, "A") + .cmm_fig4_panel(b, paste0("Cum", labj), "B")
   cmm_save_gg(path, fig, 10.6, 5.15)
   invisible(list(
     baseline = if (is.null(a)) NULL else a[c("p_overall", "p_nonlinear", "knots", "ref")],
@@ -656,7 +662,25 @@ cmm_draw_fig4 <- function(base, land, path) {
   "FI" = "#C77DFF"
 )
 
+cmm_refresh_roc_maps <- function() {
+  labs <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs() else c("METS-IR", "FI", "METS-IR-FI")
+  short <- stats::setNames(
+    c(labs[1], "FI", labs[3], paste0("cum", labs[1]), "cumFI", paste0("cum", labs[3])),
+    c(paste("Baseline", labs[1]), "Baseline FI", paste("Baseline", labs[3]),
+      paste("Cumulative", labs[1]), "Cumulative FI", paste("Cumulative", labs[3]))
+  )
+  cols <- stats::setNames(
+    c("#E24B4B", "#3CB371", "#3AA6A0", "#E07A5F", "#5B8FF9", "#C77DFF"),
+    c(paste0("cum", labs[3]), "cumFI", labs[3], labs[1], paste0("cum", labs[1]), "FI")
+  )
+  assign(".cmm_roc_short", short, envir = .GlobalEnv)
+  assign(".cmm_roc_cols", cols, envir = .GlobalEnv)
+  invisible(list(short = short, cols = cols, labs = labs))
+}
+
 cmm_draw_fig5 <- function(bundle, path) {
+  .maps <- cmm_refresh_roc_maps()
+  labs3 <- .maps$labs
   roc_rows <- list()
   auc_map <- list()
   if (is.data.frame(bundle$table)) {
@@ -692,7 +716,7 @@ cmm_draw_fig5 <- function(bundle, path) {
     ggplot2::scale_colour_manual(values = cols, labels = leg_labs, name = "AUC") +
     ggplot2::coord_equal(xlim = c(0, 1), ylim = c(0, 1), expand = FALSE) +
     ggplot2::labs(
-      title = "ROC curve for incident CMM",
+      title = if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "ROC curve for incident hypertension" else "ROC curve for incident CMM",
       x = "1 - Specificity", y = "Sensitivity", tag = "A"
     ) +
     cmm_theme_paper(9) +
@@ -707,7 +731,7 @@ cmm_draw_fig5 <- function(bundle, path) {
 
   # DCA
   dca_plot <- ggplot2::ggplot() +
-    ggplot2::labs(title = "DCA curve for incident CMM", tag = "B") +
+    ggplot2::labs(title = if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$active)) "DCA curve for incident hypertension" else "DCA curve for incident CMM", tag = "B") +
     cmm_theme_paper(9)
   m <- bundle$data
   if (is.data.frame(m) && requireNamespace("dcurves", quietly = TRUE)) {
@@ -737,12 +761,12 @@ cmm_draw_fig5 <- function(bundle, path) {
       dca_df$net_benefit_std <- dca_df$net_benefit / prev
       nb_col <- "net_benefit_std"
       lab_map <- c(
-        p_METS_IR_w1 = "METS-IR",
+        p_METS_IR_w1 = labs3[1],
         p_FI_w1 = "FI",
-        p_METS_IR_FI_w1 = "METS-IR-FI",
-        p_cum_METS_IR = "cumMETS-IR",
+        p_METS_IR_FI_w1 = labs3[3],
+        p_cum_METS_IR = paste0("cum", labs3[1]),
         p_cum_FI = "cumFI",
-        p_cum_METS_IR_FI = "cumMETS-IR-FI",
+        p_cum_METS_IR_FI = paste0("cum", labs3[3]),
         all = "All",
         none = "None"
       )
@@ -755,7 +779,7 @@ cmm_draw_fig5 <- function(bundle, path) {
       dca_cols <- c(.cmm_roc_cols, All = "#333333", None = "#9A9A9A")
       dca_df$label <- factor(
         dca_df$label,
-        levels = c("cumMETS-IR-FI", "cumFI", "METS-IR-FI", "METS-IR", "cumMETS-IR", "FI", "All", "None")
+        levels = c(paste0("cum", labs3[3]), "cumFI", labs3[3], labs3[1], paste0("cum", labs3[1]), "FI", "All", "None")
       )
       ylab <- "Standardized Net Benefit"
       ylim <- c(-0.05, 1.02)
@@ -768,8 +792,7 @@ cmm_draw_fig5 <- function(bundle, path) {
         ggplot2::scale_colour_manual(values = dca_cols, name = NULL) +
         ggplot2::scale_linetype_manual(
           values = c(
-            "cumMETS-IR-FI" = "solid", "cumFI" = "solid", "METS-IR-FI" = "solid",
-            "METS-IR" = "solid", "cumMETS-IR" = "solid", "FI" = "solid",
+            stats::setNames(rep("solid", 6), c(paste0("cum", labs3[3]), "cumFI", labs3[3], labs3[1], paste0("cum", labs3[1]), "FI")),
             "All" = "dashed", "None" = "dashed"
           ),
           name = NULL

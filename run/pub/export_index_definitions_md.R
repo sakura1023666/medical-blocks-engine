@@ -38,7 +38,8 @@ zh_name <- c(
   BUN_Cr = "BUN/肌酐比值", UACR = "尿白蛋白/肌酐比值", Hemoglobin = "血红蛋白（原生）",
   RAR = "RDW/白蛋白比值", MCH = "平均红细胞血红蛋白量", MCV = "平均红细胞体积",
   MCHC = "平均红细胞血红蛋白浓度", RDW_CV = "RDW 变异系数相关", HHR = "红细胞压积/血红蛋白",
-  HRR = "血红蛋白/RDW", UHR = "尿酸/HDL 比值", PNI = "预后营养指数", METSIR = "METS-IR",
+  HRR = "血红蛋白/RDW", UHR = "尿酸/HDL 比值", PNI = "预后营养指数",
+  METSIR = "库内旧式 METSIR（METS_VF 上游）", METS_IR = "METS-IR",
   EASIX = "内皮激活与应激指数", SOSM = "血清渗透压", ACAG = "白蛋白校正阴离子间隙",
   ABSI = "身体形态指数", BRI = "身体圆润度指数", WWI = "体重调整腰围指数",
   WHtR = "腰高比", CMI = "心脏代谢指数", AISI = "聚集炎症指数", SIRI = "全身炎症反应指数",
@@ -107,7 +108,7 @@ category_of <- function(nm) {
     return("比值 / 纵向预计算")
   }
   if (nm %in% c("PNI", "CONUT_score", "alb_score", "lymp_score", "chol_score", "METSIR",
-                "SOSM", "ACAG", "MBP", "ePWV", "OAScore_z", "Periodontitis")) {
+                "METS_IR", "SOSM", "ACAG", "MBP", "ePWV", "OAScore_z", "Periodontitis")) {
     return("营养 / 综合评分 / 其他")
   }
   "其他"

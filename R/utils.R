@@ -5692,7 +5692,7 @@ logistic_glm_pretty_var <- function(v) {
 }
 
 logistic_glm_table_footnotes <- function(M1, M2, M3 = NULL, m3_significant = NULL,
-                                         Crude = NULL, ctx = NULL) {
+                                         Crude = NULL, ctx = NULL, survey = FALSE) {
   notes <- if (exists("pipeline_model3_table_footnotes", mode = "function")) {
     pipeline_model3_table_footnotes(M1, M2, M3, m3_significant, Crude = Crude, ctx = ctx)
   } else {
@@ -5723,7 +5723,7 @@ logistic_glm_table_footnotes <- function(M1, M2, M3 = NULL, m3_significant = NUL
     )
   }
   if (exists("mi_append_table_footnotes", mode = "function")) {
-    notes <- mi_append_table_footnotes(notes, ctx)
+    notes <- mi_append_table_footnotes(notes, ctx, survey = survey)
   }
   notes
 }

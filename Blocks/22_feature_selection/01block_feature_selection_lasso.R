@@ -203,7 +203,7 @@ feature_selection_resolve_lasso_candidates <- function(ctx, bl_cfg = list()) {
         if (colnames(yyy.df)[j] %in% gm) yyy.df[i, j] <- TRUE
       }
     }
-    rNames_yyyDf[i] <- paste0(gm_count, " Factors")
+    rNames_yyyDf[i] <- paste0(gm_count, if (gm_count == 1L) " Factor" else " Factors")
   }
   for (i in seq.int(2L, length(rNames_yyyDf))) {
     if (rNames_yyyDf[i] %in% rNames_yyyDf[seq_len(i - 1L)]) {

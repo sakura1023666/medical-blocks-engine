@@ -25,10 +25,16 @@
   } else {
     warning("ckm helpers: R/cum_egdr_kmeans_pub.R missing; publication helpers unavailable", call. = FALSE)
   }
+  cmm_prof <- file.path(root, "R/cmm_profile.R")
+  if (file.exists(cmm_prof)) source(cmm_prof, local = FALSE)
   cmm <- file.path(root, "R/cmm_metsir_fi_cum.R")
   if (file.exists(cmm)) source(cmm, local = FALSE)
   cmm_fig <- file.path(root, "R/cmm_paper_figures.R")
   if (file.exists(cmm_fig)) source(cmm_fig, local = FALSE)
+  cmm_tab <- file.path(root, "R/cmm_paper_tables.R")
+  if (file.exists(cmm_tab)) source(cmm_tab, local = FALSE)
+  cmm_tab <- file.path(root, "R/cmm_paper_tables.R")
+  if (file.exists(cmm_tab)) source(cmm_tab, local = FALSE)
   invisible(TRUE)
 }
 

@@ -1,0 +1,40 @@
+---
+description: 临床交付包图–图注–正文–表脚注必须对上图面，禁止类别 PAMM、置换条图、双库森林等图面没有的说法
+alwaysApply: true
+---
+
+# 临床交付：图面、图注、正文、表脚注对齐
+
+踩坑：1223 黄世杰 AHF Sodium+eGFR（2026-12-23 交付检查）。结构齐全仍出现图 6/S2/S5 画的是连续暴露 PAMM、图注和正文却写成轨迹类别曲面；Fig1 图注写了 eGFR 外验 1,440 而图上没有；S1 把曲线上的置换 P 说成条图；S9/S10 图注承诺了图上没有的队列或 per-SD 行。
+
+## 铁律
+
+1. **先读图面，再写图注和 Results。** 图注、Methods、Results 只能描述 PDF 文本层或图面可见内容。禁止按分析计划或旧模板补写图上没有的类别、队列、行、P 值或标注。
+2. **PAMM 分清连续暴露与类别。** 若 Figure 6 / S2 / S5 的轴是 Sodium、eGFR 取值或暴露水平（如 Sodium = 133），图注和正文必须写连续时变暴露。禁止写 trajectory class、class membership、class-associated log hazard。类别时变证据只引用分段 Cox 表。
+3. **双指标纳排图必须画出两套终点。** 排除框写真实双指标原因。图注若写 eGFR 外验分析集，图上必须有对应人数（本课题 1,440）及与 Sodium 合格池的非嵌套关系。
+4. **图注不得超出图面。**
+   - S1 是时依 AUC 曲线。点旁数字若与 `p_auc` 一致，写明是动态对静态 AUC 差的配对置换 P，且不是 AUC；图上没有 `P=` 前缀时，图注必须说明裸数字的含义。禁止写 bars。
+   - 森林图只写图上实际出现的队列和行。S9 若只有 MIMIC，禁止写 both cohorts。S10 若无 per-SD 行，禁止写 per-standard-deviation；该估计留在对应表。
+5. **正文比较用语跟 Table 1。** 共病、通气等比例相差悬殊时，禁止写 broadly comparable / 大体相近。年龄、入院钠、死亡率接近可以单独写。
+6. **已写明的数据库版本不得在局限段再写待确认。** Methods 已写 MIMIC-IV v3.1 时，删除 version remains to be confirmed。
+7. **表脚注只保留统计说明。** Table 1 禁止内部工作注记（fcimb、complete dataset #1、Aligned with）。暴露量-反应 Cox 表禁止自称 PAMM exposure-burden。连续项 HR 必须由每 1 原单位模型直接报告；三位小数会让区间端点重合时保留 6 位小数。禁止把两位小数补成三位。空类后验概率和网格表空类比例用破折号并加脚注，禁止印 `0.00`。S23/S24 工作表名与其余表同为 `Table`。
+8. **两类动态预测配色锁定橙 `#E69F00` + 蓝 `#0072B2`。** ng=2 时 Class 2 禁止朱红 `#D55E00`。引擎：`Blocks/30_trajectory/06block_trajectory_dynpred.R`。
+9. **暴露负担连续项尺度跟指标走。** WPR 人均值按 0.01（scale=100）；Sodium、eGFR 按每 1 原单位（scale=1）。禁止所有指标共用 `scale = 100`。引擎：`.tpamm_mean_expo_scale`。
+10. **关键词 4–6 个。** STROBE 位置写 Results 小节名，禁止正文不存在的 R8–R13。
+11. **PhysioNet 患者级提取件不得放进未确认凭证的客户包。** 客户包禁止 README。复现缺口在 Data availability 写明向通讯作者索取，不得为了“可复现”把 stay 级文件塞进资料05。
+12. **声明占位（作者、资助、利益冲突、贡献、AI）只能由客户填写。** 未补齐不得宣称可投稿。
+13. **暴露轴题必须带单位。** Figure 2/4/5/6/S2/S3/S4/S5 的 Sodium 轴题写 `Sodium (mEq/L)`，eGFR 轴题写 `eGFR (mL/min/1.73 m²)`。面板标题 `A  Sodium` 与等高线 `Sodium = 133` 不是轴题。单位不得只写在图注里。
+14. **Tables S11–S18 的 HR 置信区间统一用逗号，小数位按未四舍五入的源估计重算。** 写成 `1.554 (1.309, 1.844)`，不用短横。S11–S14 与 S15–S18 的非连续行一律 3 位小数。连续人均暴露按每 1 原单位报告并保留 6 位小数，因为 3 位小数会把区间收成同一个数。禁止把旧的两位小数末尾补零，也禁止把连续项按每 0.01 缩放后仍写成每 1 单位。S3/S5/S7/S9 的空类比例与 S4/S6/S8/S10 一样用破折号。
+
+## 机器闸
+
+`R/trajectory_ahf_pub_gates.R` → `trajectory_ahf_scan_p0_tokens`：Fig1 须含 `1,440` 与 `Sodium or eGFR`；Fig2 须含 `200.7`；Figure 2/4/5/6/S2/S3/S4/S5 轴题须含 `mEq/L` 与 `mL/min`；Tables S11–S18 的 HR 区间不得用短横，分段与非连续暴露行须为 3 位小数，连续每 1 原单位行须为 6 位小数；S3/S5/S7/S9 不得把空类印成 `0.00`；表内禁止 `PAMM exposure-burden`、塌缩连续 CI、Table 1 内部注记；若交付根有 `Figure_Legends.txt`，连续 PAMM 图不得配类别图注。已拼好的交付图用 `run/trajectory_prognosis/relabel_ahf_axis_units.py` 补轴单位，禁止为此重跑会删交付 PDF 的拼图脚本。
+
+## 反例
+
+- Figure 6 横轴是 Sodium 130–145，图注写 class-associated log hazard
+- Fig1 图注写 eGFR subset，PDF 无 1,440
+- S1 图注写 permutation bars，图是三条 AUC 曲线
+- S10 图注写 per-SD 行，图上只有 per 1 mmol/L per day 与四分位
+- Table S17 连续项写成 `0.990 (0.980, 0.990)`
+- Methods 写 v3.1，局限段仍写版本待作者确认

@@ -549,6 +549,11 @@ def main() -> int:
             txt = txt.replace("主终点 28 天死亡 Cox", "主终点 28 天院内死亡 Cox")
             md_now.write_text(txt, encoding="utf-8")
 
+    relabel = Path(__file__).with_name("relabel_ahf_axis_units.py")
+    if relabel.exists():
+        import subprocess
+        subprocess.check_call([sys.executable, str(relabel), "--pdf-dir", str(FIG)])
+
     print("FIGS now:")
     for p in sorted(FIG.glob("*.pdf")):
         print(" ", p.name)

@@ -20,7 +20,8 @@ block_logistic_cum_index_bundle <- function(ctx, ...) {
   tab_dir <- file.path(ctx$config$project$output_dir %||% "Output", "by_index", idx, "Tables")
   dir.create(tab_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # covariate_mode=fixed：文献固定名单；uv_vif：单因素显著→VIF→M2人口学/M3+其他
+  # covariate_mode=incidence：单因素→VIF→多因素→VIF；Crude / Age+Gender / Model1+筛选变量
+  # fixed：文献固定名单；uv_vif：旧的单因素显著→VIF→M2人口学/M3+其他
   models <- ckm_stroke_model_sets(bl, data, index_name = idx, outcome = outcome)
   ctx$results$ckm_model_sets <- models
   if (!is.null(models$uv_vif$uv_table)) {

@@ -784,6 +784,8 @@ attrition_index_component_missing_counts <- function(df, index_name) {
     )
   }
   comps <- unique(comps[nzchar(comps)])
+  # 公式解析会把 pi 等常数收进成分；Fig1 只计数据列。
+  comps <- setdiff(comps, c("pi", "Pi", "PI", "e", "TRUE", "FALSE"))
   # 公式成分仅自身（如 Albumin_CV / Hemoglobin_CV）时保留自身列计缺失；
   # 禁止 setdiff 后空集导致 Fig1 漏写该指标排除 n。
   comps_core <- setdiff(comps, index_name)
@@ -799,23 +801,37 @@ attrition_index_component_missing_counts <- function(df, index_name) {
       sum(is.na(x) | !nzchar(trimws(as.character(x))))
     })
   }
+  .bp_alias <- function(cn) {
+    switch(toupper(cn),
+      SBP = c("SBP", "NBPS", "Systolic_BP"),
+      DBP = c("DBP", "NBPD", "Diastolic_BP"),
+      character(0)
+    )
+  }
   if (exists("pipeline_expand_lab_var_aliases", mode = "function")) {
     # 每个规范成分选数据里实际存在的一列（优先规范名）
     out <- integer(0)
     for (cn in comps) {
-      aliases <- pipeline_expand_lab_var_aliases(cn)
-      hit <- intersect(c(cn, aliases), names(df))
+      aliases <- unique(c(cn, pipeline_expand_lab_var_aliases(cn), .bp_alias(cn)))
+      hit <- intersect(aliases, names(df))
       if (!length(hit)) next
       col <- hit[[1L]]
       out[[cn]] <- .count_miss_col(df[[col]])
     }
-    return(out)
+  } else {
+    out <- integer(0)
+    for (cn in comps) {
+      aliases <- unique(c(cn, .bp_alias(cn)))
+      hit <- intersect(aliases, names(df))
+      if (!length(hit)) next
+      out[[cn]] <- .count_miss_col(df[[hit[[1L]]]])
+    }
   }
-  comps <- intersect(comps, names(df))
-  if (!length(comps)) return(integer(0))
-  stats::setNames(vapply(comps, function(v) {
-    .count_miss_col(df[[v]])
-  }, integer(1L)), comps)
+  # 成分列都不在表里、只剩指标自身时，仍按指标列计缺失
+  if (!length(out) && index_name %in% names(df)) {
+    out <- stats::setNames(.count_miss_col(df[[index_name]]), index_name)
+  }
+  out
 }
 
 #' 指标成分缺失排除框文案：每个关键变量都写 n（即使全是 0 也要写清）
@@ -837,11 +853,53 @@ attrition_index_component_missing_label <- function(df, index_name, counts = NUL
     labs,
     format(as.integer(counts), big.mark = ",", trim = TRUE)
   )
+  idx_disp <- gsub("_", " ", index_name, fixed = TRUE)
+  # 公式成分列已删、只剩指标自身时，勿写成 “Missing WWI: WWI”
+  if (length(counts) == 1L && identical(names(counts)[[1L]], index_name)) {
+    return(sprintf(
+      "Missing %s (n = %s)",
+      idx_disp,
+      format(as.integer(counts[[1L]]), big.mark = ",", trim = TRUE)
+    ))
+  }
   # 短文案：避免 Fig1 Exclude 框过长导致折行/叠框
-  paste0(
-    "Missing ", gsub("_", " ", index_name, fixed = TRUE),
-    ": ", paste(bits, collapse = "; ")
+  lab <- paste0(
+    "Missing ", idx_disp,
+    " key variables: ", paste(bits, collapse = "; ")
   )
+  # 分项 n 可重叠；合计排除人数是至少缺一项的人数，须在框内写明，避免读者把分项相加。
+  if (is.data.frame(df) && nrow(df) && length(counts) > 1L) {
+    miss_any <- rep(FALSE, nrow(df))
+    .miss_col <- function(x) {
+      if (is.numeric(x)) !is.finite(suppressWarnings(as.numeric(x)))
+      else is.na(x) | !nzchar(trimws(as.character(x)))
+    }
+    .bp_alias <- function(cn) {
+      switch(toupper(cn),
+        SBP = c("SBP", "NBPS", "Systolic_BP"),
+        DBP = c("DBP", "NBPD", "Diastolic_BP"),
+        character(0)
+      )
+    }
+    for (cn in names(counts)) {
+      aliases <- unique(c(cn, .bp_alias(cn)))
+      if (exists("pipeline_expand_lab_var_aliases", mode = "function")) {
+        aliases <- unique(c(aliases, pipeline_expand_lab_var_aliases(cn)))
+      }
+      hit <- intersect(aliases, names(df))
+      if (!length(hit)) next
+      miss_any <- miss_any | .miss_col(df[[hit[[1L]]]])
+    }
+    union_n <- as.integer(sum(miss_any))
+    if (is.finite(union_n) && sum(as.integer(counts), na.rm = TRUE) > union_n) {
+      lab <- paste0(
+        lab,
+        "; categories overlap, unique participants n = ",
+        format(union_n, big.mark = ",", trim = TRUE)
+      )
+    }
+  }
+  lab
 }
 
 #' 指标算不出时，用公式里真正缺失的组成变量写排除框（含各成分缺失 n）。
@@ -1089,12 +1147,7 @@ attrition_key_missing_label_from_index <- function(df, index_name) {
 }
 
 .attrition_pv2_draw_panel <- function(p) {
-  ## Windows cairo:裸 "Times" 常映射成 Arial;发表必须 Times New Roman(不可用时回退 PostScript 名)
-  ff <- if (exists("resolve_plot_font_family", mode = "function")) {
-    tryCatch(resolve_plot_font_family("Times New Roman"), error = function(e) "Times New Roman")
-  } else {
-    "Times New Roman"
-  }
+  ff <- "Times"
   box <- function(x0, y0, x1, y1, lab, fs = 7.2, just = "centre") {
     if (!nzchar(lab %||% "")) return(invisible(NULL))
     grid::grid.roundrect(
@@ -1225,12 +1278,7 @@ attrition_draw_pv2_pdf <- function(rows_by_db, pdf_path, cohort = NULL, width = 
   w <- if (is.numeric(width) && is.finite(width[1L])) width[1L] else if (n == 1L) 5.6 else 5.2 * n
   h <- 6.35
   ok <- tryCatch({
-    ## Windows cairo:裸 "Times" 常映射成 Arial;发表必须 Times New Roman
-    if (exists("pipeline_pdf_device", mode = "function")) {
-      pipeline_pdf_device(pdf_path, width = w, height = h, family = "Times New Roman")
-    } else {
-      grDevices::cairo_pdf(pdf_path, width = w, height = h, family = "Times New Roman")
-    }
+    grDevices::cairo_pdf(pdf_path, width = w, height = h, family = "Times")
     TRUE
   }, error = function(e) {
     tryCatch({
@@ -1341,26 +1389,13 @@ attrition_weight_footnote <- function(ctx) {
   wt <- as.character(wi$weight_col %||% "")[1L]
   if (!nzchar(wt)) return(character(0))
   src <- as.character(wi$source %||% "")[1L]
-  # 图面/脚注禁下划线：new_Weight → new Weight（列名仍可保留编程名）
-  .disp <- function(x) {
-    x <- as.character(x %||% "")[1L]
-    if (!nzchar(x)) return("")
-    if (exists("pipeline_display_label", mode = "function")) {
-      as.character(pipeline_display_label(x))[1L]
-    } else {
-      gsub("_", " ", x, fixed = TRUE)
-    }
-  }
-  wt_disp <- .disp(wt)
-  src_disp <- .disp(src)
   ncyc <- suppressWarnings(as.integer(wi$n_cycles %||% NA_integer_)[1L])
   cyc_txt <- if (is.finite(ncyc) && ncyc > 0L) sprintf("%d NHANES cycles", ncyc) else ""
   desc <- as.character(wi$source_desc %||% "")[1L]
-  desc_disp <- .disp(desc)
   used <- if (is.finite(wi$n_used %||% NA_integer_)) sprintf("n = %s weighted", format(as.integer(wi$n_used), big.mark = ",")) else ""
   line1 <- paste(Filter(nzchar, c(
-    "Survey weights:", wt_disp, if (nzchar(src_disp)) paste0("(from ", src_disp, ")"),
-    if (nzchar(desc_disp)) paste0("[", desc_disp, "]"), cyc_txt, used
+    "Survey weights:", wt, if (nzchar(src)) paste0("(from ", src, ")"),
+    if (nzchar(desc)) paste0("[", desc, "]"), cyc_txt, used
   )), collapse = " ")
   if (isTRUE(wi$dropped_any %||% FALSE)) {
     nd <- as.integer(wi$n_dropped %||% 0L)
@@ -1528,9 +1563,6 @@ attrition_draw_box_text <- function(text, x0, y0, x1, y1, fontsize = 10,
   ll <- as.character(rows$fork_left_label[last])[1L]
   rl <- as.character(rows$fork_right_label[last])[1L]
   if (!is.finite(ln) || !is.finite(rn) || !nzchar(ll) || !nzchar(rl)) return(NULL)
-  ## 显示层去下划线（如 No_POI group → No POI group）；CSV 原始数据不改
-  ll <- gsub("_", " ", ll, fixed = TRUE)
-  rl <- gsub("_", " ", rl, fixed = TRUE)
   list(left_label = ll, left_n = ln, right_label = rl, right_n = rn)
 }
 
@@ -1817,16 +1849,7 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
     if (has_fork) 2.05 else 0.20 +
     if (has_mid) 1.50 else 0 +
     if (length(footnote)) 0.55 else 0.08
-  # 少步数 + 底部分叉：旧 max(3.4,…) / 两步未封顶 → 底部大片留白、Exclude 贴上框
-  if (n_box <= 1L && isTRUE(has_fork) && !isTRUE(has_mid) && !length(footnote)) {
-    need_h <- min(need_h, 2.20)
-    h <- max(2.00, need_h)
-  } else if (n_box <= 2L && isTRUE(has_fork) && !isTRUE(has_mid) && !length(footnote)) {
-    need_h <- min(need_h, 4.20)
-    h <- max(3.60, need_h)
-  } else {
-    h <- max(3.4, need_h)
-  }
+  h <- max(3.4, need_h)
   opened <- tryCatch({
     .attrition_pdf_device(pdf_path, w, h, ff)
     TRUE
@@ -1856,19 +1879,13 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
   mid_slot <- if (has_mid) 0.20 else 0
   # 铁律：有结局分叉时先预留下方带宽，再把主列塞进剩余 span。
   # 旧算法在步数多时把 y_fork_top 压到 ~0.04，末框与粉/绿分叉重叠（P0）。
-  # 两步+分叉：多分给间隙，Exclude 落在两主框正中（勿贴上框；绮红 Fig1 2026-12）。
-  fork_reserve <- if (has_fork) {
-    if (n_box <= 2L) 0.28 else 0.22
-  } else {
-    0.06
-  }
+  fork_reserve <- if (has_fork) 0.22 else 0.06
   y_fork_top <- max(
     if (length(footnote)) y_foot + 0.02 else 0.03,
     fork_reserve
   )
   span <- max(0.18, y_top - y_fork_top - 0.02 - mid_slot)
   # 主框 + 间隙必须落入 span；Exclude 框高度 ≤ gap
-  gap_cap <- if (n_box <= 2L && isTRUE(has_fork)) 0.155 else 0.090
   box_h <- span / (n_box + max(n_gap, 0L) * 0.78)
   box_h <- max(0.048, min(0.105, box_h))
   gap <- if (n_gap > 0L) {
@@ -1876,13 +1893,7 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
   } else {
     0.06
   }
-  gap <- max(0.048, min(gap_cap, gap))
-  # 两步时优先拉大间隙：缩主框，保证 Exclude 上下留白
-  if (n_box <= 2L && n_gap > 0L && isTRUE(has_fork) && gap < 0.12 && box_h > 0.070) {
-    box_h <- max(0.070, min(0.095, (span - 0.12 * n_gap) / n_box))
-    gap <- (span - n_box * box_h) / n_gap
-    gap <- max(0.100, min(gap_cap, gap))
-  }
+  gap <- max(0.048, min(0.090, gap))
   # 溢出则等比收缩
   while (n_gap > 0L &&
            (n_box * box_h + n_gap * gap) > span + 1e-6 &&
@@ -1892,14 +1903,6 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
   }
   if (!is.finite(box_h) || box_h < 0.045) box_h <- 0.05
   if (!is.finite(gap) || gap < 0.045) gap <- 0.048
-  # 封顶后若还有剩余 span，把空隙还给间隙（否则主列挤在顶部、Exclude 贴上框）
-  if (n_gap > 0L) {
-    used <- n_box * box_h + n_gap * gap
-    leftover <- span - used
-    if (is.finite(leftover) && leftover > 0.02) {
-      gap <- gap + leftover / n_gap
-    }
-  }
   # 若全程无右侧 Exclude（相邻步 n 不降且无权重步），主列居中，避免左偏留白
   .need_exclude_col <- FALSE
   if (n_box >= 2L) {
@@ -2055,12 +2058,12 @@ attrition_draw_pdf <- function(rows, title, pdf_path, font_family = "Times New R
         } else {
           sprintf("Exclude: %s\n(n = %s)", el, n_txt)
         }
-        # Exclude 框高须明显小于 gap，上下留白落在两主框正中（禁贴上/下主框）
+        # Exclude 框高不得超过 gap，否则会压进上下主框（多步 Fig1 P0）
         eh <- min(
-          gap * 0.52,
-          if (nchar(el) > 56L) 0.095 else if (nchar(el) > 36L) 0.078 else 0.062
+          gap * 0.90,
+          if (nchar(el) > 56L) 0.095 else if (nchar(el) > 36L) 0.078 else 0.068
         )
-        eh <- max(0.042, eh)
+        eh <- max(0.048, eh)
         .attrition_grid_roundbox(
           ex0, ymid - eh / 2, ex1, ymid + eh / 2,
           "#f7f7f7", ff, ex_lab, fontsize = 8, fontface = "plain",

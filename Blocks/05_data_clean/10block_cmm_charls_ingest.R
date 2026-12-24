@@ -32,6 +32,7 @@ block_cmm_charls_ingest <- function(ctx, ...) {
     ctx$results$cmm_charls_ingest <- list(skipped = TRUE)
     return(ctx)
   }
+  if (exists("cmm_set_profile", mode = "function")) cmm_set_profile(ctx$config)
   pool <- cmm_harmonize(cmm_read_csv(cfg$pool_csv))
   base0 <- cmm_harmonize(cmm_read_csv(cfg$baseline_csv))
   land0 <- cmm_harmonize(cmm_read_csv(cfg$landmark_csv))
@@ -39,14 +40,22 @@ block_cmm_charls_ingest <- function(ctx, ...) {
   gl <- cmm_age_gate(land0)
   base <- gb$data
   land <- gl$data
-  n_qc_base <- sum(!is.finite(base$METS_IR_w1) | !is.finite(base$FI_w1))
-  n_qc_land <- sum(!is.finite(land$METS_IR_w1) | !is.finite(land$METS_IR_w3) |
-                     !is.finite(land$FI_w1) | !is.finite(land$FI_w3) |
-                     !is.finite(land$cum_METS_IR_FI))
-  base <- base[is.finite(base$METS_IR_w1) & is.finite(base$FI_w1), , drop = FALSE]
-  land <- land[is.finite(land$METS_IR_w1) & is.finite(land$METS_IR_w3) &
-                 is.finite(land$FI_w1) & is.finite(land$FI_w3) &
-                 is.finite(land$cum_METS_IR_FI), , drop = FALSE]
+  multi <- exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$multi_index)
+  if (isTRUE(multi)) {
+    n_qc_base <- sum(!is.finite(base$FI_w1))
+    n_qc_land <- sum(!is.finite(land$FI_w1) | !is.finite(land$FI_w3) | !is.finite(land$cum_FI))
+    base <- base[is.finite(base$FI_w1), , drop = FALSE]
+    land <- land[is.finite(land$FI_w1) & is.finite(land$FI_w3) & is.finite(land$cum_FI), , drop = FALSE]
+  } else {
+    n_qc_base <- sum(!is.finite(base$METS_IR_w1) | !is.finite(base$FI_w1))
+    n_qc_land <- sum(!is.finite(land$METS_IR_w1) | !is.finite(land$METS_IR_w3) |
+                       !is.finite(land$FI_w1) | !is.finite(land$FI_w3) |
+                       !is.finite(land$cum_METS_IR_FI))
+    base <- base[is.finite(base$METS_IR_w1) & is.finite(base$FI_w1), , drop = FALSE]
+    land <- land[is.finite(land$METS_IR_w1) & is.finite(land$METS_IR_w3) &
+                   is.finite(land$FI_w1) & is.finite(land$FI_w3) &
+                   is.finite(land$cum_METS_IR_FI), , drop = FALSE]
+  }
   ctx$data$raw <- base0
   ctx$data$cleaned <- base
   ctx$data$imputed <- base
@@ -65,6 +74,10 @@ block_cmm_charls_ingest <- function(ctx, ...) {
 
   n_pool <- nrow(pool)
   n_cmm_w1 <- sum(cmm_num(pool$flag_cmm_w1) %in% c(1, TRUE) | pool$flag_cmm_w1 %in% c("True", "TRUE"), na.rm = TRUE)
+  htn <- exists("cmm_profile", mode = "function") && identical(cmm_profile()$outcome, "hypertension")
+  fi_n <- if (exists("cmm_profile", mode = "function")) as.integer(cmm_profile()$fi_n_score) else 28L
+  fi_miss <- if (exists("cmm_profile", mode = "function")) as.integer(cmm_profile()$fi_miss_max) else 5L
+  out_short <- if (isTRUE(htn)) "hypertension" else "CMM"
   n_insuff <- sum(pool$flag_insuff_literal %in% c(TRUE, "True", "TRUE", 1), na.rm = TRUE)
   flag_true <- function(x) x %in% c(TRUE, "True", "TRUE", 1, "1")
   after_box1 <- !flag_true(pool$flag_cmm_w1) & !flag_true(pool$flag_insuff_literal)
@@ -96,7 +109,7 @@ block_cmm_charls_ingest <- function(ctx, ...) {
   rows_base <- mk_rows(
     step = c(
       "CHARLS Wave 1 pool",
-      "After CMM information screen",
+      if (isTRUE(htn)) "After hypertension information screen" else "After CMM information screen",
       "After FI item screen",
       "Wave 1 baseline cohort",
       "Wave 1 analysis cohort"
@@ -104,9 +117,11 @@ block_cmm_charls_ingest <- function(ctx, ...) {
     n = c(n_pool, n_after_box1, n_after_fi, nrow(base), nrow(base_an)),
     exclude = c(
       NA,
-      sprintf("Prevalent CMM or insufficient CMM information (n = %d)", n_cmm_w1 + n_insuff),
-      sprintf("Insufficient FI items: more than 5 of 28 items missing (n = %d)", n_fi),
-      sprintf(paste0(
+      sprintf("Prevalent %s or insufficient %s information (n = %d)", out_short, out_short, n_cmm_w1 + n_insuff),
+      sprintf("Insufficient FI items: more than %d of %d items missing (n = %d)", fi_miss, fi_n, n_fi),
+      if (isTRUE(multi)) sprintf(paste0(
+        "Missing FI (n = %d); Missing age (n = %d); Age < 18 (n = %d)"
+      ), n_miss_metsir, gb$n_miss, gb$n_lt18) else sprintf(paste0(
         "Missing METS-IR components (n = %d); Missing age (n = %d); ",
         "Age < 18 (n = %d); Implausible METS-IR inputs (n = %d)"
       ), n_miss_metsir, gb$n_miss, gb$n_lt18, n_qc_base),
@@ -123,13 +138,13 @@ block_cmm_charls_ingest <- function(ctx, ...) {
     exclude = c(
       NA,
       sprintf(paste0(
-        "No paired Wave 3 exposure or CMM by Wave 3, landmark age gate, ",
-        "or implausible paired METS-IR inputs (n = %d; missing age %d; Age < 18 %d; QC %d)"
-      ), nrow(base) - nrow(land), gl$n_miss, gl$n_lt18, n_qc_land),
+        "No paired Wave 3 exposure or %s by Wave 3, landmark age gate, ",
+        "or implausible paired inputs (n = %d; missing age %d; Age < 18 %d; QC %d)"
+      ), out_short, nrow(base) - nrow(land), gl$n_miss, gl$n_lt18, n_qc_land),
       sprintf("Missing landmark follow-up time (n = %d)", n_miss_fu_land)
     ),
-    fork_left = c(NA, NA, "No incident CMM"),
-    fork_right = c(NA, NA, "Incident CMM"),
+    fork_left = c(NA, NA, if (isTRUE(htn)) "No incident hypertension" else "No incident CMM"),
+    fork_right = c(NA, NA, if (isTRUE(htn)) "Incident hypertension" else "Incident CMM"),
     fork_left_n = c(NA, NA, n_land_no_an),
     fork_right_n = c(NA, NA, n_land_event_an)
   )

@@ -478,8 +478,9 @@ ckm_stroke_write_forest_image_md <- function(
     "",
     "## \u56fe\u9762\u8bf4\u660e",
     sprintf(
-      "\u4e9a\u7ec4\u68ee\u6797\u56fe\uff08%s\uff09\uff1a\u5168\u5206\u6790\u96c6\u5185\u5404\u5c42\u4f30\u8ba1\u7d2f\u8ba1 %s %s\uff1b\u5c42\u5185\u8c03\u6574 Model 3\uff08\u5206\u5c42\u53d8\u91cf\u81ea\u8eab\u4e0d\u8fdb\u6a21\uff09\u3002",
-      effect_lab, scale_lab, ix
+      "\u4e9a\u7ec4\u68ee\u6797\u56fe\uff08%s\uff09\uff1a\u5168\u5206\u6790\u96c6\u5185\u5404\u5c42\u4f30\u8ba1\u7d2f\u8ba1 %s %s\uff1b\u5c42\u5185\u8c03\u6574 %s\uff08\u5206\u5c42\u53d8\u91cf\u81ea\u8eab\u4e0d\u8fdb\u6a21\uff09\u3002",
+      effect_lab, scale_lab, ix,
+      if (exists("ckm_stroke_most_adjusted_display", mode = "function")) ckm_stroke_most_adjusted_display() else "Model 3"
     ),
     "",
     "### \u56fe\u4e0a\u6807\u6ce8",
@@ -487,7 +488,7 @@ ckm_stroke_write_forest_image_md <- function(
     "",
     "## \u5206\u6790\u4e0a\u4e0b\u6587",
     sprintf("\u66b4\u9732\uff1a\u7d2f\u8ba1 %s\uff08%s\uff09\u3002\u7ed3\u5c40\uff1a%s\u3002", ix, scale_lab, outcome_lab),
-    sprintf("\u6837\u672c\u91cf N=%s\uff08%s\uff09\u3002Model 3 = %s\u3002", n_txt, database, if (nzchar(m3)) m3 else "\uff08\u672a\u8bb0\u5f55\uff09"),
+    sprintf("\u6837\u672c\u91cf N=%s\uff08%s\uff09\u3002%s = %s\u3002", n_txt, database, if (exists("ckm_stroke_most_adjusted_display", mode = "function")) ckm_stroke_most_adjusted_display() else "Model 3", if (nzchar(m3)) m3 else "\uff08\u672a\u8bb0\u5f55\uff09"),
     sprintf(
       "Grouping\uff1a\u4e9a\u7ec4\u5206\u5c42\uff1b\u66b4\u9732\u4e3a\u8fde\u7eed %s\uff08\u975e\u5206\u4f4d\u5bf9\u6bd4\uff09\u3002",
       scale_lab
@@ -1404,10 +1405,19 @@ ckm_stroke_fit_mice_assoc <- function(
 }
 
 ckm_stroke_export_assoc_xlsx <- function(built, filepath, title, footnotes) {
+  if (exists("ckm_stroke_relabel_assoc_footnotes", mode = "function")) {
+    footnotes <- ckm_stroke_relabel_assoc_footnotes(footnotes)
+  }
   ckm_stroke_assert_mice_footnote(title, footnotes)
   df <- built$df
+  titles <- if (exists("ckm_stroke_assoc_model_titles", mode = "function")) {
+    ckm_stroke_assoc_model_titles()
+  } else {
+    c(m1 = "Model 1", m2 = "Model 2", m3 = "Model 3")
+  }
   h1 <- c("Variable", "Total number", "Events, n (%)",
-          "Model 1", "Model 1", "Model 2", "Model 2", "Model 3", "Model 3")
+          titles[["m1"]], titles[["m1"]], titles[["m2"]], titles[["m2"]],
+          titles[["m3"]], titles[["m3"]])
   h2 <- c("", "", "",
           built$est_lab, "P value",
           built$est_lab, "P value",
@@ -2972,23 +2982,26 @@ ckm_stroke_forest_free_stats <- function(
         ud_lab, as.character(expo_lab)[1L], format(n_tot, big.mark = ","), format(n_evt, big.mark = ",")
       ),
       sprintf(
-        "Missing Model 3 covariates (%s) imputed (mice m=%d, seed=%d); interaction P = pooled Wald.",
+        "Missing %s covariates (%s) imputed (mice m=%d, seed=%d); interaction P = pooled Wald.",
+        if (exists("ckm_stroke_most_adjusted_display", mode = "function")) ckm_stroke_most_adjusted_display() else "Model 3",
         paste(imp_labs, collapse = ", "), as.integer(mice_m), as.integer(mice_seed)
       )
     )
   } else if (identical(scale, "unit")) {
     sd_note <- c(
       sprintf(
-        "Per %s increase in %s. Model 3 covariates were included except the stratification variable itself. P for interaction: LRT across all observed levels.",
-        ud_lab, as.character(expo_lab)[1L]
+        "Per %s increase in %s. %s covariates were included except the stratification variable itself. P for interaction: LRT across all observed levels.",
+        ud_lab, as.character(expo_lab)[1L],
+        if (exists("ckm_stroke_most_adjusted_display", mode = "function")) ckm_stroke_most_adjusted_display() else "Model 3"
       ),
       "All observed subgroup levels are shown; non-estimable stratum contrasts are marked NE (typically n < 10, 0 events, or residual separation after dropping constant within-stratum covariates)."
     )
   } else {
     sd_note <- c(
       sprintf(
-        "Per 1-SD increase in %s (SD=%.3f). Model 3 covariates were included except the stratification variable itself. P for interaction: LRT across all observed levels.",
-        as.character(expo_lab)[1L], sd_x
+        "Per 1-SD increase in %s (SD=%.3f). %s covariates were included except the stratification variable itself. P for interaction: LRT across all observed levels.",
+        as.character(expo_lab)[1L], sd_x,
+        if (exists("ckm_stroke_most_adjusted_display", mode = "function")) ckm_stroke_most_adjusted_display() else "Model 3"
       ),
       "All observed subgroup levels are shown; non-estimable stratum contrasts are marked NE (typically n < 10, 0 events, or residual separation after dropping constant within-stratum covariates)."
     )
@@ -3245,7 +3258,7 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
     outcome_lab = "incident osteoporosis",
     k_clusters = NULL,
     k_note = NULL,
-    covariate_scheme = c("uv_vif", "prespecified"),
+    covariate_scheme = c("uv_vif", "prespecified", "incidence"),
     covariate_note = NULL,
     sensitivity_note = NULL,
     limitations_note = NULL,
@@ -3253,6 +3266,10 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
     elsa_wave_scheme = c("osteoporosis", "masld"),
     formula_expr = NULL) {
   covariate_scheme <- match.arg(covariate_scheme)
+  if (exists("ckm_stroke_label_scheme", mode = "function") &&
+      identical(ckm_stroke_label_scheme(), "incidence")) {
+    covariate_scheme <- "incidence"
+  }
   elsa_wave_scheme <- match.arg(elsa_wave_scheme)
   ix <- as.character(index_lab %||% "index")[1L]
   .fx <- as.character(formula_expr %||% NA_character_)[1L]
@@ -3438,7 +3455,18 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
       m3v <- as.character(model3_covars %||% character(0))
       .scheme <- as.character(covariate_scheme %||% "uv_vif")[1L]
       .extra <- as.character(covariate_note %||% "")[1L]
-      paste0(
+      if (identical(.scheme, "incidence")) {
+        paste0(
+          "Crude model was unadjusted. ",
+          sprintf("Model 1 was adjusted for: %s. ", if (length(m2v)) paste(m2v, collapse = ", ") else "Age and Gender"),
+          sprintf(
+            "Model 2 was adjusted for Model 1 plus covariates retained after univariate screening (P < 0.05), VIF screen, multivariable regression (P < 0.05), and VIF final: %s. ",
+            if (length(m3v)) paste(m3v, collapse = ", ") else "Age and Gender only"
+          ),
+          "Exposure-component variables and disease-leakage variables were removed before screening. ",
+          "The same locked Model 1 / Model 2 sets were used for Table 2, Table S1, RCS, and subgroup forests (stratification variable dropped within its own stratum)."
+        )
+      } else paste0(
         "Model 1 was unadjusted. ",
         if (identical(.scheme, "prespecified")) {
           paste0(
@@ -3471,8 +3499,16 @@ ckm_stroke_elsa_methods_statistical_lines <- function(
         "The same locked Model 2 / Model 3 sets were used for Table 2, Table S1, RCS, and subgroup forests (stratification variable dropped within its own stratum). Smoking entered models as current smoking status (Never vs Current), matching the source coding."
       )
     },
-    if (nzchar(cov2_txt)) sprintf("Locked Model 2 covariates for this index: %s.", cov2_txt) else NULL,
-    sprintf("Locked Model 3 covariates for this index (used for Table 2/S1/S3/S4, Table 3, RCS, and subgroup forests): %s.", cov_txt),
+    if (identical(as.character(covariate_scheme)[1L], "incidence")) {
+      sprintf("Locked Model 1 covariates for this index: %s.", if (nzchar(cov2_txt)) cov2_txt else "Age, Gender")
+    } else if (nzchar(cov2_txt)) {
+      sprintf("Locked Model 2 covariates for this index: %s.", cov2_txt)
+    } else NULL,
+    if (identical(as.character(covariate_scheme)[1L], "incidence")) {
+      sprintf("Locked Model 2 covariates for this index (used for Table 2/S1/S3/S4, Table 3, RCS, and subgroup forests): %s.", cov_txt)
+    } else {
+      sprintf("Locked Model 3 covariates for this index (used for Table 2/S1/S3/S4, Table 3, RCS, and subgroup forests): %s.", cov_txt)
+    },
     if (.omit_gender) {
       sprintf(
         "Model 2/3 intentionally omit Gender for this %s analysis (see Primary estimand and sex).",
@@ -3534,7 +3570,7 @@ ckm_stroke_finalize_summary_delivery <- function(
     prune = TRUE,
     k_clusters = NULL,
     k_note = NULL,
-    covariate_scheme = c("uv_vif", "prespecified"),
+    covariate_scheme = c("uv_vif", "prespecified", "incidence"),
     covariate_note = NULL,
     sensitivity_note = NULL,
     limitations_note = NULL,
@@ -3543,6 +3579,10 @@ ckm_stroke_finalize_summary_delivery <- function(
     forest_s2_rows = NULL,
     forest_s3_rows = NULL) {
   covariate_scheme <- match.arg(covariate_scheme)
+  if (exists("ckm_stroke_label_scheme", mode = "function") &&
+      identical(ckm_stroke_label_scheme(), "incidence")) {
+    covariate_scheme <- "incidence"
+  }
   elsa_wave_scheme <- match.arg(elsa_wave_scheme)
   sr <- as.character(summary_root %||% "")[1L]
   if (!nzchar(sr) || !dir.exists(sr)) {
@@ -3618,7 +3658,9 @@ ckm_stroke_finalize_summary_delivery <- function(
         if (is.null(unit_delta)) ckm_stroke_cont_unit_delta(index_lab) else unit_delta
       )
     ),
-    if (identical(as.character(covariate_scheme)[1L], "prespecified")) {
+    if (identical(as.character(covariate_scheme)[1L], "incidence")) {
+      "Crude unadjusted; Model 1 Age+Gender; Model 2 = Model 1 plus covariates after univariate P<0.05, VIF screen, multivariable P<0.05, and VIF final; exposure components excluded."
+    } else if (identical(as.character(covariate_scheme)[1L], "prespecified")) {
       "Model 2/3 covariates were pre-specified for this index (not UV/VIF screened); exposure components excluded; most-adjusted Model 3."
     } else {
       sprintf(

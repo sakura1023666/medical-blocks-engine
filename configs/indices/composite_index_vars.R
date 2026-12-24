@@ -156,7 +156,8 @@
   "RDW_CV",       # RDW * RBC / Hematocrit
   "HHR",          # Hematocrit / Hemoglobin
   "ACAG",         # (4.4 - Albumin) * 2.5 + AnionGap
-  "METSIR",       # log((2*Glucose+TG)*BMI) / log(HDL)
+  "METSIR",       # log((2*Glucose+TG)*BMI) / log(HDL)；库内旧式，供 METS_VF
+  "METS_IR",      # ln(2*Glucose+TG)*BMI / ln(HDL)；标准 METS-IR，mg/dL
   "HOMA_IR",      # Glucose(mg/dL) * Insulin / 405
   "ALI"           # BMI * Albumin / NLR
 )
@@ -185,7 +186,7 @@
   .idx_group_A,
   # Group C 中不依赖 NHANES 专属列的指标（若 MIMIC 有 RBC/HbA1c 等则可用）
   "MCH", "MCV", "MCHC", "RDW_CV", "HHR",
-  "LHR", "UHR", "ALI", "METSIR", "ACAG",
+  "LHR", "UHR", "ALI", "METSIR", "METS_IR", "ACAG",
   "AFR", "HbA1c_HDL_C", "ALT_HDL_C",
   # Group D：不依赖 WC/Insulin/HSCRP
   "sdLDL_C", "CONUT_score", "HSI", "NFS", "FSI"

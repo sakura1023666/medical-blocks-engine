@@ -16,6 +16,38 @@ lab <- attrition_index_component_missing_label(df, "TCBI")
 stopifnot(grepl("Triglycerides \\(n = 1\\)", lab))
 stopifnot(grepl("Total cholesterol \\(n = 1\\)", lab) || grepl("Total Cholesterol \\(n = 1\\)", lab))
 stopifnot(grepl("Weight \\(n = 1\\)", lab))
+stopifnot(grepl("Missing TCBI key variables:", lab, fixed = TRUE))
+
+# 成分列已删、只剩指标自身：禁止 “Missing WWI: WWI”
+df_self <- data.frame(WWI = c(1, NA_real_, 3), stringsAsFactors = FALSE)
+lab_self <- attrition_index_component_missing_label(df_self, "WWI")
+stopifnot(identical(lab_self, "Missing WWI (n = 1)"))
+stopifnot(!grepl("WWI: WWI", lab_self, fixed = TRUE))
+
+# BRI 公式常数 pi 不得进入排除框
+df_bri <- data.frame(
+  BRI = c(1, 2, NA_real_),
+  Waist_circumference = c(80, NA_real_, 90),
+  Height = c(170, 165, NA_real_),
+  stringsAsFactors = FALSE
+)
+lab_bri <- attrition_index_component_missing_label(df_bri, "BRI")
+stopifnot(grepl("Waist circumference \\(n = 1\\)", lab_bri))
+stopifnot(grepl("Height \\(n = 1\\)", lab_bri))
+stopifnot(!grepl("\\bpi\\b", lab_bri, ignore.case = TRUE))
+
+# ePWV：数据列为 NBPS/NBPD 时仍按 SBP/DBP 计缺失
+df_epwv <- data.frame(
+  ePWV = c(8, NA_real_, 9),
+  Age = c(50, 60, 70),
+  NBPS = c(120, NA_real_, 130),
+  NBPD = c(80, 70, NA_real_),
+  stringsAsFactors = FALSE
+)
+lab_epwv <- attrition_index_component_missing_label(df_epwv, "ePWV")
+stopifnot(grepl("Age \\(n = 0\\)", lab_epwv))
+stopifnot(grepl("DBP \\(n = 1\\)", lab_epwv))
+stopifnot(grepl("SBP \\(n = 1\\)", lab_epwv))
 
 # 全 0 也要出分项
 df0 <- data.frame(
@@ -97,6 +129,20 @@ ctx_up <- list(
 rows1 <- attrition_append_index_missing_step(rows0, ctx_up, list(`_current_index` = "UA_CR"))
 stopifnot(grepl("Uric Acid \\(n = 10\\)", rows1$exclude_label[2L]))
 stopifnot(grepl("Creatinine \\(n = 0\\)", rows1$exclude_label[2L]))
-stopifnot(!grepl("key variables", rows1$exclude_label[2L]))
+stopifnot(grepl("key variables", rows1$exclude_label[2L]))
 
 cat("test_attrition_ml_component_label: OK\n")
+
+# 分项可重叠：须写 unique participants，避免读者把分项 n 相加
+df_ov <- data.frame(
+  BRI = c(1, NA_real_, NA_real_),
+  Waist_circumference = c(80, NA_real_, 90),
+  Height = c(170, NA_real_, NA_real_),
+  stringsAsFactors = FALSE
+)
+lab_ov <- attrition_index_component_missing_label(df_ov, "BRI")
+stopifnot(grepl("Waist circumference \\(n = 1\\)", lab_ov))
+stopifnot(grepl("Height \\(n = 2\\)", lab_ov))
+stopifnot(grepl("categories overlap, unique participants n = 2", lab_ov, fixed = TRUE))
+
+cat('OK overlap\n')

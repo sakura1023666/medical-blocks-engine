@@ -237,6 +237,10 @@ def scrub_text(s: str, *, skip_desc_trim: bool = False) -> str:
     out2 = scrub_integer_dot_zero(out, skip_median_iqr=bool(skip_desc_trim))
     if out2 != out:
         out = out2
+    # 单因素表偶发把 p<0.001 写成 p<<0.001
+    out = out.replace("p<<0.001", "p<0.001").replace("P<<0.001", "P<0.001")
+    # 零计数不得写成连续变量式 0.00 (0.0%)
+    out = re.sub(r"(?<![0-9.])0\.00 \(0\.0%\)", "0 (0.0%)", out)
     return out
 
 

@@ -18,6 +18,7 @@ alwaysApply: true
 | Methods 软件版本 txt + 表脚注 | `ckm_stroke_write_software_versions` / `ckm_stroke_software_footnote` |
 | 交付收口（Methods md + 软件 txt + 禁下划线/Times scrub + 白名单 PDF-only） | `ckm_stroke_finalize_summary_delivery`（`pub_delivery_scrub_display`；默认不交 png/tiff） |
 | 按指标锁定全文调整集 | `config$cum_egdr_kmeans$force_adjust_by_index` → `ckm_stroke_model_sets` / rebuild |
+| 发病口径协变量（以后同套路默认） | `covariate_mode = "incidence"` → `ckm_stroke_resolve_models_incidence`：单因素 P&lt;0.05 → VIF → 多因素 P&lt;0.05 → VIF final。发表名：Crude 不调整；Model 1 = Age+Gender；Model 2 = Model 1 + 终末显著变量。未写该开关的旧课题仍走原固定名单或旧 `uv_vif` |
 | 引擎级中期（客户名可配；可关日期） | `ckm_stroke_write_midterm_report`（rebuild 末自动；默认 `midterm_client=故墙`，`midterm_no_date=TRUE` → 封面无分析日期） |
 | Fig1 底部分叉按实际 k | `ckm_stroke_fig1_flowchart`（只画 n>0 的 Class；k=3 不留 Class4） |
 | ELSA MASLD Fig1 数据驱动 | `Blocks/00_attrition/02block_ckm_attrition_flowchart.R`（`attrition_scheme=elsa_masld`）→ `ckm_stroke_elsa_masld_fig1_attrition` + `ckm_stroke_fig1_flowchart`（pool+Wave2004=9432；**禁硬编码 11050**） |

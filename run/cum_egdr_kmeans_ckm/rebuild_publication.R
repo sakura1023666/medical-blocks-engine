@@ -194,7 +194,11 @@ export_sci_table(
   file.path(tab_dir, "Table 3. Subgroup analysis of eGDR change patterns.xlsx"),
   title = "Table 3. Subgroup analysis of eGDR change patterns and stroke incidence in subjects with CKM syndrome stages 0-4",
   table_footnotes = c(
-    "Adjusted for Model 3 covariates except the stratification variable.",
+    paste0(
+      "Adjusted for ",
+      if (exists("ckm_stroke_most_adjusted_display", mode = "function")) ckm_stroke_most_adjusted_display(models) else "Model 3",
+      " covariates except the stratification variable."
+    ),
     "Class 2 (Persistent low) is the reference. Columns ordered Class 2 Reference, Class 1, Class 3, Class 4.",
     "Classes are nominal. No P for trend is reported for class. Tertile P for trend stays in Table 2.",
     "NE marks a contrast that is not estimable. Its P value is an em dash. A level with no events in the reference class is omitted.",

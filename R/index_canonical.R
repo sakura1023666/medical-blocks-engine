@@ -8,7 +8,8 @@
   c(
     UA_CrR  = "UA_CR",  # 旧引擎名；公式 Uric_Acid / Creatinine
     UA_Cr   = "UA_CR",  # 部分原始表列名
-    TyGWHtR = "TyG_WHtR" # NHANES 原始列名；引擎规范名 TyG_WHtR
+    TyGWHtR = "TyG_WHtR", # NHANES 原始列名；引擎规范名 TyG_WHtR
+    `METS-IR` = "METS_IR" # 文献写法；标准公式规范名 METS_IR，勿并入旧式 METSIR
   )
 }
 

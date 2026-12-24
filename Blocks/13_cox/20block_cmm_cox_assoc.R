@@ -34,6 +34,7 @@ block_cmm_cox_assoc <- function(ctx, ...) {
     return(ctx)
   }
   idx <- ctx$config$incidence$index_var %||% ctx$config$study_batch$active_unit %||% "METS_IR_FI"
+  if (exists("cmm_set_profile", mode = "function")) cmm_set_profile(ctx$config, idx)
   sp <- cmm_index_spec(idx)
   got <- .cmm_cox_require_classes(ctx, cfg, sp)
   ctx <- got$ctx

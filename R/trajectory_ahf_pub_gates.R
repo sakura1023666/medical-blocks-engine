@@ -36,7 +36,7 @@ trajectory_ahf_digit_policy_lines <- function() {
     ),
     "- Table 1, Tables S1–S2, and by-class baseline percentages (Tables S23–S26): 2 decimal places, recomputed from the displayed count and the column N.",
     "- Table 1, Tables S1–S2, and by-class baseline continuous summaries: median [IQR] with 2 decimal places, including trailing zeros (literature Table 1 style, for example 75.00 [65.00, 84.00]).",
-    "- Hazard ratios, Fine-Gray subdistribution HRs, and 95% CIs: 2 decimal places when the locked source table stored 2 decimals (for example 1.02). A third digit is not padded onto a 2-decimal source cell. Cross-combination Cox and Firth estimates stored at 3 decimals (Table 3 and Table S22) keep 3 decimals. Single-index class-mortality tables that report the same adjusted contrast keep those three-decimal strings (Sodium 11.300; eGFR 3.081).",
+    "- Hazard ratios, Fine-Gray subdistribution HRs, and 95% CIs: 3 decimal places, rounded from the unrounded model estimate. A 2-decimal display is not padded with a trailing zero. Tables S11–S14 and the non-continuous rows of Tables S15–S18 use 3 decimals. Continuous person-mean rows in Tables S15–S18 are per 1 original unit and use 6 decimal places, because 3-decimal rounding collapses those confidence intervals. Cross-combination Cox and Firth estimates (Table 3 and Table S22) keep 3 decimals. Single-index class-mortality tables that report the same adjusted contrast keep those three-decimal strings (Sodium 11.300; eGFR 3.081).",
     "- Within one HR (95% CI) cell the point estimate and both CI limits use the same number of decimal places.",
     "- NRI, IDI, and C-index: 3 decimal places when the discrimination export stored 3 decimals.",
     "- P values: 3 decimal places, or <0.001 / >0.999. Never bare 0, 0.000, or P<<0.001.",
@@ -143,9 +143,13 @@ trajectory_ahf_digit_policy_lines <- function() {
     "Columns follow included-vs-excluded layout (Excluded | Included | SMD); delivery id Table S1." =
       "Columns follow included-vs-excluded layout (Excluded | Included | SMD).",
     "PAMM exposure-burden associations (delivery id Table S9; derivation cohort)." =
-      "PAMM exposure-burden associations in the derivation cohort.",
+      "Covariate-adjusted Cox associations between eGFR exposure metrics and 28-day in-hospital mortality in the derivation cohort.",
     "PAMM exposure-burden associations (delivery id Table S9; validation cohort)." =
-      "PAMM exposure-burden associations in the validation cohort.",
+      "Covariate-adjusted Cox associations between eGFR exposure metrics and 28-day in-hospital mortality in the validation cohort.",
+    "PAMM exposure-burden associations in the derivation cohort." =
+      "Covariate-adjusted Cox associations between eGFR exposure metrics and 28-day in-hospital mortality in the derivation cohort.",
+    "PAMM exposure-burden associations in the validation cohort." =
+      "Covariate-adjusted Cox associations between eGFR exposure metrics and 28-day in-hospital mortality in the validation cohort.",
     "Layout: No. of classes | Log likelihood | BIC | Entropy | Class proportions (delivery id Table S3)." =
       "Layout: No. of classes | Log likelihood | BIC | Entropy | Class proportions.",
     "Mean posterior probability by assigned class (delivery id Table S4)." =
@@ -689,7 +693,8 @@ trajectory_ahf_write_fig1_image_information <- function(summary_root) {
   n_eex <- grab("eICU-CRD \\(n=52\\)")
   n_m1 <- grab("n=4,763")
   n_e1 <- grab("n=1,441")
-  miss <- any(is.na(c(n_pool, n_m0, n_e0, n_mex, n_eex, n_m1, n_e1)))
+  n_egfr <- grab("n=1,440")
+  miss <- any(is.na(c(n_pool, n_m0, n_e0, n_mex, n_eex, n_m1, n_e1, n_egfr)))
   face <- if (miss) {
     paste0(
       "双库共用纳排流程图。逐步人数未能从当前 PDF 文本层完整收获，",
@@ -697,12 +702,12 @@ trajectory_ahf_write_fig1_image_information <- function(summary_root) {
     )
   } else {
     paste0(
-      "双库共用纳排流程图。图面排除框按 Sodium 轨迹资料不足计数，终点外验 n=1,441 为 Sodium 合格外验池。\n\n",
+      "双库共用纳排流程图。排除标准为 Sodium 或 eGFR 任一指标观测日不足 3 天。Sodium 合格外验 n=1,441；eGFR 外验分析集 n=1,440。\n\n",
       "图上标注：\n",
       "- 起点：急性心力衰竭基线分析池 n=6,269（MIMIC-IV n=4,776；eICU-CRD n=1,493）。\n",
-      "- 本步排除：Sodium 轨迹资料不足、未进入 JLCM，MIMIC-IV 排除 13 人，eICU-CRD 排除 52 人。\n",
-      "- 终点：MIMIC-IV 发现集 n=4,763；eICU-CRD 外验集 n=1,441。\n",
-      "- eGFR 外验因肌酐覆盖更少 1 人，分析集 n=1,440。JLCM 在 log1p 尺度拟合，图面纵轴回变换为 mL/min/1.73 m\u00b2。\n",
+      "- 本步排除：Insufficient Sodium or eGFR trajectory data，MIMIC-IV 排除 13 人，eICU-CRD 排除 52 人。\n",
+      "- 终点：MIMIC-IV 发现集 n=4,763；eICU-CRD Sodium 合格外验 n=1,441。\n",
+      "- eGFR 外验分析集 n=1,440，事件 206。Sodium-only 2，eGFR-only 1，交集 1,439。\n",
       "- 图面无 Expired/Alive 底部分叉；左右两框为发现集与外验集队列拆分。"
     )
   }
@@ -921,6 +926,31 @@ trajectory_ahf_scan_p0_tokens <- function(summary_root) {
       if (grepl("delivery id", txt, fixed = TRUE)) {
         hits <- c(hits, paste0(basename(f), ": internal delivery id"))
       }
+      if (grepl("^Table S1[1-8]\\.", basename(f))) {
+        if (grepl("[0-9]\\.[0-9]+ \\([0-9.]+[[:space:]]*[–—-][[:space:]]*[0-9]", txt) ||
+            grepl("&#8211;", xml_blob, fixed = TRUE)) {
+          hits <- c(hits, paste0(basename(f), ": HR CI separator is not a comma"))
+        }
+        hr_cells <- unlist(regmatches(txt, gregexpr("[0-9]+\\.[0-9]+ \\([0-9.]+, [0-9.]+\\)", txt)))
+        if (grepl("^Table S1[1-4]\\.", basename(f))) {
+          bad <- hr_cells[!grepl("^[0-9]+\\.[0-9]{3} \\([0-9]+\\.[0-9]{3}, [0-9]+\\.[0-9]{3}\\)$", hr_cells)]
+          if (length(bad)) hits <- c(hits, paste0(basename(f), ": piecewise HR is not 3 decimals"))
+        } else {
+          cont <- hr_cells[grepl("^[0-9]+\\.[0-9]{6} ", hr_cells)]
+          other <- hr_cells[!grepl("^[0-9]+\\.[0-9]{6} ", hr_cells)]
+          if (length(cont) != 1L) hits <- c(hits, paste0(basename(f), ": continuous per-1-unit HR is not 6 decimals"))
+          bad <- other[!grepl("^[0-9]+\\.[0-9]{3} \\([0-9]+\\.[0-9]{3}, [0-9]+\\.[0-9]{3}\\)$", other)]
+          if (length(bad)) hits <- c(hits, paste0(basename(f), ": exposure-metric HR is not 3 decimals"))
+        }
+      }
+      if (grepl("^Table S(3|5|7|9)\\.", basename(f))) {
+        if (grepl("(^|[^0-9.])0\\.00([^0-9]|$)", txt) || grepl("0.00% denotes an empty class", txt, fixed = TRUE)) {
+          hits <- c(hits, paste0(basename(f), ": empty class still printed as 0.00"))
+        }
+        if (!grepl("em dash marks an empty class", txt, fixed = TRUE)) {
+          hits <- c(hits, paste0(basename(f), ": empty-class dash footnote missing"))
+        }
+      }
       if (grepl("landmark/dynamic observability", txt, fixed = TRUE)) {
         hits <- c(hits, paste0(basename(f), ": stale eGFR validation denominator note"))
       }
@@ -990,6 +1020,22 @@ trajectory_ahf_scan_p0_tokens <- function(summary_root) {
       if (grepl("survival 28d", txt, fixed = TRUE)) {
         hits <- c(hits, paste0(basename(f), ": survival 28d display label"))
       }
+      if (grepl("PAMM exposure-burden", txt, fixed = TRUE)) {
+        hits <- c(hits, paste0(basename(f), ": exposure-metric table still labeled PAMM"))
+      }
+      if (grepl("0.990 \\(0.980, 0.990\\)", txt) || grepl("0.990 \\(0.990, 1.000\\)", txt)) {
+        hits <- c(hits, paste0(basename(f), ": continuous HR CI collapsed by 2-decimal padding"))
+      }
+      if (grepl("^Table 1\\.", basename(f)) &&
+          grepl("fcimb|complete dataset #1|Aligned with", txt, ignore.case = TRUE)) {
+        hits <- c(hits, paste0(basename(f), ": internal working notes remain"))
+      }
+      if (grepl("^Table S(23|24)\\.", basename(f))) {
+        sh <- tryCatch(openxlsx::getSheetNames(f), error = function(e) character(0))
+        if (length(sh) && !identical(sh[[1]], "Table")) {
+          hits <- c(hits, paste0(basename(f), ": sheet name is not Table"))
+        }
+      }
     }
   }
   md_dir <- file.path(summary_root, "Figures", "image_information")
@@ -1025,6 +1071,9 @@ trajectory_ahf_scan_p0_tokens <- function(summary_root) {
     md <- paste(readLines(fig_md, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
     if (!grepl("4,763", md, fixed = TRUE) || !grepl("排除", md, fixed = TRUE)) {
       hits <- c(hits, "Figure 1 image_information: missing stepwise n")
+    }
+    if (!grepl("1,440", md, fixed = TRUE) || !grepl("Sodium or eGFR|Sodium 或 eGFR", md)) {
+      hits <- c(hits, "Figure 1 image_information: dual-index exclusion or eGFR n=1,440 missing")
     }
   } else {
     hits <- c(hits, "Figure 1 image_information missing")
@@ -1140,6 +1189,57 @@ trajectory_ahf_scan_p0_tokens <- function(summary_root) {
       if (grepl("Figure 2\\.", bn) && grepl("eGFR", txt) && grepl("\\b3\\.2\\b", txt) && grepl("\\b4\\.0\\b", txt) &&
           !grepl("\\b20\\b|\\b40\\b|\\b60\\b", txt)) {
         hits <- c(hits, paste0(bn, ": eGFR trajectory axis still on log1p scale"))
+      }
+      if (grepl("^Figure 1\\.", bn)) {
+        if (!grepl("1,440", txt, fixed = TRUE)) {
+          hits <- c(hits, paste0(bn, ": eGFR validation n=1,440 missing from flowchart"))
+        }
+        if (!grepl("Sodium or eGFR", txt, fixed = TRUE)) {
+          hits <- c(hits, paste0(bn, ": exclusion is not dual-index"))
+        }
+      }
+      if (grepl("^Figure 2\\.", bn) && !grepl("200.7", txt, fixed = TRUE)) {
+        hits <- c(hits, paste0(bn, ": sparse Sodium class day-28 mean 200.7 not labeled"))
+      }
+      if (grepl("^Figure (2|4|5|6|S2|S3|S4|S5)\\.", bn)) {
+        if (!grepl("mEq/L", txt, fixed = TRUE) || !grepl("mL/min", txt, fixed = TRUE)) {
+          hits <- c(hits, paste0(bn, ": axis title missing Sodium or eGFR unit"))
+        }
+      }
+    }
+  }
+  legend_candidates <- c(
+    file.path(summary_root, "Figures", "Figure_Legends.txt"),
+    file.path(summary_root, "Figure_Legends.txt")
+  )
+  for (lf in legend_candidates[file.exists(legend_candidates)]) {
+    lg <- paste(readLines(lf, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    if (grepl("Figure 6", lg) && grepl("class membership|class-associated|for trajectory class", lg, ignore.case = TRUE) &&
+        grepl("PAMM", lg)) {
+      hits <- c(hits, paste0(basename(lf), ": continuous PAMM legend still claims class surfaces"))
+    }
+    if (grepl("permutation P values annotate the bars", lg, fixed = TRUE)) {
+      hits <- c(hits, paste0(basename(lf), ": S1 legend claims bars"))
+    }
+    fig_s9 <- file.path(summary_root, "Figures", "pdf",
+                        "Figure S9. Time-window sensitivity for Sodium class association.pdf")
+    if (!file.exists(fig_s9)) {
+      fig_s9 <- list.files(file.path(summary_root, "Figures", "pdf"),
+                           pattern = "^Figure S9\\..*\\.pdf$", full.names = TRUE)
+      fig_s9 <- if (length(fig_s9)) fig_s9[[1]] else ""
+    }
+    if (nzchar(fig_s9) && file.exists(fig_s9) && grepl("both cohorts", lg, ignore.case = TRUE)) {
+      s9_txt <- .ahf_pdftotext(fig_s9)
+      if (!grepl("eICU", s9_txt)) {
+        hits <- c(hits, paste0(basename(lf), ": S9 legend claims both cohorts"))
+      }
+    }
+    fig_s10 <- list.files(file.path(summary_root, "Figures", "pdf"),
+                          pattern = "^Figure S10\\..*\\.pdf$", full.names = TRUE)
+    if (length(fig_s10) && grepl("per-standard-deviation forms|per standard deviation forms|rows for the continuous per-unit and per-standard-deviation", lg, ignore.case = TRUE)) {
+      s10_txt <- .ahf_pdftotext(fig_s10[[1]])
+      if (!grepl("standard deviation|per SD", s10_txt, ignore.case = TRUE)) {
+        hits <- c(hits, paste0(basename(lf), ": S10 legend claims a per-SD row absent from the figure"))
       }
     }
   }
@@ -1266,7 +1366,7 @@ trajectory_ahf_refresh_delivery_notes <- function(summary_root) {
   }
   fix_face(
     "Figure 2. Trajectory of Sodium and eGFR latent classes",
-    "两行两列。上行 A Sodium：左为发现集 a，右为外验 b。下行 B eGFR：左为发现集 a，右为外验 b。eGFR 纵轴为原单位 mL/min/1.73 m\u00b2；模型在 log1p 尺度拟合，图面已回变换。外验分类与发现集使用同一变换。Sodium 发现集 Class 1（n = 70）预测均值在第 28 天升至 200.7 mmol/L，纵轴因此标到 200；这是稀有类的模型预测均值，不是单例观测钠值。"
+    "两行两列。上行 A Sodium：左为发现集 a，右为外验 b。下行 B eGFR：左为发现集 a，右为外验 b。eGFR 纵轴为原单位 mL/min/1.73 m\u00b2；模型在 log1p 尺度拟合，图面已回变换。外验分类与发现集使用同一变换。Sodium 发现集 Class 1（n = 70）第 28 天预测均值 200.7 已标在曲线末端；纵轴因此标到 200。这是稀有类的模型预测均值，不是单例观测钠值。"
   )
   fix_face(
     "Figure S1. Dynamic versus static prediction discrimination Sodium and eGFR",

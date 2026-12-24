@@ -509,11 +509,40 @@ mi_svyglm <- function(ctx, formula, design, keep_vars = character(0),
   mi_as_glm_like(pooled, n = nrow(design$variables))
 }
 
+#' 发表集是否保留 RCS 图。机器学习双库默认不把 RCS 图送进发表 Figures，
+#' 脚注不得再写 RCS plots。
+mi_footnote_include_rcs <- function(ctx = NULL, include_rcs = NULL) {
+  if (!is.null(include_rcs)) return(isTRUE(include_rcs))
+  if (is.null(ctx)) return(TRUE)
+  cfg <- ctx$config %||% list()
+  pub <- cfg$pub %||% list()
+  if (!is.null(pub$include_rcs_footnote)) return(isTRUE(pub$include_rcs_footnote))
+  if (isFALSE(pub$keep_rcs_figures)) return(FALSE)
+  scheme <- as.character(cfg$pub_figure_scheme %||% "")[1L]
+  if (grepl("^ml_dual", scheme)) return(FALSE)
+  TRUE
+}
+
+#' 分位切点口径。survey=TRUE 且未声明 unweighted 时写 quantile cut-points；
+#' 明确 unweighted 或非调查库写 unweighted quantile cut-points。
+mi_footnote_cutpoint_phrase <- function(survey = FALSE, cutpoint_basis = NULL) {
+  basis <- tolower(trimws(as.character(cutpoint_basis %||% "")[1L]))
+  if (identical(basis, "unweighted") || !isTRUE(survey)) {
+    return("unweighted quantile cut-points")
+  }
+  if (identical(basis, "survey")) return("survey design cutpoints")
+  "quantile cut-points"
+}
+
 #' MI 方法脚注（按研究类型区分回归表述，避免发病表写 Cox）
 #' @param study_type incidence|prognosis|…；NULL 时用中性「regression estimates」
 #' @param survey TRUE 时注明 survey-weighted svyglm
+#' @param include_rcs FALSE 时操作层脚注不写 RCS plots
+#' @param cutpoint_basis survey|unweighted|NULL
 mi_methods_footnote_lines <- function(m = 5L, maxit = 5L, seed = 1234L,
-                                      study_type = NULL, survey = FALSE) {
+                                      study_type = NULL, survey = FALSE,
+                                      include_rcs = TRUE,
+                                      cutpoint_basis = NULL) {
   st <- tolower(trimws(as.character(study_type %||% "")[1L]))
   pool_bit <- if (isTRUE(survey)) {
     if (identical(st, "prognosis")) {
@@ -530,13 +559,25 @@ mi_methods_footnote_lines <- function(m = 5L, maxit = 5L, seed = 1234L,
   } else {
     "Regression estimates were pooled across imputations using Rubin's rules."
   }
+  cut_bit <- mi_footnote_cutpoint_phrase(survey = survey, cutpoint_basis = cutpoint_basis)
+  rcs_bit <- if (isTRUE(include_rcs)) "RCS plots, " else ""
+  km_rcs_bit <- if (isTRUE(include_rcs)) "KM/RCS plots" else "KM plots"
   # 横断面/发病：禁止残留 KM；预后才写 KM
   ops_bit <- if (identical(st, "prognosis") || identical(st, "survival")) {
-    "Operational steps (feature selection, KM/RCS plots, descriptive tables, survey design cutpoints) used the first completed dataset."
+    sprintf(
+      "Operational steps (feature selection, %s, descriptive tables, %s) used the first completed dataset.",
+      km_rcs_bit, cut_bit
+    )
   } else if (identical(st, "incidence")) {
-    "Operational steps (descriptive tables, RCS plots, subgroup forests, survey design cutpoints) used the first completed dataset."
+    sprintf(
+      "Operational steps (descriptive tables, %ssubgroup forests, %s) used the first completed dataset.",
+      rcs_bit, cut_bit
+    )
   } else {
-    "Operational steps (descriptive tables, RCS plots, survey design cutpoints) used the first completed dataset."
+    sprintf(
+      "Operational steps (descriptive tables, %s%s) used the first completed dataset.",
+      rcs_bit, cut_bit
+    )
   }
   c(
     sprintf(
@@ -560,7 +601,7 @@ mi_methods_footnote_lines <- function(m = 5L, maxit = 5L, seed = 1234L,
 }
 
 #' 若 ctx 启用 Rubin，把 MI 方法脚注接到发表表脚注末尾（全项目复用）
-mi_append_table_footnotes <- function(notes, ctx = NULL) {
+mi_append_table_footnotes <- function(notes, ctx = NULL, survey = NULL) {
   notes <- as.character(notes %||% character(0))
   st <- as.character((ctx$config$project %||% list())$study_type %||% "")[1L]
   .inc <- identical(tolower(trimws(st)), "incidence")
@@ -573,15 +614,24 @@ mi_append_table_footnotes <- function(notes, ctx = NULL) {
     return(notes)
   }
   imp <- ctx$config$imputation %||% list()
-  is_svy <- isTRUE((ctx$config$nhanes %||% list())$enable) ||
-    !is.null((ctx$results %||% list())$nhanes_design) ||
-    identical(tolower(as.character((ctx$config$column_mapping %||% list())$database_type %||% "")[1L]), "nhanes")
+  ## survey=NULL：沿用 NHANES 设计推断。显式 FALSE：未加权 GLM 表不得写成 svyglm。
+  is_svy <- if (!is.null(survey)) {
+    isTRUE(survey)
+  } else {
+    isTRUE((ctx$config$nhanes %||% list())$enable) ||
+      !is.null((ctx$results %||% list())$nhanes_design) ||
+      identical(tolower(as.character((ctx$config$column_mapping %||% list())$database_type %||% "")[1L]), "nhanes")
+  }
+  cut_basis <- (ctx$config$pub %||% list())$cutpoint_basis %||%
+    (ctx$config$logistic %||% list())$cutpoint_basis
   mi_lines <- mi_methods_footnote_lines(
     m = as.integer(imp$m %||% ctx$results$mice_model$m %||% 5L)[1L],
     maxit = as.integer(imp$maxit %||% imp$max_iter %||% 5L)[1L],
     seed = as.integer(imp$seed %||% 1234L)[1L],
     study_type = st,
-    survey = is_svy
+    survey = is_svy,
+    include_rcs = mi_footnote_include_rcs(ctx),
+    cutpoint_basis = cut_basis
   )
   # 幂等：已含 Rubin 句则不再追加
   if (any(grepl("Rubin's rules", notes, fixed = TRUE))) {

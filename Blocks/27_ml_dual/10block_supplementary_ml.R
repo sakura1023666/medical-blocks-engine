@@ -147,7 +147,10 @@
     lightgbm = "lightgbm / lgb.train",
     rf = "randomForest / randomForest",
     enet = "glmnet / cv.glmnet",
-    logistic = "stats / glm"
+    logistic = "stats / glm",
+    dt = "rpart / rpart",
+    rsvm = "kernlab / ksvm",
+    knn = "kknn / kknn"
   )
   unname(m[tg]) %||% tg
 }

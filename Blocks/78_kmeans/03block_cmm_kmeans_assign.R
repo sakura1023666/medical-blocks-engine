@@ -18,11 +18,20 @@ block_cmm_kmeans_assign <- function(ctx, ...) {
     return(ctx)
   }
   idx <- ctx$config$incidence$index_var %||% ctx$config$study_batch$active_unit %||% "METS_IR_FI"
+  if (exists("cmm_set_profile", mode = "function")) cmm_set_profile(ctx$config, idx)
   sp <- cmm_index_spec(idx)
   proj <- ctx$config$study_batch$output_base %||% ctx$config$project$output_dir
   ck <- file.path(proj, "checkpoints", "_shared", "cmm")
   base <- ctx$results$cmm_baseline %||% readRDS(file.path(ck, "baseline.rds"))
   land <- ctx$results$cmm_landmark %||% readRDS(file.path(ck, "landmark.rds"))
+  if (exists("cmm_bind_primary_index", mode = "function") &&
+      exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$multi_index)) {
+    base <- cmm_bind_primary_index(base, idx)
+    land <- cmm_bind_primary_index(land, idx)
+    filt <- cmm_filter_primary_complete(base, land)
+    base <- filt$base
+    land <- filt$land
+  }
   asg <- cmm_assign_classes(base, land, cfg)
   out_dir <- ctx$config$project$output_dir
   tab <- file.path(out_dir, "Tables")

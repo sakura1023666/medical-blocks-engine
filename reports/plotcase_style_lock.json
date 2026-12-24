@@ -1,0 +1,283 @@
+{
+  "enable": true,
+  "mcp": "http://127.0.0.1:17890/mcp",
+  "project": "/mnt/e/01block/01Block-new-Final",
+  "seed": null,
+  "picked_at": "2026-12-24T02:21:57.210740+00:00",
+  "plot_colors": [
+    "#CE4844",
+    "#2A73BA",
+    "#63C6A1",
+    "#9E96DC",
+    "#E09F3E",
+    "#1B4F72"
+  ],
+  "master": {
+    "palette_source_family": "forest",
+    "palette_source_case": "多因素Cox森林图",
+    "colors": [
+      "#CE4844",
+      "#2A73BA",
+      "#63C6A1",
+      "#9E96DC",
+      "#E09F3E",
+      "#1B4F72"
+    ],
+    "layout": {
+      "theme": "bw",
+      "legend_position": "bottom",
+      "linetype": "dashed",
+      "point_shape": 18,
+      "panel_grid": false
+    },
+    "layout_signature": "bw|bottom|dashed|18|0"
+  },
+  "families": {
+    "forest": {
+      "case_id": "多因素Cox森林图",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "layout": {},
+      "title": "多因素Cox森林图",
+      "n_candidates": 2
+    },
+    "km": {
+      "case_id": "Kaplan_Meier生存曲线",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "layout": {
+        "theme": "classic"
+      },
+      "title": "Kaplan_Meier生存曲线",
+      "n_candidates": 1
+    },
+    "rcs": {
+      "case_id": "ggplot2绘制平滑曲线注释散点图",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "layout": {
+        "legend_position": "bottom",
+        "point_shape": 21
+      },
+      "title": "ggplot2绘制平滑曲线注释散点图",
+      "n_candidates": 1
+    },
+    "roc": {
+      "case_id": null,
+      "reason": "no_compatible_case",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1"
+    },
+    "boxplot": {
+      "case_id": "CAR-T细胞亚群低高剂量比较箱线图",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "layout": {
+        "theme": "classic",
+        "linetype": "dashed"
+      },
+      "title": "CAR-T细胞亚群低高剂量比较箱线图",
+      "n_candidates": 11
+    },
+    "heatmap": {
+      "case_id": "3D热图",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "layout": {},
+      "title": "3D热图",
+      "n_candidates": 12
+    },
+    "flowchart": {
+      "case_id": "流程图_基础版",
+      "colors": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "ci_col": "#CE4844",
+      "curve_col": "#CE4844",
+      "youden_col": "#2A73BA",
+      "rcs_color1": "#CE4844",
+      "rcs_color2": "#2A73BA",
+      "rcs_color3": "#63C6A1",
+      "km_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC"
+      ],
+      "box_palette": [
+        "#CE4844",
+        "#2A73BA",
+        "#63C6A1",
+        "#9E96DC",
+        "#E09F3E",
+        "#1B4F72"
+      ],
+      "keep_consort": true,
+      "layout": {},
+      "title": "流程图_基础版",
+      "n_candidates": 1
+    }
+  },
+  "note": "Figure type and statistics unchanged; one project-wide palette and layout from PlotCase."
+}

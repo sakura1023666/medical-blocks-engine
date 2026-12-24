@@ -343,6 +343,15 @@ block_trajectory_dynpred <- function(ctx, ...) {
     # ── 准备绘图 ─────────────────────────────────────────────────────────────
     class_levels  <- paste("Class", all_classes)
     palette_use   <- unname(class_colors[class_levels])
+    # ng=2 必须橙+蓝。标签对不上时禁止落到默认色，否则 Class 2 会变成朱红。
+    if (anyNA(palette_use)) {
+      fallback <- c("#E69F00", "#0072B2", "#009E73", "#CC79A7", "#56B4E9", "#F0E442")
+      miss <- which(is.na(palette_use))
+      palette_use[miss] <- fallback[miss]
+    }
+    if (length(class_levels) == 2L) {
+      palette_use <- c("#E69F00", "#0072B2")
+    }
 
     # 发表纵轴回到原单位（eGFR 等 log1p 拟合不得把 3.2–4.0 标成 eGFR）
     if (!exists("trajectory_backtransform_for_display", mode = "function")) {
@@ -476,7 +485,12 @@ block_trajectory_dynpred <- function(ctx, ...) {
         breaks = seq(1, cycle, by = 3)
       ) +
       ggplot2::scale_y_continuous(
-        name = Index,
+        name = {
+          ix <- toupper(trimws(as.character(Index)[1L]))
+          if (ix %in% c("SODIUM", "NA")) "Sodium (mEq/L)"
+          else if (ix %in% c("EGFR")) "eGFR (mL/min/1.73 m\u00b2)"
+          else Index
+        },
         limits = c(y_min, y_max),
         sec.axis = ggplot2::sec_axis(
           trans  = ~ (. - s_min_y) / (s_max_y - s_min_y) *

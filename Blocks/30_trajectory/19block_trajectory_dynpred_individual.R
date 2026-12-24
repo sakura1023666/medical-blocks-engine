@@ -425,7 +425,12 @@
   x_breaks <- x_breaks[x_breaks <= horizon]
   p <- p +
     ggplot2::scale_x_continuous(name = "Days after ICU entry", limits = c(0, horizon), breaks = x_breaks) +
-    ggplot2::scale_y_continuous(name = Index, limits = c(y_min, y_max),
+    ggplot2::scale_y_continuous(name = {
+                                 ix <- toupper(trimws(as.character(Index)[1L]))
+                                 if (ix %in% c("SODIUM", "NA")) "Sodium (mEq/L)"
+                                 else if (ix %in% c("EGFR")) "eGFR (mL/min/1.73 m\u00b2)"
+                                 else Index
+                               }, limits = c(y_min, y_max),
                                  sec.axis = ggplot2::sec_axis(transform = ~ ((. - y_min) / y_span) * 100,
                                                                name = "Survival probability %")) +
     ggplot2::scale_colour_manual(values = c("Dynamic prediction model" = "#982034", "Weibull survival model" = "#002C64")) +

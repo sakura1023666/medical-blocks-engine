@@ -25,6 +25,16 @@ fn_svy <- mi_methods_footnote_lines(
 )
 stopifnot(any(grepl("survey-weighted|svyglm", fn_svy, ignore.case = TRUE)))
 stopifnot(!any(grepl("\\bCox\\b", fn_svy)))
+fn_ml <- mi_methods_footnote_lines(
+  study_type = "incidence", survey = TRUE,
+  include_rcs = FALSE, cutpoint_basis = "unweighted"
+)
+stopifnot(!any(grepl("RCS plots", fn_ml, fixed = TRUE)))
+stopifnot(any(grepl("unweighted quantile cut-points", fn_ml, fixed = TRUE)))
+stopifnot(!any(grepl("survey design cutpoints", fn_ml, fixed = TRUE)))
+fn_charls <- mi_methods_footnote_lines(study_type = "incidence", survey = FALSE)
+stopifnot(!any(grepl("survey design cutpoints", fn_charls, fixed = TRUE)))
+stopifnot(any(grepl("unweighted quantile cut-points", fn_charls, fixed = TRUE)))
 
 # mi_append_table_footnotes 从 ctx 推断 study_type
 ctx_mi <- list(

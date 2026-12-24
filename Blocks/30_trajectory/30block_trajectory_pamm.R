@@ -103,8 +103,25 @@
                grepl("non.?surv|dead|expir|death", xs, ignore.case = TRUE))
 }
 
+.tpamm_axis_lab <- function(Index) {
+  ix <- toupper(trimws(as.character(Index %||% "")[1L]))
+  if (ix %in% c("SODIUM", "NA", "SERUM_SODIUM")) return("Sodium (mEq/L)")
+  if (ix %in% c("EGFR", "EGFR_CKDEPI")) return("eGFR (mL/min/1.73 m\u00b2)")
+  if (ix %in% c("WPR")) return("WPR")
+  as.character(Index %||% "Index")[1L]
+}
+
+.tpamm_mean_expo_scale <- function(Index, cfg = NULL) {
+  ov <- tryCatch(cfg$trajectory_pamm$mean_expo_scale, error = function(e) NULL)
+  if (!is.null(ov) && is.finite(as.numeric(ov)[1L])) return(as.numeric(ov)[1L])
+  ix <- toupper(trimws(as.character(Index %||% "")[1L]))
+  # WPR 人均值约 0.08，连续项按 0.01 报告；Sodium/eGFR 等按每 1 原单位。
+  if (identical(ix, "WPR")) return(100)
+  1
+}
+
 .tpamm_burden_table <- function(long, base, id_col, thr, time_var, event_var, covs, max_followup,
-                                cfg = NULL) {
+                                cfg = NULL, Index = NULL) {
   # person-level metrics aligned with fcimb S9/S10:
   # continuous mean, ever beyond P5/P95, proportion of time, cumulative deviation
   agg <- stats::aggregate(
@@ -181,7 +198,7 @@
   }
 
   rbind(
-    fit_one("mean_expo", scale = 100), # per 0.01 on raw WPR mean
+    fit_one("mean_expo", scale = .tpamm_mean_expo_scale(Index, cfg)),
     fit_one("ever_lo", scale = 1),
     fit_one("ever_hi", scale = 1),
     fit_one("prop_lo", scale = 20),  # per 5% → scale 20 on proportion-in-[0,1]
@@ -354,7 +371,7 @@
     ggplot2::geom_hline(yintercept = 1, linetype = 2, color = "grey40") +
     ggplot2::labs(
       title = "(a) Adjusted relationship between time-varying exposure and mortality",
-      x = Index, y = hr_ylab
+      x = .tpamm_axis_lab(Index), y = hr_ylab
     ) + theme_p
 
   p_b <- ggplot2::ggplot(df_b, ggplot2::aes(expo, hr, color = landmark, fill = landmark)) +
@@ -365,7 +382,7 @@
     ggplot2::scale_fill_manual(values = cols_lm[seq_along(unique(df_b$landmark))]) +
     ggplot2::labs(
       title = "(b) Stratified by landmark time points",
-      x = Index, y = hr_ylab, color = NULL, fill = NULL
+      x = .tpamm_axis_lab(Index), y = hr_ylab, color = NULL, fill = NULL
     ) + theme_p
 
   p_c <- ggplot2::ggplot(df_c, ggplot2::aes(tend, hr)) +
@@ -573,7 +590,7 @@ trajectory_pamm_redraw_fcimb_panels <- function(
     ) +
     ggplot2::coord_cartesian(xlim = c(0, 28), expand = FALSE) +
     ggplot2::scale_x_continuous(breaks = c(0, 7, 14, 21, 28)) +
-    ggplot2::labs(x = "Days", y = Index) +
+    ggplot2::labs(x = "Days", y = .tpamm_axis_lab(Index)) +
     ggplot2::theme_classic(base_size = 11, base_family = .font) +
     ggplot2::theme(
       legend.position = "right",
@@ -764,7 +781,7 @@ block_trajectory_pamm <- function(ctx, ...) {
   })
 
   bur <- .tpamm_burden_table(long, base, id_col, thr, time_var, event_var, covs, max_fu,
-                            cfg = ctx$config)
+                            cfg = ctx$config, Index = Index)
   bur$Index <- Index
   bur$db <- ctx$config$project$database %||% ""
   utils::write.csv(bur, file.path(out_tab, paste0("Table_PAMM_burden_HR_", Index, ".csv")),

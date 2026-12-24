@@ -337,7 +337,13 @@
     ggplot2::scale_y_continuous(breaks = pretty(ylim, n = 4)) +
     ggplot2::labs(
       title = paste0(Index, " Trajectories by Latent Class (ng = ", ng, ")", title_suffix),
-      x = "Day in ICU", y = Index
+      x = "Day in ICU",
+      y = {
+        ix <- toupper(trimws(as.character(Index)[1L]))
+        if (ix %in% c("SODIUM", "NA")) "Sodium (mEq/L)"
+        else if (ix %in% c("EGFR")) "eGFR (mL/min/1.73 m\u00b2)"
+        else Index
+      }
     ) +
     ggplot2::coord_cartesian(xlim = c(0, cycle), ylim = ylim, expand = FALSE) +
     ggplot2::theme_classic(base_size = 10, base_family = font_family) +

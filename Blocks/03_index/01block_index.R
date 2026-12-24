@@ -377,6 +377,11 @@
     list(name = "METSIR",
          expr = "log((2 * Glucose + Triglycerides) * (Weight / (Height / 100)^2)) / log(HDL)",
          digits = 4),
+    # 标准 METS-IR（Bello-Chavolla）：ln(2G+TG)×BMI/ln(HDL)。
+    # Glucose/TG/HDL 为 mg/dL。与上方 METSIR 不是同一公式；METS_VF 仍依赖 METSIR。
+    list(name = "METS_IR",
+         expr = "log(2 * Glucose + Triglycerides) * (Weight / (Height / 100)^2) / log(HDL)",
+         digits = 4),
     list(name = "EASIX",
          expr = "LD * Creatinine / Platelet_Count",
          digits = 4),

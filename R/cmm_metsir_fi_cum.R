@@ -1,8 +1,8 @@
 ###############################################################################
 # cmm_metsir_fi_cum.R — Liu 2026 CMM × METS-IR/FI 两波累积与 k-means
 #
-# 仅由 CMM 方法块经 R/ckm_block_helpers.R 加载。不改旧 CKM/ELSA/HRS 默认。
-# METS-IR 使用论文公式 ln(2G+TG)×BMI/ln(HDL)，禁止改 Blocks/03_index 全局 METSIR。
+# 仅由 Blocks/76 的 11–14 经 00common 加载。不改旧 CKM/ELSA/HRS 默认。
+# METS-IR 使用论文公式 ln(2G+TG)×BMI/ln(HDL)，禁止改 Blocks/00_index 全局 METSIR。
 ###############################################################################
 
 `%||%` <- function(a, b) if (!is.null(a)) a else b
@@ -44,15 +44,23 @@ cmm_fmt_hr <- function(est, lo, hi) {
 
 cmm_index_spec <- function(idx) {
   idx <- as.character(idx)[1L]
-  switch(idx,
-    METS_IR = list(id = "METS_IR", lab = "METS-IR", w1 = "METS_IR_w1", w3 = "METS_IR_w3",
-                   cum = "cum_METS_IR", cls = "METS_IR_Class"),
-    FI = list(id = "FI", lab = "FI", w1 = "FI_w1", w3 = "FI_w3",
-              cum = "cum_FI", cls = "FI_Class"),
-    METS_IR_FI = list(id = "METS_IR_FI", lab = "METS-IR-FI", w1 = "METS_IR_FI_w1",
-                      w3 = "METS_IR_FI_w3", cum = "cum_METS_IR_FI", cls = "METS_IR_FI_Class"),
-    stop("未知指标: ", idx, call. = FALSE)
-  )
+  p <- if (exists("cmm_profile", mode = "function")) cmm_profile() else NULL
+  lab_m <- if (!is.null(p) && isTRUE(p$active)) p$index_lab else "METS-IR"
+  lab_j <- if (!is.null(p) && isTRUE(p$active)) p$joint_lab else "METS-IR-FI"
+  if (identical(idx, "FI")) {
+    return(list(id = "FI", lab = "FI", w1 = "FI_w1", w3 = "FI_w3",
+                cum = "cum_FI", cls = "FI_Class"))
+  }
+  if (identical(idx, "METS_IR_FI") ||
+      (!is.null(p) && isTRUE(p$active) && identical(idx, paste0(p$index_id, "_FI")))) {
+    return(list(id = "METS_IR_FI", lab = lab_j, w1 = "METS_IR_FI_w1",
+                w3 = "METS_IR_FI_w3", cum = "cum_METS_IR_FI", cls = "METS_IR_FI_Class"))
+  }
+  if (identical(idx, "METS_IR") || (!is.null(p) && isTRUE(p$multi_index))) {
+    return(list(id = "METS_IR", lab = lab_m, w1 = "METS_IR_w1", w3 = "METS_IR_w3",
+                cum = "cum_METS_IR", cls = "METS_IR_Class"))
+  }
+  stop("未知指标: ", idx, call. = FALSE)
 }
 
 cmm_read_csv <- function(path) {
@@ -84,6 +92,7 @@ cmm_harmonize <- function(d) {
   nm <- names(d)
   sex_col <- nm[grepl("^sex", nm, ignore.case = TRUE)][1L]
   d$ID <- as.character(d$ID)
+  if (exists("cmm_htn_flag_overlay", mode = "function")) d <- cmm_htn_flag_overlay(d)
   d$Age <- cmm_num(d$age_w1)
   sex <- cmm_num(d[[sex_col]])
   d$Gender <- factor(ifelse(sex == 1, "Male", ifelse(sex == 2, "Female", NA)),
@@ -179,6 +188,9 @@ cmm_model_covars <- function(model = c("crude", "m1", "m2"), drop = character(0)
            "Antihypertensive", "Lipid_lowering")
   if (isTRUE(paper_glucose)) m2x <- c(m2x, "Glucose_lowering")
   cov <- switch(model, crude = character(0), m1 = m1, m2 = c(m1, m2x))
+  if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$drop_htn_covars)) {
+    cov <- setdiff(cov, c("Hypertension", "Antihypertensive"))
+  }
   setdiff(cov, drop)
 }
 
@@ -380,7 +392,9 @@ cmm_display_label <- function(x) {
     Drink = "Current drinking"
   )
   hit <- unname(map[x])
-  ifelse(!is.na(hit), hit, gsub("_", " ", x, fixed = TRUE))
+  out <- ifelse(!is.na(hit), hit, gsub("_", " ", x, fixed = TRUE))
+  if (exists("cmm_relabel", mode = "function")) out <- cmm_relabel(out)
+  out
 }
 
 cmm_write_xlsx <- function(df, path, title) {
@@ -439,8 +453,10 @@ cmm_pdf <- function(path, width, height) {
 }
 
 cmm_table1 <- function(d) {
-  d$Incident_CMM <- factor(ifelse(d$event_base == 1, "Incident CMM", "No incident CMM"),
-                           levels = c("No incident CMM", "Incident CMM"))
+  ev1 <- if (exists("cmm_profile", mode = "function")) cmm_profile()$outcome_event else "Incident CMM"
+  ev0 <- if (exists("cmm_profile", mode = "function")) cmm_profile()$outcome_none else "No incident CMM"
+  d$Incident_CMM <- factor(ifelse(d$event_base == 1, ev1, ev0),
+                           levels = c(ev0, ev1))
   vars_c <- c("Age", "Height_m", "Weight_kg", "BMI",
               "METS_IR_w1", "FI_w1", "METS_IR_FI_w1",
               "METS_IR_w3", "FI_w3", "METS_IR_FI_w3",
@@ -451,9 +467,13 @@ cmm_table1 <- function(d) {
               FI_w3 = "Wave 3 FI", METS_IR_FI_w3 = "Wave 3 METS-IR-FI",
               cum_METS_IR = "Cumulative METS-IR", cum_FI = "Cumulative FI",
               cum_METS_IR_FI = "Cumulative METS-IR-FI")
+  if (exists("cmm_relabel", mode = "function")) labs_c <- stats::setNames(cmm_relabel(unname(labs_c)), names(labs_c))
   vars_k <- c("Gender", "Marital", "Residence", "Education", "Smoke", "Drink",
               "Hypertension", "Liver_disease", "Kidney_disease", "Dyslipidemia",
               "Glucose_lowering", "Antihypertensive", "Lipid_lowering")
+  if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$drop_htn_covars)) {
+    vars_k <- setdiff(vars_k, c("Hypertension", "Antihypertensive"))
+  }
   labs_k <- c(Gender = "Sex", Marital = "Marital status", Residence = "Residence",
               Education = "Education", Smoke = "Current smoking", Drink = "Current drinking",
               Hypertension = "Hypertension", Liver_disease = "Liver disease",
@@ -462,8 +482,8 @@ cmm_table1 <- function(d) {
               Antihypertensive = "Antihypertensive medication",
               Lipid_lowering = "Lipid-lowering medication")
   rows <- list()
-  n0 <- sum(d$Incident_CMM == "No incident CMM", na.rm = TRUE)
-  n1 <- sum(d$Incident_CMM == "Incident CMM", na.rm = TRUE)
+  n0 <- sum(d$Incident_CMM == ev0, na.rm = TRUE)
+  n1 <- sum(d$Incident_CMM == ev1, na.rm = TRUE)
   rows[[1]] <- data.frame(
     Characteristic = "No. of participants",
     No_incident_CMM = as.character(n0), Incident_CMM = as.character(n1),
@@ -483,8 +503,8 @@ cmm_table1 <- function(d) {
   median_vars <- c("FI_w1", "METS_IR_FI_w1", "FI_w3", "METS_IR_FI_w3", "cum_FI", "cum_METS_IR_FI")
   for (v in vars_c) {
     if (!v %in% names(d)) next
-    x0 <- d[[v]][d$Incident_CMM == "No incident CMM"]
-    x1 <- d[[v]][d$Incident_CMM == "Incident CMM"]
+    x0 <- d[[v]][d$Incident_CMM == ev0]
+    x1 <- d[[v]][d$Incident_CMM == ev1]
     p <- tryCatch(stats::wilcox.test(x0, x1)$p.value, error = function(e) NA_real_)
     fmt <- if (v %in% median_vars) med_iqr else mean_sd
     rows[[length(rows) + 1L]] <- data.frame(
@@ -496,6 +516,7 @@ cmm_table1 <- function(d) {
   class_map <- c(METS_IR_Class = "METS-IR trajectory class",
                  FI_Class = "FI trajectory class",
                  METS_IR_FI_Class = "METS-IR-FI trajectory class")
+  if (exists("cmm_relabel", mode = "function")) class_map <- stats::setNames(cmm_relabel(unname(class_map)), names(class_map))
   for (v in names(class_map)) {
     if (!v %in% names(d)) next
     cls <- factor(paste0("Class ", d[[v]]), levels = c("Class 1", "Class 2", "Class 3"))
@@ -508,7 +529,7 @@ cmm_table1 <- function(d) {
     n0c <- n0
     n1c <- n1
     for (lv in rownames(tab)) {
-      a <- tab[lv, "No incident CMM"]; b <- tab[lv, "Incident CMM"]
+      a <- tab[lv, ev0]; b <- tab[lv, ev1]
       rows[[length(rows) + 1L]] <- data.frame(
         Characteristic = paste0("  ", lv),
         No_incident_CMM = sprintf("%d (%.1f%%)", a, 100 * a / max(n0c, 1)),
@@ -517,8 +538,8 @@ cmm_table1 <- function(d) {
         P = "", stringsAsFactors = FALSE
       )
     }
-    miss0 <- sum(d$Incident_CMM == "No incident CMM" & is.na(cls))
-    miss1 <- sum(d$Incident_CMM == "Incident CMM" & is.na(cls))
+    miss0 <- sum(d$Incident_CMM == ev0 & is.na(cls))
+    miss1 <- sum(d$Incident_CMM == ev1 & is.na(cls))
     if ((miss0 + miss1) > 0L) {
       rows[[length(rows) + 1L]] <- data.frame(
         Characteristic = "  Unclassified, no paired Wave 3",
@@ -538,7 +559,7 @@ cmm_table1 <- function(d) {
       P = cmm_fmt_p(p), stringsAsFactors = FALSE
     )
     for (lv in rownames(tab)) {
-      a <- tab[lv, "No incident CMM"]; b <- tab[lv, "Incident CMM"]
+      a <- tab[lv, ev0]; b <- tab[lv, ev1]
       rows[[length(rows) + 1L]] <- data.frame(
         Characteristic = paste0("  ", lv),
         No_incident_CMM = sprintf("%d (%.1f%%)", a, 100 * a / max(n0, 1)),
@@ -912,6 +933,7 @@ cmm_roc_bundle <- function(base, land) {
   preds <- c("METS_IR_w1", "FI_w1", "METS_IR_FI_w1", "cum_METS_IR", "cum_FI", "cum_METS_IR_FI")
   labs <- c("Baseline METS-IR", "Baseline FI", "Baseline METS-IR-FI",
             "Cumulative METS-IR", "Cumulative FI", "Cumulative METS-IR-FI")
+  if (exists("cmm_relabel", mode = "function")) labs <- cmm_relabel(labs)
   ref <- "cum_METS_IR_FI"
   rows <- list()
   rocs <- list()
@@ -1095,30 +1117,42 @@ cmm_s1_fi <- function() {
     "Mobility lifting 5 kg", "Mobility picking up a coin", "Mobility stooping",
     "Mobility reaching arms", "CESD-10 > 10", "Cognitive impairment score"
   )
+  domain <- c(rep("Chronic conditions", 6), rep("Sensory/general health", 3),
+              rep("ADL", 5), rep("IADL", 5), rep("Mobility", 7), "Mood", "Cognition")
+  scoring <- c(rep("Yes = 1; no = 0", 27), "Continuous 0-1")
+  used <- rep("Yes", 28)
+  if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$drop_htn_covars)) {
+    items <- c(items, "Physician-diagnosed diabetes", "Physician-diagnosed heart disease",
+               "Physician-diagnosed stroke", "Physician-diagnosed hypertension")
+    domain <- c(domain, rep("Chronic conditions", 4))
+    scoring <- c(scoring, rep("Yes = 1; no = 0", 4))
+    used <- c(used, "Yes", "Yes", "Yes", "No; excluded because it defines the outcome")
+  }
   data.frame(
     No = seq_along(items),
-    Domain = c(rep("Chronic conditions", 6), rep("Sensory/general health", 3),
-               rep("ADL", 5), rep("IADL", 5), rep("Mobility", 7), "Mood", "Cognition"),
+    Domain = domain,
     Deficit = items,
-    Scoring = c(rep("Yes = 1; no = 0", 27), "Continuous 0-1"),
+    Scoring = scoring,
+    Used_in_score = used,
     stringsAsFactors = FALSE
   )
 }
 
 cmm_s3_burden <- function(pool, base, land) {
+  htn <- exists("cmm_profile", mode = "function") && identical(cmm_profile()$outcome, "hypertension")
   data.frame(
     Item = c(
       "Wave 1 pool",
-      "Baseline diabetes or hyperglycaemia",
+      if (htn) "Baseline diabetes" else "Baseline diabetes or hyperglycaemia",
       "Baseline heart disease",
       "Baseline stroke",
       "Baseline cohort N",
-      "Incident CMM total",
+      if (htn) "Incident hypertension total" else "Incident CMM total",
       "First recorded Wave 2",
       "First recorded Wave 3",
       "First recorded Wave 4-5",
       "Landmark cohort N",
-      "Landmark incident CMM"
+      if (htn) "Landmark incident hypertension" else "Landmark incident CMM"
     ),
     N = c(
       nrow(pool),
@@ -1224,11 +1258,9 @@ cmm_sens_table <- function(base, land) {
     d$cls_f <- factor(paste0("Class ", d$METS_IR_FI_Class),
                       levels = c("Class 1", "Class 2", "Class 3"))
     dd <- cmm_complete(d, c("time_land", "event_land", "cls_f", cov))
-    fit <- tryCatch(survival::coxph(survival::Surv(time_land, event_land) ~ cls_f + Age + Gender + Marital +
-                                      Residence + Drink + Smoke + Education + Liver_disease +
-                                      Kidney_disease + Dyslipidemia + Hypertension +
-                                      Antihypertensive + Lipid_lowering + Glucose_lowering,
-                                    data = dd), error = function(e) NULL)
+    rhs <- paste(c("cls_f", cov), collapse = " + ")
+    fml <- stats::as.formula(paste("survival::Surv(time_land, event_land) ~", rhs))
+    fit <- tryCatch(survival::coxph(fml, data = dd), error = function(e) NULL)
     if (!is.null(fit)) {
       sm <- summary(fit)$coefficients
       if ("cls_fClass 2" %in% rownames(sm)) {
@@ -1242,10 +1274,13 @@ cmm_sens_table <- function(base, land) {
   r2 <- cmm_rubin(c2e, c2v); r3 <- cmm_rubin(c3e, c3v)
   fmt <- function(x) x
   data.frame(
-    Exposure = c("Baseline METS-IR-FI (per SD increase)",
+    Exposure = {
+      labs6 <- c("Baseline METS-IR-FI (per SD increase)",
                  "Cumulative METS-IR-FI (per SD increase)",
                  "METS-IR-FI Class 1",
-                 "METS-IR-FI Class 2", "METS-IR-FI Class 3"),
+                 "METS-IR-FI Class 2", "METS-IR-FI Class 3")
+      if (exists("cmm_relabel", mode = "function")) cmm_relabel(labs6) else labs6
+    },
     SA1 = c(cols$SA1_base, cols$SA1_cum, "Reference", cols$SA1_c2, cols$SA1_c3),
     SA2 = c(cols$SA2_base, cols$SA2_cum, "Reference", cols$SA2_c2, cols$SA2_c3),
     SA3 = c(cols$SA3_base, cols$SA3_cum, "Reference", cols$SA3_c2, cols$SA3_c3),
@@ -1270,12 +1305,12 @@ cmm_ph_table <- function(base, land) {
   cov <- cmm_model_covars("m2", paper_glucose = TRUE)
   rows <- list()
   specs <- list(
-    list(d = base, time = "time_base", event = "event_base", expo = "METS_IR_w1", lab = "Baseline METS-IR"),
+    list(d = base, time = "time_base", event = "event_base", expo = "METS_IR_w1", lab = { x <- "Baseline METS-IR"; if (exists("cmm_relabel", mode="function")) cmm_relabel(x) else x }),
     list(d = base, time = "time_base", event = "event_base", expo = "FI_w1", lab = "Baseline FI"),
-    list(d = base, time = "time_base", event = "event_base", expo = "METS_IR_FI_w1", lab = "Baseline METS-IR-FI"),
-    list(d = land, time = "time_land", event = "event_land", expo = "cum_METS_IR", lab = "Cumulative METS-IR"),
+    list(d = base, time = "time_base", event = "event_base", expo = "METS_IR_FI_w1", lab = { x <- "Baseline METS-IR-FI"; if (exists("cmm_relabel", mode="function")) cmm_relabel(x) else x }),
+    list(d = land, time = "time_land", event = "event_land", expo = "cum_METS_IR", lab = { x <- "Cumulative METS-IR"; if (exists("cmm_relabel", mode="function")) cmm_relabel(x) else x }),
     list(d = land, time = "time_land", event = "event_land", expo = "cum_FI", lab = "Cumulative FI"),
-    list(d = land, time = "time_land", event = "event_land", expo = "cum_METS_IR_FI", lab = "Cumulative METS-IR-FI")
+    list(d = land, time = "time_land", event = "event_land", expo = "cum_METS_IR_FI", lab = { x <- "Cumulative METS-IR-FI"; if (exists("cmm_relabel", mode="function")) cmm_relabel(x) else x })
   )
   for (sp in specs) {
     sd <- stats::sd(sp$d[[sp$expo]], na.rm = TRUE)
@@ -1295,6 +1330,42 @@ cmm_ph_table <- function(base, land) {
 }
 
 cmm_write_methods <- function(path, n_base, n_event, n_land, n_land_event) {
+  if (exists("cmm_profile", mode = "function") && identical(cmm_profile()$outcome, "hypertension")) {
+    p <- cmm_profile()
+    labs <- paste(cmm_triple_labs(), collapse = ", ")
+    txt <- c(
+      "# Statistical analysis",
+      "",
+      "This analysis uses the incidence foundation with a two-wave cumulative exposure and k-means suffix, following the CHARLS METS-IR and frailty-index design in Liu et al., Cardiovascular Diabetology, DOI 10.1186/s12933-026-03467-8. The outcome is incident hypertension.",
+      "Hypertension was defined as mean systolic blood pressure >= 140 mmHg, mean diastolic blood pressure >= 90 mmHg, or a physician diagnosis. Waves 1-3 used the mean of three readings when available. Waves 4-5 had no physical examination module, so later ascertainment used physician diagnosis only.",
+      "",
+      sprintf("After excluding prevalent hypertension, missing hypertension status, insufficient frailty items, and the age gate (missing age or age < 18 removed), Cox models retained %s participants, of whom %s had incident hypertension.",
+              format(n_base, big.mark = ","), format(n_event, big.mark = ",")),
+      sprintf("The Wave 3 landmark cohort required paired Wave 1 and Wave 3 exposures, no hypertension at Waves 2-3, and classifiable follow-up. Landmark Cox models retained %s participants and %s incident events.",
+              format(n_land, big.mark = ","), format(n_land_event, big.mark = ",")),
+      "",
+      paste0(p$index_lab, ", FI and ", p$joint_lab, " were the three exposures in this index unit. ",
+             p$joint_lab, " equals ", p$index_lab, " multiplied by FI. Cumulative exposure was [(X1 + X3) / 2] x (t3 - t1), with interview time as year + (month - 1) / 12."),
+      "The frailty index used 32 source items from the case supplementary list. Hypertension was retained in the item inventory and excluded from scoring because it defines the outcome, leaving 31 scored items. Missing items were scored 0. Participants with more than 6 of 31 items missing were treated as insufficient frailty information. The score was the item sum divided by 31.",
+      "Trajectory class rows in Table 1 use the column sample size as the denominator and list participants without paired Wave 3 measures as unclassified.",
+      "",
+      "Cox models used the first interview with recorded hypertension as the event time. Wave 1 exposures used follow-up from Wave 1. Cumulative scores and two-wave classes used the Wave 3 landmark.",
+      "Continuous exposures were scaled per 1 SD of the analytic sample. Tertiles were computed locally. Profile models used Class 1 as reference.",
+      "Model 1 adjusted for age, sex and marital status. Model 2 additionally adjusted for residence, drinking, smoking, education, liver disease, kidney disease, dyslipidaemia, glucose-lowering medication and lipid-lowering medication. Hypertension and antihypertensive medication were not covariates because they define or treat the outcome.",
+      "K-means used paired Wave 1 and Wave 3 values on the original scale, k from 1 to 10, seed 2026, nstart 25. Three classes were retained by elbow inspection.",
+      paste0("Restricted cubic splines used knots at the 5th, 35th, 65th and 95th percentiles; reference values were the local medians of Wave 1 and cumulative ", p$joint_lab, "."),
+      "Subgroup models used an age cut-point of 60 years.",
+      "Multiple imputation used chained equations with m = 5 and maxit = 5, seed 2026, for Model 2 covariates only. The outcome and follow-up time were not imputed and were not included in the imputation predictor matrix. Analyses 1-5 report each completed set; analysis 8 pools log hazard ratios by Rubin's rules. Analysis 6 excluded events within 2 years. Analysis 7 added LDL-C, total cholesterol, CRP, creatinine and uric acid.",
+      "ROC, DeLong, NRI and decision curves are exploratory and use binary hypertension recorded during Wave 1 follow-up, including events first recorded at Waves 2-3. Cumulative scores incorporate Wave 3 measurements and are not interpreted as prospective validation.",
+      "CHARLS uses complex sampling. Estimates are unweighted.",
+      "Figure 2 class proportions, Figure 3 cumulative-tertile and class panels, Table 1 cumulative columns, and the ROC analyses can include exposure information accrued after Wave 1; they are reported descriptively.",
+      "",
+      "## Software",
+      "R survival, mice, pROC, dcurves, rms, car, openxlsx."
+    )
+    writeLines(txt, path, useBytes = TRUE)
+    return(invisible(path))
+  }
   txt <- c(
     "# Statistical analysis",
     "",
@@ -1327,6 +1398,7 @@ cmm_write_methods <- function(path, n_base, n_event, n_land, n_land_event) {
     "## Software",
     "R survival, mice, pROC, dcurves, rms, car, openxlsx."
   )
+  if (exists("cmm_relabel", mode = "function")) txt <- cmm_relabel(txt)
   writeLines(txt, path, useBytes = TRUE)
 }
 
@@ -1344,40 +1416,53 @@ cmm_run_full_analysis <- function(base, land, pool, out_root, cfg = list()) {
   base <- base[is.finite(base$time_base) & base$time_base > 0, , drop = FALSE]
 
   t1 <- cmm_table1(base)
-  cmm_write_xlsx(t1, file.path(tab, "Table 1. Baseline characteristics by incident CMM.xlsx"),
-                 "Table 1. Characteristics and exposure measures in the Wave 1 cohort by observed cardiometabolic multimorbidity status")
+  t1_file <- "Table 1. Baseline characteristics by incident CMM.xlsx"
+  t1_title <- "Table 1. Characteristics and exposure measures in the Wave 1 cohort by observed cardiometabolic multimorbidity status"
+  if (exists("cmm_relabel", mode = "function")) {
+    t1_file <- cmm_relabel(t1_file); t1_title <- cmm_relabel(t1_title)
+  }
+  cmm_write_xlsx(t1, file.path(tab, t1_file), t1_title)
 
+  lab_m <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs()[[1]] else "METS-IR"
+  lab_j <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs()[[3]] else "METS-IR-FI"
   t2 <- rbind(
-    cmm_assoc_block(base, "time_base", "event_base", "METS_IR_w1", "Baseline METS-IR"),
+    cmm_assoc_block(base, "time_base", "event_base", "METS_IR_w1", paste("Baseline", lab_m)),
     cmm_assoc_block(base, "time_base", "event_base", "FI_w1", "Baseline FI"),
-    cmm_assoc_block(base, "time_base", "event_base", "METS_IR_FI_w1", "Baseline METS-IR-FI"),
-    cmm_assoc_block(land, "time_land", "event_land", "cum_METS_IR", "Cumulative METS-IR"),
+    cmm_assoc_block(base, "time_base", "event_base", "METS_IR_FI_w1", paste("Baseline", lab_j)),
+    cmm_assoc_block(land, "time_land", "event_land", "cum_METS_IR", paste("Cumulative", lab_m)),
     cmm_assoc_block(land, "time_land", "event_land", "cum_FI", "Cumulative FI"),
-    cmm_assoc_block(land, "time_land", "event_land", "cum_METS_IR_FI", "Cumulative METS-IR-FI")
+    cmm_assoc_block(land, "time_land", "event_land", "cum_METS_IR_FI", paste("Cumulative", lab_j))
   )
+  t2_title <- paste("Table 2. Associations of baseline and cumulative", lab_m, ", FI, and", lab_j, "with incident cardiometabolic multimorbidity")
+  if (exists("cmm_relabel", mode = "function")) t2_title <- cmm_relabel(t2_title)
   cmm_write_xlsx(cmm_wide_model_table(t2), file.path(tab, "Table 2. Cox associations of baseline and cumulative indices.xlsx"),
-                 "Table 2. Associations of baseline and cumulative METS-IR, FI, and METS-IR-FI with incident cardiometabolic multimorbidity")
+                 t2_title)
 
   t2s <- rbind(
-    cmm_assoc_block(base, "time_base", "event_base", "METS_IR_FI_w1", "Baseline METS-IR-FI", paper_glucose = FALSE),
-    cmm_assoc_block(land, "time_land", "event_land", "cum_METS_IR_FI", "Cumulative METS-IR-FI", paper_glucose = FALSE)
+    cmm_assoc_block(base, "time_base", "event_base", "METS_IR_FI_w1", paste("Baseline", lab_j), paper_glucose = FALSE),
+    cmm_assoc_block(land, "time_land", "event_land", "cum_METS_IR_FI", paste("Cumulative", lab_j), paper_glucose = FALSE)
   )
   cmm_write_xlsx(t2s, file.path(tab, "Table S5. Model 2 without glucose-lowering medication.xlsx"),
                  "Table S5. Sensitivity omitting glucose-lowering medication from Model 2")
 
   t3 <- rbind(
-    cmm_class_block(land, "time_land", "event_land", "METS_IR_Class", "METS-IR trajectory class"),
+    cmm_class_block(land, "time_land", "event_land", "METS_IR_Class", paste(lab_m, "trajectory class")),
     cmm_class_block(land, "time_land", "event_land", "FI_Class", "FI trajectory class"),
-    cmm_class_block(land, "time_land", "event_land", "METS_IR_FI_Class", "METS-IR-FI trajectory class")
+    cmm_class_block(land, "time_land", "event_land", "METS_IR_FI_Class", paste(lab_j, "trajectory class"))
   )
+  t3_title <- "Table 3. Associations of two-wave exposure profiles with incident cardiometabolic multimorbidity in the Wave 3 landmark cohort"
+  if (exists("cmm_relabel", mode = "function")) t3_title <- cmm_relabel(t3_title)
   cmm_write_xlsx(cmm_wide_model_table(t3), file.path(tab, "Table 3. Cox associations of two-wave profiles.xlsx"),
-                 "Table 3. Associations of two-wave exposure profiles with incident cardiometabolic multimorbidity in the Wave 3 landmark cohort")
+                 t3_title)
 
   base$Age_Group <- factor(ifelse(base$Age < 60, "< 60", "\u2265 60"), levels = c("< 60", "\u2265 60"))
   land$Age_Group <- factor(ifelse(land$Age < 60, "< 60", "\u2265 60"), levels = c("< 60", "\u2265 60"))
   strata <- c("Age_Group", "Gender", "Marital", "Drink", "Smoke", "Hypertension", "Liver_disease",
               "Kidney_disease", "Dyslipidemia", "Glucose_lowering", "Antihypertensive",
               "Lipid_lowering")
+  if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$drop_htn_covars)) {
+    strata <- setdiff(strata, c("Hypertension", "Antihypertensive"))
+  }
   t4rows <- list()
   for (st in strata) {
     a <- cmm_subgroup_one(base, "time_base", "event_base", "METS_IR_FI_w1", st)
@@ -1403,14 +1488,23 @@ cmm_run_full_analysis <- function(base, land, pool, out_root, cfg = list()) {
     Subgroup = ifelse(t4$Level == "P for interaction",
                       paste0(cmm_display_label(t4$Subgroup), ": P for interaction"),
                       paste0("  ", t4$Level)),
-    `Baseline METS-IR-FI HR (95% CI)` = t4$Baseline_HR,
-    `Baseline P for interaction` = ifelse(t4$Level == "P for interaction", t4$Baseline_P, ""),
-    `Cumulative METS-IR-FI HR (95% CI)` = t4$Cumulative_HR,
-    `Cumulative P for interaction` = ifelse(t4$Level == "P for interaction", t4$Cumulative_P, ""),
+    Baseline_HR = t4$Baseline_HR,
+    Baseline_P = ifelse(t4$Level == "P for interaction", t4$Baseline_P, ""),
+    Cumulative_HR = t4$Cumulative_HR,
+    Cumulative_P = ifelse(t4$Level == "P for interaction", t4$Cumulative_P, ""),
     stringsAsFactors = FALSE, check.names = FALSE
   )
-  cmm_write_xlsx(t4w, file.path(tab, "Table 4. Stratified associations of METS-IR-FI.xlsx"),
-                 "Table 4. Stratified associations of Wave 1 and cumulative METS-IR-FI with incident cardiometabolic multimorbidity")
+  names(t4w) <- c(
+    "Subgroup",
+    paste0("Baseline ", lab_j, " HR (95% CI)"),
+    "Baseline P for interaction",
+    paste0("Cumulative ", lab_j, " HR (95% CI)"),
+    "Cumulative P for interaction"
+  )
+  t4_file <- paste0("Table 4. Stratified associations of ", lab_j, ".xlsx")
+  t4_title <- paste("Table 4. Stratified associations of Wave 1 and cumulative", lab_j, "with incident cardiometabolic multimorbidity")
+  if (exists("cmm_relabel", mode = "function")) t4_title <- cmm_relabel(t4_title)
+  cmm_write_xlsx(t4w, file.path(tab, t4_file), t4_title)
 
   roc <- cmm_roc_bundle(base, land)
   cmm_write_xlsx(roc$table, file.path(tab, "Table 5. Exploratory discrimination and NRI.xlsx"),
@@ -1418,15 +1512,21 @@ cmm_run_full_analysis <- function(base, land, pool, out_root, cfg = list()) {
 
   t6 <- cmm_sens_table(base, land)
   cmm_write_xlsx(t6, file.path(tab, "Table 6. Sensitivity analyses.xlsx"),
-                 "Table 6. Sensitivity analyses for associations of baseline and cumulative METS-IR-FI and its two-wave profiles")
-
+                 {
+                   t6_title <- "Table 6. Sensitivity analyses for associations of baseline and cumulative METS-IR-FI and its two-wave profiles"
+                   if (exists("cmm_relabel", mode = "function")) cmm_relabel(t6_title) else t6_title
+                 })
+  s1_n <- if (exists("cmm_profile", mode = "function") && isTRUE(cmm_profile()$drop_htn_covars)) 32L else 28L
   cmm_write_xlsx(cmm_s1_fi(), file.path(tab, "Table S1. Frailty index items.xlsx"),
-                 "Table S1. Item-level specification of the 28 health deficits")
+                 sprintf("Table S1. Item-level specification of the %d health deficits", s1_n))
   cmm_write_xlsx(cmm_vif_table(base), file.path(tab, "Table S2. Variance inflation factors.xlsx"),
                  "Table S2. Variance inflation factors for baseline exposure models")
   cmm_write_xlsx(cmm_s3_burden(pool, base, land),
                  file.path(tab, "Table S3. Disease burden and event timing.xlsx"),
-                 "Table S3. Baseline cardiometabolic disease burden and incident CMM")
+                 {
+                   t3s <- "Table S3. Baseline cardiometabolic disease burden and incident CMM"
+                   if (exists("cmm_relabel", mode = "function")) cmm_relabel(t3s) else t3s
+                 })
   cmm_write_xlsx(cmm_strobe(), file.path(tab, "Table S4. STROBE checklist.xlsx"),
                  "Table S4. STROBE reporting checklist")
   cmm_write_xlsx(cmm_ph_table(base, land),
@@ -1435,8 +1535,13 @@ cmm_run_full_analysis <- function(base, land, pool, out_root, cfg = list()) {
 
   # figures other than Fig1
   cmm_draw_fig2(base, land, asg$km, file.path(fig, "Figure 2. K-means two-wave exposure profiles.pdf"))
-  cmm_draw_fig3(base, land, file.path(fig, "Figure 3. Cumulative hazard of CMM.pdf"))
-  rcs <- cmm_draw_fig4(base, land, file.path(fig, "Figure 4. Restricted cubic spline METS-IR-FI.pdf"))
+  fig3_name <- "Figure 3. Cumulative hazard of CMM.pdf"
+  fig4_name <- "Figure 4. Restricted cubic spline METS-IR-FI.pdf"
+  if (exists("cmm_relabel", mode = "function")) {
+    fig3_name <- cmm_relabel(fig3_name); fig4_name <- cmm_relabel(fig4_name)
+  }
+  cmm_draw_fig3(base, land, file.path(fig, fig3_name))
+  rcs <- cmm_draw_fig4(base, land, file.path(fig, fig4_name))
   cmm_draw_fig5(roc, file.path(fig, "Figure 5. Exploratory ROC and decision curves.pdf"))
 
   cmm_write_methods(
@@ -1471,17 +1576,32 @@ cmm_write_md <- function(path, lines) {
 }
 
 cmm_write_project_info <- function(out_root) {
+  p <- if (exists("cmm_profile", mode = "function")) cmm_profile() else NULL
+  labs <- if (exists("cmm_triple_labs", mode = "function")) paste(cmm_triple_labs(), collapse = ", ") else "METS-IR, FI, METS-IR-FI"
+  outcome <- if (!is.null(p) && isTRUE(p$active)) p$outcome_plain else "incident cardiometabolic multimorbidity"
+  title <- if (!is.null(p) && isTRUE(p$active)) {
+    paste0("CHARLS 纵向新发高血压与 ", labs, " 的关联")
+  } else {
+    "CHARLS 纵向新发 CMM 与 METS-IR、FI 及联合指标"
+  }
+  fi_n <- if (!is.null(p) && isTRUE(p$active)) p$fi_n_score else 28L
+  formula <- if (!is.null(p) && isTRUE(p$active)) {
+    paste0(p$index_lab, " 按课题公式计算; FI = ", fi_n, " 项缺陷和 / ", fi_n,
+           "; ", p$joint_lab, " = ", p$index_lab, " x FI; 累积 = [(X1+X3)/2] x (t3-t1)")
+  } else {
+    "METS-IR = [ln(2 x glucose + triglycerides) x BMI] / ln(HDL-C); FI = 28 项缺陷和 / 28; METS-IR-FI = METS-IR x FI; 累积 = [(X1+X3)/2] x (t3-t1)"
+  }
   writeLines(c(
     "客户: ",
-    "暴露指标: METS-IR, FI, METS-IR-FI",
-    "结局: incident cardiometabolic multimorbidity",
-    "报告标题: CHARLS 纵向新发 CMM 与 METS-IR、FI 及联合指标",
+    paste("暴露指标:", labs),
+    paste("结局:", outcome),
+    paste("报告标题:", title),
     "标题副题: 两波累积暴露与 k-means 轨迹",
     "研究人群: CHARLS Wave 1 基线队列与 Wave 3 landmark 队列",
     "分析方法: Cox、三分位、两波 k-means、RCS、亚组、MICE 敏感性、探索性 ROC/NRI/DCA",
     "数据集: CHARLS",
     "类型: 发病纵向关联",
-    "指标计算公式: METS-IR = [ln(2 x glucose + triglycerides) x BMI] / ln(HDL-C); FI = 28 项缺陷和 / 28; METS-IR-FI = METS-IR x FI; 累积 = [(X1+X3)/2] x (t3-t1)",
+    paste("指标计算公式:", formula),
     "分析日期: 无",
     "日期: 无"
   ), file.path(out_root, "项目信息.md"), useBytes = TRUE)
@@ -1586,7 +1706,12 @@ cmm_fig2_bar_md_lines <- function(base) {
 
 cmm_fig3_logrank_md_lines <- function(base, land) {
   if (!is.data.frame(base) || !is.data.frame(land)) return("未收获 Fig3 Log-rank P。")
-  m <- base
+  keep <- intersect(c("ID", "cum_METS_IR", "cum_FI", "cum_METS_IR_FI",
+                      "METS_IR_Class", "FI_Class", "METS_IR_FI_Class"), names(land))
+  m <- merge(base, land[, keep, drop = FALSE], by = "ID", suffixes = c("", "_L"))
+  for (v in c("cum_METS_IR", "cum_FI", "cum_METS_IR_FI")) {
+    if (paste0(v, "_L") %in% names(m)) m[[v]] <- m[[paste0(v, "_L")]]
+  }
   ids <- c("METS_IR", "FI", "METS_IR_FI")
   labs <- c("METS-IR", "FI", "METS-IR-FI")
   out <- c("图上标注 Log-rank P：")
@@ -1610,7 +1735,7 @@ cmm_write_image_mds <- function(out_root, res) {
   info <- file.path(out_root, "Figures", "image_information")
   dir.create(info, recursive = TRUE, showWarnings = FALSE)
   csv <- file.path(out_root, "Tables", "Flowchart_attrition.csv")
-  fig1_body <- c("## 图面说明", "双栏纳排图。左栏为 Wave 1 基线队列，右栏为 Wave 3 landmark 队列；浅绿框为保留人数，浅橙框为各步真实剔除原因与人数。右栏底部分叉为未新发与新发 CMM。")
+  fig1_body <- c("## 图面说明", "CONSORT 纳排图，左右双栏。左栏为 Wave 1 基线纳入，右栏为 Wave 3 landmark 纳入；右栏底部分叉为未新发与新发 CMM。右侧 Exclude 框写各步真实剔除原因与人数。")
   if (file.exists(csv)) {
     rows <- utils::read.csv(csv, stringsAsFactors = FALSE)
     fig1_body <- c(fig1_body, "", "逐步人数：")
@@ -1709,4 +1834,23 @@ cmm_write_image_mds <- function(out_root, res) {
                c(roc_lines, "", ctx_single))
   readme <- file.path(info, "README.md")
   if (file.exists(readme)) unlink(readme)
+  if (exists(".cmm_relabel_image_dir", mode = "function")) .cmm_relabel_image_dir(out_root)
+}
+
+# Relabel image-information markdown when a hypertension / multi-index profile is active.
+.cmm_relabel_image_dir <- function(out_root) {
+  if (!exists("cmm_relabel", mode = "function") || !exists("cmm_profile_active", mode = "function")) return(invisible(NULL))
+  if (!isTRUE(cmm_profile_active())) return(invisible(NULL))
+  info <- file.path(out_root, "Figures", "image_information")
+  if (!dir.exists(info)) return(invisible(NULL))
+  labs <- if (exists("cmm_triple_labs", mode = "function")) cmm_triple_labs() else c("METS-IR", "FI", "METS-IR-FI")
+  files <- list.files(info, pattern = "\\.md$", full.names = TRUE)
+  for (fp in files) {
+    txt <- readLines(fp, warn = FALSE, encoding = "UTF-8")
+    txt <- cmm_relabel(txt)
+    new_bn <- cmm_relabel(basename(fp))
+    writeLines(txt, file.path(info, new_bn), useBytes = TRUE)
+    if (!identical(new_bn, basename(fp))) unlink(fp)
+  }
+  invisible(TRUE)
 }

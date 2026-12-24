@@ -62,7 +62,8 @@ config <- list(
   logistic = list(index_var = "eGDR"),
 
   # 年龄切点依据: reports/disease_age_cutoff_ckm_stroke_charls.md（CHARLS CKM 卒中同设计用 60）
-  # 协变量：文献固定 Model2/3，不做单因素/VIF 筛选
+  # 协变量默认走发病口径：单因素 → VIF → 多因素 → VIF。
+  # 已完成课题若未写 covariate_mode，引擎仍按旧的文献固定名单，不会自动改结果。
   subgroup = list(
     enable = TRUE,
     var_source = "required",
@@ -100,7 +101,24 @@ config <- list(
     model1_cascade_k = c(2L, 3L, 4L),
     # 三分位 NS 时顺序：四分位 → 二分位 → 五分位（可改）
     model1_cascade_n_quantile = c(3L, 4L, 2L, 5L),
-    # 文献 Methods：Model1 未校正；Model2 年龄/性别/婚姻；Model3 +BMI/教育/吸烟饮酒/eGFR/血脂异常/糖尿病
+    # 以后同套路默认：Crude 不调整；Model 1 = Age + Gender；
+    # Model 2 = Model 1 + 单因素(P<0.05) → VIF → 多因素(P<0.05) → VIF 后剩下的变量。
+    # covariate_pool 按本课题列审阅填写；疾病变量与指标成分会在筛选前剔除。
+    covariate_mode = "incidence",
+    force_model1 = c("Age", "Gender"),
+    uv_screening_cutoff = 0.05,
+    mv_alpha = 0.05,
+    vif_threshold = 4,
+    covariate_pool = c(
+      "Age", "Gender", "Marital", "Education", "Residence", "Smoke", "Drink",
+      "BMI", "Hypertension", "Diabetes", "Dyslipidemia"
+    ),
+    disease_vars = c(
+      "stroke1", "r1stroke", "r2stroke", "r3stroke",
+      "hearte1", "clinicalCVD1",
+      "t2dm1", "prediabetes1", "hyperTG1", "ckd1", "overweight1"
+    ),
+    # 仅当显式 covariate_mode = "fixed" 时使用下面两行文献名单
     model2 = c("Age", "Gender", "Marital"),
     model3 = c("Age", "Gender", "Marital", "BMI", "Education", "Smoke", "Drink",
                "eGFR", "Dyslipidemia", "Diabetes"),

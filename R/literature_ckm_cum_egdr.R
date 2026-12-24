@@ -1004,8 +1004,8 @@ ckm_stroke_model_drop_exposure_components <- function(vars, index_name = NULL, b
   drop <- character(0)
   if (identical(toupper(idx), "BMI")) drop <- c(drop, "BMI")
   # 体脂/体型指数：BMI 是直接肥胖代理，进 Model3 = 过度调整（BRI=WC/Height；与 WWI/ABSI 同口径）
-  if (grepl("WHtR|WWI|ABSI|BRI|CMI|VAI|AIP_BMI|TyG_BMI|METSIR|MCMI|Conicity|RFM|Ponderal", idx, ignore.case = TRUE)) {
-    if (grepl("BMI|WHtR|WWI|ABSI|BRI|CMI|VAI|METSIR|MCMI|AIP_BMI|TyG_BMI|Conicity|RFM|Ponderal", idx, ignore.case = TRUE) &&
+  if (grepl("WHtR|WWI|ABSI|BRI|CMI|VAI|AIP_BMI|TyG_BMI|METSIR|METS_IR|MCMI|Conicity|RFM|Ponderal", idx, ignore.case = TRUE)) {
+    if (grepl("BMI|WHtR|WWI|ABSI|BRI|CMI|VAI|METSIR|METS_IR|MCMI|AIP_BMI|TyG_BMI|Conicity|RFM|Ponderal", idx, ignore.case = TRUE) &&
         !grepl("^TyG$", idx) && !grepl("^AIP$", idx) && !grepl("^eGDR$", idx, ignore.case = TRUE)) {
       drop <- c(drop, "BMI")
     }
@@ -1238,10 +1238,168 @@ ckm_stroke_apply_force_adjust_by_index <- function(models, bl, data, index_name 
   models
 }
 
+# 发病口径标签：内部仍用 Model1/2/3 槽位
+# Model1=Crude 不调整；Model2=Age+Gender；Model3=Model2+筛选后显著变量
+ckm_stroke_label_scheme <- function(models = NULL) {
+  sch <- NULL
+  if (is.list(models) && !is.null(models$label_scheme)) {
+    sch <- as.character(models$label_scheme)[1L]
+  }
+  if (is.null(sch) || !nzchar(sch) || is.na(sch)) {
+    sch <- as.character(getOption("ckm.assoc_label_scheme", "legacy"))[1L]
+  }
+  if (!nzchar(sch) || is.na(sch)) "legacy" else sch
+}
+
+ckm_stroke_assoc_model_titles <- function(models = NULL) {
+  if (identical(ckm_stroke_label_scheme(models), "incidence")) {
+    c(m1 = "Crude model", m2 = "Model 1", m3 = "Model 2")
+  } else {
+    c(m1 = "Model 1", m2 = "Model 2", m3 = "Model 3")
+  }
+}
+
+ckm_stroke_most_adjusted_display <- function(models = NULL) {
+  unname(ckm_stroke_assoc_model_titles(models)[["m3"]])
+}
+
+ckm_stroke_relabel_assoc_footnotes <- function(footnotes, models = NULL) {
+  footnotes <- as.character(footnotes %||% character(0))
+  if (!identical(ckm_stroke_label_scheme(models), "incidence") || !length(footnotes)) {
+    return(footnotes)
+  }
+  out <- footnotes
+  out <- gsub("Models 2–3", "Models 1–2", out, fixed = TRUE)
+  out <- gsub("Models 2-3", "Models 1-2", out, fixed = TRUE)
+  out <- gsub("Model 2/3", "Model 1/2", out, fixed = TRUE)
+  # 先占位，避免 Model 3→2 后再被改成 Model 1
+  out <- gsub("Model 3", "@@M3@@", out, fixed = TRUE)
+  out <- gsub("Model 2", "@@M2@@", out, fixed = TRUE)
+  out <- gsub("Model 1", "Crude model", out, fixed = TRUE)
+  out <- gsub("@@M2@@", "Model 1", out, fixed = TRUE)
+  out <- gsub("@@M3@@", "Model 2", out, fixed = TRUE)
+  out
+}
+
+ckm_stroke_mv_keep <- function(data, outcome, vars, alpha = 0.05) {
+  vars <- intersect(unique(as.character(vars %||% character(0))), names(data))
+  if (!length(vars) || !outcome %in% names(data)) {
+    return(list(keep = character(0), p = setNames(rep(NA_real_, length(vars)), vars)))
+  }
+  d <- data[, c(outcome, vars), drop = FALSE]
+  d <- d[stats::complete.cases(d), , drop = FALSE]
+  p_map <- setNames(rep(NA_real_, length(vars)), vars)
+  if (nrow(d) < 30L) return(list(keep = character(0), p = p_map))
+  y <- d[[outcome]]
+  if (is.factor(y) || is.character(y)) {
+    y <- as.integer(as.numeric(y) == 1L | grepl("yes|osteopor|stroke|case|1", as.character(y), ignore.case = TRUE))
+  } else {
+    y <- as.integer(as.numeric(y) == 1L)
+  }
+  d$y <- y
+  for (v in vars) if (is.character(d[[v]])) d[[v]] <- factor(d[[v]])
+  fit <- tryCatch(
+    stats::glm(stats::as.formula(paste("y ~", paste(vars, collapse = " + "))),
+               data = d, family = stats::binomial()),
+    error = function(e) NULL
+  )
+  if (is.null(fit)) return(list(keep = character(0), p = p_map))
+  co <- tryCatch(summary(fit)$coefficients, error = function(e) NULL)
+  if (is.null(co)) return(list(keep = character(0), p = p_map))
+  rn <- rownames(co)
+  for (v in vars) {
+    hit <- rn == v | startsWith(rn, v)
+    hit <- hit & rn != "(Intercept)"
+    if (any(hit)) p_map[[v]] <- min(as.numeric(co[hit, "Pr(>|z|)"]), na.rm = TRUE)
+  }
+  keep <- names(p_map)[is.finite(p_map) & p_map < alpha]
+  list(keep = keep, p = p_map)
+}
+
+# 发病套路：单因素 → VIF screen → 多因素 → VIF final
+# 发表槽位：Crude 不调整；Model 1 = Age+Gender；Model 2 = Model 1 + 终末显著变量
+ckm_stroke_resolve_models_incidence <- function(data, outcome, bl = list(), index_name = NULL) {
+  if (!"Hypertension" %in% names(data) && "Hypertension_w4" %in% names(data)) {
+    data$Hypertension <- data$Hypertension_w4
+  }
+  if (!"Gender" %in% names(data) && "Sex" %in% names(data)) data$Gender <- data$Sex
+  uv_cut <- as.numeric(bl$uv_screening_cutoff %||% bl$screening_cutoff %||% 0.05)[1L]
+  mv_cut <- as.numeric(bl$mv_alpha %||% bl$uv_alpha %||% 0.05)[1L]
+  vif_thr <- as.numeric(bl$vif_threshold %||% 4)[1L]
+  force_m1 <- as.character(bl$force_model1 %||% c("Age", "Gender"))
+  pool <- as.character(bl$covariate_pool %||% character(0))
+  if (!length(pool)) {
+    pool <- unique(c(
+      as.character(bl$model2 %||% character(0)),
+      as.character(bl$model3 %||% character(0)),
+      "Age", "Gender", "Marital", "Education", "Residence", "Smoke", "Drink",
+      "BMI", "Hypertension", "Diabetes", "Dyslipidemia"
+    ))
+  }
+  drop_extra <- unique(c(
+    as.character(outcome),
+    as.character(bl$covariate_exclude %||% character(0)),
+    as.character(bl$disease_vars %||% character(0)),
+    index_name, "ID", "id"
+  ))
+  pool <- setdiff(intersect(unique(pool), names(data)), drop_extra)
+  pool <- ckm_stroke_model_drop_exposure_components(pool, index_name, bl)
+  force_m1 <- intersect(force_m1, names(data))
+  force_m1 <- ckm_stroke_model_drop_exposure_components(force_m1, index_name, bl)
+
+  uv_p <- vapply(pool, function(v) ckm_stroke_uv_p(data, outcome, v), numeric(1))
+  uv_keep <- pool[is.finite(uv_p) & uv_p < uv_cut]
+  vif_screen <- ckm_stroke_vif_pass(data, uv_keep, threshold = vif_thr)
+  mv <- ckm_stroke_mv_keep(data, outcome, vif_screen, alpha = mv_cut)
+  vif_final <- ckm_stroke_vif_pass(data, mv$keep, threshold = vif_thr)
+
+  m_age_sex <- force_m1
+  m_full <- unique(c(m_age_sex, setdiff(vif_final, m_age_sex)))
+  m_age_sex <- ckm_stroke_model_drop_exposure_components(m_age_sex, index_name, bl)
+  m_full <- ckm_stroke_model_drop_exposure_components(m_full, index_name, bl)
+
+  tab <- data.frame(
+    variable = pool,
+    uv_p = as.numeric(uv_p[pool]),
+    uv_screen = pool %in% uv_keep,
+    vif_screen = pool %in% vif_screen,
+    mv_p = as.numeric(mv$p[pool]),
+    mv_sig = pool %in% mv$keep,
+    vif_final = pool %in% vif_final,
+    in_model1 = pool %in% m_age_sex,
+    in_model2 = pool %in% m_full,
+    stringsAsFactors = FALSE
+  )
+  list(
+    Model1 = character(0),
+    Model2 = m_age_sex,
+    Model3 = m_full,
+    label_scheme = "incidence",
+    uv_table = tab,
+    uv_screening_cutoff = uv_cut,
+    mv_alpha = mv_cut,
+    vif_threshold = vif_thr,
+    mode = "incidence"
+  )
+}
+
 ckm_stroke_model_sets <- function(bl, data, index_name = NULL, outcome = NULL) {
   mode <- tolower(as.character(bl$covariate_mode %||% "fixed")[1L])
   out <- NULL
-  if (identical(mode, "uv_vif")) {
+  if (identical(mode, "incidence") || identical(mode, "uv_vif_mv_vif")) {
+    oc <- as.character(outcome %||% bl$outcome_column %||% "Stroke")[1L]
+    if (!oc %in% names(data)) {
+      for (alt in c("Stroke", "status", "Osteoporosis", "MASLD", "Cancer")) {
+        if (alt %in% names(data)) { oc <- alt; break }
+      }
+    }
+    res <- ckm_stroke_resolve_models_incidence(data, oc, bl = bl, index_name = index_name)
+    out <- list(
+      Model1 = res$Model1, Model2 = res$Model2, Model3 = res$Model3,
+      label_scheme = "incidence",
+      uv_vif = res
+    )
+  } else if (identical(mode, "uv_vif")) {
     oc <- as.character(outcome %||% bl$outcome_column %||% "Osteoporosis")[1L]
     if (!oc %in% names(data)) {
       # 常见别名回退
@@ -1252,6 +1410,7 @@ ckm_stroke_model_sets <- function(bl, data, index_name = NULL, outcome = NULL) {
     res <- ckm_stroke_resolve_models_uv_vif(data, oc, bl = bl, index_name = index_name)
     out <- list(
       Model1 = res$Model1, Model2 = res$Model2, Model3 = res$Model3,
+      label_scheme = "legacy",
       uv_vif = res
     )
   } else {
@@ -1263,8 +1422,10 @@ ckm_stroke_model_sets <- function(bl, data, index_name = NULL, outcome = NULL) {
     )), names(data))
     m2 <- ckm_stroke_model_drop_exposure_components(m2, index_name, bl)
     m3 <- ckm_stroke_model_drop_exposure_components(m3, index_name, bl)
-    out <- list(Model1 = m1, Model2 = m2, Model3 = m3)
+    out <- list(Model1 = m1, Model2 = m2, Model3 = m3, label_scheme = "legacy")
   }
+  if (is.null(out$label_scheme)) out$label_scheme <- "legacy"
+  options(ckm.assoc_label_scheme = out$label_scheme)
   ckm_stroke_apply_force_adjust_by_index(out, bl, data, index_name = index_name)
 }
 
